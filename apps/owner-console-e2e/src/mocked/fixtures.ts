@@ -24,6 +24,16 @@ export interface ApiMockOptions {
    * reply. null makes every operation answer 503.
    */
   operations?: Record<string, unknown> | null;
+  /**
+   * Bodies for any other GET path, keyed by pathname (`/api/store/products`,
+   * `/api/owner/health`). They win over the built-in healthy replies, so a
+   * caller can populate a page without the stub learning about it.
+   */
+  overrides?: Record<string, unknown>;
+  /**
+   * Bodies for GET paths that carry an id, tried in order after `overrides`.
+   */
+  patternOverrides?: Array<[RegExp, unknown]>;
 }
 
 /**
@@ -250,6 +260,14 @@ export async function installApiMocks(
     }
     if (path === '/api/oauth/config') {
       return json(route, { providers: [] });
+    }
+    if (method === 'GET') {
+      const override = options.overrides?.[path];
+      if (override !== undefined) return json(route, override);
+      const patterned = options.patternOverrides?.find(([pattern]) =>
+        pattern.test(path)
+      );
+      if (patterned) return json(route, patterned[1]);
     }
     if (path.startsWith('/api/permissions/user-roles/')) {
       return json(route, roles);
