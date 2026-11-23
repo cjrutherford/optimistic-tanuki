@@ -92,9 +92,9 @@
             <tr *ngFor="let item of selectedOrder.items">
               <td>{{ item.product?.name || item.productId }}</td>
               <td>{{ item.quantity }}</td>
-              <td>\${{ (item.unitPriceCents / 100).toFixed(2) }}</td>
+              <td>${{ (item.unitPriceCents / 100).toFixed(2) }}</td>
               <td>
-                \${{ ((item.unitPriceCents * item.quantity) / 100).toFixed(2) }}
+                ${{ ((item.unitPriceCents * item.quantity) / 100).toFixed(2) }}
               </td>
             </tr>
           </tbody>
@@ -103,7 +103,7 @@
               <td colspan="3"><strong>Total:</strong></td>
               <td>
                 <strong
-                  >{{ selectedOrder.currency }} \${{
+                  >{{ selectedOrder.currency }} ${{
                     (selectedOrder.totalCents / 100).toFixed(2)
                   }}</strong
                 >

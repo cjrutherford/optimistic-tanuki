@@ -40,6 +40,7 @@
 <!-- Create/Edit Modal -->
 <otui-modal
   *ngIf="showFormModal"
+  [visible]="true"
   [heading]="isEditMode ? 'Edit Permission' : 'Create New Permission'"
   (closeModal)="closeFormModal()"
   mode="standard-modal"

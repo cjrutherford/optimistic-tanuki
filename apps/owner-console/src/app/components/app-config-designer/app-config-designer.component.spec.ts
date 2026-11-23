@@ -194,6 +194,13 @@ describe('AppConfigDesignerComponent', () => {
             setPrimaryColor,
             setPersonality,
             themeColors$,
+            getTheme: jest.fn(() => 'dark'),
+            getPersonalityConfig: jest.fn(() => ({
+              personalityId: 'architect',
+              primaryColor: '#0f766e',
+              mode: 'dark' as const,
+              version: '1',
+            })),
           },
         },
         {
@@ -462,6 +469,17 @@ describe('AppConfigDesignerComponent', () => {
 
     expect(setTheme).toHaveBeenLastCalledWith('dark');
     expect(setPersonality).toHaveBeenLastCalledWith('electric');
+  });
+
+  it("puts the console's own theme back when the designer closes", () => {
+    const { fixture, component } = createComponent('studio');
+    component.updateThemeField('personalityId', 'electric');
+
+    fixture.destroy();
+
+    expect(setPrimaryColor).toHaveBeenLastCalledWith('#0f766e');
+    expect(setTheme).toHaveBeenLastCalledWith('dark');
+    expect(setPersonality).toHaveBeenLastCalledWith('architect');
   });
 
   it('lets the rendered preview drive block selection', () => {
@@ -793,6 +811,13 @@ describe('AppConfigDesignerComponent', () => {
             setPrimaryColor,
             setPersonality,
             themeColors$,
+            getTheme: jest.fn(() => 'dark'),
+            getPersonalityConfig: jest.fn(() => ({
+              personalityId: 'architect',
+              primaryColor: '#0f766e',
+              mode: 'dark' as const,
+              version: '1',
+            })),
           },
         },
         {

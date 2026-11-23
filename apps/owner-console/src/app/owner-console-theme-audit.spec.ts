@@ -180,6 +180,13 @@ describe('owner-console theme audit regressions', () => {
             setPrimaryColor: jest.fn(),
             setTheme: jest.fn(),
             setPersonality: jest.fn().mockResolvedValue(undefined),
+            getTheme: jest.fn(() => 'light'),
+            getPersonalityConfig: jest.fn(() => ({
+              personalityId: CONTROL_CENTER_PERSONALITY.id,
+              primaryColor: '#2dd4bf',
+              mode: 'light' as const,
+              version: '1',
+            })),
           },
         },
       ],

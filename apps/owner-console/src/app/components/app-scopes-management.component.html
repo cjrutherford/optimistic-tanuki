@@ -41,6 +41,7 @@
 <!-- Create/Edit Modal -->
 <otui-modal
   *ngIf="showFormModal"
+  [visible]="true"
   [heading]="isEditMode ? 'Edit App Scope' : 'Create New App Scope'"
   (closeModal)="closeFormModal()"
   mode="standard-modal"

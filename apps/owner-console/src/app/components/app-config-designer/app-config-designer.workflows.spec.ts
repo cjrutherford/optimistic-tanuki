@@ -90,6 +90,13 @@ describe('AppConfigDesignerComponent workflows', () => {
     setTheme: jest.fn(),
     setPrimaryColor: jest.fn(),
     setPersonality: jest.fn().mockResolvedValue(undefined),
+    getTheme: jest.fn(() => 'dark'),
+    getPersonalityConfig: jest.fn(() => ({
+      personalityId: 'architect',
+      primaryColor: '#0f766e',
+      mode: 'dark' as const,
+      version: '1',
+    })),
     themeColors$: of({
       background: '#ffffff',
       foreground: '#111827',

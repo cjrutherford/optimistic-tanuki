@@ -4,6 +4,7 @@ import {
   Output,
   EventEmitter,
   HostListener,
+  OnDestroy,
   OnInit,
   ChangeDetectionStrategy,
   signal,
@@ -55,6 +56,7 @@ import {
   EditorDesignSystemPanelComponent,
 } from '@optimistic-tanuki/configurable-client-ui';
 import { AppConfigService } from '../../services/app-config.service';
+import { holdConsoleTheme } from '../../services/hold-console-theme';
 import {
   BlogCatalog,
   BlogCatalogService,
@@ -91,7 +93,7 @@ import { SectionEditorComponent } from './section-editors/section-editor.compone
   styleUrls: ['./app-config-designer.component.scss'],
   changeDetection: ChangeDetectionStrategy.Default,
 })
-export class AppConfigDesignerComponent implements OnInit {
+export class AppConfigDesignerComponent implements OnInit, OnDestroy {
   @Input() configId?: string;
   @Output() saved = new EventEmitter<AppConfiguration>();
   @Output() cancelled = new EventEmitter<void>();
@@ -164,6 +166,7 @@ export class AppConfigDesignerComponent implements OnInit {
   blogCatalogs: BlogCatalog[] = [];
   workspaceSlug: string | null = null;
   private cleanSnapshot = '';
+  private restoreConsoleTheme?: () => void;
 
   constructor(
     private appConfigService: AppConfigService,
@@ -175,6 +178,7 @@ export class AppConfigDesignerComponent implements OnInit {
 
   ngOnInit(): void {
     this.captureCleanSnapshot();
+    this.restoreConsoleTheme = holdConsoleTheme(this.themeService);
     this.syncThemePreview();
     this.workspaceSlug =
       this.route.snapshot?.queryParamMap?.get('slug') ?? null;
@@ -876,6 +880,12 @@ export class AppConfigDesignerComponent implements OnInit {
       id: this.configId ?? 'draft-config',
       ...this.config,
     };
+  }
+
+  ngOnDestroy(): void {
+    // The config's theme is previewed on the whole console; put the owner's
+    // own theme back.
+    this.restoreConsoleTheme?.();
   }
 
   private syncThemePreview(): void {

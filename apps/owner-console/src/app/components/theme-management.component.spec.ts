@@ -17,6 +17,13 @@ describe('ThemeManagementComponent', () => {
     setPrimaryColor: jest.fn(),
     setTheme: jest.fn(),
     setPersonality: jest.fn().mockResolvedValue(undefined),
+    getTheme: jest.fn(() => 'dark'),
+    getPersonalityConfig: jest.fn(() => ({
+      personalityId: 'architect',
+      primaryColor: '#0f766e',
+      mode: 'dark' as const,
+      version: '1',
+    })),
   };
 
   beforeEach(async () => {
@@ -208,6 +215,19 @@ describe('ThemeManagementComponent', () => {
       'christopherrutherford-net'
     );
     expect(themeService.setPrimaryColor).toHaveBeenCalledWith('#831843');
+  });
+
+  it("puts the console's own theme back when the page is left", () => {
+    const fixture = TestBed.createComponent(ThemeManagementComponent);
+    fixture.detectChanges();
+    // Opening the page previews the selected app's theme on the console.
+    expect(themeService.setPersonality).toHaveBeenLastCalledWith('foundation');
+
+    fixture.destroy();
+
+    expect(themeService.setPrimaryColor).toHaveBeenLastCalledWith('#0f766e');
+    expect(themeService.setTheme).toHaveBeenLastCalledWith('dark');
+    expect(themeService.setPersonality).toHaveBeenLastCalledWith('architect');
   });
 
   it('persists the edited theme through the app configuration service', () => {

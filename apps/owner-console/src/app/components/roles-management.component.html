@@ -28,6 +28,7 @@
 
 <otui-modal
   *ngIf="showFormModal"
+  [visible]="true"
   [heading]="isEditMode ? 'Edit Role' : 'Create New Role'"
   (closeModal)="closeFormModal()"
   mode="standard-modal"

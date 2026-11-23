@@ -1,5 +1,5 @@
 import { CommonModule } from '@angular/common';
-import { Component, OnInit, inject } from '@angular/core';
+import { Component, OnDestroy, OnInit, inject } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import {
   AppConfiguration,
@@ -12,6 +12,7 @@ import {
 } from '@optimistic-tanuki/theme-models';
 import { ThemeService } from '@optimistic-tanuki/theme-lib';
 import { AppConfigService } from '../services/app-config.service';
+import { holdConsoleTheme } from '../services/hold-console-theme';
 
 type ThemeDraft = Required<ThemeConfig>;
 
@@ -576,9 +577,10 @@ type ThemeDraft = Required<ThemeConfig>;
     `,
   ],
 })
-export class ThemeManagementComponent implements OnInit {
+export class ThemeManagementComponent implements OnInit, OnDestroy {
   private readonly appConfigService = inject(AppConfigService);
   private readonly themeService = inject(ThemeService);
+  private readonly restoreConsoleTheme = holdConsoleTheme(this.themeService);
   readonly themeModes: Array<'light' | 'dark'> = ['light', 'dark'];
   readonly personalities: Personality[] = PREDEFINED_PERSONALITIES;
 
@@ -595,6 +597,11 @@ export class ThemeManagementComponent implements OnInit {
 
   ngOnInit(): void {
     this.loadConfigurations();
+  }
+
+  ngOnDestroy(): void {
+    // The draft is previewed on the whole console; give the owner theirs back.
+    this.restoreConsoleTheme();
   }
 
   get previewStyle(): Record<string, string> {
