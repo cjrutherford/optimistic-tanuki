@@ -1,17 +1,31 @@
 import { Component, inject } from '@angular/core';
+import { ActivatedRoute, RouterLink } from '@angular/router';
+import { HOME_PATH } from '../owner-nav';
 import { AuthService } from '../services/auth.service';
 import { OwnerAccessService } from '../services/owner-access.service';
 
 @Component({
   selector: 'app-no-access',
   standalone: true,
+  imports: [RouterLink],
   template: `
     <section class="no-access" aria-labelledby="no-access-title">
+      @if (missing) {
+      <h1 id="no-access-title">
+        You don't have access to {{ page || 'this page' }}
+      </h1>
+      <p>
+        Your owner role is missing the <code>{{ missing }}</code> permission.
+        Ask an existing owner to add it to your role.
+      </p>
+      <a class="home" [routerLink]="homePath">Back to Home</a>
+      } @else {
       <h1 id="no-access-title">You don't have access to the owner console</h1>
       <p>
         You're signed in, but this account has no owner role. Ask an existing
         owner to grant access, or sign in with a different account.
       </p>
+      }
       <button type="button" class="signout" (click)="signOut()">
         Sign out
       </button>
@@ -60,6 +74,11 @@ import { OwnerAccessService } from '../services/owner-access.service';
         cursor: pointer;
       }
 
+      .home {
+        margin-right: 1rem;
+        color: var(--primary-text, var(--primary));
+      }
+
       .signout:focus-visible {
         outline: 2px solid var(--primary);
         outline-offset: 2px;
@@ -70,6 +89,12 @@ import { OwnerAccessService } from '../services/owner-access.service';
 export class NoAccessComponent {
   private readonly auth = inject(AuthService);
   private readonly access = inject(OwnerAccessService);
+  private readonly params = inject(ActivatedRoute).snapshot.queryParamMap;
+
+  readonly homePath = HOME_PATH;
+  /** Permission the page needs, when the owner was sent here by a page guard. */
+  readonly missing = this.params.get('missing');
+  readonly page = this.params.get('from');
 
   signOut(): void {
     this.access.reset();

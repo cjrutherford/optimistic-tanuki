@@ -48,6 +48,7 @@
       <app-owner-breadcrumbs
         [url]="url()"
         [town]="town.selected()"
+        [can]="can"
       ></app-owner-breadcrumbs>
       @if (urlTownId(); as townId) { @if (town.notFound()) {
       <app-town-not-found [townId]="townId"></app-town-not-found>
@@ -55,6 +56,7 @@
       <app-town-tabs
         [townId]="townId"
         [activePath]="activePath()"
+        [can]="can"
       ></app-town-tabs>
       <router-outlet></router-outlet>
       } } @else {

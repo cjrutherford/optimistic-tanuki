@@ -56,6 +56,29 @@ Use this once at least one owner exists. If you are setting up the first owner, 
 
 To take access away, repeat steps 2 to 3 and choose **Remove** beside the role.
 
+### What each owner permission shows
+
+An owner role lists the permissions it holds, and the console hides pages the role does not cover. The server checks the same permissions on every request, so hiding a page never replaces that check. A role sent without a permission list is treated as holding everything.
+
+| Pages                                                                                                                                                                                                                                                                  | Permission needed                                    |
+| ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------- |
+| Home, Towns overview and communities, Communities, Cities, Registry, App configs, Config designer, Themes, Tenants, Store overview, Products, Catalog, Availability, Resources, Leads, Social and Forum moderation, Service health, Deployments, Security, Performance | None beyond an owner role                            |
+| Users                                                                                                                                                                                                                                                                  | `users.read`                                         |
+| Roles, Permissions, Access checker                                                                                                                                                                                                                                     | `roles.read`, `permissions.read`, `permissions.read` |
+| App access                                                                                                                                                                                                                                                             | `appscopes.read`                                     |
+| Daylight (town)                                                                                                                                                                                                                                                        | `town.configure`                                     |
+| Boundary, address, identity, link, duplicate, listing report and suppression reviews                                                                                                                                                                                   | `directory.review`                                   |
+| Acquisition runs, Taxonomy cases and runs, Suspended bindings, Directory jobs, Controls and metrics                                                                                                                                                                    | `directory.operate`                                  |
+| Rights, Withdrawals                                                                                                                                                                                                                                                    | `directory.rights`                                   |
+| Exports                                                                                                                                                                                                                                                                | `directory.export`                                   |
+| Moderation queue, Daylight notices                                                                                                                                                                                                                                     | `takedown.manage`                                    |
+| Orders                                                                                                                                                                                                                                                                 | `store.order.view`                                   |
+| Appointments                                                                                                                                                                                                                                                           | `store.appointment.view`                             |
+| Hardware quotes                                                                                                                                                                                                                                                        | `hardware.operate`                                   |
+| Video processing                                                                                                                                                                                                                                                       | `videos.video.update`                                |
+
+A group with no visible pages disappears from the sidebar and the search palette. Opening a hidden page by its address shows a "You don't have access to ..." page that names the missing permission.
+
 ## Roles
 
 ![The Roles page with a table of roles](images/people--roles.jpg)

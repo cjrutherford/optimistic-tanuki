@@ -2,7 +2,9 @@ import { HttpClient } from '@angular/common/http';
 import { Injectable, computed, inject, signal } from '@angular/core';
 import { Observable, forkJoin, of } from 'rxjs';
 import { catchError, map } from 'rxjs/operators';
+import { findNavEntry } from '../owner-nav';
 import { AppConfigService } from './app-config.service';
+import { OwnerAccessService } from './owner-access.service';
 
 /** One thing that may need the owner: a queue, a count, or a failed read. */
 export interface OwnerAttentionItem {
@@ -55,20 +57,38 @@ const MODERATION_QUEUE_SOURCES = [
 export class AttentionService {
   private readonly http = inject(HttpClient);
   private readonly appConfigs = inject(AppConfigService);
+  private readonly access = inject(OwnerAccessService);
 
   private readonly reportState = signal<OwnerAttentionReport | null>(null);
   private readonly stateSignal = signal<LoadState>('idle');
   private readonly healthState = signal<OwnerServiceHealth[] | null>(null);
   private readonly healthStateSignal = signal<LoadState>('idle');
 
-  readonly report = this.reportState.asReadonly();
+  /**
+   * The attention report without items for pages this owner cannot open, so
+   * the inbox and the badges never point at a page the nav hides. Client-side
+   * only; the gateway still builds the full report.
+   */
+  readonly report = computed<OwnerAttentionReport | null>(() => {
+    const report = this.reportState();
+    if (!report || !this.access.loaded()) {
+      return report;
+    }
+    return {
+      ...report,
+      items: report.items.filter((item) => {
+        const permission = findNavEntry(item.link)?.leaf.requiredPermission;
+        return this.access.can(permission);
+      }),
+    };
+  });
   readonly state = this.stateSignal.asReadonly();
   readonly health = this.healthState.asReadonly();
   readonly healthLoad = this.healthStateSignal.asReadonly();
 
   /** Badge per attention source, summed across towns. Zero has no entry. */
   readonly badges = computed<Readonly<Record<string, NavBadge>>>(() =>
-    this.badgesFor(this.reportState()?.items ?? [], null)
+    this.badgesFor(this.report()?.items ?? [], null)
   );
 
   /** `GET /api/owner/attention`, plus draft configurations from this console. */

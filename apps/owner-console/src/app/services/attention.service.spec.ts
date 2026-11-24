@@ -8,6 +8,7 @@ import {
   OwnerAttentionItem,
   OwnerAttentionReport,
 } from './attention.service';
+import { OwnerAccessService } from './owner-access.service';
 
 const item = (over: Partial<OwnerAttentionItem>): OwnerAttentionItem => ({
   source: 'commerce.orders',
@@ -68,6 +69,31 @@ describe('AttentionService', () => {
       status: 'unavailable',
       count: null,
     });
+  });
+
+  it('drops items and badges for pages the owner may not open', () => {
+    const access = TestBed.inject(OwnerAccessService);
+    jest.spyOn(access, 'loaded').mockReturnValue(true);
+    jest
+      .spyOn(access, 'can')
+      .mockImplementation((p) => p !== 'store.order.view');
+    service.load();
+    respond(
+      {
+        generatedAt: 't',
+        items: [
+          item({ count: 3 }),
+          item({ source: 'leads.new', link: '/dashboard/contacts', count: 1 }),
+        ],
+      },
+      []
+    );
+    expect(service.report()?.items.map((i) => i.source)).toEqual([
+      'leads.new',
+      'experience.configs',
+    ]);
+    expect(service.badges()['commerce.orders']).toBeUndefined();
+    expect(service.badges()['leads.new']).toBeDefined();
   });
 
   it('load() moves through loading to ready and exposes badges', () => {

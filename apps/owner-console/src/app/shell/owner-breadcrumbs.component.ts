@@ -59,7 +59,9 @@ export class OwnerBreadcrumbsComponent {
   readonly url = input.required<string>();
   /** Selected town; names the town crumb on town pages. */
   readonly town = input<{ id: string; name: string } | null>(null);
+  /** Unlinks crumbs for pages the owner lacks permission for. */
+  readonly can = input<(permission: string) => boolean>(() => true);
   readonly crumbs = computed(() =>
-    breadcrumbsFor(this.url(), undefined, this.town())
+    breadcrumbsFor(this.url(), undefined, this.town(), this.can())
   );
 }

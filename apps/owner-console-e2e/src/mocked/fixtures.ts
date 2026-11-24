@@ -8,9 +8,25 @@ export const MOCK_TOWN = {
   localityType: 'city',
 };
 
+/** An owner role limited to moderation: Home, Moderation and ungated pages. */
+export const MODERATION_ONLY_ROLES: NonNullable<ApiMockOptions['roles']> = [
+  {
+    role: {
+      name: 'owner_console_owner',
+      permissions: [{ name: 'takedown.manage' }],
+    },
+  },
+];
+
 export interface ApiMockOptions {
-  /** Roles returned for the account; an empty list is a non-owner. */
-  roles?: Array<{ role: { name: string } }>;
+  /**
+   * Roles returned for the account; an empty list is a non-owner. A role with
+   * no `permissions` list holds every permission; with a list it holds only
+   * those (a partial owner).
+   */
+  roles?: Array<{
+    role: { name: string; permissions?: Array<{ name: string }> };
+  }>;
   /** Attention items; null makes `/api/owner/attention` answer 503. */
   attention?: Array<Record<string, unknown>> | null;
   /**

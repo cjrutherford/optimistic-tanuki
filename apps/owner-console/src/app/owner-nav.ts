@@ -78,30 +78,35 @@ export const OWNER_NAV: readonly OwnerNavGroup[] = [
         label: 'Users',
         path: '/dashboard/users',
         icon: '☺',
+        requiredPermission: 'users.read',
         keywords: ['profiles', 'accounts', 'operators'],
       },
       {
         label: 'Roles',
         path: '/dashboard/roles',
         icon: '◈',
+        requiredPermission: 'roles.read',
         keywords: ['role bundles', 'rbac'],
       },
       {
         label: 'Permissions',
         path: '/dashboard/permissions',
         icon: '✓',
+        requiredPermission: 'permissions.read',
         keywords: ['capabilities', 'grants', 'rbac'],
       },
       {
         label: 'App access',
         path: '/dashboard/app-scopes',
         icon: '▣',
+        requiredPermission: 'appscopes.read',
         keywords: ['app scopes', 'scopes'],
       },
       {
         label: 'Access checker',
         path: '/dashboard/permissions-inspector',
         icon: '⌕',
+        requiredPermission: 'permissions.read',
         keywords: ['permissions inspector', 'effective access', 'trace'],
       },
     ],
@@ -147,6 +152,7 @@ export const OWNER_NAV: readonly OwnerNavGroup[] = [
         label: 'Daylight',
         path: '/dashboard/towns/:townId/daylight',
         icon: '☀',
+        requiredPermission: 'town.configure',
         needsTown: true,
         keywords: [
           'daylight feed',
@@ -161,6 +167,7 @@ export const OWNER_NAV: readonly OwnerNavGroup[] = [
         label: 'Boundary review',
         path: '/dashboard/towns/:townId/boundary-review',
         icon: '◌',
+        requiredPermission: 'directory.review',
         needsTown: true,
         keywords: ['boundaries', 'geometry'],
       },
@@ -169,6 +176,7 @@ export const OWNER_NAV: readonly OwnerNavGroup[] = [
         path: '/dashboard/towns/:townId/directory-address-review',
         countSource: 'directory.address',
         icon: '⚑',
+        requiredPermission: 'directory.review',
         needsTown: true,
         keywords: ['listings', 'addresses', 'local evaluation'],
       },
@@ -177,6 +185,7 @@ export const OWNER_NAV: readonly OwnerNavGroup[] = [
         path: '/dashboard/towns/:townId/directory-identity-review',
         countSource: 'directory.identity',
         icon: '⚑',
+        requiredPermission: 'directory.review',
         needsTown: true,
         keywords: ['listings', 'identity'],
       },
@@ -185,6 +194,7 @@ export const OWNER_NAV: readonly OwnerNavGroup[] = [
         path: '/dashboard/towns/:townId/directory-link-review',
         countSource: 'directory.links',
         icon: '⚑',
+        requiredPermission: 'directory.review',
         needsTown: true,
         keywords: ['listings', 'links', 'urls'],
       },
@@ -193,6 +203,7 @@ export const OWNER_NAV: readonly OwnerNavGroup[] = [
         path: '/dashboard/towns/:townId/directory-duplicates',
         countSource: 'directory.duplicates',
         icon: '⚑',
+        requiredPermission: 'directory.review',
         needsTown: true,
         keywords: ['listings', 'duplicates', 'merge'],
       },
@@ -201,6 +212,7 @@ export const OWNER_NAV: readonly OwnerNavGroup[] = [
         path: '/dashboard/towns/:townId/directory-listing-reports',
         countSource: 'directory.reports',
         icon: '⚑',
+        requiredPermission: 'directory.review',
         needsTown: true,
         keywords: ['listings', 'reports', 'complaints'],
       },
@@ -209,6 +221,7 @@ export const OWNER_NAV: readonly OwnerNavGroup[] = [
         path: '/dashboard/towns/:townId/directory-listing-suppressions',
         countSource: 'directory.suppressions',
         icon: '⚑',
+        requiredPermission: 'directory.review',
         needsTown: true,
         keywords: ['listings', 'suppressions', 'hidden'],
       },
@@ -224,12 +237,14 @@ export const OWNER_NAV: readonly OwnerNavGroup[] = [
         path: '/dashboard/directory-runs',
         countSource: 'directory.runs.failed',
         icon: '↻',
+        requiredPermission: 'directory.operate',
         keywords: ['import', 'ingest', 'crawl'],
       },
       {
         label: 'Taxonomy cases',
         path: '/dashboard/directory-taxonomy',
         icon: '☰',
+        requiredPermission: 'directory.operate',
         keywords: ['categories', 'classification'],
       },
       {
@@ -237,6 +252,7 @@ export const OWNER_NAV: readonly OwnerNavGroup[] = [
         path: '/dashboard/directory-taxonomy-runs',
         countSource: 'directory.taxonomy.failed',
         icon: '↻',
+        requiredPermission: 'directory.operate',
         keywords: ['categories', 'classification', 'mappings'],
       },
       {
@@ -244,36 +260,42 @@ export const OWNER_NAV: readonly OwnerNavGroup[] = [
         path: '/dashboard/directory-suspended-bindings',
         countSource: 'directory.suspendedBindings',
         icon: '⏸',
+        requiredPermission: 'directory.operate',
         keywords: ['reviewed', 'binding', 'revalidate', 'suspended'],
       },
       {
         label: 'Directory jobs',
         path: '/dashboard/directory-jobs',
         icon: '⚙',
+        requiredPermission: 'directory.operate',
         keywords: ['renormalize', 're-normalize', 'maintenance', 'job'],
       },
       {
         label: 'Rights',
         path: '/dashboard/directory-rights',
         icon: '§',
+        requiredPermission: 'directory.rights',
         keywords: ['licensing', 'sources', 'terms'],
       },
       {
         label: 'Withdrawals',
         path: '/dashboard/directory-withdrawals',
         icon: '⤺',
+        requiredPermission: 'directory.rights',
         keywords: ['takedown', 'removal', 'opt out'],
       },
       {
         label: 'Exports',
         path: '/dashboard/directory-exports',
         icon: '⇩',
+        requiredPermission: 'directory.export',
         keywords: ['download', 'csv'],
       },
       {
         label: 'Controls & metrics',
         path: '/dashboard/directory-operations',
         icon: '◔',
+        requiredPermission: 'directory.operate',
         keywords: ['operations', 'controls', 'metrics', 'stats'],
       },
     ],
@@ -288,6 +310,7 @@ export const OWNER_NAV: readonly OwnerNavGroup[] = [
         path: '/dashboard/moderation',
         countSource: 'moderation.queue',
         icon: '⚖',
+        requiredPermission: 'takedown.manage',
         keywords: [
           'reports',
           'queue',
@@ -302,6 +325,7 @@ export const OWNER_NAV: readonly OwnerNavGroup[] = [
         label: 'Daylight notices',
         path: '/dashboard/daylight',
         icon: '☀',
+        requiredPermission: 'takedown.manage',
         keywords: ['takedown', 'copyright', 'daylight feed', 'all towns'],
       },
       {
@@ -348,6 +372,7 @@ export const OWNER_NAV: readonly OwnerNavGroup[] = [
         path: '/dashboard/store/orders',
         countSource: 'commerce.orders',
         icon: '▧',
+        requiredPermission: 'store.order.view',
         keywords: ['fulfillment', 'purchases'],
       },
       {
@@ -355,6 +380,7 @@ export const OWNER_NAV: readonly OwnerNavGroup[] = [
         path: '/dashboard/store/appointments',
         countSource: 'commerce.appointments',
         icon: '◷',
+        requiredPermission: 'store.appointment.view',
         keywords: ['bookings', 'schedule'],
       },
       {
@@ -380,6 +406,7 @@ export const OWNER_NAV: readonly OwnerNavGroup[] = [
         label: 'Hardware quotes',
         path: '/dashboard/store/hardware-quotes',
         icon: '▥',
+        requiredPermission: 'hardware.operate',
         keywords: ['bto', 'hai computer', 'proposals', 'suppliers', 'offers'],
       },
     ],
@@ -455,6 +482,7 @@ export const OWNER_NAV: readonly OwnerNavGroup[] = [
         label: 'Video processing',
         path: '/dashboard/video-processing',
         icon: '▶',
+        requiredPermission: 'videos.video.update',
         keywords: ['transcode', 'media', 'queue'],
       },
     ],
@@ -527,7 +555,8 @@ const detailLabel = (segment: string): string => {
 export function breadcrumbsFor(
   url: string,
   nav: readonly OwnerNavGroup[] = OWNER_NAV,
-  town?: { id: string; name: string } | null
+  town?: { id: string; name: string } | null,
+  can?: (permission: string) => boolean
 ): OwnerBreadcrumb[] {
   const entry = findNavEntry(url, nav);
   if (!entry) {
@@ -544,12 +573,19 @@ export function breadcrumbsFor(
 
   const crumbs: OwnerBreadcrumb[] = [{ label: group.label }];
   if (leaf.needsTown && town && !leaf.path.endsWith('/overview')) {
+    const overview = flattenNav(nav).find((e) =>
+      e.leaf.path.endsWith('/overview')
+    )?.leaf;
+    const visible =
+      !overview?.requiredPermission || !can || can(overview.requiredPermission);
     crumbs.push({
       label: town.name,
-      path: resolveLeafPath(
-        { ...leaf, path: '/dashboard/towns/:townId/overview' },
-        town.id
-      ) as string,
+      path: visible
+        ? (resolveLeafPath(
+            { ...leaf, path: '/dashboard/towns/:townId/overview' },
+            town.id
+          ) as string)
+        : undefined,
     });
   }
   const pageUrl = `/${segmentsOf(path).slice(0, leafDepth).join('/')}`;
@@ -566,6 +602,14 @@ export function breadcrumbsFor(
   return crumbs;
 }
 
+/** Whether a leaf is open to someone who can do what `can` says. */
+export function leafAllowed(
+  leaf: OwnerNavLeaf,
+  can: (permission: string) => boolean
+): boolean {
+  return !leaf.requiredPermission || can(leaf.requiredPermission);
+}
+
 /** Drop leaves the owner lacks permission for; drop groups left empty. */
 export function filterNavByPermission(
   can: (permission: string) => boolean,
@@ -574,9 +618,7 @@ export function filterNavByPermission(
   return nav
     .map((group) => ({
       ...group,
-      leaves: group.leaves.filter(
-        (leaf) => !leaf.requiredPermission || can(leaf.requiredPermission)
-      ),
+      leaves: group.leaves.filter((leaf) => leafAllowed(leaf, can)),
     }))
     .filter((group) => group.leaves.length > 0);
 }

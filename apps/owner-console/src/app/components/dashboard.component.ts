@@ -73,6 +73,9 @@ export class DashboardComponent implements OnInit, OnDestroy {
   /** Bumped once permissions load so the nav re-filters. */
   private readonly accessLoaded = signal(false);
 
+  /** Whether the signed-in owner holds a permission; shared with the shell. */
+  readonly can = (permission: string): boolean => this.access.can(permission);
+
   readonly groups = computed(() => {
     this.accessLoaded();
     return filterNavByPermission(this.access.can);

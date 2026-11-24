@@ -337,3 +337,94 @@ describe('town pages in the nav', () => {
     ]);
   });
 });
+
+/**
+ * Permissions the gateway enforces on the APIs behind the console's pages, and
+ * that the seeded `owner` role holds (apps/permissions default-permissions.json).
+ * A leaf may only require one of these, or every existing owner loses the page.
+ */
+const OWNER_ROLE_PERMISSIONS = [
+  'users.read',
+  'roles.read',
+  'permissions.read',
+  'appscopes.read',
+  'town.configure',
+  'directory.review',
+  'directory.operate',
+  'directory.rights',
+  'directory.export',
+  'takedown.manage',
+  'store.order.view',
+  'store.appointment.view',
+  'hardware.operate',
+  'videos.video.update',
+];
+
+describe('leaf permissions', () => {
+  it('only require permissions the owner role is granted', () => {
+    const used = leaves
+      .map((entry) => entry.leaf.requiredPermission)
+      .filter((p): p is string => !!p);
+    expect(used.length).toBeGreaterThan(0);
+    for (const permission of used) {
+      expect(OWNER_ROLE_PERMISSIONS).toContain(permission);
+    }
+  });
+
+  it('gates the directory, commerce and people pages but not Home', () => {
+    const byPath = (path: string) =>
+      leaves.find((entry) => entry.leaf.path === path)?.leaf;
+    expect(byPath('/dashboard/directory-exports')?.requiredPermission).toBe(
+      'directory.export'
+    );
+    expect(byPath('/dashboard/store/orders')?.requiredPermission).toBe(
+      'store.order.view'
+    );
+    expect(byPath('/dashboard/users')?.requiredPermission).toBe('users.read');
+    expect(byPath(HOME_PATH)?.requiredPermission).toBeUndefined();
+  });
+
+  it('leaves a moderation-only owner with Home, Moderation and ungated pages', () => {
+    const groups = filterNavByPermission((p) => p === 'takedown.manage');
+    const ids = groups.map((g) => g.id);
+    expect(ids).toEqual(expect.arrayContaining(['home', 'moderation']));
+    for (const gone of ['people', 'directory']) {
+      expect(ids).not.toContain(gone);
+    }
+    const labels = groups.flatMap((g) => g.leaves.map((l) => l.label));
+    expect(labels).not.toContain('Orders');
+    expect(labels).not.toContain('Exports');
+  });
+
+  it('unlinks the town crumb when the overview page is hidden', () => {
+    const nav: OwnerNavGroup[] = [
+      {
+        id: 't',
+        label: 'Towns',
+        icon: 't',
+        leaves: [
+          {
+            label: 'Overview',
+            path: '/dashboard/towns/:townId/overview',
+            icon: 'o',
+            needsTown: true,
+            requiredPermission: 'town.configure',
+          },
+          {
+            label: 'Daylight',
+            path: '/dashboard/towns/:townId/daylight',
+            icon: 'd',
+            needsTown: true,
+          },
+        ],
+      },
+    ];
+    const town = { id: 't1', name: 'Springfield' };
+    const crumb = (can: () => boolean) =>
+      breadcrumbsFor('/dashboard/towns/t1/daylight', nav, town, can).find(
+        (c) => c.label === 'Springfield'
+      );
+    expect(crumb(() => true)?.path).toBe('/dashboard/towns/t1/overview');
+    expect(crumb(() => false)?.path).toBeUndefined();
+  });
+});

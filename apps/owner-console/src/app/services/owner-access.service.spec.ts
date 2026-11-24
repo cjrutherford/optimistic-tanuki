@@ -49,6 +49,23 @@ describe('OwnerAccessService', () => {
     expect(service.can('anything.at.all')).toBe(true);
   });
 
+  it('narrows an owner role to its listed permissions', () => {
+    const { result } = load();
+    request().flush([
+      {
+        role: {
+          name: 'owner_console_owner',
+          permissions: [{ name: 'takedown.manage' }],
+        },
+      },
+    ]);
+    expect(result()?.status).toBe('owner');
+    expect(result()?.all).toBe(false);
+    expect(service.can('takedown.manage')).toBe(true);
+    expect(service.can('store.order.view')).toBe(false);
+    expect(service.can(undefined)).toBe(true);
+  });
+
   it('denies an account with no owner role', () => {
     const { result } = load();
     request().flush([{ role: { name: 'member' } }]);

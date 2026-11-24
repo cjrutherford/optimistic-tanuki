@@ -203,17 +203,41 @@ describe('DashboardComponent', () => {
     const users = flattenNav().find(
       (entry) => entry.leaf.path === '/dashboard/users'
     )?.leaf as OwnerNavLeaf;
+    const original = users.requiredPermission;
     users.requiredPermission = 'users.manage';
     try {
       access.can.mockImplementation((permission?: string) => !permission);
       const { component } = create();
+      // every People leaf is gated, so the whole group disappears
       const people = component.groups().find((g) => g.id === 'people');
-      expect(people?.leaves.map((leaf) => leaf.label)).not.toContain('Users');
+      expect(people).toBeUndefined();
       expect(
         component.paletteEntries().map((entry) => entry.leaf.label)
       ).not.toContain('Users');
     } finally {
-      delete users.requiredPermission;
+      users.requiredPermission = original;
+    }
+  });
+
+  it('drops a group and its palette rows when every leaf is hidden', () => {
+    setViewport(true);
+    setUrl('/dashboard/home');
+    const hidden = flattenNav().filter(
+      (entry) => entry.group.id === 'directory'
+    );
+    // Moderation-only owner: holds takedown.manage and nothing else.
+    access.can.mockImplementation(
+      (permission?: string) => !permission || permission === 'takedown.manage'
+    );
+    const { component } = create();
+    const ids = component.groups().map((g) => g.id);
+    expect(ids).toContain('home');
+    expect(ids).toContain('moderation');
+    expect(ids).not.toContain('directory');
+    expect(ids).not.toContain('people');
+    const palette = component.paletteEntries().map((e) => e.leaf.label);
+    for (const entry of hidden) {
+      expect(palette).not.toContain(entry.leaf.label);
     }
   });
 

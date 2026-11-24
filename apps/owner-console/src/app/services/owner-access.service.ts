@@ -1,5 +1,5 @@
 import { HttpClient } from '@angular/common/http';
-import { Injectable, inject } from '@angular/core';
+import { Injectable, inject, signal } from '@angular/core';
 import { Observable, catchError, map, of, shareReplay } from 'rxjs';
 import { AuthService } from './auth.service';
 
@@ -25,7 +25,10 @@ export type OwnerAccessStatus =
 
 export interface OwnerAccess {
   status: OwnerAccessStatus;
-  /** Owner roles grant every permission. */
+  /**
+   * Every permission is assumed. Only true when the gateway returned an owner
+   * role without its permission list; otherwise the listed permissions rule.
+   */
   all: boolean;
   permissions: ReadonlySet<string>;
 }
@@ -54,6 +57,9 @@ export class OwnerAccessService {
   private readonly auth = inject(AuthService);
   private cached?: Observable<OwnerAccess>;
   private current: OwnerAccess = DENIED;
+  private readonly loadedSignal = signal(false);
+  /** True once the roles have been read, so views can re-filter reactively. */
+  readonly loaded = this.loadedSignal.asReadonly();
 
   load(): Observable<OwnerAccess> {
     this.cached ??= this.fetch().pipe(shareReplay(1));
@@ -64,6 +70,7 @@ export class OwnerAccessService {
   reset(): void {
     this.cached = undefined;
     this.current = DENIED;
+    this.loadedSignal.set(false);
   }
 
   /** Whether the loaded access grants a permission. Loads nothing itself. */
@@ -99,6 +106,7 @@ export class OwnerAccessService {
 
   private remember(access: OwnerAccess): OwnerAccess {
     this.current = access;
+    this.loadedSignal.set(true);
     return access;
   }
 
@@ -106,12 +114,15 @@ export class OwnerAccessService {
     const roles = Array.isArray(assignments)
       ? assignments.map((a) => a.role).filter((role) => !!role)
       : [];
-    const all = roles.some((role) =>
+    const ownerRoles = roles.filter((role) =>
       OWNER_CONSOLE_ROLES.includes(role?.name ?? '')
     );
-    if (!all) {
+    if (!ownerRoles.length) {
       return DENIED;
     }
+    // An owner role whose permissions were not sent is trusted; the gateway
+    // still decides each request. A listed set narrows what the nav shows.
+    const all = ownerRoles.some((role) => !Array.isArray(role?.permissions));
     const permissions = new Set(
       roles.flatMap((role) =>
         (role?.permissions ?? []).map((p) =>

@@ -62,6 +62,16 @@ What to try:
 2. Choose **Sign out**, then sign in again.
 3. If you were granted the role through the database script and it still fails, tell your developer. The console looks for an owner role in the `owner-console` application.
 
+## A page is missing from my sidebar
+
+The sidebar and search only list pages your owner role has permission for. If a colleague sees a page you do not:
+
+1. Open the page's address directly. A page you lack permission for shows "You don't have access to ..." and names the permission, for example `store.order.view`.
+2. Look the page up in "What each owner permission shows" in [People and access](02-people-and-access.md), or check your role under **Roles**.
+3. Ask an existing owner to add the permission to your role, then sign out and sign in again.
+
+Town pages are not hidden by this. Without a selected town they show greyed with "Pick a town".
+
 ## Your session has expired
 
 If you are signed out while working, you are sent to the sign-in page. After you sign in the console returns you to the page you were on. Any form you were filling in is lost, so copy long reasons before you submit them.

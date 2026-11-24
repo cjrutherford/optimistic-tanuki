@@ -80,20 +80,24 @@ describe('owner access guards', () => {
   });
 
   describe('a leaf that requires a permission', () => {
+    let original: string | undefined;
     const users = flattenNav().find(
       (entry) => entry.leaf.path === '/dashboard/users'
     )?.leaf as OwnerNavLeaf;
 
     beforeEach(() => {
+      original = users.requiredPermission;
       users.requiredPermission = 'users.manage';
     });
     afterEach(() => {
-      delete users.requiredPermission;
+      users.requiredPermission = original;
     });
 
-    it('sends an owner without it Home', async () => {
+    it('sends an owner without it to no-access, naming the permission', async () => {
       access.can.mockReturnValue(false);
-      expect(serialize(await run('/dashboard/users'))).toBe('/dashboard/home');
+      expect(serialize(await run('/dashboard/users'))).toBe(
+        '/no-access?missing=users.manage&from=Users'
+      );
       expect(access.can).toHaveBeenCalledWith('users.manage');
     });
 
@@ -104,7 +108,7 @@ describe('owner access guards', () => {
 
     it('does not block other pages', async () => {
       access.can.mockReturnValue(false);
-      expect(await run('/dashboard/roles')).toBe(true);
+      expect(await run('/dashboard/registry')).toBe(true);
     });
   });
 

@@ -1,6 +1,11 @@
 import { Component, computed, input } from '@angular/core';
 import { RouterLink } from '@angular/router';
-import { OWNER_NAV, flattenNav, resolveLeafPath } from '../owner-nav';
+import {
+  OWNER_NAV,
+  flattenNav,
+  leafAllowed,
+  resolveLeafPath,
+} from '../owner-nav';
 
 /** Tabs for the selected town's pages, generated from the town leaves in the nav. */
 @Component({
@@ -66,10 +71,14 @@ import { OWNER_NAV, flattenNav, resolveLeafPath } from '../owner-nav';
 export class TownTabsComponent {
   readonly townId = input.required<string>();
   readonly activePath = input<string | undefined>();
+  /** Hides tabs for pages the owner lacks permission for. */
+  readonly can = input<(permission: string) => boolean>(() => true);
 
   readonly tabs = computed(() =>
     flattenNav(OWNER_NAV)
-      .filter((entry) => entry.leaf.needsTown)
+      .filter(
+        (entry) => entry.leaf.needsTown && leafAllowed(entry.leaf, this.can())
+      )
       .map(({ leaf }) => ({
         label: leaf.label,
         path: leaf.path,
