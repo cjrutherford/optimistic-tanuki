@@ -1,45 +1,53 @@
-<div class="order-management">
-  <h2>Order Management</h2>
+<section class="page">
+  <ot-owner-page-header
+    title="Orders"
+    description="What customers have bought. Find an order, look at what is in it and move it along by changing its status."
+  ></ot-owner-page-header>
 
   <app-commerce-workspace-nav></app-commerce-workspace-nav>
 
-  <div class="error" *ngIf="error">{{ error }}</div>
+  @if (error) {
+  <p class="message error" role="alert">{{ error }}</p>
+  } @if (loadError) {
+  <ot-owner-state kind="error" [message]="loadError" (retry)="loadOrders()" />
+  } @else if (loading && !orders.length) {
+  <ot-owner-state kind="loading" message="Loading orders…" />
+  } @else {
+  <ot-owner-filter-bar
+    label="Search orders"
+    placeholder="Order or user ID"
+    (query)="onSearch($event)"
+    (cleared)="clearFilters()"
+  >
+    <label class="filter-field">
+      <span>Status</span>
+      <select [(ngModel)]="filterStatus">
+        <option value="all">All orders</option>
+        <option value="pending">Pending</option>
+        <option value="processing">Processing</option>
+        <option value="completed">Completed</option>
+        <option value="cancelled">Cancelled</option>
+      </select>
+    </label>
+  </ot-owner-filter-bar>
 
-  <div class="filters">
-    <label>Filter by Status:</label>
-    <select [(ngModel)]="filterStatus">
-      <option value="all">All Orders</option>
-      <option value="pending">Pending</option>
-      <option value="processing">Processing</option>
-      <option value="completed">Completed</option>
-      <option value="cancelled">Cancelled</option>
-    </select>
-  </div>
-
-  <div class="orders-list">
-    <div class="loading" *ngIf="loading">Loading orders...</div>
-
+  <div class="panel">
+    @if (filteredOrders.length) {
     <otui-ag-grid
-      *ngIf="!loading && filteredOrders.length > 0"
       [rowData]="gridOrders"
       [columnDefs]="columnDefs"
       [loading]="loading"
       [height]="gridHeight"
     />
-
-    <div class="empty-state" *ngIf="!loading && filteredOrders.length === 0">
-      <p>No orders found.</p>
-    </div>
+    } @else {
+    <ot-owner-state kind="empty" message="No orders match these filters." />
+    }
   </div>
+  } @if (selectedOrder) {
 
-  <!-- Order Details Modal -->
-  <div
-    class="modal-overlay"
-    *ngIf="selectedOrder"
-    (click)="closeOrderDetails()"
-  >
+  <div class="modal-overlay" (click)="closeOrderDetails()">
     <div
-      class="modal"
+      class="modal-dialog"
       role="dialog"
       aria-modal="true"
       aria-labelledby="order-details-title"
@@ -114,4 +122,5 @@
       </div>
     </div>
   </div>
-</div>
+  }
+</section>

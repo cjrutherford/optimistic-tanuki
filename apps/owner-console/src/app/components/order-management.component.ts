@@ -6,6 +6,11 @@ import { UpdateOrderDto } from '@optimistic-tanuki/ui-models';
 import { AgGridUiComponent, ColDef } from '@optimistic-tanuki/ag-grid-ui';
 import { CommerceWorkspaceNavComponent } from './commerce-workspace-nav.component';
 import { describeHttpError } from '../services/describe-http-error';
+import {
+  OwnerFilterBarComponent,
+  OwnerPageHeaderComponent,
+  OwnerStateComponent,
+} from '@optimistic-tanuki/owner-page-ui';
 
 @Component({
   selector: 'app-order-management',
@@ -15,6 +20,9 @@ import { describeHttpError } from '../services/describe-http-error';
     FormsModule,
     AgGridUiComponent,
     CommerceWorkspaceNavComponent,
+    OwnerFilterBarComponent,
+    OwnerPageHeaderComponent,
+    OwnerStateComponent,
   ],
   templateUrl: './order-management.component.html',
   styleUrls: ['./order-management.component.scss'],
@@ -23,7 +31,11 @@ export class OrderManagementComponent implements OnInit {
   orders: Order[] = [];
   selectedOrder: Order | null = null;
   loading = false;
+  /** A failed list load. Shown as an error with Retry, never as an empty list. */
+  loadError: string | null = null;
+  /** A failed status update. */
   error: string | null = null;
+  searchText = '';
   filterStatus = 'all';
   gridHeight = '520px';
 
@@ -121,23 +133,49 @@ export class OrderManagementComponent implements OnInit {
   loadOrders(): void {
     this.loading = true;
     this.error = null;
+    this.loadError = null;
     this.storeService.getOrders().subscribe({
       next: (orders) => {
         this.orders = orders;
         this.loading = false;
       },
       error: (err) => {
-        this.error = describeHttpError(err, 'Failed to load orders');
+        this.loadError = describeHttpError(err, 'Failed to load orders');
         this.loading = false;
       },
     });
   }
 
+  private filtered: { key: string; source: Order[]; rows: Order[] } | null =
+    null;
+
+  /** Memoised so the grid is not handed a new array on every change detection. */
   get filteredOrders(): Order[] {
-    if (this.filterStatus === 'all') {
-      return this.orders;
+    const key = `${this.filterStatus}|${this.searchText}`;
+    if (this.filtered?.key === key && this.filtered.source === this.orders) {
+      return this.filtered.rows;
     }
-    return this.orders.filter((order) => order.status === this.filterStatus);
+    const query = this.searchText.toLowerCase();
+    const rows = this.orders.filter(
+      (order) =>
+        (this.filterStatus === 'all' || order.status === this.filterStatus) &&
+        (!query ||
+          order.id.toLowerCase().includes(query) ||
+          String(order.userId ?? '')
+            .toLowerCase()
+            .includes(query))
+    );
+    this.filtered = { key, source: this.orders, rows };
+    return rows;
+  }
+
+  onSearch(text: string): void {
+    this.searchText = text.trim();
+  }
+
+  clearFilters(): void {
+    this.searchText = '';
+    this.filterStatus = 'all';
   }
 
   get gridOrders(): Order[] {

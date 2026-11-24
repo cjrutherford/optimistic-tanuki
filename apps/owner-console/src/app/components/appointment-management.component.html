@@ -1,13 +1,40 @@
-<div class="appointment-management">
-  <h2>Appointment Management</h2>
+<section class="page">
+  <ot-owner-page-header
+    title="Appointments"
+    description="Bookings customers have asked for. Approve or deny new requests, complete finished sessions and invoice them."
+  >
+    <button
+      ot-actions
+      type="button"
+      class="btn"
+      (click)="loadAppointments()"
+      [disabled]="loading"
+    >
+      Refresh
+    </button>
+  </ot-owner-page-header>
 
   <app-commerce-workspace-nav></app-commerce-workspace-nav>
 
-  <div *ngIf="error" class="error-message">{{ error }}</div>
-
-  <div class="filters">
-    <label>
-      Filter by Status:
+  @if (error) {
+  <p class="message error" role="alert">{{ error }}</p>
+  } @if (loadError) {
+  <ot-owner-state
+    kind="error"
+    [message]="loadError"
+    (retry)="loadAppointments()"
+  />
+  } @else if (loading && !appointments.length) {
+  <ot-owner-state kind="loading" message="Loading appointments…" />
+  } @else {
+  <ot-owner-filter-bar
+    label="Search appointments"
+    placeholder="Title or user ID"
+    (query)="onSearch($event)"
+    (cleared)="clearFilters()"
+  >
+    <label class="filter-field">
+      <span>Status</span>
       <select [(ngModel)]="statusFilter" (change)="onStatusFilterChange()">
         <option value="all">All</option>
         <option value="pending">Pending</option>
@@ -17,19 +44,24 @@
         <option value="completed">Completed</option>
       </select>
     </label>
-    <button (click)="loadAppointments()" [disabled]="loading">Refresh</button>
-  </div>
+  </ot-owner-filter-bar>
 
-  <div *ngIf="loading" class="loading">Loading appointments...</div>
-
-  <div class="appointments-grid" *ngIf="!loading">
+  <div class="panel">
+    @if (filteredAppointments.length) {
     <otui-ag-grid
       [rowData]="gridAppointments"
       [columnDefs]="columnDefs"
       [loading]="loading"
       [height]="gridHeight"
     />
+    } @else {
+    <ot-owner-state
+      kind="empty"
+      message="No appointments match these filters."
+    />
+    }
   </div>
+  }
 
   <!-- Approve Modal -->
   <div class="modal" *ngIf="showApproveModal">
@@ -67,15 +99,11 @@
           <button
             type="button"
             (click)="approveAppointment()"
-            class="btn-primary"
+            class="btn btn-primary"
           >
             Approve
           </button>
-          <button
-            type="button"
-            (click)="closeApproveModal()"
-            class="btn-secondary"
-          >
+          <button type="button" (click)="closeApproveModal()" class="btn">
             Cancel
           </button>
         </div>
@@ -103,14 +131,14 @@
           ></textarea>
         </div>
         <div class="modal-actions">
-          <button type="button" (click)="denyAppointment()" class="btn-danger">
-            Deny
-          </button>
           <button
             type="button"
-            (click)="closeDenyModal()"
-            class="btn-secondary"
+            (click)="denyAppointment()"
+            class="btn btn-danger"
           >
+            Deny
+          </button>
+          <button type="button" (click)="closeDenyModal()" class="btn">
             Cancel
           </button>
         </div>
@@ -133,10 +161,14 @@
         <p><strong>Status:</strong> {{ generatedInvoice.status }}</p>
       </div>
       <div class="modal-actions">
-        <button type="button" (click)="closeInvoiceModal()" class="btn-primary">
+        <button
+          type="button"
+          (click)="closeInvoiceModal()"
+          class="btn btn-primary"
+        >
           Close
         </button>
       </div>
     </div>
   </div>
-</div>
+</section>

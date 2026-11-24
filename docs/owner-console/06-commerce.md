@@ -6,7 +6,7 @@ The Commerce heading in the sidebar opens and closes the group.
 
 ![The Commerce group opened in the sidebar](images/interaction--sidebar-group-expanded.jpg)
 
-Several pages share a strip of tabs for moving between Overview, Products, Catalog, Orders, Appointments, Availability and Resources. Some of the older pages use the browser's own confirmation box, which has no reason field. They are pointed out below.
+Several pages share a strip of tabs for moving between Overview, Products, Catalog, Orders, Appointments, Availability and Resources. Every page shows the same plain-language header, a search box where there is a list, and a message with a **Retry** button if a list fails to load. A failed load is never shown as an empty list or a zero. Deleting and cancelling ask for a confirmation in a dialog on the page, described below.
 
 ## Store overview
 
@@ -25,8 +25,8 @@ The page title is "Store overview". Check appointments, orders to fulfil, subscr
 
 **What you can do.**
 
-- Tick backlog rows and use "Bulk appointment action" to Approve or Cancel them, or "Bulk fulfillment status" to set orders to Processing, Completed, Cancelled or Pending. The buttons read "Apply to N selected appointment(s)" and "Apply to N selected order(s)".
-- On a subscription, choose **Cancel**. The browser asks "Are you sure you want to cancel this subscription?"
+- Tick backlog rows and use "Bulk appointment action" to Approve or Cancel them, or "Bulk fulfillment status" to set orders to Processing, Completed, Cancelled or Pending. The buttons read "Apply to N selected appointment(s)" and "Apply to N selected order(s)". Cancelling appointments in bulk asks you to type a phrase such as `CANCEL 2 APPOINTMENTS` before it goes ahead. Setting orders to Cancelled asks for a plain confirmation. The other choices apply straight away. Use the search box above the backlog to find a row by title or detail.
+- On a subscription, choose **Cancel**. A "Cancel subscription" confirmation asks whether to cancel the subscription and stop billing the customer. Choose **Cancel subscription** to go ahead or close the dialog to keep it.
 
 ## Products
 
@@ -42,13 +42,13 @@ Create service products here to make them available for business-site catalog cu
 2. Fill in Name, Description, Price, Stock and Type (Service, Physical, Digital, Subscription or Donation). Set the Status (Active or Inactive), the "Workspace catalog" and an Image URL if you have one.
 3. Choose **Create**, or **Cancel**.
 
-On a row, **Edit** changes a product and **Delete** removes it. Delete uses the browser's confirmation, asking `Are you sure you want to delete "<name>"?`
+On a row, **Edit** changes a product and **Delete** removes it. **Delete** opens a "Delete product" confirmation that says customers can no longer buy it and that this cannot be undone. Use the search box and the filter chips to narrow the list.
 
 ## Catalog
 
 ![The business-site catalog source](images/commerce--store-business-site.jpg)
 
-The page title is "Business-site catalog source". Control whether the public business site uses manual offers or the store service catalog, and check the service products before you switch.
+The page title is "Catalog". Control whether the public business site uses manual offers or the store service catalog, and check the service products before you switch.
 
 **What you see.**
 
@@ -69,7 +69,7 @@ There is no confirmation on this page. **Save Catalog Mode** changes what the pu
 
 ![Order management](images/commerce--store-orders.jpg)
 
-The page title is "Order Management". The sidebar badge counts orders awaiting action.
+The page title is "Orders". The sidebar badge counts orders awaiting action.
 
 **What you see.** A "Filter by Status" drop-down (All Orders, Pending, Processing, Completed, Cancelled), and a table with Order ID, Date, User ID, Items, Total, Status and Actions.
 
@@ -84,7 +84,7 @@ To move many orders at once, use the bulk fulfilment control on [Store overview]
 
 ![Appointment management](images/commerce--store-appointments.jpg)
 
-The page title is "Appointment Management". The sidebar badge counts appointments pending approval.
+The page title is "Appointments". The sidebar badge counts appointments pending approval.
 
 **What you see.** A "Filter by Status" drop-down (All, Pending, Approved, Denied, Cancelled, Completed), **Refresh**, and a table with Title, User ID, Start, End, Duration, Status, Total Cost and Actions.
 
@@ -95,7 +95,7 @@ The page title is "Appointment Management". The sidebar badge counts appointment
 - Pending or approved: **Cancel**.
 - Completed (and not a free consultation): **Invoice**.
 
-**Approve** opens "Approve Appointment" with Title, User, "Free Consultation", "Hourly Rate (USD)" and Notes, and the buttons **Approve** and **Cancel**. **Deny** opens "Deny Appointment" with a "Denial Reason". **Invoice** opens "Invoice Generated" showing the invoice number, amount and currency. **Complete** and **Cancel** use the browser's confirmation, asking "Mark this appointment as completed?" or "Cancel this appointment?"
+**Approve** opens "Approve Appointment" with Title, User, "Free Consultation", "Hourly Rate (USD)" and Notes, and the buttons **Approve** and **Cancel**. **Deny** opens "Deny Appointment" with a "Denial Reason". **Invoice** opens "Invoice Generated" showing the invoice number, amount and currency. **Complete** opens a "Complete appointment" confirmation and **Cancel** opens a "Cancel appointment" confirmation. Neither takes a reason, because the appointment cancel call has no reason field.
 
 ### Approving a booking
 
@@ -108,7 +108,7 @@ The page title is "Appointment Management". The sidebar badge counts appointment
 
 ![Availability slots](images/commerce--store-availability.jpg)
 
-The page title is "Availability Management". These are the weekly slots when bookings can be made.
+The page title is "Availability". These are the weekly slots when bookings can be made.
 
 **What you see.** A table with Day of Week, Start Time, End Time, Hourly Rate, Service Type, Status and Actions.
 
@@ -116,14 +116,14 @@ The page title is "Availability Management". These are the weekly slots when boo
 
 - **Add Availability Slot** opens a form with Day of Week, Start Time, End Time, "Hourly Rate (USD)", Service Type and an Active checkbox. Choose **Create** or **Cancel**.
 - **Edit** opens the same form with **Update** and **Cancel**.
-- **Delete** uses the browser's confirmation, asking "Delete this availability slot?"
+- **Delete** opens a "Delete availability slot" confirmation.
 - **Refresh** reloads the list.
 
 ## Resources
 
 ![Resource management](images/commerce--store-resources.jpg)
 
-The page title is "Resource Management": rooms, equipment and vehicles that can be booked.
+The page title is "Resources": rooms, equipment and vehicles that can be booked.
 
 **What you see.** Counters for Total resources, Active resources and Inactive resources. Filter buttons **All**, **Room**, **Equipment**, **Vehicle** and **Inactive**. A table with Name, Type, Location, Capacity, Rate, Status and Actions.
 
@@ -133,7 +133,7 @@ The page title is "Resource Management": rooms, equipment and vehicles that can 
 2. Fill in Name, Type (Room, Equipment, Vehicle or Other), Description, Location, Capacity, "Hourly Rate", Status, Amenities and an Image URL.
 3. Choose **Create**, or **Cancel**.
 
-**Edit** changes a resource. **Delete** uses the browser's confirmation, asking `Are you sure you want to delete "<name>"?`
+**Edit** changes a resource. **Delete** opens a "Delete resource" confirmation.
 
 ## Contacts and leads
 

@@ -1,4 +1,4 @@
-import { Component, OnInit } from '@angular/core';
+import { Component, OnInit, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { StoreService } from '../services/store.service';
@@ -11,6 +11,12 @@ import {
 import { AgGridUiComponent, ColDef } from '@optimistic-tanuki/ag-grid-ui';
 import { CommerceWorkspaceNavComponent } from './commerce-workspace-nav.component';
 import { describeHttpError } from '../services/describe-http-error';
+import {
+  OwnerConfirmService,
+  OwnerFilterBarComponent,
+  OwnerPageHeaderComponent,
+  OwnerStateComponent,
+} from '@optimistic-tanuki/owner-page-ui';
 
 @Component({
   selector: 'app-availability-management',
@@ -20,6 +26,9 @@ import { describeHttpError } from '../services/describe-http-error';
     FormsModule,
     AgGridUiComponent,
     CommerceWorkspaceNavComponent,
+    OwnerFilterBarComponent,
+    OwnerPageHeaderComponent,
+    OwnerStateComponent,
   ],
   templateUrl: './availability-management.component.html',
   styleUrls: ['./availability-management.component.scss'],
@@ -27,7 +36,13 @@ import { describeHttpError } from '../services/describe-http-error';
 export class AvailabilityManagementComponent implements OnInit {
   availabilities: Availability[] = [];
   loading = false;
+  /** A failed list load. Shown as an error with Retry, never as an empty list. */
+  loadError: string | null = null;
+  /** A failed save or delete. */
   error: string | null = null;
+  searchText = '';
+  dayFilter = 'all';
+  private readonly confirm = inject(OwnerConfirmService);
   showCreateModal = false;
   showEditModal = false;
   selectedAvailability: Availability | null = null;
@@ -130,6 +145,7 @@ export class AvailabilityManagementComponent implements OnInit {
   loadAvailabilities(): void {
     this.loading = true;
     this.error = null;
+    this.loadError = null;
 
     this.storeService.getAvailabilities().subscribe({
       next: (availabilities) => {
@@ -137,14 +153,55 @@ export class AvailabilityManagementComponent implements OnInit {
         this.loading = false;
       },
       error: (err) => {
-        this.error = describeHttpError(err, 'Failed to load availabilities');
+        this.loadError = describeHttpError(
+          err,
+          'Failed to load availabilities'
+        );
         this.loading = false;
       },
     });
   }
 
+  private filtered: {
+    key: string;
+    source: Availability[];
+    rows: Availability[];
+  } | null = null;
+
+  /** Memoised so the grid is not handed a new array on every change detection. */
+  get filteredAvailabilities(): Availability[] {
+    const key = `${this.dayFilter}|${this.searchText}`;
+    if (
+      this.filtered?.key === key &&
+      this.filtered.source === this.availabilities
+    ) {
+      return this.filtered.rows;
+    }
+    const query = this.searchText.toLowerCase();
+    const rows = this.availabilities.filter(
+      (slot) =>
+        (this.dayFilter === 'all' ||
+          String(slot.dayOfWeek) === this.dayFilter) &&
+        (!query ||
+          String(slot.serviceType ?? '')
+            .toLowerCase()
+            .includes(query))
+    );
+    this.filtered = { key, source: this.availabilities, rows };
+    return rows;
+  }
+
   get gridAvailabilities(): Availability[] {
-    return this.availabilities;
+    return this.filteredAvailabilities;
+  }
+
+  onSearch(text: string): void {
+    this.searchText = text.trim();
+  }
+
+  clearFilters(): void {
+    this.searchText = '';
+    this.dayFilter = 'all';
   }
 
   openCreateModal(): void {
@@ -227,8 +284,19 @@ export class AvailabilityManagementComponent implements OnInit {
       });
   }
 
-  deleteAvailability(availability: Availability): void {
-    if (!confirm('Delete this availability slot?')) return;
+  async deleteAvailability(availability: Availability): Promise<void> {
+    const { confirmed } = await this.confirm.confirm({
+      level: 'plain',
+      title: 'Delete availability slot',
+      body: `Delete the ${this.getDayLabel(
+        availability.dayOfWeek
+      )} ${this.formatTime(availability.startTime)} to ${this.formatTime(
+        availability.endTime
+      )} slot? Customers can no longer book it.`,
+      confirmLabel: 'Delete slot',
+      destructive: true,
+    });
+    if (!confirmed) return;
 
     this.loading = true;
     this.error = null;

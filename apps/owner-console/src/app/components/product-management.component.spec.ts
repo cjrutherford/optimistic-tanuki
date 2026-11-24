@@ -8,6 +8,11 @@ import { of, throwError } from 'rxjs';
 
 import { ProductManagementComponent } from './product-management.component';
 import { Product, StoreService } from '../services/store.service';
+import { OwnerConfirmService } from '@optimistic-tanuki/owner-page-ui';
+import {
+  OwnerConfirmStub,
+  createOwnerConfirmStub,
+} from './owner-confirm.testing';
 
 describe('ProductManagementComponent', () => {
   const storeService = {
@@ -18,8 +23,11 @@ describe('ProductManagementComponent', () => {
     deleteProduct: jest.fn(),
   };
 
+  let confirmStub: OwnerConfirmStub;
+
   beforeEach(async () => {
     jest.clearAllMocks();
+    confirmStub = createOwnerConfirmStub();
     storeService.getProducts.mockReturnValue(
       of([
         {
@@ -74,6 +82,7 @@ describe('ProductManagementComponent', () => {
       providers: [
         provideRouter([]),
         { provide: StoreService, useValue: storeService },
+        { provide: OwnerConfirmService, useValue: confirmStub },
         {
           provide: ActivatedRoute,
           useValue: {
@@ -137,11 +146,54 @@ describe('ProductManagementComponent', () => {
     );
     jest.spyOn(console, 'error').mockImplementation(() => undefined);
 
-    const component = create();
+    const fixture = TestBed.createComponent(ProductManagementComponent);
+    fixture.detectChanges();
+    const component = fixture.componentInstance;
 
-    expect(component.error).toBe('Failed to load products: boom');
+    expect(component.loadError).toBe('Failed to load products: boom');
     expect(component.loading).toBe(false);
     expect(component.products).toEqual([]);
+    const el = fixture.nativeElement as HTMLElement;
+    expect(el.querySelector('ot-owner-state[kind="error"]')).toBeTruthy();
+    expect(el.querySelector('table')).toBeNull();
+    expect(el.textContent).not.toContain('Total products');
+  });
+
+  it('retries the load from the error state', () => {
+    storeService.getProducts.mockReturnValueOnce(
+      throwError(() => new Error('boom'))
+    );
+    jest.spyOn(console, 'error').mockImplementation(() => undefined);
+    const fixture = TestBed.createComponent(ProductManagementComponent);
+    fixture.detectChanges();
+
+    (
+      fixture.nativeElement.querySelector(
+        '.owner-state__button'
+      ) as HTMLButtonElement
+    ).click();
+    fixture.detectChanges();
+
+    expect(fixture.componentInstance.loadError).toBeNull();
+    expect(fixture.componentInstance.products).toHaveLength(3);
+  });
+
+  it('renders the page header and narrows the list by search text', () => {
+    const fixture = TestBed.createComponent(ProductManagementComponent);
+    fixture.detectChanges();
+    const el = fixture.nativeElement as HTMLElement;
+    expect(el.querySelector('ot-owner-page-header h1')?.textContent).toContain(
+      'Products'
+    );
+
+    fixture.componentInstance.onSearch('work');
+    fixture.detectChanges();
+    expect(fixture.componentInstance.filteredProducts.map((p) => p.id)).toEqual(
+      ['product-2']
+    );
+
+    fixture.componentInstance.clearFilters();
+    expect(fixture.componentInstance.filteredProducts).toHaveLength(3);
   });
 
   it('formats prices from cents, accepting numeric strings', () => {
@@ -288,41 +340,38 @@ describe('ProductManagementComponent', () => {
     );
   });
 
-  it('asks for confirmation before deleting and aborts when declined', () => {
-    const confirmSpy = jest.spyOn(window, 'confirm').mockReturnValue(false);
+  it('asks for a destructive confirmation before deleting and aborts when declined', async () => {
+    confirmStub.confirm.mockResolvedValue({ confirmed: false });
     const component = create();
 
-    component.deleteProduct(component.products[0]);
+    await component.deleteProduct(component.products[0]);
 
-    expect(confirmSpy).toHaveBeenCalled();
+    expect(confirmStub.confirm).toHaveBeenCalledWith(
+      expect.objectContaining({ level: 'plain', destructive: true })
+    );
     expect(storeService.deleteProduct).not.toHaveBeenCalled();
-    confirmSpy.mockRestore();
   });
 
-  it('deletes and reloads once the operator confirms', () => {
-    const confirmSpy = jest.spyOn(window, 'confirm').mockReturnValue(true);
+  it('deletes and reloads once the operator confirms', async () => {
     storeService.deleteProduct.mockReturnValue(of(undefined));
     const component = create();
     const target = component.products[0] as Product;
 
-    component.deleteProduct(target);
+    await component.deleteProduct(target);
 
     expect(storeService.deleteProduct).toHaveBeenCalledWith('product-1');
     expect(storeService.getProducts).toHaveBeenCalledTimes(2);
-    confirmSpy.mockRestore();
   });
 
-  it('reports a delete failure', () => {
-    const confirmSpy = jest.spyOn(window, 'confirm').mockReturnValue(true);
+  it('reports a delete failure', async () => {
     storeService.deleteProduct.mockReturnValue(
       throwError(() => new Error('nope'))
     );
     jest.spyOn(console, 'error').mockImplementation(() => undefined);
     const component = create();
 
-    component.deleteProduct(component.products[0]);
+    await component.deleteProduct(component.products[0]);
 
     expect(component.error).toBe('Failed to delete product: nope');
-    confirmSpy.mockRestore();
   });
 });

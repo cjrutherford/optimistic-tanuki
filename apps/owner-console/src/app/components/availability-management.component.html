@@ -1,27 +1,64 @@
-<div class="availability-management">
-  <h2>Availability Management</h2>
+<section class="page">
+  <ot-owner-page-header
+    title="Availability"
+    description="The weekly time slots when customers can book you, with the hourly rate for each."
+  >
+    <button
+      ot-actions
+      type="button"
+      class="btn btn-primary"
+      (click)="openCreateModal()"
+    >
+      Add availability slot
+    </button>
+  </ot-owner-page-header>
 
   <app-commerce-workspace-nav></app-commerce-workspace-nav>
 
-  <div *ngIf="error" class="error-message">{{ error }}</div>
+  @if (error) {
+  <p class="message error" role="alert">{{ error }}</p>
+  } @if (loadError) {
+  <ot-owner-state
+    kind="error"
+    [message]="loadError"
+    (retry)="loadAvailabilities()"
+  />
+  } @else if (loading && !availabilities.length) {
+  <ot-owner-state kind="loading" message="Loading availability…" />
+  } @else {
+  <ot-owner-filter-bar
+    label="Search slots"
+    placeholder="Service type"
+    (query)="onSearch($event)"
+    (cleared)="clearFilters()"
+  >
+    <label class="filter-field">
+      <span>Day</span>
+      <select [(ngModel)]="dayFilter">
+        <option value="all">All days</option>
+        @for (day of daysOfWeek; track day.value) {
+        <option [value]="day.value">{{ day.label }}</option>
+        }
+      </select>
+    </label>
+  </ot-owner-filter-bar>
 
-  <div class="actions">
-    <button (click)="openCreateModal()" class="btn-create">
-      Add Availability Slot
-    </button>
-    <button (click)="loadAvailabilities()" [disabled]="loading">Refresh</button>
-  </div>
-
-  <div *ngIf="loading" class="loading">Loading availabilities...</div>
-
-  <div class="availabilities-grid" *ngIf="!loading">
+  <div class="panel">
+    @if (filteredAvailabilities.length) {
     <otui-ag-grid
       [rowData]="gridAvailabilities"
       [columnDefs]="columnDefs"
       [loading]="loading"
       [height]="gridHeight"
     />
+    } @else {
+    <ot-owner-state
+      kind="empty"
+      message="No availability slots match these filters. Add a slot to let customers book you."
+    />
+    }
   </div>
+  }
 
   <!-- Create Modal -->
   <div class="modal" *ngIf="showCreateModal">
@@ -96,15 +133,11 @@
           <button
             type="button"
             (click)="createAvailability()"
-            class="btn-primary"
+            class="btn btn-primary"
           >
             Create
           </button>
-          <button
-            type="button"
-            (click)="closeCreateModal()"
-            class="btn-secondary"
-          >
+          <button type="button" (click)="closeCreateModal()" class="btn">
             Cancel
           </button>
         </div>
@@ -181,19 +214,15 @@
           <button
             type="button"
             (click)="updateAvailability()"
-            class="btn-primary"
+            class="btn btn-primary"
           >
             Update
           </button>
-          <button
-            type="button"
-            (click)="closeEditModal()"
-            class="btn-secondary"
-          >
+          <button type="button" (click)="closeEditModal()" class="btn">
             Cancel
           </button>
         </div>
       </form>
     </div>
   </div>
-</div>
+</section>

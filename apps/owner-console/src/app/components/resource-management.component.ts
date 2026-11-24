@@ -1,4 +1,4 @@
-import { Component, OnInit } from '@angular/core';
+import { Component, OnInit, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { StoreService } from '../services/store.service';
@@ -10,6 +10,12 @@ import {
 import { AgGridUiComponent, ColDef } from '@optimistic-tanuki/ag-grid-ui';
 import { CommerceWorkspaceNavComponent } from './commerce-workspace-nav.component';
 import { describeHttpError } from '../services/describe-http-error';
+import {
+  OwnerConfirmService,
+  OwnerFilterBarComponent,
+  OwnerPageHeaderComponent,
+  OwnerStateComponent,
+} from '@optimistic-tanuki/owner-page-ui';
 
 type ResourceFilter = 'all' | 'room' | 'equipment' | 'vehicle' | 'inactive';
 
@@ -25,6 +31,9 @@ type ResourceForm = (CreateResourceDto & { id?: string }) & {
     FormsModule,
     AgGridUiComponent,
     CommerceWorkspaceNavComponent,
+    OwnerFilterBarComponent,
+    OwnerPageHeaderComponent,
+    OwnerStateComponent,
   ],
   templateUrl: './resource-management.component.html',
   styleUrls: ['./resource-management.component.scss'],
@@ -44,7 +53,12 @@ export class ResourceManagementComponent implements OnInit {
   isEditing = false;
   isCreating = false;
   loading = false;
+  /** A failed list load. Shown as an error with Retry, never as an empty list. */
+  loadError: string | null = null;
+  /** A failed save or delete. */
   error: string | null = null;
+  searchText = '';
+  private readonly confirm = inject(OwnerConfirmService);
   gridHeight = '560px';
 
   resourceForm: ResourceForm = this.getEmptyForm();
@@ -117,31 +131,67 @@ export class ResourceManagementComponent implements OnInit {
   loadResources(): void {
     this.loading = true;
     this.error = null;
+    this.loadError = null;
     this.storeService.getResources().subscribe({
       next: (resources) => {
         this.resources = resources;
         this.loading = false;
       },
       error: (err) => {
-        this.error = describeHttpError(err, 'Failed to load resources');
+        this.loadError = describeHttpError(err, 'Failed to load resources');
         this.loading = false;
       },
     });
   }
 
+  private filtered: {
+    key: string;
+    source: Resource[];
+    rows: Resource[];
+  } | null = null;
+
+  /** Memoised so the grid is not handed a new array on every change detection. */
   get filteredResources(): Resource[] {
+    const key = `${this.filter}|${this.searchText}`;
+    if (this.filtered?.key === key && this.filtered.source === this.resources) {
+      return this.filtered.rows;
+    }
+    let rows: Resource[];
     switch (this.filter) {
       case 'inactive':
-        return this.resources.filter((resource) => !resource.isActive);
+        rows = this.resources.filter((resource) => !resource.isActive);
+        break;
       case 'room':
       case 'equipment':
       case 'vehicle':
-        return this.resources.filter(
+        rows = this.resources.filter(
           (resource) => resource.type === this.filter
         );
+        break;
       default:
-        return this.resources;
+        rows = this.resources;
     }
+    const query = this.searchText.toLowerCase();
+    if (query) {
+      rows = rows.filter(
+        (resource) =>
+          resource.name.toLowerCase().includes(query) ||
+          String(resource.location ?? '')
+            .toLowerCase()
+            .includes(query)
+      );
+    }
+    this.filtered = { key, source: this.resources, rows };
+    return rows;
+  }
+
+  onSearch(text: string): void {
+    this.searchText = text.trim();
+  }
+
+  clearFilters(): void {
+    this.searchText = '';
+    this.filter = 'all';
   }
 
   get activeResourceCount(): number {
@@ -240,10 +290,15 @@ export class ResourceManagementComponent implements OnInit {
     });
   }
 
-  deleteResource(resource: Resource): void {
-    if (!confirm(`Are you sure you want to delete "${resource.name}"?`)) {
-      return;
-    }
+  async deleteResource(resource: Resource): Promise<void> {
+    const { confirmed } = await this.confirm.confirm({
+      level: 'plain',
+      title: 'Delete resource',
+      body: `Delete "${resource.name}"? It can no longer be booked. This cannot be undone.`,
+      confirmLabel: 'Delete resource',
+      destructive: true,
+    });
+    if (!confirmed) return;
 
     this.loading = true;
     this.error = null;

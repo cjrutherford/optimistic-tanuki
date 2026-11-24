@@ -396,4 +396,50 @@ describe('BusinessSiteCatalogManagementComponent', () => {
       'Manage Store Service Products'
     );
   });
+
+  it('shows the Catalog header and the catalog mode panel', () => {
+    const fixture = createComponent();
+    const el = fixture.nativeElement as HTMLElement;
+
+    expect(el.querySelector('h1')?.textContent).toContain('Catalog');
+    expect(el.textContent).toContain('Catalog mode');
+    expect(el.querySelector('ot-owner-state')).toBeNull();
+  });
+
+  it('shows an error with Retry, not an empty catalog, when settings fail to load', () => {
+    businessSiteAdminService.getSiteConfig.mockReturnValue(
+      throwError(() => ({ error: { message: 'Gateway down' } }))
+    );
+    const fixture = createComponent();
+    const el = fixture.nativeElement as HTMLElement;
+    const component = fixture.componentInstance;
+
+    expect(component.loadError()).toBe('Gateway down');
+    expect(component.errorMessage()).toBe('');
+    expect(el.querySelector('ot-owner-state[kind="error"]')).toBeTruthy();
+    expect(el.textContent).not.toContain('Catalog mode');
+
+    businessSiteAdminService.getSiteConfig.mockReturnValue(
+      of({ configId: 'cfg-1', config: undefined })
+    );
+    storeService.getProducts.mockReturnValue(of([]));
+    (
+      el.querySelector(
+        'ot-owner-state[kind="error"] .owner-state__button'
+      ) as HTMLButtonElement
+    ).click();
+    fixture.detectChanges();
+
+    expect(component.loadError()).toBe('');
+    expect(el.textContent).toContain('Catalog mode');
+  });
+
+  it('shows a load error when the service products fail to load', () => {
+    storeService.getProducts.mockReturnValue(
+      throwError(() => new Error('products down'))
+    );
+    const fixture = createComponent();
+
+    expect(fixture.componentInstance.loadError()).toBe('products down');
+  });
 });

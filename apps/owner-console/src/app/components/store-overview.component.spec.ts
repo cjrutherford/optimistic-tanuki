@@ -1,6 +1,11 @@
 import { TestBed } from '@angular/core/testing';
 import { RouterTestingModule } from '@angular/router/testing';
-import { of } from 'rxjs';
+import { of, throwError } from 'rxjs';
+import { OwnerConfirmService } from '@optimistic-tanuki/owner-page-ui';
+import {
+  createOwnerConfirmStub,
+  OwnerConfirmStub,
+} from './owner-confirm.testing';
 
 import { StoreOverviewComponent } from './store-overview.component';
 import { OperatorQueueService } from '../services/operator-queue.service';
@@ -28,9 +33,11 @@ describe('StoreOverviewComponent', () => {
     getSiteConfig: jest.fn(),
   };
   let storage: Record<string, string>;
+  let confirmStub: OwnerConfirmStub;
 
   beforeEach(async () => {
     jest.clearAllMocks();
+    confirmStub = createOwnerConfirmStub();
     storage = {};
     const storagePrototype = Object.getPrototypeOf(
       window.localStorage
@@ -235,6 +242,7 @@ describe('StoreOverviewComponent', () => {
     await TestBed.configureTestingModule({
       imports: [StoreOverviewComponent, RouterTestingModule],
       providers: [
+        { provide: OwnerConfirmService, useValue: confirmStub },
         { provide: StoreService, useValue: storeService },
         { provide: OperatorQueueService, useValue: operatorQueueService },
         {
@@ -282,7 +290,7 @@ describe('StoreOverviewComponent', () => {
     ]);
   });
 
-  it('applies a bulk status update to selected fulfillment orders', () => {
+  it('applies a bulk status update to selected fulfillment orders', async () => {
     const fixture = TestBed.createComponent(StoreOverviewComponent);
     fixture.detectChanges();
     const component = fixture.componentInstance;
@@ -290,7 +298,7 @@ describe('StoreOverviewComponent', () => {
     component.setBacklogFilter('orders');
     component.toggleOrderSelection('order-1', true);
     component.bulkOrderStatus = 'processing';
-    component.applyBulkOrderStatus();
+    await component.applyBulkOrderStatus();
 
     expect(storeService.updateOrder).toHaveBeenCalledWith('order-1', {
       status: 'processing',
@@ -300,7 +308,7 @@ describe('StoreOverviewComponent', () => {
     ).toBe('processing');
   });
 
-  it('applies a bulk approve action to selected pending appointments', () => {
+  it('applies a bulk approve action to selected pending appointments', async () => {
     const fixture = TestBed.createComponent(StoreOverviewComponent);
     fixture.detectChanges();
     const component = fixture.componentInstance;
@@ -308,7 +316,7 @@ describe('StoreOverviewComponent', () => {
     component.setBacklogFilter('appointments');
     component.toggleAppointmentSelection('appt-1', true);
     component.bulkAppointmentAction = 'approve';
-    component.applyBulkAppointmentAction();
+    await component.applyBulkAppointmentAction();
 
     expect(storeService.approveAppointment).toHaveBeenCalledWith('appt-1', {
       hourlyRate: undefined,
@@ -353,5 +361,148 @@ describe('StoreOverviewComponent', () => {
       'fulfillment-exception',
       'catalog-readiness',
     ]);
+  });
+
+  it('shows the page header and an error with Retry when the load fails', () => {
+    storeService.getProducts.mockReturnValue(
+      throwError(() => new Error('boom'))
+    );
+    const fixture = TestBed.createComponent(StoreOverviewComponent);
+    fixture.detectChanges();
+    const el = fixture.nativeElement as HTMLElement;
+
+    expect(el.querySelector('h1')?.textContent).toContain('Store overview');
+    expect(fixture.componentInstance.loadError).toBeTruthy();
+    expect(el.querySelector('ot-owner-state[kind="error"]')).toBeTruthy();
+
+    storeService.getProducts.mockReturnValue(of([]));
+    (
+      el.querySelector(
+        'ot-owner-state[kind="error"] .owner-state__button'
+      ) as HTMLButtonElement
+    ).click();
+    fixture.detectChanges();
+    expect(fixture.componentInstance.loadError).toBeNull();
+    expect(el.querySelector('ot-owner-state[kind="error"]')).toBeNull();
+  });
+
+  it('searches the backlog by title or detail', () => {
+    const fixture = TestBed.createComponent(StoreOverviewComponent);
+    fixture.detectChanges();
+    const component = fixture.componentInstance;
+
+    component.onSearch('discovery');
+    expect(
+      component.filteredBacklogItems.every((item) =>
+        `${item.title} ${item.detail}`.toLowerCase().includes('discovery')
+      )
+    ).toBe(true);
+    expect(component.filteredBacklogItems.length).toBeGreaterThan(0);
+
+    component.clearFilters();
+    expect(component.searchText).toBe('');
+    expect(component.backlogFilter).toBe('all');
+  });
+
+  describe('confirmations', () => {
+    const subscription = {
+      id: 'sub-1',
+      product: { name: 'Retainer' },
+    } as never;
+
+    it('cancels a subscription after a plain confirmation', async () => {
+      storeService.cancelSubscription.mockReturnValue(of({}));
+      const fixture = TestBed.createComponent(StoreOverviewComponent);
+      fixture.detectChanges();
+
+      await fixture.componentInstance.cancelSubscription(subscription);
+
+      expect(confirmStub.confirm).toHaveBeenCalledWith(
+        expect.objectContaining({ level: 'plain', destructive: true })
+      );
+      expect(storeService.cancelSubscription).toHaveBeenCalledWith('sub-1');
+    });
+
+    it('does nothing when the subscription cancel is declined', async () => {
+      confirmStub.confirm.mockResolvedValue({ confirmed: false });
+      const fixture = TestBed.createComponent(StoreOverviewComponent);
+      fixture.detectChanges();
+
+      await fixture.componentInstance.cancelSubscription(subscription);
+
+      expect(storeService.cancelSubscription).not.toHaveBeenCalled();
+    });
+
+    it('shows an error when the subscription cancel fails', async () => {
+      storeService.cancelSubscription.mockReturnValue(
+        throwError(() => new Error('nope'))
+      );
+      const fixture = TestBed.createComponent(StoreOverviewComponent);
+      fixture.detectChanges();
+
+      await fixture.componentInstance.cancelSubscription(subscription);
+
+      expect(fixture.componentInstance.error).toBeTruthy();
+      expect(fixture.componentInstance.loading).toBe(false);
+    });
+
+    it('asks for a typed phrase before a bulk appointment cancel', async () => {
+      confirmStub.confirm.mockResolvedValue({ confirmed: false });
+      const fixture = TestBed.createComponent(StoreOverviewComponent);
+      fixture.detectChanges();
+      const component = fixture.componentInstance;
+      component.toggleAppointmentSelection('appt-1', true);
+      component.bulkAppointmentAction = 'cancel';
+
+      await component.applyBulkAppointmentAction();
+
+      expect(confirmStub.confirm).toHaveBeenCalledWith(
+        expect.objectContaining({
+          level: 'typed',
+          typedPhrase: 'CANCEL 1 APPOINTMENT',
+        })
+      );
+      expect(storeService.cancelAppointment).not.toHaveBeenCalled();
+    });
+
+    it('cancels the selected appointments once the phrase is confirmed', async () => {
+      const fixture = TestBed.createComponent(StoreOverviewComponent);
+      fixture.detectChanges();
+      const component = fixture.componentInstance;
+      component.toggleAppointmentSelection('appt-1', true);
+      component.bulkAppointmentAction = 'cancel';
+
+      await component.applyBulkAppointmentAction();
+
+      expect(storeService.cancelAppointment).toHaveBeenCalledWith('appt-1');
+    });
+
+    it('does not cancel orders in bulk when declined', async () => {
+      confirmStub.confirm.mockResolvedValue({ confirmed: false });
+      const fixture = TestBed.createComponent(StoreOverviewComponent);
+      fixture.detectChanges();
+      const component = fixture.componentInstance;
+      component.toggleOrderSelection('order-1', true);
+      component.bulkOrderStatus = 'cancelled';
+
+      await component.applyBulkOrderStatus();
+
+      expect(confirmStub.confirm).toHaveBeenCalledWith(
+        expect.objectContaining({ level: 'plain', destructive: true })
+      );
+      expect(storeService.updateOrder).not.toHaveBeenCalled();
+    });
+
+    it('does not ask to confirm a non-cancelling bulk order status', async () => {
+      const fixture = TestBed.createComponent(StoreOverviewComponent);
+      fixture.detectChanges();
+      const component = fixture.componentInstance;
+      component.toggleOrderSelection('order-1', true);
+      component.bulkOrderStatus = 'processing';
+
+      await component.applyBulkOrderStatus();
+
+      expect(confirmStub.confirm).not.toHaveBeenCalled();
+    });
   });
 });
