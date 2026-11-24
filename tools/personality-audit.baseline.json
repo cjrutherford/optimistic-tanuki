@@ -777,36 +777,6 @@
     "font-size": 7,
     "border-radius": 4
   },
-  "apps/owner-console/src/app/components/appointment-management.component.scss": {
-    "border-radius": 7,
-    "font-size": 3
-  },
-  "apps/owner-console/src/app/components/availability-management.component.scss": {
-    "border-radius": 6,
-    "font-size": 3
-  },
-  "apps/owner-console/src/app/components/order-management.component.scss": {
-    "border-radius": 6,
-    "font-size": 5,
-    "box-shadow": 2,
-    "line-height": 1
-  },
-  "apps/owner-console/src/app/components/product-management.component.scss": {
-    "border-radius": 5,
-    "font-size": 4,
-    "box-shadow": 1
-  },
-  "apps/owner-console/src/app/components/resource-management.component.scss": {
-    "border-radius": 6,
-    "font-size": 5,
-    "box-shadow": 1
-  },
-  "apps/owner-console/src/app/components/store-overview.component.scss": {
-    "border-radius": 12,
-    "font-size": 5,
-    "letter-spacing": 2,
-    "line-height": 1
-  },
   "apps/owner-console/src/app/components/whitebox-tenant-management/whitebox-tenant-management.component.scss": {
     "font-size": 20,
     "letter-spacing": 1,
