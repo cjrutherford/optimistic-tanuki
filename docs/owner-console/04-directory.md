@@ -20,9 +20,9 @@ Every acquisition run is recorded here with its progress per town or source unit
 **What you can do.**
 
 - **Import history** adds past town scans and census progress as read-only history. It asks for a reason, and is safe to repeat.
-- "Run a town now": enter the town id, a reason, and type RUN to confirm, then choose **Run this town now**.
-- For a held Overture candidate: give a reason and type RETRY or REJECT, then **Retry canaries** or **Reject release**.
-- On a run: **Resume**, **Cancel run**, **Close** and **Copy command**. On a unit: **Retry**.
+- "Run a town now": enter the town id and a reason, choose **Run this town now**, then type RUN in the confirmation window.
+- For a held Overture candidate: give a reason, choose **Retry canaries** or **Reject release**, then type RETRY or REJECT in the confirmation window.
+- On a run: give a reason, then **Resume** or **Cancel run**. Each asks you to type RESUME or CANCEL in a confirmation window. **Close** and **Copy command** need no confirmation. On a unit: **Retry**, which asks you to type RETRY.
 
 **Note.** **Resume** and **Retry** only record a request. They do not start work. The page shows the command to run on the server.
 
@@ -44,7 +44,7 @@ A case corrects the category of one listing. An assignment is an override: it ou
 
 ![Reclassification runs](images/directory--directory-taxonomy-runs.jpg)
 
-The page title is "Reclassification runs". A run applies a mapping version to stored listings. Always start with a dry run: it shows every category change and writes nothing. An apply names the plan of a completed dry run, needs a typed confirmation, and stops with no changes if the data has moved since the plan. A completed apply can be rolled back, and rows an operator has changed by hand since are left alone. The sidebar badge counts failed taxonomy runs.
+The page title is "Taxonomy runs". A run applies a mapping version to stored listings. Always start with a dry run: it shows every category change and writes nothing. An apply names the plan of a completed dry run, needs a typed confirmation, and stops with no changes if the data has moved since the plan. A completed apply can be rolled back, and rows an operator has changed by hand since are left alone. The sidebar badge counts failed taxonomy runs.
 
 **What you see.** "Mapping version" with the installed versions, "New dry run", and the list of runs, each marked Dry run or Apply, with status, plan hash and "Planned changes" (From, To, Listings, Examples). With none: "No runs yet".
 
@@ -82,7 +82,7 @@ Re-normalise stored listings against the current rules. A dry run reports what w
 
 ![Rights cases](images/directory--directory-rights.jpg)
 
-The page title is "Rights cases". Each case is one thing a data source's terms may or may not allow the platform to show. A decision here never grants public display. It excludes a field, records that the terms were read, or notes that the case needs more information. Every decision is audited and can be undone, except a withdrawal, which is permanent.
+The page title is "Rights". Each case is one thing a data source's terms may or may not allow the platform to show. A decision here never grants public display. It excludes a field, records that the terms were read, or notes that the case needs more information. Every decision is audited and can be undone, except a withdrawal, which is permanent.
 
 **What you see.** A "Release id" field, **Sync cases from release**, and a status filter (Needs review, Excluded, Resolved, Withdrawn, All). Each case opens to show its details. A link, **Withdrawals**, goes to that page.
 
@@ -113,7 +113,7 @@ An export carries only the rows and fields the source licences allow to leave. P
 
 ![Directory health and the switches that pause background work](images/directory--directory-operations.jpg)
 
-The page is titled "Operations": the health of the directory and the switches that pause its background work. Withdrawals cannot be paused, because a withdrawal always runs to completion.
+The page title is "Controls & metrics": the health of the directory and the switches that pause its background work. Withdrawals cannot be paused, because a withdrawal always runs to completion.
 
 **What you see.** "Operating controls", each with a reason and when it was last updated, and panels for infrastructure (database, migrations, export storage), towns, queues, freshness, publication, policies, spend and the Overture release. A panel whose source failed shows "Unavailable". If nothing loads: "Operations data could not be loaded. Try refreshing."
 

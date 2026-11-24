@@ -14,8 +14,12 @@ import {
   ButtonComponent,
   CardComponent,
   IconComponent,
-  LoadingStateComponent,
 } from '@optimistic-tanuki/common-ui';
+import {
+  OwnerConfirmService,
+  OwnerPageHeaderComponent,
+  OwnerStateComponent,
+} from '@optimistic-tanuki/owner-page-ui';
 
 export const CONTROL_LABELS: Record<DirectoryOperatingControlKey, string> = {
   provider_acquisition: 'Provider acquisition',
@@ -39,13 +43,15 @@ export const CONTROL_LABELS: Record<DirectoryOperatingControlKey, string> = {
     ButtonComponent,
     CardComponent,
     IconComponent,
-    LoadingStateComponent,
+    OwnerPageHeaderComponent,
+    OwnerStateComponent,
   ],
   templateUrl: './directory-operations-page.component.html',
   styleUrls: ['./directory-operations-page.component.scss'],
 })
 export class DirectoryOperationsPageComponent implements OnInit {
   private readonly admin = inject(DirectoryAdminService);
+  private readonly confirm = inject(OwnerConfirmService);
 
   metrics: DirectoryOpsMetrics | null = null;
   controls: DirectoryOperatingControl[] = [];
@@ -105,7 +111,7 @@ export class DirectoryOperationsPageComponent implements OnInit {
     return CONTROL_LABELS[key as DirectoryOperatingControlKey] ?? key;
   }
 
-  pause(control: DirectoryOperatingControl): void {
+  async pause(control: DirectoryOperatingControl): Promise<void> {
     const reason = (this.reasons[control.key] ?? '').trim();
     if (!reason || reason.length > 500) {
       this.reasonErrors[control.key] = true;
@@ -115,10 +121,25 @@ export class DirectoryOperationsPageComponent implements OnInit {
       return;
     }
     this.reasonErrors[control.key] = false;
+    const { confirmed } = await this.confirm.confirm({
+      level: 'plain',
+      title: `Pause ${this.label(control.key).toLowerCase()}`,
+      body: 'Its background work stops until you resume it. The reason is recorded.',
+      confirmLabel: 'Pause',
+      destructive: true,
+    });
+    if (!confirmed) return;
     this.submit(control, true, reason);
   }
 
-  resume(control: DirectoryOperatingControl): void {
+  async resume(control: DirectoryOperatingControl): Promise<void> {
+    const { confirmed } = await this.confirm.confirm({
+      level: 'plain',
+      title: `Resume ${this.label(control.key).toLowerCase()}`,
+      body: 'Its background work starts again.',
+      confirmLabel: 'Resume',
+    });
+    if (!confirmed) return;
     this.submit(control, false, null);
   }
 

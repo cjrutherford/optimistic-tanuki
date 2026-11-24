@@ -5,6 +5,11 @@ import {
 } from '@angular/common/http/testing';
 import { RouterTestingModule } from '@angular/router/testing';
 import { API_BASE_URL } from '@optimistic-tanuki/ui-models';
+import { OwnerConfirmService } from '@optimistic-tanuki/owner-page-ui';
+import {
+  OwnerConfirmStub,
+  createOwnerConfirmStub,
+} from './owner-confirm.testing';
 import { DirectoryOperationsPageComponent } from './directory-operations-page.component';
 
 const base = 'http://localhost:3000/api/directory/operations';
@@ -71,8 +76,10 @@ describe('DirectoryOperationsPageComponent', () => {
   let fixture: ComponentFixture<DirectoryOperationsPageComponent>;
   let http: HttpTestingController;
   let el: HTMLElement;
+  let confirmStub: OwnerConfirmStub;
 
   beforeEach(async () => {
+    confirmStub = createOwnerConfirmStub({ confirmed: true });
     await TestBed.configureTestingModule({
       imports: [
         DirectoryOperationsPageComponent,
@@ -80,6 +87,7 @@ describe('DirectoryOperationsPageComponent', () => {
         RouterTestingModule,
       ],
       providers: [
+        { provide: OwnerConfirmService, useValue: confirmStub },
         { provide: API_BASE_URL, useValue: 'http://localhost:3000/api' },
       ],
     }).compileComponents();
@@ -99,8 +107,9 @@ describe('DirectoryOperationsPageComponent', () => {
   const text = () => el.textContent as string;
   const button = (label: string) =>
     el.querySelector(`button[aria-label="${label}"]`) as HTMLElement;
-  const click = (label: string) => {
+  const click = async (label: string) => {
     (button(label).querySelector('button') ?? button(label)).click();
+    await fixture.whenStable();
     fixture.detectChanges();
   };
   const type = (id: string, value: string) => {
@@ -112,11 +121,9 @@ describe('DirectoryOperationsPageComponent', () => {
 
   it('renders the heading, metric sections and controls', () => {
     load();
-    const section = el.querySelector(
-      'section[aria-labelledby="operations-title"]'
-    );
-    expect(section?.querySelector('h2#operations-title')?.textContent).toBe(
-      'Operations'
+    const section = el.querySelector('section.operations-page');
+    expect(section?.querySelector('h1')?.textContent).toContain(
+      'Controls & metrics'
     );
     for (const id of [
       'infrastructure',
@@ -202,9 +209,9 @@ describe('DirectoryOperationsPageComponent', () => {
     );
   });
 
-  it('requires a reason before pausing', () => {
+  it('requires a reason before pausing', async () => {
     load();
-    click('Pause Export worker');
+    await click('Pause Export worker');
     http.expectNone(`${base}/controls/export_worker`);
     expect(text()).toContain('Give a reason');
     expect(
@@ -212,10 +219,10 @@ describe('DirectoryOperationsPageComponent', () => {
     ).toBe('true');
   });
 
-  it('pauses with a reason and the current version', () => {
+  it('pauses with a reason and the current version', async () => {
     load(undefined, controls({ export_worker: { version: 3 } }));
     type('reason-export_worker', '  maintenance ');
-    click('Pause Export worker');
+    await click('Pause Export worker');
     const req = http.expectOne(`${base}/controls/export_worker`);
     expect(req.request.body).toEqual({
       paused: true,
@@ -235,14 +242,28 @@ describe('DirectoryOperationsPageComponent', () => {
     expect(button('Resume Export worker')).toBeTruthy();
   });
 
-  it('resumes a paused control', () => {
+  it('does not pause or resume when the owner declines to confirm', async () => {
+    load(
+      undefined,
+      controls({ taxonomy_worker: { paused: true, version: 2, reason: 'why' } })
+    );
+    confirmStub.confirm.mockResolvedValue({ confirmed: false });
+    await click('Resume Taxonomy worker');
+    type('reason-export_worker', 'go');
+    await click('Pause Export worker');
+    expect(confirmStub.confirm).toHaveBeenCalledTimes(2);
+    http.expectNone(`${base}/controls/taxonomy_worker`);
+    http.expectNone(`${base}/controls/export_worker`);
+  });
+
+  it('resumes a paused control', async () => {
     load(
       undefined,
       controls({
         taxonomy_worker: { paused: true, version: 2, reason: 'why' },
       })
     );
-    click('Resume Taxonomy worker');
+    await click('Resume Taxonomy worker');
     const req = http.expectOne(`${base}/controls/taxonomy_worker`);
     expect(req.request.body).toEqual({ paused: false, expectedVersion: 2 });
     req.flush(control('taxonomy_worker', { version: 3 }));
@@ -250,10 +271,10 @@ describe('DirectoryOperationsPageComponent', () => {
     http.expectOne(`${base}/controls`).flush(controls());
   });
 
-  it('reloads and explains a stale version', () => {
+  it('reloads and explains a stale version', async () => {
     load();
     type('reason-export_worker', 'go');
-    click('Pause Export worker');
+    await click('Pause Export worker');
     http
       .expectOne(`${base}/controls/export_worker`)
       .flush(
@@ -271,9 +292,9 @@ describe('DirectoryOperationsPageComponent', () => {
     expect(button('Resume Export worker')).toBeTruthy();
   });
 
-  it('refresh reloads both', () => {
+  it('refresh reloads both', async () => {
     load();
-    click('Refresh operations');
+    await click('Refresh operations');
     load(metrics({ towns: null }));
     expect(
       el.querySelector('section[aria-labelledby="m-towns"]')?.textContent
@@ -288,6 +309,11 @@ describe('DirectoryOperationsPageComponent', () => {
       .expectOne(`${base}/controls`)
       .flush('x', { status: 503, statusText: 'Unavailable' });
     fixture.detectChanges();
-    expect(el.querySelector('.page-error')?.getAttribute('role')).toBe('alert');
+    expect(
+      el
+        .querySelector('ot-owner-state[data-kind="error"]')
+        ?.getAttribute('role')
+    ).toBe('alert');
+    expect(el.textContent).toContain('could not be loaded');
   });
 });

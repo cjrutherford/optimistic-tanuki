@@ -4,16 +4,10 @@
     Dashboard
   </a>
 
-  <header class="page-header">
-    <p class="page-kicker">Directory</p>
-    <h1 id="exports-title">Exports</h1>
-    <p>
-      An export carries only the rows and fields the source licences allow to
-      leave. Public display approval does not allow export; a release needs its
-      own export grant. Files are prepared in the background and expire after
-      about a day.
-    </p>
-  </header>
+  <ot-owner-page-header
+    title="Exports"
+    description="Request a file of listings from a release. An export carries only the rows and fields the source licences allow to leave. Public display approval does not allow export; a release needs its own export grant. Files are prepared in the background and expire after about a day."
+  />
 
   <otui-card class="export-form" tone="neutral" emphasis="soft">
     <h2>Request an export</h2>
@@ -51,13 +45,15 @@
 
   @if (message) {
   <p class="page-message" role="status">{{ message }}</p>
-  } @if (loading && jobs.length === 0) {
-  <otui-loading-state headline="Loading exports…"></otui-loading-state>
+  } @if (loadError) {
+  <ot-owner-state kind="error" [message]="loadError" (retry)="refresh()" />
+  } @else if (loading && jobs.length === 0) {
+  <ot-owner-state kind="loading" message="Loading exports…" />
   } @else if (!loading && jobs.length === 0) {
-  <otui-empty-state
-    headline="No exports yet"
-    body="Exports you request here appear in this list with their progress."
-  ></otui-empty-state>
+  <ot-owner-state
+    kind="empty"
+    message="No exports yet. Exports you request here appear in this list with their progress."
+  />
   }
 
   <div class="export-list" aria-live="polite">

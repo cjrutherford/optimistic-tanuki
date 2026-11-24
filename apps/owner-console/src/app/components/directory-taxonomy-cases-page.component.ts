@@ -19,10 +19,13 @@ import {
   DecisionHistoryComponent,
   type DecisionHistoryEntry,
   type DecisionUndoRequest,
-  EmptyStateComponent,
   IconComponent,
-  LoadingStateComponent,
 } from '@optimistic-tanuki/common-ui';
+import {
+  OwnerConfirmService,
+  OwnerPageHeaderComponent,
+  OwnerStateComponent,
+} from '@optimistic-tanuki/owner-page-ui';
 import { TextInputComponent } from '@optimistic-tanuki/form-ui';
 
 export const TAXONOMY_STALE_MESSAGE = 'This case changed since you opened it';
@@ -43,9 +46,9 @@ type StatusFilter = TaxonomyCaseStatus | 'all';
     ButtonComponent,
     CardComponent,
     DecisionHistoryComponent,
-    EmptyStateComponent,
     IconComponent,
-    LoadingStateComponent,
+    OwnerPageHeaderComponent,
+    OwnerStateComponent,
     TextInputComponent,
   ],
   templateUrl: './directory-taxonomy-cases-page.component.html',
@@ -53,11 +56,13 @@ type StatusFilter = TaxonomyCaseStatus | 'all';
 })
 export class DirectoryTaxonomyCasesPageComponent implements OnInit {
   private readonly admin = inject(DirectoryAdminService);
+  private readonly confirm = inject(OwnerConfirmService);
 
   status: StatusFilter = 'open';
   cases: TaxonomyCaseSummary[] = [];
   details: Record<string, TaxonomyCaseDetail> = {};
   loading = false;
+  loadError = '';
   undoing = false;
   raising = false;
   message = '';
@@ -106,6 +111,7 @@ export class DirectoryTaxonomyCasesPageComponent implements OnInit {
 
   private load(): void {
     this.loading = true;
+    this.loadError = '';
     const filter = this.status === 'all' ? '' : `status=${this.status}&`;
     this.admin
       .listTaxonomyCases<{ cases: TaxonomyCaseSummary[] }>(
@@ -121,7 +127,8 @@ export class DirectoryTaxonomyCasesPageComponent implements OnInit {
         },
         error: () => {
           this.loading = false;
-          this.message = 'The taxonomy queue is unavailable. Please try again.';
+          this.loadError =
+            'The taxonomy queue is unavailable. Please try again.';
         },
       });
   }
@@ -253,12 +260,20 @@ export class DirectoryTaxonomyCasesPageComponent implements OnInit {
   }
 
   /** Dismiss: the listing keeps what the mapping or its stored category gives it. A reason is required. */
-  dismiss(c: TaxonomyCaseSummary, reason: string): void {
+  async dismiss(c: TaxonomyCaseSummary, reason: string): Promise<void> {
     const why = reason.trim();
     if (!why) {
       this.message = 'A reason is required to dismiss a case.';
       return;
     }
+    const { confirmed } = await this.confirm.confirm({
+      level: 'plain',
+      title: 'Dismiss case',
+      body: 'The listing keeps the category its mapping or stored value gives it. The decision is added to the case history and can be undone from there.',
+      confirmLabel: 'Dismiss',
+      destructive: true,
+    });
+    if (!confirmed) return;
     const key = `${c.id}:dismiss`;
     const decisionId = this.decisionIds.get(key) ?? crypto.randomUUID();
     this.decisionIds.set(key, decisionId);
@@ -289,13 +304,13 @@ export class DirectoryTaxonomyCasesPageComponent implements OnInit {
       });
   }
 
-  decide(
+  async decide(
     c: TaxonomyCaseSummary,
     action: TaxonomyDecisionAction,
     reason: string,
     categoryId = '',
     placeTypeId = ''
-  ): void {
+  ): Promise<void> {
     const why = reason.trim();
     if (!why) {
       this.message = 'A reason is required for every taxonomy decision.';
@@ -314,6 +329,20 @@ export class DirectoryTaxonomyCasesPageComponent implements OnInit {
       body['categoryId'] = categoryId;
       if (placeTypeId) body['placeTypeId'] = placeTypeId;
     }
+    const label = action.replace(/^./, (ch) => ch.toUpperCase());
+    const { confirmed } = await this.confirm.confirm({
+      level: 'plain',
+      title: `${label} case`,
+      body:
+        action === 'assign'
+          ? `Assign ${this.categoryLabel(
+              categoryId
+            )} to this listing. The assignment outranks the mapping and stays when the business is rescanned. It can be undone from the case history.`
+          : `Record "${action}" for this case. The decision is added to the case history and can be undone from there.`,
+      confirmLabel: label,
+      destructive: action === 'reject',
+    });
+    if (!confirmed) return;
     const key = `${c.id}:${action}:${categoryId}:${placeTypeId}`;
     const decisionId = this.decisionIds.get(key) ?? crypto.randomUUID();
     this.decisionIds.set(key, decisionId);

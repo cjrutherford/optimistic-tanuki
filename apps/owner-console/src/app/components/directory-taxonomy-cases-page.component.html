@@ -4,21 +4,13 @@
     All towns
   </a>
 
-  <header class="page-header">
-    <p class="page-kicker">Directory</p>
-    <h1 id="taxonomy-cases-title">Taxonomy cases</h1>
-    <p>
-      A case corrects the category of one listing. An assignment is an override:
-      it outranks the mapping and stays in place when the same business is
-      rescanned. Every decision is audited and can be undone. The adult category
-      cannot be assigned here.
-    </p>
-    <p>
-      <a routerLink="/dashboard/directory-taxonomy-runs"
-        >Reclassification runs</a
-      >
-    </p>
-  </header>
+  <ot-owner-page-header
+    title="Taxonomy cases"
+    description="Correct the category of a listing. An assignment outranks the automatic mapping and stays in place when the same business is rescanned. Every decision is recorded and can be undone. You cannot assign the adult category here."
+  />
+  <p>
+    <a routerLink="/dashboard/directory-taxonomy-runs">Reclassification runs</a>
+  </p>
 
   <otui-card class="raise-form" tone="neutral" emphasis="soft">
     <h2>Raise a case</h2>
@@ -60,13 +52,12 @@
 
   @if (message) {
   <p class="page-message" role="status">{{ message }}</p>
-  } @if (loading && cases.length === 0) {
-  <otui-loading-state headline="Loading taxonomy cases…"></otui-loading-state>
+  } @if (loadError) {
+  <ot-owner-state kind="error" [message]="loadError" (retry)="refresh()" />
+  } @else if (loading && cases.length === 0) {
+  <ot-owner-state kind="loading" message="Loading taxonomy cases…" />
   } @else if (!loading && cases.length === 0) {
-  <otui-empty-state
-    headline="No cases in this status"
-    body="There are no taxonomy cases waiting in this queue."
-  ></otui-empty-state>
+  <ot-owner-state kind="empty" message="No taxonomy cases in this status." />
   }
 
   <div class="case-list">

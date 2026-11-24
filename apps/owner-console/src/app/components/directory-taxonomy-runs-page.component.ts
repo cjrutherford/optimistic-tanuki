@@ -9,14 +9,16 @@ import {
   type TaxonomyRunRecord,
   type TaxonomyRunScope,
 } from '@optimistic-tanuki/social-contracts/directory';
-import { OwnerConfirmService } from '@optimistic-tanuki/owner-page-ui';
+import {
+  OwnerConfirmService,
+  OwnerPageHeaderComponent,
+  OwnerStateComponent,
+} from '@optimistic-tanuki/owner-page-ui';
 import {
   BadgeComponent,
   ButtonComponent,
   CardComponent,
-  EmptyStateComponent,
   IconComponent,
-  LoadingStateComponent,
 } from '@optimistic-tanuki/common-ui';
 import { TextInputComponent } from '@optimistic-tanuki/form-ui';
 
@@ -38,9 +40,9 @@ const ACTIVE = ['pending', 'running', 'rolling_back'];
     BadgeComponent,
     ButtonComponent,
     CardComponent,
-    EmptyStateComponent,
     IconComponent,
-    LoadingStateComponent,
+    OwnerPageHeaderComponent,
+    OwnerStateComponent,
     TextInputComponent,
   ],
   templateUrl: './directory-taxonomy-runs-page.component.html',
@@ -55,12 +57,12 @@ export class DirectoryTaxonomyRunsPageComponent implements OnInit, OnDestroy {
   mappings: TaxonomyMappingList = { versions: [], available: [] };
   runs: TaxonomyRunRecord[] = [];
   loading = false;
+  loadError = '';
   busy = false;
   message = '';
   scope: TaxonomyRunScope = 'town';
   version = '';
   townInput = '';
-  typed: Record<string, string> = {};
   private timer: ReturnType<typeof setTimeout> | undefined;
   private stopped = false;
   // One id per attempt: a retry after a network error replays instead of duplicating.
@@ -154,15 +156,21 @@ export class DirectoryTaxonomyRunsPageComponent implements OnInit, OnDestroy {
     this.admin.listTaxonomyRuns<{ runs: TaxonomyRunRecord[] }>(25).subscribe({
       next: (result) => {
         this.loading = false;
+        this.loadError = '';
         this.runs = result.runs ?? [];
         this.schedule();
       },
       error: () => {
         this.loading = false;
-        this.message = 'Runs are unavailable. Retrying.';
+        this.loadError = 'Runs are unavailable.';
         this.schedule();
       },
     });
+  }
+
+  retryLoad(): void {
+    this.loadError = '';
+    this.load(true);
   }
 
   private schedule(): void {
@@ -197,12 +205,17 @@ export class DirectoryTaxonomyRunsPageComponent implements OnInit, OnDestroy {
     this.ids.clear();
   }
 
-  setTyped(id: string, value: string): void {
-    this.typed = { ...this.typed, [id]: value };
-  }
-
-  install(activate: boolean): void {
+  async install(activate: boolean): Promise<void> {
     if (this.busy || !this.version) return;
+    const { confirmed } = await this.confirm.confirm({
+      level: 'plain',
+      title: `Install mapping ${this.version}`,
+      body: activate
+        ? 'This installs the version and makes it active for new runs.'
+        : 'This installs the version without activating it.',
+      confirmLabel: 'Install',
+    });
+    if (!confirmed) return;
     this.busy = true;
     this.message = '';
     this.admin
@@ -272,20 +285,21 @@ export class DirectoryTaxonomyRunsPageComponent implements OnInit, OnDestroy {
     return r.mode === 'apply' && r.status === 'complete';
   }
 
-  confirmed(r: TaxonomyRunRecord, word: string): boolean {
-    return this.typed[r.id] === word;
-  }
-
-  apply(r: TaxonomyRunRecord, reason: string): void {
+  async apply(r: TaxonomyRunRecord, reason: string): Promise<void> {
     if (this.busy || !this.canApply(r)) return;
-    if (!this.confirmed(r, this.applyWord)) {
-      this.message = `Type ${this.applyWord} to confirm.`;
-      return;
-    }
     if (!reason.trim()) {
       this.message = 'A reason is required to apply a plan.';
       return;
     }
+    const { confirmed } = await this.confirm.confirm({
+      level: 'typed',
+      title: 'Apply this plan',
+      body: 'This rewrites the category of the listings in the plan. It stops with no changes if the data has moved since the plan. A completed apply can be rolled back.',
+      confirmLabel: 'Apply this plan',
+      typedPhrase: this.applyWord,
+      destructive: true,
+    });
+    if (!confirmed) return;
     const key = `apply:${r.id}`;
     this.busy = true;
     this.message = '';
@@ -304,7 +318,6 @@ export class DirectoryTaxonomyRunsPageComponent implements OnInit, OnDestroy {
         next: () => {
           this.busy = false;
           this.ids.delete(key);
-          this.setTyped(r.id, '');
           this.message =
             'Apply queued. It runs in the background and can be cancelled or rolled back.';
           this.load();
@@ -314,12 +327,20 @@ export class DirectoryTaxonomyRunsPageComponent implements OnInit, OnDestroy {
       });
   }
 
-  cancel(r: TaxonomyRunRecord, reason: string): void {
+  async cancel(r: TaxonomyRunRecord, reason: string): Promise<void> {
     if (this.busy || !this.canCancel(r)) return;
     if (!reason.trim()) {
       this.message = 'A reason is required to cancel.';
       return;
     }
+    const { confirmed } = await this.confirm.confirm({
+      level: 'plain',
+      title: 'Cancel run',
+      body: 'The run stops after its current batch.',
+      confirmLabel: 'Cancel run',
+      destructive: true,
+    });
+    if (!confirmed) return;
     const key = `cancel:${r.id}`;
     this.busy = true;
     this.admin
@@ -338,16 +359,21 @@ export class DirectoryTaxonomyRunsPageComponent implements OnInit, OnDestroy {
       });
   }
 
-  rollback(r: TaxonomyRunRecord, reason: string): void {
+  async rollback(r: TaxonomyRunRecord, reason: string): Promise<void> {
     if (this.busy || !this.canRollback(r)) return;
-    if (!this.confirmed(r, this.rollbackWord)) {
-      this.message = `Type ${this.rollbackWord} to confirm.`;
-      return;
-    }
     if (!reason.trim()) {
       this.message = 'A reason is required to roll back.';
       return;
     }
+    const { confirmed } = await this.confirm.confirm({
+      level: 'typed',
+      title: 'Roll back this run',
+      body: 'Rows changed by this run are restored. Rows an operator has since changed by hand are left alone.',
+      confirmLabel: 'Roll back',
+      typedPhrase: this.rollbackWord,
+      destructive: true,
+    });
+    if (!confirmed) return;
     const key = `rollback:${r.id}`;
     this.busy = true;
     this.admin
@@ -358,7 +384,6 @@ export class DirectoryTaxonomyRunsPageComponent implements OnInit, OnDestroy {
       .subscribe({
         next: () => {
           this.busy = false;
-          this.setTyped(r.id, '');
           this.message =
             'Rollback started. Rows changed by this run are being restored.';
           this.load();

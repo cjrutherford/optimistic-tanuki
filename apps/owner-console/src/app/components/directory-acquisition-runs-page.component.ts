@@ -20,10 +20,13 @@ import {
   BadgeComponent,
   ButtonComponent,
   CardComponent,
-  EmptyStateComponent,
   IconComponent,
-  LoadingStateComponent,
 } from '@optimistic-tanuki/common-ui';
+import {
+  OwnerConfirmService,
+  OwnerPageHeaderComponent,
+  OwnerStateComponent,
+} from '@optimistic-tanuki/owner-page-ui';
 import { TextInputComponent } from '@optimistic-tanuki/form-ui';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -96,9 +99,9 @@ interface AcquisitionTownRunResult {
     BadgeComponent,
     ButtonComponent,
     CardComponent,
-    EmptyStateComponent,
     IconComponent,
-    LoadingStateComponent,
+    OwnerPageHeaderComponent,
+    OwnerStateComponent,
     TextInputComponent,
   ],
   templateUrl: './directory-acquisition-runs-page.component.html',
@@ -108,6 +111,7 @@ export class DirectoryAcquisitionRunsPageComponent
   implements OnInit, OnDestroy
 {
   private readonly admin = inject(DirectoryAdminService);
+  private readonly confirmDialog = inject(OwnerConfirmService);
 
   readonly filters = FILTERS;
   runs: AcquisitionRunSummary[] = [];
@@ -117,10 +121,10 @@ export class DirectoryAcquisitionRunsPageComponent
   selected: AcquisitionRunDetail | null = null;
   filter: AcquisitionRunStatus | '' = '';
   loading = false;
+  loadError = '';
   busy = false;
   message = '';
   command = '';
-  typed = '';
   private timer: ReturnType<typeof setTimeout> | undefined;
   private stopped = false;
   private readonly ids = new Map<string, string>();
@@ -158,22 +162,29 @@ export class DirectoryAcquisitionRunsPageComponent
   }
 
   /** A held release can be retried (the canaries run again) or rejected (never considered again). */
-  decideRelease(
+  async decideRelease(
     release: string,
     action: 'retry' | 'reject',
-    reason: string,
-    confirm: string
-  ): void {
+    reason: string
+  ): Promise<void> {
     if (this.busy) return;
     const word = action === 'retry' ? 'RETRY' : 'REJECT';
-    if (confirm.trim() !== word) {
-      this.message = `Type ${word} to confirm.`;
-      return;
-    }
     if (!reason.trim()) {
       this.message = 'A reason is required.';
       return;
     }
+    const { confirmed } = await this.confirmDialog.confirm({
+      level: 'typed',
+      title: action === 'retry' ? 'Retry canaries' : 'Reject release',
+      body:
+        action === 'retry'
+          ? `Run the canary towns again for ${release}.`
+          : `${release} will never be considered again.`,
+      confirmLabel: action === 'retry' ? 'Retry canaries' : 'Reject release',
+      typedPhrase: word,
+      destructive: action === 'reject',
+    });
+    if (!confirmed) return;
     const key = `release:${action}:${release}:${reason.trim()}`;
     this.busy = true;
     this.message = '';
@@ -204,6 +215,7 @@ export class DirectoryAcquisitionRunsPageComponent
     this.admin.listRuns<AcquisitionRunList>(`limit=25${status}`).subscribe({
       next: (result) => {
         this.loading = false;
+        this.loadError = '';
         this.runs = result.runs ?? [];
         this.total = result.total ?? this.runs.length;
         if (this.selected) this.refreshSelected();
@@ -211,7 +223,7 @@ export class DirectoryAcquisitionRunsPageComponent
       },
       error: () => {
         this.loading = false;
-        this.message = 'Runs are unavailable. Retrying.';
+        this.loadError = 'Runs are unavailable.';
         this.schedule();
       },
     });
@@ -238,13 +250,17 @@ export class DirectoryAcquisitionRunsPageComponent
     }, ACQUISITION_POLL_MS);
   }
 
+  retryLoad(): void {
+    this.loadError = '';
+    this.load(true);
+  }
+
   setFilter(status: AcquisitionRunStatus | ''): void {
     this.filter = status;
     this.load(true);
   }
 
   select(run: AcquisitionRunSummary): void {
-    this.typed = '';
     this.command = '';
     this.message = '';
     this.admin.getRun<AcquisitionRunDetail>(run.id).subscribe({
@@ -258,12 +274,7 @@ export class DirectoryAcquisitionRunsPageComponent
 
   close(): void {
     this.selected = null;
-    this.typed = '';
     this.command = '';
-  }
-
-  setTyped(value: string): void {
-    this.typed = value;
   }
 
   // ---- what an operator may ask for ----------------------------------------------------------------------------
@@ -303,10 +314,6 @@ export class DirectoryAcquisitionRunsPageComponent
     return CONFIRM_WORD[action];
   }
 
-  confirmed(action: AcquisitionRunAction): boolean {
-    return this.typed === CONFIRM_WORD[action];
-  }
-
   progress(r: AcquisitionRunDetail): number {
     return r.completeness.total
       ? Math.round((100 * r.completeness.done) / r.completeness.total)
@@ -336,17 +343,33 @@ export class DirectoryAcquisitionRunsPageComponent
     if (error?.status === 409 && this.selected) this.refreshSelected();
   }
 
-  act(action: AcquisitionRunAction, reason: string, unitKey?: string): void {
+  async act(
+    action: AcquisitionRunAction,
+    reason: string,
+    unitKey?: string
+  ): Promise<void> {
     const run = this.selected;
     if (this.busy || !run) return;
-    if (!this.confirmed(action)) {
-      this.message = `Type ${CONFIRM_WORD[action]} to confirm.`;
-      return;
-    }
     if (!reason.trim()) {
       this.message = 'A reason is required.';
       return;
     }
+    const { confirmed } = await this.confirmDialog.confirm({
+      level: 'typed',
+      title: unitKey
+        ? `Retry unit ${unitKey}`
+        : `${action.replace(/^./, (c) => c.toUpperCase())} run`,
+      body:
+        action === 'cancel'
+          ? 'A running stage stops after its current batch.'
+          : 'This records a request. Nothing runs from here; you run the command it shows on the machine that holds the data.',
+      confirmLabel: unitKey
+        ? 'Retry unit'
+        : `${action.replace(/^./, (c) => c.toUpperCase())} run`,
+      typedPhrase: CONFIRM_WORD[action],
+      destructive: action === 'cancel',
+    });
+    if (!confirmed) return;
     const key = `${action}:${run.id}:${unitKey ?? ''}:${run.versionToken}`;
     this.busy = true;
     this.message = '';
@@ -362,7 +385,6 @@ export class DirectoryAcquisitionRunsPageComponent
         next: (result) => {
           this.busy = false;
           this.ids.delete(key);
-          this.typed = '';
           this.selected = result.run;
           this.command = result.resumeCommand ?? '';
           this.message =
@@ -377,12 +399,19 @@ export class DirectoryAcquisitionRunsPageComponent
       });
   }
 
-  importHistory(reason: string): void {
+  async importHistory(reason: string): Promise<void> {
     if (this.busy) return;
     if (!reason.trim()) {
       this.message = 'A reason is required to import history.';
       return;
     }
+    const { confirmed } = await this.confirmDialog.confirm({
+      level: 'plain',
+      title: 'Import history',
+      body: 'Past town scans and census progress are added as read-only history runs. Repeating it is safe.',
+      confirmLabel: 'Import history',
+    });
+    if (!confirmed) return;
     const key = `history:${reason.trim()}`;
     this.busy = true;
     this.message = '';
@@ -404,7 +433,7 @@ export class DirectoryAcquisitionRunsPageComponent
   }
 
   /** Asks for one town to be acquired first on the next sweep. The sweep still checks authorization, budget and the kill switch. */
-  runTownNow(townId: string, reason: string, confirm: string): void {
+  async runTownNow(townId: string, reason: string): Promise<void> {
     const id = townId.trim();
     if (this.busy) return;
     if (!UUID.test(id)) {
@@ -415,10 +444,14 @@ export class DirectoryAcquisitionRunsPageComponent
       this.message = 'A reason is required.';
       return;
     }
-    if (confirm.trim() !== 'RUN') {
-      this.message = 'Type RUN to confirm.';
-      return;
-    }
+    const { confirmed } = await this.confirmDialog.confirm({
+      level: 'typed',
+      title: 'Run this town now',
+      body: 'This town goes first on the next sweep. The sweep still checks authorization, the budget and the kill switch.',
+      confirmLabel: 'Run this town now',
+      typedPhrase: 'RUN',
+    });
+    if (!confirmed) return;
     const key = `town:${id}:${reason.trim()}`;
     this.busy = true;
     this.message = '';

@@ -4,17 +4,10 @@
     Taxonomy cases
   </a>
 
-  <header class="page-header">
-    <p class="page-kicker">Directory</p>
-    <h1 id="taxonomy-runs-title">Reclassification runs</h1>
-    <p>
-      A run applies a mapping version to stored listings. Start with a dry run:
-      it shows every category change and writes nothing. An apply names the plan
-      of a completed dry run, needs a typed confirmation, and stops with no
-      changes if the data has moved since the plan. A completed apply can be
-      rolled back; rows an operator has since changed by hand are left alone.
-    </p>
-  </header>
+  <ot-owner-page-header
+    title="Taxonomy runs"
+    description="Apply a mapping version to stored listings to reclassify them. Start with a dry run: it shows every category change and writes nothing. An apply names the plan of a completed dry run and needs a typed confirmation. A completed apply can be rolled back; rows changed by hand since are left alone."
+  />
 
   <otui-card class="run-form" tone="neutral" emphasis="soft">
     <h2>Mapping version</h2>
@@ -114,13 +107,15 @@
 
   @if (message) {
   <p class="page-message" role="status">{{ message }}</p>
-  } @if (loading && runs.length === 0) {
-  <otui-loading-state headline="Loading runs…"></otui-loading-state>
+  } @if (loadError) {
+  <ot-owner-state kind="error" [message]="loadError" (retry)="retryLoad()" />
+  } @else if (loading && runs.length === 0) {
+  <ot-owner-state kind="loading" message="Loading runs…" />
   } @else if (!loading && runs.length === 0) {
-  <otui-empty-state
-    headline="No runs yet"
-    body="Runs you start here appear in this list with their progress."
-  ></otui-empty-state>
+  <ot-owner-state
+    kind="empty"
+    message="No runs yet. Runs you start here appear in this list with their progress."
+  />
   }
 
   <div class="run-list" aria-live="polite">
@@ -201,30 +196,22 @@
       <div class="run-actions">
         <lib-text-input #reason label="Reason (required)"></lib-text-input>
         @if (canApply(r)) {
-        <lib-text-input
-          [label]="'Type ' + applyWord + ' to apply this plan'"
-          (valueChange)="setTyped(r.id, $event)"
-        ></lib-text-input>
         <div class="form-actions">
           <otui-button
             tone="danger"
             emphasis="solid"
-            [disabled]="busy || !confirmed(r, applyWord)"
+            [disabled]="busy"
             (click)="apply(r, reason.value)"
           >
             Apply this plan
           </otui-button>
         </div>
         } @if (canRollback(r)) {
-        <lib-text-input
-          [label]="'Type ' + rollbackWord + ' to roll this run back'"
-          (valueChange)="setTyped(r.id, $event)"
-        ></lib-text-input>
         <div class="form-actions">
           <otui-button
             tone="danger"
             emphasis="outline"
-            [disabled]="busy || !confirmed(r, rollbackWord)"
+            [disabled]="busy"
             (click)="rollback(r, reason.value)"
           >
             Roll back

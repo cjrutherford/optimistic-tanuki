@@ -6,6 +6,11 @@ import {
 import { RouterTestingModule } from '@angular/router/testing';
 import type { AcquisitionRunDetail } from '@optimistic-tanuki/social-contracts';
 import { API_BASE_URL } from '@optimistic-tanuki/ui-models';
+import { OwnerConfirmService } from '@optimistic-tanuki/owner-page-ui';
+import {
+  OwnerConfirmStub,
+  createOwnerConfirmStub,
+} from './owner-confirm.testing';
 import {
   ACQUISITION_POLL_MS,
   DirectoryAcquisitionRunsPageComponent,
@@ -108,6 +113,7 @@ describe('DirectoryAcquisitionRunsPageComponent', () => {
   let fixture: ComponentFixture<DirectoryAcquisitionRunsPageComponent>;
   let http: HttpTestingController;
   let component: DirectoryAcquisitionRunsPageComponent;
+  let confirmStub: OwnerConfirmStub;
 
   beforeEach(async () => {
     jest.useFakeTimers();
@@ -119,6 +125,7 @@ describe('DirectoryAcquisitionRunsPageComponent', () => {
           `d0000000-0000-4000-8000-${String(++n).padStart(12, '0')}`,
       },
     });
+    confirmStub = createOwnerConfirmStub({ confirmed: true });
     await TestBed.configureTestingModule({
       imports: [
         DirectoryAcquisitionRunsPageComponent,
@@ -126,6 +133,7 @@ describe('DirectoryAcquisitionRunsPageComponent', () => {
         RouterTestingModule,
       ],
       providers: [
+        { provide: OwnerConfirmService, useValue: confirmStub },
         { provide: API_BASE_URL, useValue: 'http://localhost:3000/api' },
       ],
     }).compileComponents();
@@ -195,7 +203,7 @@ describe('DirectoryAcquisitionRunsPageComponent', () => {
     expect(row.textContent).toContain('Past limit');
   });
 
-  it('shows a held Overture release with its reason and canary, and decides it only when confirmed', () => {
+  it('shows a held Overture release with its reason and canary, and decides it only when confirmed', async () => {
     http.expectOne(listUrl).flush({ runs: [], total: 0 });
     fixture.detectChanges();
     const text = fixture.nativeElement.textContent;
@@ -203,11 +211,16 @@ describe('DirectoryAcquisitionRunsPageComponent', () => {
     expect(text).toContain('2026-11-18.0');
     expect(text).toContain('Held: quality_limit');
     expect(text).toContain('Aaa');
-    component.decideRelease('2026-11-18.0', 'retry', 'looked', 'nope');
-    expect(component.message).toContain('Type RETRY');
-    component.decideRelease('2026-11-18.0', 'reject', ' ', 'REJECT');
+    await component.decideRelease('2026-11-18.0', 'reject', ' ');
     expect(component.message).toContain('reason');
-    component.decideRelease('2026-11-18.0', 'retry', 'looked', 'RETRY');
+    expect(confirmStub.confirm).not.toHaveBeenCalled();
+    confirmStub.confirm.mockResolvedValueOnce({ confirmed: false });
+    await component.decideRelease('2026-11-18.0', 'retry', 'looked');
+    http.expectNone(`${base}/releases/2026-11-18.0/retry`);
+    await component.decideRelease('2026-11-18.0', 'retry', 'looked');
+    expect(confirmStub.confirm).toHaveBeenLastCalledWith(
+      expect.objectContaining({ level: 'typed', typedPhrase: 'RETRY' })
+    );
     const req = http.expectOne(`${base}/releases/2026-11-18.0/retry`);
     expect(req.request.method).toBe('POST');
     expect(req.request.body).toEqual({
@@ -254,15 +267,18 @@ describe('DirectoryAcquisitionRunsPageComponent', () => {
     ).toBe(false);
   });
 
-  it('will not resume without the typed word and a reason, then sends the token and one id', () => {
+  it('will not resume without a reason or the typed word, then sends the token and one id', async () => {
     open();
-    component.act('resume', 'go');
-    expect(component.message).toContain('RESUME');
-    component.setTyped('RESUME');
-    component.act('resume', ' ');
+    await component.act('resume', ' ');
     expect(component.message).toContain('reason');
+    expect(confirmStub.confirm).not.toHaveBeenCalled();
+    confirmStub.confirm.mockResolvedValueOnce({ confirmed: false });
+    await component.act('resume', 'go');
     http.expectNone(`${base}/${runId}/resume`);
-    component.act('resume', ' go ');
+    await component.act('resume', ' go ');
+    expect(confirmStub.confirm).toHaveBeenLastCalledWith(
+      expect.objectContaining({ level: 'typed', typedPhrase: 'RESUME' })
+    );
     const first = http.expectOne(`${base}/${runId}/resume`);
     expect(first.request.body).toMatchObject({
       reason: 'go',
@@ -270,8 +286,7 @@ describe('DirectoryAcquisitionRunsPageComponent', () => {
       confirm: 'RESUME',
     });
     first.error(new ProgressEvent('error'));
-    component.setTyped('RESUME');
-    component.act('resume', 'go');
+    await component.act('resume', 'go');
     const again = http.expectOne(`${base}/${runId}/resume`);
     expect(again.request.body.decisionId).toBe(first.request.body.decisionId);
     again.flush({
@@ -284,16 +299,51 @@ describe('DirectoryAcquisitionRunsPageComponent', () => {
       resumeCommand: 'node scripts/x.cjs --resume y',
     });
     expect(component.command).toContain('--resume');
-    expect(component.typed).toBe('');
     http.expectOne(`${base}/budget`).flush(budget);
     http.expectOne(listUrl).flush({ runs: [], total: 0 });
     http.expectOne(`${base}/${runId}`).flush(detail({ status: 'queued' }));
   });
 
-  it('retries one unit by key', () => {
+  it('cancels a run behind a typed CANCEL confirmation', async () => {
     open();
-    component.setTyped('RETRY');
-    component.act('retry', 'again', 'asset-1');
+    await component.act('cancel', 'stop it');
+    expect(confirmStub.confirm).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        level: 'typed',
+        typedPhrase: 'CANCEL',
+        destructive: true,
+      })
+    );
+    const req = http.expectOne(`${base}/${runId}/cancel`);
+    expect(req.request.body).toMatchObject({
+      reason: 'stop it',
+      confirm: 'CANCEL',
+    });
+    req.flush({ replayed: false, run: detail(), resumeCommand: null });
+    expect(component.message).toContain('Cancel recorded');
+    http.expectOne(`${base}/budget`).flush(budget);
+    http.expectOne(listUrl).flush({ runs: [], total: 0 });
+    http.expectOne(`${base}/${runId}`).flush(detail());
+  });
+
+  it('shows an error with Retry when the runs fail to load, not an empty list', () => {
+    http
+      .expectOne(listUrl)
+      .flush('boom', { status: 500, statusText: 'Server Error' });
+    fixture.detectChanges();
+    const el = fixture.nativeElement as HTMLElement;
+    expect(el.querySelector('ot-owner-state[data-kind="error"]')).toBeTruthy();
+    expect(el.querySelector('ot-owner-state[data-kind="empty"]')).toBeNull();
+    component.retryLoad();
+    http.expectOne(listUrl).flush({ runs: [], total: 0 });
+    fixture.detectChanges();
+    expect(el.querySelector('ot-owner-state[data-kind="error"]')).toBeNull();
+    expect(el.querySelector('ot-owner-state[data-kind="empty"]')).toBeTruthy();
+  });
+
+  it('retries one unit by key', async () => {
+    open();
+    await component.act('retry', 'again', 'asset-1');
     const req = http.expectOne(`${base}/${runId}/retry`);
     expect(req.request.body).toMatchObject({
       unitKey: 'asset-1',
@@ -305,10 +355,9 @@ describe('DirectoryAcquisitionRunsPageComponent', () => {
     http.expectOne(`${base}/${runId}`).flush(detail());
   });
 
-  it('explains a blocked refusal and a stale token, and reloads the run', () => {
+  it('explains a blocked refusal and a stale token, and reloads the run', async () => {
     open();
-    component.setTyped('RESUME');
-    component.act('resume', 'go');
+    await component.act('resume', 'go');
     http
       .expectOne(`${base}/${runId}/resume`)
       .flush(
@@ -317,8 +366,7 @@ describe('DirectoryAcquisitionRunsPageComponent', () => {
       );
     expect(component.message).toContain('quota is exhausted');
     http.expectOne(`${base}/${runId}`).flush(detail());
-    component.setTyped('RESUME');
-    component.act('resume', 'go');
+    await component.act('resume', 'go');
     http
       .expectOne(`${base}/${runId}/resume`)
       .flush(
@@ -360,28 +408,35 @@ describe('DirectoryAcquisitionRunsPageComponent', () => {
     http.expectNone(listUrl);
   });
 
-  it('imports history with a reason and reports the counts', () => {
+  it('imports history with a reason and reports the counts', async () => {
     http.expectOne(listUrl).flush({ runs: [], total: 0 });
-    component.importHistory(' ');
+    await component.importHistory(' ');
     expect(component.message).toContain('reason');
-    component.importHistory('backfill');
+    expect(confirmStub.confirm).not.toHaveBeenCalled();
+    await component.importHistory('backfill');
+    expect(confirmStub.confirm).toHaveBeenCalledWith(
+      expect.objectContaining({ level: 'plain' })
+    );
     const req = http.expectOne(`${base}/history/import`);
     expect(req.request.body).toMatchObject({ reason: 'backfill' });
     req.flush({ replayed: false, created: 4, existing: 1 });
     expect(component.message).toContain('4 added');
     http.expectOne(listUrl).flush({ runs: [], total: 0 });
   });
-  it('asks for a town run now only with a town id, a reason and RUN', () => {
+  it('asks for a town run now only with a town id, a reason and a typed RUN', async () => {
     const town = '77777777-7777-4777-8777-777777777777';
     http.expectOne(listUrl).flush({ runs: [], total: 0 });
-    component.runTownNow('nope', 'why', 'RUN');
+    await component.runTownNow('nope', 'why');
     expect(component.message).toContain('town id');
-    component.runTownNow(town, ' ', 'RUN');
+    await component.runTownNow(town, ' ');
     expect(component.message).toContain('reason');
-    component.runTownNow(town, 'why', 'run');
-    expect(component.message).toContain('RUN');
+    confirmStub.confirm.mockResolvedValueOnce({ confirmed: false });
+    await component.runTownNow(town, 'why');
     http.expectNone(`${base}/towns/${town}/run`);
-    component.runTownNow(town, 'why', 'RUN');
+    await component.runTownNow(town, 'why');
+    expect(confirmStub.confirm).toHaveBeenLastCalledWith(
+      expect.objectContaining({ level: 'typed', typedPhrase: 'RUN' })
+    );
     const req = http.expectOne(`${base}/towns/${town}/run`);
     expect(req.request.body).toMatchObject({ reason: 'why', confirm: 'RUN' });
     req.flush({

@@ -12,10 +12,13 @@ import {
   BadgeComponent,
   ButtonComponent,
   CardComponent,
-  EmptyStateComponent,
   IconComponent,
-  LoadingStateComponent,
 } from '@optimistic-tanuki/common-ui';
+import {
+  OwnerConfirmService,
+  OwnerPageHeaderComponent,
+  OwnerStateComponent,
+} from '@optimistic-tanuki/owner-page-ui';
 import { TextInputComponent } from '@optimistic-tanuki/form-ui';
 
 export const POLL_MS = 3000;
@@ -46,9 +49,9 @@ const ERROR_TEXT: Record<string, string> = {
     BadgeComponent,
     ButtonComponent,
     CardComponent,
-    EmptyStateComponent,
     IconComponent,
-    LoadingStateComponent,
+    OwnerPageHeaderComponent,
+    OwnerStateComponent,
     TextInputComponent,
   ],
   templateUrl: './directory-exports-page.component.html',
@@ -56,11 +59,13 @@ const ERROR_TEXT: Record<string, string> = {
 })
 export class DirectoryExportsPageComponent implements OnInit, OnDestroy {
   private readonly admin = inject(DirectoryAdminService);
+  private readonly confirm = inject(OwnerConfirmService);
 
   releaseId = DEFAULT_RELEASE_ID;
   communityId = '';
   jobs: DirectoryExportJob[] = [];
   loading = false;
+  loadError = '';
   submitting = false;
   message = '';
   downloading: string | null = null;
@@ -92,12 +97,13 @@ export class DirectoryExportsPageComponent implements OnInit, OnDestroy {
       .subscribe({
         next: (result) => {
           this.loading = false;
+          this.loadError = '';
           this.jobs = result.items ?? [];
           this.schedule();
         },
         error: () => {
           this.loading = false;
-          this.message = 'Exports are unavailable. Retrying.';
+          this.loadError = 'Exports are unavailable.';
           this.schedule(true);
         },
       });
@@ -105,6 +111,7 @@ export class DirectoryExportsPageComponent implements OnInit, OnDestroy {
 
   refresh(): void {
     this.message = '';
+    this.loadError = '';
     this.load(this.jobs.length === 0);
   }
 
@@ -114,7 +121,7 @@ export class DirectoryExportsPageComponent implements OnInit, OnDestroy {
     this.timer = setTimeout(() => this.load(), POLL_MS);
   }
 
-  submit(): void {
+  async submit(): Promise<void> {
     if (this.submitting) return;
     const releaseId = this.releaseId.trim();
     const communityId = this.communityId.trim();
@@ -123,6 +130,15 @@ export class DirectoryExportsPageComponent implements OnInit, OnDestroy {
         'A release id is required: letters, digits, dot, dash or underscore.';
       return;
     }
+    const { confirmed } = await this.confirm.confirm({
+      level: 'plain',
+      title: 'Request export',
+      body: `Prepare an export of release ${releaseId}${
+        communityId ? ' for the community you entered' : ''
+      }. Only the rows and fields the source licences allow are included. The file is prepared in the background.`,
+      confirmLabel: 'Request export',
+    });
+    if (!confirmed || this.submitting) return;
     this.submitting = true;
     this.message = '';
     // A changed request is a different request, so it gets its own id.
@@ -157,7 +173,14 @@ export class DirectoryExportsPageComponent implements OnInit, OnDestroy {
       });
   }
 
-  retry(job: DirectoryExportJob): void {
+  async retry(job: DirectoryExportJob): Promise<void> {
+    const { confirmed } = await this.confirm.confirm({
+      level: 'plain',
+      title: 'Retry export',
+      body: 'The failed export is queued again and prepared in the background.',
+      confirmLabel: 'Retry export',
+    });
+    if (!confirmed) return;
     this.admin.retryExport<DirectoryExportJob>(job.id).subscribe({
       next: () => {
         this.message = 'Export queued again.';

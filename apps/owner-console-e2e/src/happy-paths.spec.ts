@@ -101,8 +101,10 @@ test.describe('Owner console happy paths (full stack)', () => {
       'the seed has no queued or running acquisition run to cancel'
     );
     await page.getByLabel(/Reason \(required\)/).fill('Playwright happy path');
-    await page.getByLabel(/Type CANCEL, RESUME or RETRY/).fill('CANCEL');
     await cancel.click();
+    const dialog = page.getByRole('dialog');
+    await dialog.getByRole('textbox').fill('CANCEL');
+    await dialog.getByRole('button', { name: 'Cancel run' }).click();
     await expect(page.getByRole('alert')).toHaveCount(0);
   });
 

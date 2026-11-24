@@ -5,6 +5,11 @@ import {
 } from '@angular/common/http/testing';
 import { RouterTestingModule } from '@angular/router/testing';
 import { API_BASE_URL } from '@optimistic-tanuki/ui-models';
+import { OwnerConfirmService } from '@optimistic-tanuki/owner-page-ui';
+import {
+  OwnerConfirmStub,
+  createOwnerConfirmStub,
+} from './owner-confirm.testing';
 import {
   DirectoryRightsPageComponent,
   STALE_MESSAGE,
@@ -37,6 +42,7 @@ describe('DirectoryRightsPageComponent', () => {
   let fixture: ComponentFixture<DirectoryRightsPageComponent>;
   let http: HttpTestingController;
   let component: DirectoryRightsPageComponent;
+  let confirmStub: OwnerConfirmStub;
 
   beforeEach(async () => {
     let n = 0;
@@ -47,6 +53,7 @@ describe('DirectoryRightsPageComponent', () => {
           `d0000000-0000-4000-8000-${String(++n).padStart(12, '0')}`,
       },
     });
+    confirmStub = createOwnerConfirmStub({ confirmed: true });
     await TestBed.configureTestingModule({
       imports: [
         DirectoryRightsPageComponent,
@@ -54,6 +61,7 @@ describe('DirectoryRightsPageComponent', () => {
         RouterTestingModule,
       ],
       providers: [
+        { provide: OwnerConfirmService, useValue: confirmStub },
         { provide: API_BASE_URL, useValue: 'http://localhost:3000/api' },
       ],
     }).compileComponents();
@@ -85,11 +93,11 @@ describe('DirectoryRightsPageComponent', () => {
     http.expectOne(`${api}?limit=25&offset=0`).flush({ cases: [] });
   });
 
-  it('requires a reason and sends the version token and a client decision id', () => {
+  it('requires a reason and sends the version token and a client decision id', async () => {
     open();
-    component.decide(rightsCase as never, 'defer', ' ', '', '');
+    await component.decide(rightsCase as never, 'defer', ' ', '', '');
     expect(component.message).toContain('reason is required');
-    component.decide(
+    await component.decide(
       rightsCase as never,
       'exclude_field',
       'owner asked',
@@ -113,9 +121,31 @@ describe('DirectoryRightsPageComponent', () => {
     expect(component.cases[0].versionToken).toBe(vt2);
   });
 
-  it('refuses to confirm terms without an https url and a sha-256', () => {
+  it('does not record a decision the owner declines to confirm', async () => {
     open();
-    component.decide(
+    confirmStub.confirm.mockResolvedValueOnce({ confirmed: false });
+    await component.decide(rightsCase as never, 'exclude_field', 'why', '', '');
+    expect(confirmStub.confirm).toHaveBeenCalledWith(
+      expect.objectContaining({ level: 'plain', destructive: true })
+    );
+    http.expectNone(`${api}/${rightsCase.id}/decisions`);
+  });
+
+  it('shows an error with Retry when the queue fails to load, not an empty list', () => {
+    http
+      .expectOne(listUrl)
+      .flush('boom', { status: 500, statusText: 'Server Error' });
+    fixture.detectChanges();
+    const el = fixture.nativeElement as HTMLElement;
+    expect(el.querySelector('ot-owner-state[data-kind="error"]')).toBeTruthy();
+    expect(el.querySelector('ot-owner-state[data-kind="empty"]')).toBeNull();
+    component.refresh();
+    http.expectOne(listUrl).flush({ cases: [] });
+  });
+
+  it('refuses to confirm terms without an https url and a sha-256', async () => {
+    open();
+    await component.decide(
       rightsCase as never,
       'confirm_terms',
       'read',
@@ -123,7 +153,7 @@ describe('DirectoryRightsPageComponent', () => {
       'zz'
     );
     expect(component.message).toContain('HTTPS terms URL');
-    component.decide(
+    await component.decide(
       rightsCase as never,
       'confirm_terms',
       'read',
@@ -138,9 +168,9 @@ describe('DirectoryRightsPageComponent', () => {
       .flush({ ...rightsCase, history: [] });
   });
 
-  it('shows a stale message and reloads the open case on 409', () => {
+  it('shows a stale message and reloads the open case on 409', async () => {
     open();
-    component.decide(rightsCase as never, 'defer', 'later', '', '');
+    await component.decide(rightsCase as never, 'defer', 'later', '', '');
     http
       .expectOne(`${api}/${rightsCase.id}/decisions`)
       .flush(
@@ -173,11 +203,14 @@ describe('DirectoryRightsPageComponent', () => {
     expect(component.undoing).toBe(false);
   });
 
-  it('syncs a release with one id per attempt', () => {
+  it('syncs a release with one id per attempt', async () => {
     http.expectOne(listUrl).flush({ cases: [] });
-    component.sync('not a release!');
+    await component.sync('not a release!');
     expect(component.message).toContain('release id');
-    component.sync('2026-01-01.0');
+    confirmStub.confirm.mockResolvedValueOnce({ confirmed: false });
+    await component.sync('2026-01-01.0');
+    http.expectNone(`${api}/sync`);
+    await component.sync('2026-01-01.0');
     const req = http.expectOne(`${api}/sync`);
     expect(req.request.body.releaseId).toBe('2026-01-01.0');
     req.flush({ created: 2, existing: 1, lineages: 2 });
