@@ -1,3 +1,5 @@
+import { readFileSync } from 'fs';
+import { join } from 'path';
 import { Route } from '@angular/router';
 import { appRoutes } from './app.routes';
 import {
@@ -338,36 +340,58 @@ describe('town pages in the nav', () => {
   });
 });
 
+interface SeedPermissions {
+  permissions: { name: string; appScope?: string }[];
+  roles: { name: string }[];
+  role_permissions: {
+    role: string;
+    permission: string;
+    permissionAppScope: string;
+  }[];
+}
+
 /**
- * Permissions the gateway enforces on the APIs behind the console's pages, and
- * that the seeded `owner` role holds (apps/permissions default-permissions.json).
- * A leaf may only require one of these, or every existing owner loses the page.
+ * The seed (apps/permissions default-permissions.json) is the source of truth
+ * for what the `owner` role holds. A leaf may only require a permission that is
+ * declared there and granted to `owner`, or every owner loses the page.
  */
-const OWNER_ROLE_PERMISSIONS = [
-  'users.read',
-  'roles.read',
-  'permissions.read',
-  'appscopes.read',
-  'town.configure',
-  'directory.review',
-  'directory.operate',
-  'directory.rights',
-  'directory.export',
-  'takedown.manage',
-  'store.order.view',
-  'store.appointment.view',
-  'hardware.operate',
-  'videos.video.update',
-];
+const seed: SeedPermissions = JSON.parse(
+  readFileSync(
+    join(__dirname, '../../../permissions/src/assets/default-permissions.json'),
+    'utf8'
+  )
+);
 
 describe('leaf permissions', () => {
-  it('only require permissions the owner role is granted', () => {
+  it('only require permissions the seed declares and grants to the owner role', () => {
     const used = leaves
       .map((entry) => entry.leaf.requiredPermission)
       .filter((p): p is string => !!p);
     expect(used.length).toBeGreaterThan(0);
-    for (const permission of used) {
-      expect(OWNER_ROLE_PERMISSIONS).toContain(permission);
+    for (const permission of new Set(used)) {
+      const declared = seed.permissions.some((p) => p.name === permission);
+      const granted = seed.role_permissions.some(
+        (g) => g.role === 'owner' && g.permission === permission
+      );
+      expect({ permission, declared, granted }).toEqual({
+        permission,
+        declared: true,
+        granted: true,
+      });
+    }
+  });
+
+  it('grants every owner permission in a scope the seed declares for it', () => {
+    for (const grant of seed.role_permissions.filter(
+      (g) => g.role === 'owner'
+    )) {
+      expect(
+        seed.permissions.some(
+          (p) =>
+            p.name === grant.permission &&
+            p.appScope === grant.permissionAppScope
+        )
+      ).toBe(true);
     }
   });
 

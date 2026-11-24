@@ -3673,6 +3673,54 @@
       "resource": "hardware",
       "action": "operate",
       "appScope": "owner-console"
+    },
+    {
+      "name": "forum.moderate",
+      "description": "Review reports and moderate forum content from the owner console",
+      "active": true,
+      "resource": "forum",
+      "action": "moderate",
+      "appScope": "owner-console"
+    },
+    {
+      "name": "content.report.review",
+      "description": "Review social content reports from the owner console",
+      "active": true,
+      "resource": "content.report",
+      "action": "review",
+      "appScope": "owner-console"
+    },
+    {
+      "name": "community.manage",
+      "description": "Manage communities, members and managers from the owner console",
+      "active": true,
+      "resource": "community",
+      "action": "manage",
+      "appScope": "owner-console"
+    },
+    {
+      "name": "store.product.view",
+      "description": "View Store products and catalogs from the owner console",
+      "active": true,
+      "resource": "store.product",
+      "action": "read",
+      "appScope": "owner-console"
+    },
+    {
+      "name": "app-config.read",
+      "description": "Read app configurations and themes from the owner console",
+      "active": true,
+      "resource": "app-config",
+      "action": "read",
+      "appScope": "owner-console"
+    },
+    {
+      "name": "registry.manage",
+      "description": "Manage the app registry: audit log, drift, export, publish and rollback",
+      "active": true,
+      "resource": "registry",
+      "action": "manage",
+      "appScope": "owner-console"
     }
   ],
   "role_permissions": [
@@ -8535,6 +8583,81 @@
       "role": "system_admin",
       "permission": "hardware.operate",
       "permissionAppScope": "owner-console"
+    },
+    {
+      "role": "owner",
+      "permission": "forum.moderate",
+      "permissionAppScope": "owner-console"
+    },
+    {
+      "role": "owner",
+      "permission": "content.report.review",
+      "permissionAppScope": "owner-console"
+    },
+    {
+      "role": "owner",
+      "permission": "community.manage",
+      "permissionAppScope": "owner-console"
+    },
+    {
+      "role": "owner",
+      "permission": "store.product.view",
+      "permissionAppScope": "owner-console"
+    },
+    {
+      "role": "owner",
+      "permission": "app-config.read",
+      "permissionAppScope": "owner-console"
+    },
+    {
+      "role": "owner",
+      "permission": "registry.manage",
+      "permissionAppScope": "owner-console"
+    },
+    {
+      "role": "owner",
+      "permission": "security.observability.read",
+      "permissionAppScope": "owner-console"
+    },
+    {
+      "role": "owner_console_owner",
+      "permission": "forum.moderate",
+      "permissionAppScope": "owner-console"
+    },
+    {
+      "role": "owner_console_owner",
+      "permission": "content.report.review",
+      "permissionAppScope": "owner-console"
+    },
+    {
+      "role": "owner_console_owner",
+      "permission": "community.manage",
+      "permissionAppScope": "owner-console"
+    },
+    {
+      "role": "owner_console_owner",
+      "permission": "store.product.view",
+      "permissionAppScope": "owner-console"
+    },
+    {
+      "role": "owner_console_owner",
+      "permission": "app-config.read",
+      "permissionAppScope": "owner-console"
+    },
+    {
+      "role": "owner_console_owner",
+      "permission": "registry.manage",
+      "permissionAppScope": "owner-console"
+    },
+    {
+      "role": "global_admin",
+      "permission": "videos.video.update",
+      "permissionAppScope": "global"
+    },
+    {
+      "role": "system_admin",
+      "permission": "videos.video.update",
+      "permissionAppScope": "global"
     }
   ]
 }

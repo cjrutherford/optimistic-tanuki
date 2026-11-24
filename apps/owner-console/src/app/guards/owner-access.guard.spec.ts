@@ -108,7 +108,7 @@ describe('owner access guards', () => {
 
     it('does not block other pages', async () => {
       access.can.mockReturnValue(false);
-      expect(await run('/dashboard/registry')).toBe(true);
+      expect(await run('/dashboard/operations')).toBe(true);
     });
   });
 
