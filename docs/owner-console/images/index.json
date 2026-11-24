@@ -113,7 +113,7 @@
     {
       "file": "commerce--store-appointments.jpg",
       "path": "/dashboard/store/appointments",
-      "headings": ["Appointment Management"],
+      "headings": ["Appointments"],
       "kind": "page",
       "groupId": "commerce",
       "group": "Commerce",
@@ -123,7 +123,7 @@
     {
       "file": "commerce--store-availability.jpg",
       "path": "/dashboard/store/availability",
-      "headings": ["Availability Management"],
+      "headings": ["Availability"],
       "kind": "page",
       "groupId": "commerce",
       "group": "Commerce",
@@ -134,7 +134,7 @@
       "file": "commerce--store-business-site.jpg",
       "path": "/dashboard/store/business-site",
       "headings": [
-        "Business-site catalog source",
+        "Catalog",
         "Catalog work queue",
         "Catalog mode",
         "Store service products"
@@ -162,7 +162,7 @@
     {
       "file": "commerce--store-orders.jpg",
       "path": "/dashboard/store/orders",
-      "headings": ["Order Management"],
+      "headings": ["Orders"],
       "kind": "page",
       "groupId": "commerce",
       "group": "Commerce",
@@ -190,7 +190,7 @@
     {
       "file": "commerce--store-products.jpg",
       "path": "/dashboard/store/products",
-      "headings": ["Product Management"],
+      "headings": ["Products"],
       "kind": "page",
       "groupId": "commerce",
       "group": "Commerce",
@@ -200,7 +200,7 @@
     {
       "file": "commerce--store-resources.jpg",
       "path": "/dashboard/store/resources",
-      "headings": ["Resource Management"],
+      "headings": ["Resources"],
       "kind": "page",
       "groupId": "commerce",
       "group": "Commerce",
@@ -230,7 +230,7 @@
     {
       "file": "directory--directory-operations.jpg",
       "path": "/dashboard/directory-operations",
-      "headings": ["Operations"],
+      "headings": ["Controls & metrics"],
       "kind": "page",
       "groupId": "directory",
       "group": "Directory",
@@ -240,7 +240,7 @@
     {
       "file": "directory--directory-rights.jpg",
       "path": "/dashboard/directory-rights",
-      "headings": ["Rights cases"],
+      "headings": ["Rights"],
       "kind": "page",
       "groupId": "directory",
       "group": "Directory",
@@ -276,7 +276,7 @@
     {
       "file": "directory--directory-taxonomy-runs.jpg",
       "path": "/dashboard/directory-taxonomy-runs",
-      "headings": ["Reclassification runs", "Mapping version", "New dry run"],
+      "headings": ["Taxonomy runs", "Mapping version", "New dry run"],
       "kind": "page",
       "groupId": "directory",
       "group": "Directory",
