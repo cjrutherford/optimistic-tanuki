@@ -1,7 +1,7 @@
 import { expect, Page, Route, test as base } from '@playwright/test';
 
 export const MOCK_TOWN = {
-  id: 'town-1',
+  id: '5b1c9d2e-7f34-4a86-8e0b-3c4d5e6f7a81',
   name: 'Testville',
   city: 'Testville',
   adminArea: 'TS',
@@ -214,6 +214,32 @@ const HEALTHY_PATTERNS: Array<[RegExp, unknown]> = [
   [
     /^\/api\/directory\/towns\/[^/]+\/business-link-requests$/,
     { requests: [], nextCursor: null },
+  ],
+  [
+    /^\/api\/directory\/towns\/[^/]+\/boundary-lock$/,
+    { locked: false, townName: 'Testville', lock: null },
+  ],
+  [/^\/api\/directory\/towns\/[^/]+\/boundary-candidate$/, { candidate: null }],
+  [
+    /^\/api\/directory\/towns\/[^/]+\/address-review-candidates$/,
+    { candidates: [] },
+  ],
+  [
+    /^\/api\/directory\/towns\/[^/]+\/business-identity-review$/,
+    {
+      health: {
+        unresolved: 0,
+        absent: 0,
+        awaitingOwner: 0,
+        carryIncomplete: 0,
+        carriedUnbound: 0,
+      },
+      queue: { carriedUnbound: [], unresolved: [], awaitingOwner: [] },
+    },
+  ],
+  [
+    /^\/api\/directory\/towns\/[^/]+\/listing-suppressions$/,
+    { suppressions: [] },
   ],
   [/^\/api\/social\/community\/[^/]+\/members$/, []],
   // The gateway answers null when a community has no elected manager.

@@ -1,3 +1,4 @@
+import { demoDirectoryOptions } from './demo-directory';
 import type { ApiMockOptions } from '../fixtures';
 
 /**
@@ -10,8 +11,15 @@ import type { ApiMockOptions } from '../fixtures';
 /** The fixed "now" the screenshots are taken at, so ages and dates repeat. */
 export const DEMO_NOW = '2026-11-23T15:00:00.000Z';
 
+/**
+ * Town ids are UUIDs, as the gateway issues them: the per-town directory pages
+ * refuse any other shape ("This town is unavailable").
+ */
+export const MAPLE_HOLLOW_ID = '3f2a6c1e-8b4d-4e7a-9c15-2d0b7a6e4f10';
+export const BROOK_LANDING_ID = '9a7d3b52-1c6e-4f08-b2a4-5e8d1c7f3a96';
+
 export const DEMO_TOWN = {
-  id: 'town-maple-hollow',
+  id: MAPLE_HOLLOW_ID,
   name: 'Maple Hollow',
   city: 'Maple Hollow',
   adminArea: 'VT',
@@ -40,7 +48,7 @@ const town = (
 ) => ({
   id,
   name,
-  slug: id.replace('town-', ''),
+  slug: name.toLowerCase().replace(/\s+/g, '-'),
   description: `Community hub for ${name}, ${adminArea}.`,
   ownerId: 'u1',
   ownerProfileId: 'p1',
@@ -89,20 +97,20 @@ const community = (
 });
 
 export const DEMO_COMMUNITIES = [
-  town('town-maple-hollow', 'Maple Hollow', 'VT', 8420, 44.26, -72.57),
-  town('town-brook-landing', 'Brook Landing', 'NH', 3150, 43.71, -71.62),
+  town(MAPLE_HOLLOW_ID, 'Maple Hollow', 'VT', 8420, 44.26, -72.57),
+  town(BROOK_LANDING_ID, 'Brook Landing', 'NH', 3150, 43.71, -71.62),
   community(
     'community-hollow-gardeners',
     'Hollow Gardeners',
     'Seed swaps, plot sharing and the spring plant sale.',
-    'town-maple-hollow',
+    MAPLE_HOLLOW_ID,
     214
   ),
   community(
     'community-hollow-parents',
     'Maple Hollow Parents',
     'School updates, carpools and playground news.',
-    'town-maple-hollow',
+    MAPLE_HOLLOW_ID,
     388,
     'approval_required'
   ),
@@ -110,14 +118,14 @@ export const DEMO_COMMUNITIES = [
     'community-select-board-watch',
     'Select Board Watch',
     'Agendas and minutes from town meetings, discussed in the open.',
-    'town-maple-hollow',
+    MAPLE_HOLLOW_ID,
     162
   ),
   community(
     'community-trail-keepers',
     'Trail Keepers',
     'Volunteers who maintain the Hollow Ridge trails.',
-    'town-maple-hollow',
+    MAPLE_HOLLOW_ID,
     97,
     'invite_only'
   ),
@@ -125,7 +133,7 @@ export const DEMO_COMMUNITIES = [
     'community-brook-makers',
     'Brook Landing Makers',
     'Workshop nights at the old mill.',
-    'town-brook-landing',
+    BROOK_LANDING_ID,
     71
   ),
 ];
@@ -1764,7 +1772,9 @@ export function demoMockOptions(): ApiMockOptions {
     list,
   ]);
 
+  const directory = demoDirectoryOptions();
   return {
+    operations: directory.operations,
     communities: DEMO_COMMUNITIES,
     attention: DEMO_ATTENTION,
     overrides: {
@@ -1805,7 +1815,13 @@ export function demoMockOptions(): ApiMockOptions {
       '/api/directory/runs': DEMO_DIRECTORY_RUNS,
       '/api/directory/runs/budget': DEMO_DIRECTORY_BUDGET,
       '/api/directory/runs/releases': DEMO_DIRECTORY_RELEASES,
+      ...directory.overrides,
     },
-    patternOverrides: json([...memberPaths, ...managerPaths, ...userRolePaths]),
+    patternOverrides: json([
+      ...memberPaths,
+      ...managerPaths,
+      ...userRolePaths,
+      ...(directory.patternOverrides ?? []),
+    ]),
   };
 }
