@@ -1,5 +1,5 @@
 import { Injectable, inject } from '@angular/core';
-import { Observable, forkJoin, of } from 'rxjs';
+import { Observable, forkJoin, of, throwError } from 'rxjs';
 import { catchError, map, switchMap } from 'rxjs/operators';
 import {
   CommunityDto,
@@ -142,11 +142,20 @@ export function buildEntityActions(entity: CommunityOpsEntity): OpsAction[] {
 export class CommunityOpsDataService {
   private readonly communityService = inject(CommunityService);
 
-  load(): Observable<CommunityOpsData> {
+  /**
+   * Loads communities, cities and members. By default a failed community list
+   * reads as empty; pass `strict` to let that failure reach the caller so the
+   * page can show an error instead of a misleading empty town.
+   */
+  load(options: { strict?: boolean } = {}): Observable<CommunityOpsData> {
     return forkJoin({
       communities: this.communityService
         .getCommunities()
-        .pipe(catchError(() => of([] as CommunityDto[]))),
+        .pipe(
+          catchError((error) =>
+            options.strict ? throwError(() => error) : of([] as CommunityDto[])
+          )
+        ),
       cities: this.communityService
         .getCities()
         .pipe(catchError(() => of([] as CommunityDto[]))),

@@ -43,17 +43,17 @@ The page title is "Application registry": apps, navigation links and published r
 
 ![The list of application configurations](images/apps--app-config.jpg)
 
-The page title is "Application Configurations". Each card is one site or app configuration. The sidebar badge counts configurations that are not active ("Draft app configurations").
+The page title is "App configs". Each card is one site or app configuration. The sidebar badge counts configurations that are not active ("Draft app configurations").
 
 **What you see.** Cards showing the name, a release status such as Published, Changes Pending or Draft, a description, the domain, the number of sections and routes, and the published version. A "Preview site" link appears where a preview exists, with feature chips such as Social and Blogging. If there are none, the page says "No Configurations Yet".
 
-**What you can do.** **Create New Configuration** starts a new one. Each card has three icon buttons, titled Edit, Duplicate and Delete. Delete uses the browser's confirmation, asking `Are you sure you want to delete "<name>"?`
+**What you can do.** **Create config** starts a new one. Each card has three icon buttons, titled Edit, Duplicate and Delete. Delete asks for a confirmation in the console's own dialog before it removes the configuration. If the list cannot be loaded the page shows an error with **Retry**, not an empty list.
 
 ## Config designer
 
 ![The application configuration designer in guided mode](images/apps--app-config-designer.jpg)
 
-The page is titled "Application Configuration Designer". It has two modes, chosen with the toggle at the top: **Guided Setup**, which walks you through one group of decisions at a time, and **Studio**, a free-form workspace.
+The page title is "Config designer". It has two modes, chosen with the toggle at the top: **Guided Setup**, which walks you through one group of decisions at a time, and **Studio**, a free-form workspace.
 
 **What you see.**
 
@@ -69,7 +69,7 @@ The page is titled "Application Configuration Designer". It has two modes, chose
 - Features: switch features on and off, such as Social, Tasks and Blogging.
 - Write release notes and a change summary, then **Publish**, or keep a draft with **Save Draft**.
 
-**Safeguards.** Deleting a section, and leaving the page with unsaved changes, use the browser's confirmation ("Are you sure you want to delete this section?" and "You have unsaved changes. Are you sure you want to leave?").
+**Safeguards.** Deleting a section, and leaving the page with unsaved changes, each ask for a confirmation in the console's own dialog ("Delete section" and "Leave without saving"). Leaving stays blocked until you answer.
 
 The Design tab's fields and the section editors are not described in this manual. Open the tab in your console to see them.
 
@@ -77,19 +77,19 @@ The Design tab's fields and the section editors are not described in this manual
 
 ![Theme management](images/apps--theme.jpg)
 
-The page title is "Theme Management": persist theme settings for platform-controlled applications through the app configuration service.
+The page title is "Themes": persist theme settings for platform-controlled applications through the app configuration service.
 
 **What you see.** A "Configuration target" drop-down with the chosen configuration's name, domain and status. "Release Management" with release notes, a change summary and release history with **Roll back**. The persisted theme fields: theme mode, personality, primary, secondary, background and text colours, font family and custom CSS, with a "Live preview" showing sample buttons. If there are no configurations, the page says "No app configurations found".
 
 **What you can do.** Choose the target, edit the fields, and use **Save draft** or **Publish theme**. **Reset** discards your edits. If someone else has saved a newer version, **Reload latest theme configuration** appears. **Roll back** returns to a previous theme revision.
 
-There is no confirmation on this page. Colours come from the theme values you enter here. A personality changes how the theme is applied, not which colours it uses.
+**Publish theme** and **Roll back** each ask for a plain confirmation first. Saving a draft does not. If the configurations cannot be loaded the page shows an error with **Retry**. Colours come from the theme values you enter here. A personality changes how the theme is applied, not which colours it uses.
 
 ## Tenants
 
 ![Tenant management](images/apps--tenants.jpg)
 
-The page title is "Tenant management" (eyebrow "Apps & sites"). Set up client tenants, hardware tiers and trade service catalogs. Your changes reach the live sites right away.
+The page title is "Tenants". Set up client tenants, hardware tiers and trade service catalogs. Your changes reach the live sites right away.
 
 **What you see.** A filter by vertical (All verticals, Trade and field, CPA and tax, Legal and title, Commercial builders), and "Registered tenants" with each tenant's trade category, hardware tier, business name, deposit and number of services.
 

@@ -5,9 +5,16 @@ import { of, throwError } from 'rxjs';
 import { type AppConfiguration } from '@optimistic-tanuki/app-config-models';
 import { ThemeService } from '@optimistic-tanuki/theme-lib';
 
+import { OwnerConfirmService } from '@optimistic-tanuki/owner-page-ui';
+import {
+  createOwnerConfirmStub,
+  OwnerConfirmStub,
+} from '../owner-confirm.testing';
 import { AppConfigService } from '../../services/app-config.service';
 import { BlogCatalogService } from '../../services/blog-catalog.service';
 import { AppConfigDesignerComponent } from './app-config-designer.component';
+
+let confirmStub: OwnerConfirmStub;
 
 describe('AppConfigDesignerComponent', () => {
   const getConfiguration = jest.fn();
@@ -159,6 +166,7 @@ describe('AppConfigDesignerComponent', () => {
     TestBed.configureTestingModule({
       imports: [AppConfigDesignerComponent],
       providers: [
+        { provide: OwnerConfirmService, useValue: confirmStub },
         {
           provide: AppConfigService,
           useValue: {
@@ -217,6 +225,7 @@ describe('AppConfigDesignerComponent', () => {
   }
 
   beforeEach(() => {
+    confirmStub = createOwnerConfirmStub({ confirmed: true });
     jest.clearAllMocks();
     mockMobileViewport(false);
   });
@@ -400,18 +409,23 @@ describe('AppConfigDesignerComponent', () => {
     expect(component.isDirty()).toBe(false);
   });
 
-  it('blocks route deactivation and browser unload while a draft is dirty', () => {
+  it('blocks route deactivation until the operator confirms leaving a dirty draft', async () => {
     const { component } = createComponent('studio');
-    const confirmSpy = jest.spyOn(window, 'confirm').mockReturnValue(false);
+    confirmStub.confirm.mockResolvedValue({ confirmed: false });
     component.selectCanvasBlock('cta-1');
     component.patchSelectedBlock({ title: 'Changed draft' });
     const unloadEvent = new Event('beforeunload', { cancelable: true });
 
-    expect(component.canDeactivate()).toBe(false);
+    expect(await component.canDeactivate()).toBe(false);
+    expect(confirmStub.confirm).toHaveBeenCalledWith(
+      expect.objectContaining({ confirmLabel: 'Leave without saving' })
+    );
+
+    confirmStub.confirm.mockResolvedValue({ confirmed: true });
+    expect(await component.canDeactivate()).toBe(true);
 
     component.onBeforeUnload(unloadEvent as BeforeUnloadEvent);
 
-    expect(confirmSpy).toHaveBeenCalled();
     expect(unloadEvent.defaultPrevented).toBe(true);
   });
 
@@ -778,6 +792,7 @@ describe('AppConfigDesignerComponent', () => {
     TestBed.configureTestingModule({
       imports: [AppConfigDesignerComponent],
       providers: [
+        { provide: OwnerConfirmService, useValue: confirmStub },
         {
           provide: AppConfigService,
           useValue: {

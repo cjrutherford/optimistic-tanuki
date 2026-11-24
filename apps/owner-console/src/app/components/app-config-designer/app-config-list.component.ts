@@ -1,6 +1,11 @@
-import { Component, OnInit } from '@angular/core';
+import { Component, OnInit, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { Router, RouterModule } from '@angular/router';
+import {
+  OwnerConfirmService,
+  OwnerPageHeaderComponent,
+  OwnerStateComponent,
+} from '@optimistic-tanuki/owner-page-ui';
 import { AppConfigService } from '../../services/app-config.service';
 import { AppConfiguration } from '@optimistic-tanuki/app-config-models';
 import {
@@ -17,31 +22,41 @@ import {
     ButtonComponent,
     CardComponent,
     IconComponent,
+    OwnerPageHeaderComponent,
+    OwnerStateComponent,
     RouterModule,
   ],
   template: `
     <div class="app-config-list">
-      <div class="header">
-        <h1>Application Configurations</h1>
-        <otui-button (action)="createNew()">
+      <ot-owner-page-header
+        title="App configs"
+        description="Each app's pages, routes and features. Open one to change it, copy it to start a new one, or remove one you no longer use."
+      >
+        <otui-button ot-actions (action)="createNew()">
           <otui-icon name="add"></otui-icon>
-          Create New Configuration
+          Create config
         </otui-button>
-      </div>
+      </ot-owner-page-header>
 
       @if (statusMessage) {
       <div class="status-banner success" role="status">{{ statusMessage }}</div>
-      } @if (loading) {
-      <div class="loading">Loading configurations...</div>
-      } @else if (error) {
+      } @if (error && !loadFailed) {
       <div class="error status-banner" role="alert">{{ error }}</div>
+      } @if (loadFailed) {
+      <ot-owner-state
+        kind="error"
+        [message]="error ?? 'Configurations could not be loaded.'"
+        (retry)="loadConfigurations()"
+      />
+      } @else if (loading) {
+      <ot-owner-state kind="loading" message="Loading configurations…" />
       } @else { @if (configurations.length === 0) {
-      <otui-card class="empty-state">
-        <otui-icon class="empty-icon" name="settings-applications"></otui-icon>
-        <h2>No Configurations Yet</h2>
-        <p>Create your first application configuration to get started.</p>
-        <otui-button (action)="createNew()">Create Configuration</otui-button>
-      </otui-card>
+      <ot-owner-state
+        kind="empty"
+        message="No app configs yet. Create the first one to get started."
+        actionLabel="Create config"
+        (action)="createNew()"
+      />
       } @else {
       <div class="config-grid">
         @for (config of configurations; track config.id) {
@@ -139,74 +154,27 @@ import {
   styles: [
     `
       .app-config-list {
-        padding: 2rem;
-        color: var(--foreground, #111827);
-      }
-
-      .header {
-        display: flex;
-        justify-content: space-between;
-        align-items: center;
-        margin-bottom: 2rem;
-      }
-
-      .header h1 {
-        margin: 0;
-        font-size: 2rem;
-      }
-
-      .loading,
-      .error {
-        text-align: center;
-        padding: 3rem;
-        font-size: 1.2rem;
-      }
-
-      .error {
-        color: color-mix(in srgb, var(--danger) 82%, var(--foreground));
+        display: grid;
+        gap: 1.25rem;
+        padding: 1.5rem;
+        color: var(--foreground);
       }
 
       .status-banner {
-        margin-bottom: 1.5rem;
         padding: 0.9rem 1rem;
-        border-radius: 1rem;
-        border: 1px solid transparent;
-        text-align: left;
-        font-size: 0.95rem;
+        border-radius: var(--personality-card-radius, var(--border-radius-md));
+        border: 1px solid var(--border);
+        font-size: var(--type-small, 0.95rem);
         font-weight: 600;
       }
 
       .status-banner.success {
-        background: color-mix(in srgb, var(--success, #10b981) 8%, transparent);
-        border-color: color-mix(in srgb, var(--success) 18%, transparent);
-        color: color-mix(in srgb, var(--success) 82%, var(--foreground));
+        border-color: var(--success);
       }
 
       .status-banner.error {
-        background: color-mix(in srgb, var(--danger) 8%, transparent);
-        border-color: color-mix(in srgb, var(--danger) 18%, transparent);
-      }
-
-      .empty-state {
-        text-align: center;
-        padding: 4rem 2rem;
-      }
-
-      .empty-icon {
-        font-size: 4rem;
-        width: 4rem;
-        height: 4rem;
-        color: var(--foreground-secondary, #999);
-        margin-bottom: 1rem;
-      }
-
-      .empty-state h2 {
-        margin: 1rem 0 0.5rem 0;
-      }
-
-      .empty-state p {
-        color: var(--foreground-secondary, #666);
-        margin-bottom: 2rem;
+        border-color: var(--danger);
+        color: var(--danger);
       }
 
       .config-grid {
@@ -341,7 +309,10 @@ export class AppConfigListComponent implements OnInit {
   configurations: AppConfiguration[] = [];
   loading = false;
   error: string | null = null;
+  loadFailed = false;
   statusMessage = '';
+
+  private readonly confirm = inject(OwnerConfirmService);
 
   constructor(
     private appConfigService: AppConfigService,
@@ -355,6 +326,7 @@ export class AppConfigListComponent implements OnInit {
   loadConfigurations(options?: { preserveStatus?: boolean }): void {
     this.loading = true;
     this.error = null;
+    this.loadFailed = false;
     if (!options?.preserveStatus) {
       this.statusMessage = '';
     }
@@ -364,6 +336,7 @@ export class AppConfigListComponent implements OnInit {
         this.loading = false;
       },
       error: (err) => {
+        this.loadFailed = true;
         this.error = `Failed to load configurations: ${this.describeError(
           err
         )}`;
@@ -425,20 +398,26 @@ export class AppConfigListComponent implements OnInit {
     });
   }
 
-  deleteConfiguration(config: AppConfiguration): void {
-    if (confirm(`Are you sure you want to delete "${config.name}"?`)) {
-      this.appConfigService.deleteConfiguration(config.id).subscribe({
-        next: () => {
-          this.statusMessage = `"${config.name}" was removed from the configuration list.`;
-          this.loadConfigurations({ preserveStatus: true });
-        },
-        error: (err) => {
-          this.error = `Failed to delete configuration: ${this.describeError(
-            err
-          )}`;
-        },
-      });
-    }
+  async deleteConfiguration(config: AppConfiguration): Promise<void> {
+    const { confirmed } = await this.confirm.confirm({
+      level: 'plain',
+      title: 'Delete app config',
+      body: `Delete "${config.name}"? This cannot be undone.`,
+      confirmLabel: 'Delete config',
+      destructive: true,
+    });
+    if (!confirmed) return;
+    this.appConfigService.deleteConfiguration(config.id).subscribe({
+      next: () => {
+        this.statusMessage = `"${config.name}" was removed from the configuration list.`;
+        this.loadConfigurations({ preserveStatus: true });
+      },
+      error: (err) => {
+        this.error = `Failed to delete configuration: ${this.describeError(
+          err
+        )}`;
+      },
+    });
   }
 
   private describeError(err: unknown): string {

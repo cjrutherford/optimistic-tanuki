@@ -1,6 +1,10 @@
 import { CommonModule } from '@angular/common';
 import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
+import {
+  OwnerPageHeaderComponent,
+  OwnerStateComponent,
+} from '@optimistic-tanuki/owner-page-ui';
 import { TownContextService } from '../../services/town-context.service';
 import {
   CommunityOpsEntity,
@@ -16,28 +20,28 @@ import { TOWN_OPS_STYLES } from './community-ops.styles';
 @Component({
   selector: 'app-town-communities',
   standalone: true,
-  imports: [CommonModule, FormsModule, OpsEntityDetailComponent],
+  imports: [
+    CommonModule,
+    FormsModule,
+    OpsEntityDetailComponent,
+    OwnerPageHeaderComponent,
+    OwnerStateComponent,
+  ],
   template: `
     <section class="ops-page">
-      <header class="hero">
-        <p class="hero-kicker">{{ context.selected()?.name ?? 'Town' }}</p>
-        <h1>Communities and members</h1>
-        <p>
-          Community governance and member records, with the edit and moderation
-          tools behind them.
-        </p>
-      </header>
+      <ot-owner-page-header
+        title="Town communities"
+        description="Every community and member record in this town. Open any record to edit it or moderate it."
+      ></ot-owner-page-header>
 
       <section class="community-ops-page">
-        <header class="hero">
-          <p class="hero-kicker">Overview</p>
-          <h1>Cities, communities and members</h1>
-          <p>
-            See every city, community and member record in this town. Open any
-            record to edit it or moderate it.
-          </p>
-        </header>
-
+        @if (loadError) {
+        <ot-owner-state
+          kind="error"
+          [message]="loadError"
+          (retry)="load()"
+        ></ot-owner-state>
+        } @else {
         <section class="metrics-grid" *ngIf="!loading; else loadingState">
           @for (metric of summaryMetrics; track metric.label) {
           <article class="metric-card">
@@ -125,16 +129,12 @@ import { TOWN_OPS_STYLES } from './community-ops.styles';
         </section>
 
         <ng-template #loadingState>
-          <section class="metrics-grid">
-            @for (slot of [1, 2, 3, 4]; track slot) {
-            <article class="metric-card skeleton">
-              <span class="metric-value">…</span>
-              <h2>Loading…</h2>
-              <p>Loading community data.</p>
-            </article>
-            }
-          </section>
+          <ot-owner-state
+            kind="loading"
+            message="Loading communities…"
+          ></ot-owner-state>
         </ng-template>
+        }
       </section>
     </section>
   `,
@@ -146,6 +146,7 @@ export class TownCommunitiesComponent implements OnInit {
   private readonly journal = inject(CommunityOpsJournalService);
 
   loading = true;
+  loadError: string | null = null;
   searchQuery = '';
   entityTypeFilter: EntityTypeFilter = 'all';
   entities: CommunityOpsEntity[] = [];
@@ -155,11 +156,26 @@ export class TownCommunitiesComponent implements OnInit {
 
   ngOnInit(): void {
     this.context.load();
-    this.data.load().subscribe(({ entities, metrics }) => {
-      this.entities = entities.filter((entity) => entity.entityType !== 'city');
-      this.summaryMetrics = metrics;
-      this.applyFilters();
-      this.loading = false;
+    this.load();
+  }
+
+  load(): void {
+    this.loading = true;
+    this.loadError = null;
+    this.data.load({ strict: true }).subscribe({
+      next: ({ entities, metrics }) => {
+        this.entities = entities.filter(
+          (entity) => entity.entityType !== 'city'
+        );
+        this.summaryMetrics = metrics;
+        this.applyFilters();
+        this.loading = false;
+      },
+      error: () => {
+        this.loading = false;
+        this.loadError =
+          'Communities could not be loaded. Check your connection and try again.';
+      },
     });
   }
 

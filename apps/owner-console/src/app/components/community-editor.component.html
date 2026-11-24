@@ -1,11 +1,22 @@
+<ot-owner-page-header
+  [title]="isEditMode ? 'Edit community' : 'New community'"
+  description="Name, privacy, how people join, and where the community is located."
+/>
+
 <otui-card>
-  <otui-heading level="2">{{
-    isEditMode ? 'Edit Community' : 'Create Community'
-  }}</otui-heading>
+  <ot-owner-state *ngIf="loading" kind="loading" message="Loading community…" />
+  <ot-owner-state
+    *ngIf="!loading && loadError"
+    kind="error"
+    [message]="loadError"
+    (retry)="communityId && loadCommunity(communityId)"
+  />
 
-  <div *ngIf="loading">Loading...</div>
-
-  <form *ngIf="!loading" [formGroup]="communityForm" (ngSubmit)="save()">
+  <form
+    *ngIf="!loading && !loadError"
+    [formGroup]="communityForm"
+    (ngSubmit)="save()"
+  >
     <lib-text-input
       formControlName="name"
       label="Name"

@@ -3,6 +3,11 @@ import { Router } from '@angular/router';
 import { of, throwError } from 'rxjs';
 
 import { AppConfiguration } from '@optimistic-tanuki/app-config-models';
+import { OwnerConfirmService } from '@optimistic-tanuki/owner-page-ui';
+import {
+  OwnerConfirmStub,
+  createOwnerConfirmStub,
+} from '../owner-confirm.testing';
 
 import { AppConfigService } from '../../services/app-config.service';
 import { AppConfigListComponent } from './app-config-list.component';
@@ -12,6 +17,7 @@ describe('AppConfigListComponent', () => {
   const createConfiguration = jest.fn();
   const deleteConfiguration = jest.fn();
   const navigate = jest.fn();
+  let confirmStub: OwnerConfirmStub;
 
   const configuration: AppConfiguration = {
     id: 'cfg-1',
@@ -70,6 +76,7 @@ describe('AppConfigListComponent', () => {
             deleteConfiguration,
           },
         },
+        { provide: OwnerConfirmService, useValue: confirmStub },
         {
           provide: Router,
           useValue: {
@@ -86,6 +93,7 @@ describe('AppConfigListComponent', () => {
 
   beforeEach(() => {
     jest.clearAllMocks();
+    confirmStub = createOwnerConfirmStub({ confirmed: true });
     getConfigurations.mockReturnValue(of([configuration]));
     createConfiguration.mockReturnValue(of({ ...configuration, id: 'cfg-2' }));
     deleteConfiguration.mockReturnValue(of(undefined));
@@ -133,5 +141,47 @@ describe('AppConfigListComponent', () => {
         release: { ...configuration.release!, status: 'published' },
       })
     ).toBe('Published');
+  });
+
+  it('asks for a destructive confirmation and does nothing when declined', async () => {
+    confirmStub.confirm.mockResolvedValue({ confirmed: false });
+    const { component } = createComponent();
+
+    await component.deleteConfiguration(configuration);
+
+    expect(confirmStub.confirm).toHaveBeenCalledWith(
+      expect.objectContaining({ level: 'plain', destructive: true })
+    );
+    expect(deleteConfiguration).not.toHaveBeenCalled();
+  });
+
+  it('deletes once confirmed and reloads the list', async () => {
+    const { component } = createComponent();
+
+    await component.deleteConfiguration(configuration);
+
+    expect(deleteConfiguration).toHaveBeenCalledWith('cfg-1');
+    expect(component.statusMessage).toContain('was removed');
+  });
+
+  it('keeps the list visible and shows an error when a delete fails', async () => {
+    deleteConfiguration.mockReturnValue(throwError(() => new Error('nope')));
+    const { fixture, component } = createComponent();
+
+    await component.deleteConfiguration(configuration);
+    fixture.detectChanges();
+
+    expect(component.error).toBe('Failed to delete configuration: nope');
+    expect(fixture.nativeElement.textContent).toContain('Primary Config');
+  });
+
+  it('shows an error with Retry, not the empty state, when the load fails', () => {
+    getConfigurations.mockReturnValue(throwError(() => new Error('down')));
+    const { fixture } = createComponent();
+
+    const text = fixture.nativeElement.textContent;
+    expect(text).toContain('Failed to load configurations: down');
+    expect(text).toContain('Retry');
+    expect(text).not.toContain('No app configs yet');
   });
 });

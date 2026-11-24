@@ -4,6 +4,7 @@ import { RouterModule } from '@angular/router';
 import { Observable } from 'rxjs';
 import { AppConfiguration } from '@optimistic-tanuki/app-config-models';
 import { CommunityDto } from '@optimistic-tanuki/ui-models';
+import { OwnerPageHeaderComponent } from '@optimistic-tanuki/owner-page-ui';
 import { OperatorQueuePanelComponent } from './operator-queue-panel.component';
 import { AttentionInboxComponent } from './attention-inbox.component';
 import { HealthStripComponent } from './health-strip.component';
@@ -64,13 +65,14 @@ interface AttentionItem {
     OperatorQueuePanelComponent,
     AttentionInboxComponent,
     HealthStripComponent,
+    OwnerPageHeaderComponent,
   ],
   template: `
     <section class="overview-page">
-      <header class="page-header">
-        <h1>Home</h1>
-        <p>What needs attention across the platform.</p>
-      </header>
+      <ot-owner-page-header
+        title="Home"
+        description="What needs attention across the platform."
+      ></ot-owner-page-header>
 
       <app-attention-inbox
         [report]="attention.report()"
@@ -184,18 +186,6 @@ interface AttentionItem {
           );
         padding: 24px;
         color: var(--foreground, #111827);
-      }
-
-      .page-header h1 {
-        margin: 0;
-        font-family: var(--font-heading, inherit);
-        font-size: var(--type-h2, 1.75rem);
-        line-height: var(--heading-line-height, 1.2);
-      }
-
-      .page-header p {
-        margin: 4px 0 0;
-        color: var(--muted-foreground, var(--foreground, #111827));
       }
 
       .panel-heading h2,

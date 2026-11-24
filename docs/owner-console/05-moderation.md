@@ -65,7 +65,7 @@ The page title is "Social governance": review reported content and decide what s
 
 ![Forum governance](images/moderation--forum-governance.jpg)
 
-The page title is "Forum Governance": review forum topics, threads, posts and reports, and hide or restore content. The sidebar badge counts forum reports awaiting review.
+The page title is "Forum moderation": review forum topics, threads, posts and reports, and hide or restore content. The sidebar badge counts forum reports awaiting review.
 
 **What you see.** Sections for Topics, Threads, Posts and Reports. Where there is nothing to show, each says so, for example "No forum moderation reports are currently queued."
 
@@ -76,7 +76,7 @@ The page title is "Forum Governance": review forum topics, threads, posts and re
 - Posts: **Hide** and **Restore**.
 - Reports: **Save**, **Hide thread** and **Hide post**.
 
-**Safeguards.** These buttons act at once, with no confirmation and no reason field. Check the item before you click.
+**Safeguards.** Hiding a thread, post or reported item asks for a reason first, and the reason is saved as the moderator note when none exists. Restoring asks for a plain confirmation. Pin, lock and the other toggles act at once. A section that cannot be loaded shows an error with **Retry** instead of reading as empty.
 
 ---
 

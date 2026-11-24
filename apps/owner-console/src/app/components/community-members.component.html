@@ -1,21 +1,25 @@
-<otui-card>
-  <div
-    style="display: flex; justify-content: space-between; align-items: center"
+<ot-owner-page-header
+  title="Community members"
+  description="Who belongs to this community and what they can do. Change roles, appoint a manager, suspend or remove members."
+>
+  <otui-button ot-actions variant="primary" (click)="openAddMemberModal()"
+    >Add member</otui-button
   >
-    <otui-heading level="2">Community Members</otui-heading>
-    <div style="display: flex; gap: 8px">
-      <otui-button variant="primary" (click)="openAddMemberModal()"
-        >Add Member</otui-button
-      >
-      <otui-button variant="secondary" (click)="back()"
-        >Back to Community</otui-button
-      >
-    </div>
-  </div>
+  <otui-button ot-actions variant="secondary" (click)="back()"
+    >Back to community</otui-button
+  >
+</ot-owner-page-header>
 
-  <div *ngIf="loading">Loading...</div>
+<otui-card>
+  <ot-owner-state *ngIf="loading" kind="loading" message="Loading members…" />
+  <ot-owner-state
+    *ngIf="!loading && loadError"
+    kind="error"
+    [message]="loadError"
+    (retry)="loadMembers()"
+  />
 
-  <div *ngIf="!loading" class="manager-banner">
+  <div *ngIf="!loading && !loadError" class="manager-banner">
     <p>
       <strong>Current manager:</strong>
       {{ currentManager?.profileId || 'No manager assigned' }}
@@ -25,11 +29,14 @@
       variant="secondary"
       (click)="revokeManager()"
     >
-      Revoke Manager
+      Revoke manager
     </otui-button>
   </div>
 
-  <table *ngIf="!loading && members.length > 0" class="members-table">
+  <table
+    *ngIf="!loading && !loadError && members.length > 0"
+    class="members-table"
+  >
     <thead>
       <tr>
         <th>User ID</th>
@@ -124,9 +131,11 @@
     </tbody>
   </table>
 
-  <div *ngIf="!loading && members.length === 0" class="empty-state">
-    <p>No members found in this community.</p>
-  </div>
+  <ot-owner-state
+    *ngIf="!loading && !loadError && members.length === 0"
+    kind="empty"
+    message="This community has no members yet. Use Add member to invite someone."
+  />
 </otui-card>
 
 <otui-modal

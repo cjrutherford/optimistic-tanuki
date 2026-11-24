@@ -12,6 +12,11 @@ import {
 } from '@optimistic-tanuki/app-config-models';
 import { ThemeService } from '@optimistic-tanuki/theme-lib';
 
+import { OwnerConfirmService } from '@optimistic-tanuki/owner-page-ui';
+import {
+  createOwnerConfirmStub,
+  OwnerConfirmStub,
+} from '../owner-confirm.testing';
 import { AppConfigService } from '../../services/app-config.service';
 import { AppConfigDesignerComponent } from './app-config-designer.component';
 
@@ -79,6 +84,8 @@ const baseConfig = (): AppConfiguration => ({
   },
 });
 
+let confirmStub: OwnerConfirmStub;
+
 describe('AppConfigDesignerComponent workflows', () => {
   const getConfiguration = jest.fn();
   const createConfiguration = jest.fn();
@@ -134,6 +141,7 @@ describe('AppConfigDesignerComponent workflows', () => {
       providers: [
         provideHttpClient(),
         provideHttpClientTesting(),
+        { provide: OwnerConfirmService, useValue: confirmStub },
         {
           provide: AppConfigService,
           useValue: {
@@ -166,6 +174,7 @@ describe('AppConfigDesignerComponent workflows', () => {
   }
 
   beforeEach(() => {
+    confirmStub = createOwnerConfirmStub({ confirmed: true });
     jest.clearAllMocks();
     mockViewport(false);
     getConfiguration.mockReturnValue(of(baseConfig()));
@@ -188,6 +197,7 @@ describe('AppConfigDesignerComponent workflows', () => {
         providers: [
           provideHttpClient(),
           provideHttpClientTesting(),
+          { provide: OwnerConfirmService, useValue: confirmStub },
           {
             provide: AppConfigService,
             useValue: {
@@ -424,36 +434,34 @@ describe('AppConfigDesignerComponent workflows', () => {
       ).toBe(false);
     });
 
-    it('deletes a section once the operator confirms', () => {
-      const confirmSpy = jest.spyOn(window, 'confirm').mockReturnValue(true);
+    it('deletes a section once the operator confirms', async () => {
       const { component } = createComponent();
 
-      component.deleteSection(0);
+      await component.deleteSection(0);
 
+      expect(confirmStub.confirm).toHaveBeenCalledWith(
+        expect.objectContaining({ destructive: true })
+      );
       expect(component.config.landingPage.sections.map((s) => s.id)).toEqual([
         'cta-1',
       ]);
-      confirmSpy.mockRestore();
     });
 
-    it('keeps the section when the operator declines', () => {
-      const confirmSpy = jest.spyOn(window, 'confirm').mockReturnValue(false);
+    it('keeps the section when the operator declines', async () => {
+      confirmStub.confirm.mockResolvedValue({ confirmed: false });
       const { component } = createComponent();
 
-      component.deleteSection(0);
+      await component.deleteSection(0);
 
       expect(component.config.landingPage.sections).toHaveLength(2);
-      confirmSpy.mockRestore();
     });
 
-    it('ignores a delete for an index that has no section', () => {
-      const confirmSpy = jest.spyOn(window, 'confirm').mockReturnValue(true);
+    it('ignores a delete for an index that has no section', async () => {
       const { component } = createComponent();
 
-      component.deleteSection(42);
+      await component.deleteSection(42);
 
       expect(component.config.landingPage.sections).toHaveLength(2);
-      confirmSpy.mockRestore();
     });
 
     it('re-syncs the workspace when section orders are refreshed', () => {
@@ -725,28 +733,25 @@ describe('AppConfigDesignerComponent workflows', () => {
   });
 
   describe('cancel', () => {
-    it('discards and navigates back once confirmed', () => {
-      const confirmSpy = jest.spyOn(window, 'confirm').mockReturnValue(true);
+    it('discards and navigates back once confirmed', async () => {
       const { component } = createComponent();
       const cancelled = jest.fn();
       component.cancelled.subscribe(cancelled);
 
-      component.onCancel();
+      await component.onCancel();
 
       expect(cancelled).toHaveBeenCalled();
       expect(navigate).toHaveBeenCalledWith(['/dashboard/app-config']);
-      confirmSpy.mockRestore();
     });
 
-    it('stays put when the operator declines', () => {
-      const confirmSpy = jest.spyOn(window, 'confirm').mockReturnValue(false);
+    it('stays put when the operator declines', async () => {
+      confirmStub.confirm.mockResolvedValue({ confirmed: false });
       const { component } = createComponent();
       component.config.name = 'Unsaved change';
 
-      component.onCancel();
+      await component.onCancel();
 
       expect(navigate).not.toHaveBeenCalled();
-      confirmSpy.mockRestore();
     });
   });
 

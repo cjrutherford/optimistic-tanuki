@@ -2,7 +2,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
 import { provideHttpClientTesting } from '@angular/common/http/testing';
 import { provideRouter } from '@angular/router';
-import { of } from 'rxjs';
+import { of, throwError } from 'rxjs';
 import { WhiteboxTenantManagementComponent } from './whitebox-tenant-management.component';
 import { WhiteboxBrandConfigService } from '@optimistic-tanuki/whitebox-brand-config';
 import { BusinessSiteAdminService } from '../../services/business-site-admin.service';
@@ -37,7 +37,7 @@ describe('WhiteboxTenantManagementComponent', () => {
     expect(component).toBeTruthy();
     expect(component.filteredTenants().length).toBeGreaterThan(0);
     const element = fixture.nativeElement as HTMLElement;
-    expect(element.textContent).toContain('Tenant management');
+    expect(element.textContent).toContain('Tenants');
     expect(element.textContent).toContain('Apex Mobile Detailing');
   });
 
@@ -99,5 +99,29 @@ describe('WhiteboxTenantManagementComponent', () => {
       expect(brandConfig.currentBrand().id).toBe('summit-roofing');
       expect(component.statusMessage()).toContain('Summit Roofing');
     }
+  });
+
+  it('reports a failed save as an error instead of success', () => {
+    jest
+      .spyOn(adminService, 'updateSiteConfig')
+      .mockReturnValue(throwError(() => new Error('down')));
+
+    component.saveTenant();
+    fixture.detectChanges();
+
+    expect(component.statusIsError()).toBe(true);
+    expect(component.statusMessage()).toContain('could not be saved');
+    expect(
+      (fixture.nativeElement as HTMLElement).querySelector('[role="alert"]')
+    ).not.toBeNull();
+  });
+
+  it('shows an empty state when no tenant matches the filter', () => {
+    component.selectedVertical.set('nonexistent');
+    fixture.detectChanges();
+
+    expect((fixture.nativeElement as HTMLElement).textContent).toContain(
+      'No tenants are set up'
+    );
   });
 });

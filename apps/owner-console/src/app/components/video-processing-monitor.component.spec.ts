@@ -1,6 +1,11 @@
 import { PLATFORM_ID } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { of } from 'rxjs';
+import { of, throwError } from 'rxjs';
+import { OwnerConfirmService } from '@optimistic-tanuki/owner-page-ui';
+import {
+  OwnerConfirmStub,
+  createOwnerConfirmStub,
+} from './owner-confirm.testing';
 import { VideoProcessingMonitorComponent } from './video-processing-monitor.component';
 import {
   VideoProcessingOverview,
@@ -28,7 +33,10 @@ describe('VideoProcessingMonitorComponent', () => {
     retryFailed: jest.fn(() => of({ queued: 1 })),
   };
 
+  let confirmStub: OwnerConfirmStub;
+
   beforeEach(async () => {
+    confirmStub = createOwnerConfirmStub();
     processingService.getOverview.mockClear();
     processingService.retry.mockClear();
     processingService.retryFailed.mockClear();
@@ -36,6 +44,7 @@ describe('VideoProcessingMonitorComponent', () => {
       imports: [VideoProcessingMonitorComponent],
       providers: [
         { provide: VideoProcessingService, useValue: processingService },
+        { provide: OwnerConfirmService, useValue: confirmStub },
       ],
     }).compileComponents();
   });
@@ -45,7 +54,7 @@ describe('VideoProcessingMonitorComponent', () => {
     fixture.detectChanges();
 
     const text = fixture.nativeElement.textContent;
-    expect(text).toContain('Processing queue');
+    expect(text).toContain('Video processing');
     expect(text).toContain('Ready');
     expect(text).toContain('4');
     expect(text).toContain('Sample video');
@@ -115,18 +124,39 @@ describe('VideoProcessingMonitorComponent', () => {
     expect(retryButton.disabled).toBe(false);
   });
 
-  it('only retries all failed jobs after confirmation', () => {
-    const confirmSpy = jest.spyOn(window, 'confirm').mockReturnValue(false);
+  it('does not retry failed jobs when the confirmation is declined', async () => {
+    confirmStub.confirm.mockResolvedValue({ confirmed: false });
     const fixture = TestBed.createComponent(VideoProcessingMonitorComponent);
     fixture.detectChanges();
 
-    fixture.componentInstance.retryFailed();
-    expect(processingService.retryFailed).not.toHaveBeenCalled();
+    await fixture.componentInstance.retryFailed();
 
-    confirmSpy.mockReturnValue(true);
-    fixture.componentInstance.retryFailed();
+    expect(confirmStub.confirm).toHaveBeenCalledWith(
+      expect.objectContaining({ level: 'plain' })
+    );
+    expect(processingService.retryFailed).not.toHaveBeenCalled();
+  });
+
+  it('retries all failed jobs once confirmed', async () => {
+    const fixture = TestBed.createComponent(VideoProcessingMonitorComponent);
+    fixture.detectChanges();
+
+    await fixture.componentInstance.retryFailed();
+
     expect(processingService.retryFailed).toHaveBeenCalled();
-    confirmSpy.mockRestore();
+  });
+
+  it('shows an error with Retry, not zero counts, when the first load fails', () => {
+    processingService.getOverview.mockReturnValueOnce(
+      throwError(() => new Error('down'))
+    );
+    const fixture = TestBed.createComponent(VideoProcessingMonitorComponent);
+    fixture.detectChanges();
+
+    const text = fixture.nativeElement.textContent;
+    expect(text).toContain('could not be loaded');
+    expect(text).toContain('Retry');
+    expect(fixture.nativeElement.querySelector('.metric')).toBeNull();
   });
 
   it('loads once but does not register polling during server-side rendering', async () => {
@@ -135,6 +165,7 @@ describe('VideoProcessingMonitorComponent', () => {
         imports: [VideoProcessingMonitorComponent],
         providers: [
           { provide: VideoProcessingService, useValue: processingService },
+          { provide: OwnerConfirmService, useValue: confirmStub },
           { provide: PLATFORM_ID, useValue: 'server' },
         ],
       })

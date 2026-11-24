@@ -46,13 +46,13 @@ import { TOWN_OPS_STYLES } from './community-ops.styles';
           <p>{{ entity.detail }}</p>
         </article>
         <article class="detail-card">
-          <h3>Linked governance route</h3>
+          <h3>Where to manage it</h3>
           <p>{{ entity.route }}</p>
         </article>
       </div>
 
       <div class="action-group">
-        <h3>Direct actions</h3>
+        <h3>Actions</h3>
         <div class="action-row">
           @for (action of actions(); track action.label) {
           <a class="action-link" [routerLink]="action.route">
@@ -99,7 +99,7 @@ import { TOWN_OPS_STYLES } from './community-ops.styles';
             routerLink="/dashboard/forum-governance"
             [queryParams]="moderationContext()"
           >
-            Forum Governance
+            Forum moderation
           </a>
         </div>
       </div>

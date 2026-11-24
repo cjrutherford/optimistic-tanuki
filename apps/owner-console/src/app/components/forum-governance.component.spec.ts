@@ -2,6 +2,11 @@ import { TestBed } from '@angular/core/testing';
 import { ActivatedRoute } from '@angular/router';
 import { RouterTestingModule } from '@angular/router/testing';
 import { of } from 'rxjs';
+import { OwnerConfirmService } from '@optimistic-tanuki/owner-page-ui';
+import {
+  OwnerConfirmStub,
+  createOwnerConfirmStub,
+} from './owner-confirm.testing';
 
 import { ForumGovernanceComponent } from './forum-governance.component';
 import { ForumService } from '../services/forum.service';
@@ -19,7 +24,10 @@ describe('ForumGovernanceComponent', () => {
     moderatePost: jest.fn(),
   };
 
+  let confirmStub: OwnerConfirmStub;
+
   beforeEach(async () => {
+    confirmStub = createOwnerConfirmStub({ confirmed: true });
     jest.clearAllMocks();
     forumService.getTopics.mockReturnValue(
       of([
@@ -127,6 +135,7 @@ describe('ForumGovernanceComponent', () => {
           },
         },
         { provide: ForumService, useValue: forumService },
+        { provide: OwnerConfirmService, useValue: confirmStub },
       ],
     }).compileComponents();
   });
@@ -170,7 +179,7 @@ describe('ForumGovernanceComponent', () => {
     });
   });
 
-  it('applies soft moderation to a reported forum post', () => {
+  it('applies soft moderation to a reported forum post', async () => {
     const fixture = TestBed.createComponent(ForumGovernanceComponent);
     fixture.detectChanges();
     const component = fixture.componentInstance as any;
@@ -180,7 +189,7 @@ describe('ForumGovernanceComponent', () => {
       adminNotes: 'Hidden pending moderator follow-up',
     };
 
-    component.applyPostModeration(
+    await component.applyPostModeration(
       component.posts[0],
       'hidden',
       component.reports[0]

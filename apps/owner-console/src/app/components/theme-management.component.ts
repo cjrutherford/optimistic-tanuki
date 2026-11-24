@@ -11,6 +11,11 @@ import {
   type Personality,
 } from '@optimistic-tanuki/theme-models';
 import { ThemeService } from '@optimistic-tanuki/theme-lib';
+import {
+  OwnerConfirmService,
+  OwnerPageHeaderComponent,
+  OwnerStateComponent,
+} from '@optimistic-tanuki/owner-page-ui';
 import { AppConfigService } from '../services/app-config.service';
 import { holdConsoleTheme } from '../services/hold-console-theme';
 
@@ -19,19 +24,32 @@ type ThemeDraft = Required<ThemeConfig>;
 @Component({
   selector: 'app-theme-management',
   standalone: true,
-  imports: [CommonModule, FormsModule],
+  imports: [
+    CommonModule,
+    FormsModule,
+    OwnerPageHeaderComponent,
+    OwnerStateComponent,
+  ],
   template: `
     <section class="theme-page">
-      <header class="hero">
-        <p class="hero-kicker">Experience</p>
-        <h1>Theme Management</h1>
-        <p>
-          Persist theme settings for platform-controlled applications through
-          the existing app configuration service.
-        </p>
-      </header>
+      <ot-owner-page-header
+        title="Themes"
+        description="Choose the colours, fonts and personality each app uses, then publish the change when you are ready. You can roll back to an earlier version."
+      />
 
-      <div class="error" *ngIf="error" aria-live="polite">{{ error }}</div>
+      @if (loadFailed) {
+      <ot-owner-state
+        kind="error"
+        message="App configurations could not be loaded."
+        (retry)="loadConfigurations()"
+      />
+      } @else if (loading) {
+      <ot-owner-state kind="loading" message="Loading app configurations…" />
+      }
+
+      <div class="error" *ngIf="error && !loadFailed" role="alert">
+        {{ error }}
+      </div>
       <button
         *ngIf="hasRevisionConflict"
         class="btn secondary"
@@ -45,11 +63,11 @@ type ThemeDraft = Required<ThemeConfig>;
         {{ successMessage }}
       </div>
 
-      <section class="panel" *ngIf="configurations.length; else emptyState">
+      <section class="panel" *ngIf="configurations.length">
         <div class="panel-heading">
           <div>
             <h2>Configuration target</h2>
-            <p>Select which application theme payload to edit.</p>
+            <p>Choose which app to edit.</p>
           </div>
           <select
             [ngModel]="selectedConfigId"
@@ -87,12 +105,10 @@ type ThemeDraft = Required<ThemeConfig>;
         <section class="panel release-panel">
           <div class="panel-heading">
             <div>
-              <p class="hero-kicker">Release Management</p>
               <h2>{{ releaseStatusLabel() }}</h2>
               <p>
-                Publish theme changes with release notes, open the current
-                preview target, and roll back to a prior published revision if
-                the experience regresses.
+                Publish theme changes with release notes, preview them, and roll
+                back to an earlier published version if something looks wrong.
               </p>
             </div>
             <a
@@ -178,8 +194,8 @@ type ThemeDraft = Required<ThemeConfig>;
             <div>
               <h2>Persisted theme fields</h2>
               <p>
-                Update the stored theme payload that downstream apps can load at
-                runtime.
+                These values are saved with the app and loaded by the app when
+                it opens.
               </p>
             </div>
           </div>
@@ -277,10 +293,7 @@ type ThemeDraft = Required<ThemeConfig>;
           <div class="panel-heading">
             <div>
               <h2>Live preview</h2>
-              <p>
-                Preview the persisted palette before saving it back to the app
-                configuration record.
-              </p>
+              <p>See how the current choices look before you save them.</p>
             </div>
           </div>
 
@@ -299,15 +312,12 @@ type ThemeDraft = Required<ThemeConfig>;
         </section>
       </section>
 
-      <ng-template #emptyState>
-        <section class="panel">
-          <h2>No app configurations found</h2>
-          <p>
-            Create an application configuration first, then return here to
-            persist its theme settings.
-          </p>
-        </section>
-      </ng-template>
+      @if (!loading && !loadFailed && !configurations.length) {
+      <ot-owner-state
+        kind="empty"
+        message="No app configurations exist yet. Create one first, then come back to set its theme."
+      />
+      }
     </section>
   `,
   styles: [
@@ -322,55 +332,35 @@ type ThemeDraft = Required<ThemeConfig>;
         gap: 24px;
       }
 
-      .hero,
       .panel {
-        border: 1px solid var(--border-color, #d6d6d6);
-        border-radius: 24px;
-        background: linear-gradient(
-          180deg,
-          color-mix(in srgb, var(--surface, #ffffff) 96%, transparent),
-          color-mix(
-            in srgb,
-            var(--surface, #ffffff) 88%,
-            var(--primary, #831843) 12%
-          )
-        );
-        color: var(--foreground, #111827);
-        padding: 24px;
+        border: 1px solid var(--border);
+        border-radius: var(--personality-card-radius, var(--border-radius-lg));
+        background: var(--surface);
+        color: var(--foreground);
+        padding: 1.5rem;
       }
 
-      .hero-kicker,
       .label,
       .preview-kicker {
-        color: var(--primary, #be185d);
-        font-size: 0.8rem;
+        color: var(--foreground-muted);
+        font-size: var(--type-small, 0.875rem);
         font-weight: 700;
-        letter-spacing: 0.08em;
-        text-transform: uppercase;
       }
 
       .error,
       .success {
         padding: 12px 16px;
-        border-radius: 12px;
+        border-radius: var(--personality-input-radius, var(--border-radius-md));
       }
 
       .error {
-        background: color-mix(
-          in srgb,
-          var(--danger, #dc2626) 12%,
-          var(--surface, #ffffff)
-        );
-        color: var(--danger, #b91c1c);
+        background: color-mix(in srgb, var(--danger) 12%, var(--surface));
+        color: var(--danger);
       }
 
       .success {
-        background: color-mix(
-          in srgb,
-          var(--success, #10b981) 14%,
-          var(--surface, #ffffff)
-        );
-        color: var(--success, #047857);
+        background: color-mix(in srgb, var(--success) 14%, var(--surface));
+        color: var(--success);
       }
 
       .panel-heading {
@@ -410,7 +400,7 @@ type ThemeDraft = Required<ThemeConfig>;
       }
 
       label span {
-        font-size: 0.92rem;
+        font-size: var(--type-small, 0.92rem);
       }
 
       .wide {
@@ -422,15 +412,11 @@ type ThemeDraft = Required<ThemeConfig>;
       select,
       .btn,
       .preview-btn {
-        border: 1px solid var(--border-color, #d6d6d6);
-        border-radius: 10px;
+        border: 1px solid var(--border);
+        border-radius: var(--personality-input-radius, var(--border-radius-md));
         padding: 0.7rem 0.9rem;
-        background: color-mix(
-          in srgb,
-          var(--surface, #ffffff) 94%,
-          var(--background, #f8fafc)
-        );
-        color: var(--foreground, inherit);
+        background: color-mix(in srgb, var(--surface) 94%, var(--background));
+        color: var(--foreground);
       }
 
       input[type='color'] {
@@ -449,13 +435,9 @@ type ThemeDraft = Required<ThemeConfig>;
       .preview-btn:focus-visible,
       .preview-link:focus-visible {
         outline: 2px solid transparent;
-        border-color: color-mix(
-          in srgb,
-          var(--primary, #831843) 65%,
-          var(--border-color, #d6d6d6)
-        );
+        border-color: color-mix(in srgb, var(--primary) 65%, var(--border));
         box-shadow: 0 0 0 3px
-          color-mix(in srgb, var(--primary, #831843) 18%, transparent);
+          color-mix(in srgb, var(--primary) 18%, transparent);
       }
 
       .actions {
@@ -473,25 +455,21 @@ type ThemeDraft = Required<ThemeConfig>;
 
       .btn.primary,
       .preview-btn {
-        background: var(--primary, #831843);
-        border-color: var(--primary, #831843);
-        color: var(--on-primary, #fff);
+        background: var(--primary);
+        border-color: var(--primary);
+        color: var(--on-primary);
       }
 
       .btn.secondary,
       .preview-btn.ghost {
         background: transparent;
-        color: var(--foreground, inherit);
+        color: var(--foreground);
       }
 
       .btn:hover,
       .preview-btn:hover,
       .preview-link:hover {
-        border-color: color-mix(
-          in srgb,
-          var(--primary, #831843) 55%,
-          var(--border-color, #d6d6d6)
-        );
+        border-color: color-mix(in srgb, var(--primary) 55%, var(--border));
       }
 
       .preview-panel {
@@ -527,13 +505,9 @@ type ThemeDraft = Required<ThemeConfig>;
         gap: 16px;
         align-items: center;
         padding: 16px;
-        border: 1px solid var(--border-color, #d6d6d6);
-        border-radius: 16px;
-        background: color-mix(
-          in srgb,
-          var(--surface, #ffffff) 92%,
-          var(--background, #f8fafc)
-        );
+        border: 1px solid var(--border);
+        border-radius: var(--personality-card-radius, var(--border-radius-lg));
+        background: color-mix(in srgb, var(--surface) 92%, var(--background));
       }
 
       .history-copy {
@@ -542,7 +516,7 @@ type ThemeDraft = Required<ThemeConfig>;
       }
 
       .preview-link {
-        color: var(--primary, #831843);
+        color: var(--primary);
         font-weight: 700;
         text-decoration: none;
       }
@@ -550,13 +524,10 @@ type ThemeDraft = Required<ThemeConfig>;
       .preview-card {
         display: grid;
         gap: 16px;
-        border-radius: 20px;
+        border-radius: var(--personality-card-radius, var(--border-radius-lg));
         padding: 24px;
         min-height: 280px;
-        box-shadow: var(
-          --personality-box-shadow,
-          0 18px 40px rgba(15, 23, 42, 0.12)
-        );
+        box-shadow: var(--personality-box-shadow, var(--shadow-lg));
       }
 
       .preview-actions {
@@ -580,6 +551,7 @@ type ThemeDraft = Required<ThemeConfig>;
 export class ThemeManagementComponent implements OnInit, OnDestroy {
   private readonly appConfigService = inject(AppConfigService);
   private readonly themeService = inject(ThemeService);
+  private readonly confirm = inject(OwnerConfirmService);
   private readonly restoreConsoleTheme = holdConsoleTheme(this.themeService);
   readonly themeModes: Array<'light' | 'dark'> = ['light', 'dark'];
   readonly personalities: Personality[] = PREDEFINED_PERSONALITIES;
@@ -589,6 +561,8 @@ export class ThemeManagementComponent implements OnInit, OnDestroy {
   selectedConfiguration: AppConfiguration | null = null;
   themeDraft: ThemeDraft = this.createDraft();
   error = '';
+  loading = true;
+  loadFailed = false;
   successMessage = '';
   saving = false;
   hasRevisionConflict = false;
@@ -681,7 +655,7 @@ export class ThemeManagementComponent implements OnInit, OnDestroy {
       });
   }
 
-  publishTheme(): void {
+  async publishTheme(): Promise<void> {
     if (!this.selectedConfiguration) {
       return;
     }
@@ -695,6 +669,14 @@ export class ThemeManagementComponent implements OnInit, OnDestroy {
     if (expectedRevision === null) {
       return;
     }
+
+    const { confirmed } = await this.confirm.confirm({
+      level: 'plain',
+      title: 'Publish theme',
+      body: `Publish this theme for ${this.selectedConfiguration.name}. Visitors to the app will see it.`,
+      confirmLabel: 'Publish theme',
+    });
+    if (!confirmed) return;
 
     this.saving = true;
     this.error = '';
@@ -717,7 +699,7 @@ export class ThemeManagementComponent implements OnInit, OnDestroy {
       });
   }
 
-  rollbackTheme(version: number): void {
+  async rollbackTheme(version: number): Promise<void> {
     if (!this.selectedConfiguration) {
       return;
     }
@@ -726,6 +708,14 @@ export class ThemeManagementComponent implements OnInit, OnDestroy {
     if (expectedRevision === null) {
       return;
     }
+
+    const { confirmed } = await this.confirm.confirm({
+      level: 'plain',
+      title: 'Roll back theme',
+      body: `Go back to version ${version} of this theme for ${this.selectedConfiguration.name}. Visitors to the app will see it.`,
+      confirmLabel: 'Roll back',
+    });
+    if (!confirmed) return;
 
     this.saving = true;
     this.error = '';
@@ -788,11 +778,14 @@ export class ThemeManagementComponent implements OnInit, OnDestroy {
     return this.selectedConfiguration?.release?.previewUrl ?? null;
   }
 
-  private loadConfigurations(): void {
+  loadConfigurations(): void {
     this.error = '';
+    this.loading = true;
+    this.loadFailed = false;
 
     this.appConfigService.getConfigurations().subscribe({
       next: (configurations) => {
+        this.loading = false;
         this.configurations = configurations;
         const defaultConfiguration =
           this.pickDefaultConfiguration(configurations);
@@ -801,6 +794,8 @@ export class ThemeManagementComponent implements OnInit, OnDestroy {
         }
       },
       error: () => {
+        this.loading = false;
+        this.loadFailed = true;
         this.error = 'Failed to load application configurations.';
       },
     });

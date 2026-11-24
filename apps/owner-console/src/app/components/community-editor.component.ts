@@ -26,6 +26,10 @@ import {
   CommunityJoinPolicy,
   LocalityType,
 } from '@optimistic-tanuki/ui-models';
+import {
+  OwnerPageHeaderComponent,
+  OwnerStateComponent,
+} from '@optimistic-tanuki/owner-page-ui';
 import { CommunityService } from '../services/community.service';
 
 @Component({
@@ -40,6 +44,8 @@ import { CommunityService } from '../services/community.service';
     ButtonComponent,
     TextInputComponent,
     SelectComponent,
+    OwnerPageHeaderComponent,
+    OwnerStateComponent,
   ],
   templateUrl: './community-editor.component.html',
   styles: [
@@ -154,6 +160,7 @@ export class CommunityEditorComponent implements OnInit, OnDestroy {
   isEditMode = false;
   communityId: string | null = null;
   loading = false;
+  loadError: string | null = null;
   saving = false;
   private destroy$ = new Subject<void>();
 
@@ -236,6 +243,7 @@ export class CommunityEditorComponent implements OnInit, OnDestroy {
 
   loadCommunity(id: string): void {
     this.loading = true;
+    this.loadError = null;
     this.communityService.getCommunity(id).subscribe({
       next: (community) => {
         this.communityForm.patchValue(community);
@@ -243,6 +251,9 @@ export class CommunityEditorComponent implements OnInit, OnDestroy {
       },
       error: (err) => {
         this.loading = false;
+        this.loadError =
+          err?.error?.message ||
+          'The community could not be loaded. Try again.';
         this.messageService.addMessage({
           content: err.error?.message || 'Failed to load community.',
           type: 'error',

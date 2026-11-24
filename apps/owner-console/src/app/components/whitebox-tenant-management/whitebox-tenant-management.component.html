@@ -1,12 +1,8 @@
 <section class="tenant-page">
-  <header class="page-header">
-    <p class="eyebrow">Apps &amp; sites</p>
-    <h1>Tenant management</h1>
-    <p class="lede">
-      Set up client tenants, hardware tiers and trade service catalogs. Your
-      changes reach the live sites right away.
-    </p>
-  </header>
+  <ot-owner-page-header
+    title="Tenants"
+    description="Set up each client business: its details, hardware tier and the services it offers. Saving updates the live site right away."
+  />
 
   <!-- Vertical Filter Tabs -->
   <nav class="vertical-tabs" aria-label="Vertical filter">
@@ -53,7 +49,12 @@
   </nav>
 
   <!-- Status Notification -->
-  <div *ngIf="statusMessage()" class="status-banner" role="status">
+  <div
+    *ngIf="statusMessage()"
+    class="status-banner"
+    [class.status-error]="statusIsError()"
+    [attr.role]="statusIsError() ? 'alert' : 'status'"
+  >
     {{ statusMessage() }}
   </div>
 
@@ -63,6 +64,12 @@
       <h2 class="panel-title">
         Registered tenants ({{ filteredTenants().length }})
       </h2>
+      @if (!filteredTenants().length) {
+      <ot-owner-state
+        kind="empty"
+        message="No tenants are set up for this industry yet."
+      />
+      }
       <div class="tenant-cards">
         <div
           *ngFor="let tenant of filteredTenants()"

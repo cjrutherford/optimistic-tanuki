@@ -9,6 +9,11 @@ import {
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { finalize, interval } from 'rxjs';
 import {
+  OwnerConfirmService,
+  OwnerPageHeaderComponent,
+  OwnerStateComponent,
+} from '@optimistic-tanuki/owner-page-ui';
+import {
   VideoProcessingOverview,
   VideoProcessingService,
 } from '../services/video-processing.service';
@@ -16,31 +21,41 @@ import {
 @Component({
   selector: 'app-video-processing-monitor',
   standalone: true,
-  imports: [CommonModule, DatePipe],
+  imports: [
+    CommonModule,
+    DatePipe,
+    OwnerPageHeaderComponent,
+    OwnerStateComponent,
+  ],
   template: `
     <section class="processing-page">
-      <header class="hero">
-        <div>
-          <p class="hero-kicker">Operations / Video pipeline</p>
-          <h1>Processing queue</h1>
-          <p>
-            Monitor transcoding progress and recover failed video jobs without
-            overwhelming the worker queue.
-          </p>
-        </div>
+      <ot-owner-page-header
+        title="Video processing"
+        description="Watch uploaded videos being prepared for playback, and re-queue any that failed. The list refreshes every 10 seconds."
+      >
         <button
+          ot-actions
           type="button"
-          class="refresh-button"
+          class="action-button"
           (click)="loadOverview()"
           [disabled]="loading"
         >
           Refresh
         </button>
-      </header>
+      </ot-owner-page-header>
 
-      <p class="error" *ngIf="error">{{ error }}</p>
-
-      <section class="metrics" *ngIf="overview">
+      @if (error) {
+      <p class="page-message" role="alert">{{ error }}</p>
+      } @if (!overview && loading) {
+      <ot-owner-state kind="loading" message="Loading the video queue…" />
+      } @else if (!overview) {
+      <ot-owner-state
+        kind="error"
+        message="The video queue could not be loaded."
+        (retry)="loadOverview()"
+      />
+      } @else {
+      <section class="metrics">
         @for (status of statuses; track status) {
         <article class="metric" [class]="status">
           <span>{{ status | titlecase }}</span>
@@ -49,37 +64,34 @@ import {
         }
       </section>
 
-      <p
-        class="queue-health"
-        *ngIf="processingActivity as activity"
-        [class.attention]="activity.attention"
-      >
+      @if (processingActivity; as activity) {
+      <p class="queue-health" [class.attention]="activity.attention">
         {{ activity.message }}
       </p>
+      }
 
       <section class="panel">
         <div class="panel-heading">
           <div>
             <h2>Recent jobs</h2>
-            <p *ngIf="lastRefreshed">
-              Last refreshed {{ lastRefreshed | date : 'medium' }} · updates
-              every 10 seconds
-            </p>
+            @if (lastRefreshed) {
+            <p>Last refreshed {{ lastRefreshed | date : 'medium' }}</p>
+            }
           </div>
           <button
             type="button"
-            class="retry-all"
+            class="action-button retry-all"
             (click)="retryFailed()"
-            [disabled]="loading || retryingAll || !overview?.totals?.failed"
+            [disabled]="loading || retryingAll || !overview.totals.failed"
           >
             {{ retryingAll ? 'Queueing…' : 'Retry all failed' }}
           </button>
         </div>
 
-        <div class="empty" *ngIf="!loading && overview?.jobs?.length === 0">
-          No processing jobs were found.
-        </div>
-        <div class="table-wrap" *ngIf="overview?.jobs?.length">
+        @if (!overview.jobs.length) {
+        <ot-owner-state kind="empty" message="No videos are being processed." />
+        } @else {
+        <div class="table-wrap">
           <table>
             <thead>
               <tr>
@@ -91,7 +103,7 @@ import {
               </tr>
             </thead>
             <tbody>
-              @for (job of overview?.jobs; track job.id) {
+              @for (job of overview.jobs; track job.id) {
               <tr>
                 <td>{{ job.title }}</td>
                 <td>
@@ -104,6 +116,7 @@ import {
                 <td>
                   <button
                     type="button"
+                    class="action-button"
                     [attr.data-testid]="'retry-' + job.id"
                     (click)="retry(job.id)"
                     [disabled]="
@@ -121,115 +134,112 @@ import {
             </tbody>
           </table>
         </div>
+        }
       </section>
+      }
     </section>
   `,
   styles: [
     `
       :host {
         display: block;
-        padding: 24px;
-        color: var(--foreground, #111827);
+        padding: 1.5rem;
+        color: var(--foreground);
       }
       .processing-page {
         display: grid;
-        gap: 24px;
+        gap: 1.25rem;
       }
-      .hero,
       .panel {
-        border: 1px solid var(--border-color, #d6d6d6);
-        border-radius: 24px;
-        padding: 24px;
-        background: linear-gradient(
-          145deg,
-          color-mix(
-            in srgb,
-            var(--surface, #fff) 97%,
-            var(--accent, #0a6c74) 3%
-          ),
-          var(--surface, #fff)
-        );
+        border: 1px solid var(--border);
+        border-radius: var(--personality-card-radius, var(--border-radius-lg));
+        padding: 1.25rem;
+        background: var(--surface);
       }
-      .hero,
       .panel-heading {
         display: flex;
         justify-content: space-between;
-        gap: 24px;
+        gap: 1.5rem;
         align-items: start;
       }
-      .hero-kicker {
-        margin: 0 0 8px;
-        color: var(--accent, #0a6c74);
-        font-size: 0.78rem;
-        font-weight: 800;
-        letter-spacing: 0.1em;
-        text-transform: uppercase;
-      }
-      h1,
       h2,
       p {
         margin: 0;
       }
-      .hero p:not(.hero-kicker),
+      h2 {
+        font-size: var(--type-h4, 1.25rem);
+        font-family: var(--font-heading);
+      }
       .panel-heading p {
-        margin-top: 8px;
-        line-height: 1.5;
-        color: var(--muted-foreground, #52606d);
+        margin-top: 0.5rem;
+        font-size: var(--type-small, 0.875rem);
+        color: var(--foreground-muted);
+      }
+      .page-message {
+        padding: 0.75rem 1rem;
+        border: 1px solid var(--danger);
+        border-radius: var(--personality-card-radius, var(--border-radius-md));
+        color: var(--danger);
+        font-size: var(--type-small, 0.875rem);
       }
       .metrics {
         display: grid;
-        grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
-        gap: 12px;
+        grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr));
+        gap: 0.75rem;
       }
       .metric {
-        border-left: 4px solid var(--border-color, #d6d6d6);
-        border-radius: 12px;
-        padding: 16px;
-        background: var(--surface, #fff);
+        border: 1px solid var(--border);
+        border-left: 4px solid var(--border);
+        border-radius: var(--personality-card-radius, var(--border-radius-md));
+        padding: 1rem;
+        background: var(--surface);
         text-transform: capitalize;
+        font-size: var(--type-small, 0.875rem);
       }
       .metric strong {
         display: block;
-        margin-top: 6px;
-        font-size: 2rem;
+        margin-top: 0.4rem;
+        font-size: var(--type-h2, 2rem);
       }
       .metric.processing {
-        border-color: var(--accent, #0a6c74);
+        border-left-color: var(--primary);
       }
       .metric.failed {
-        border-color: var(--danger, #b42318);
+        border-left-color: var(--danger);
       }
       .metric.ready {
-        border-color: var(--success, #18794e);
+        border-left-color: var(--success);
       }
-      button {
-        border: 1px solid var(--border-color, #cbd5e1);
-        border-radius: 8px;
+      .action-button {
+        border: 1px solid var(--border);
+        border-radius: var(--personality-input-radius, var(--border-radius-md));
         padding: 0.5rem 0.75rem;
-        background: var(--surface, #fff);
-        color: inherit;
+        background: var(--surface);
+        color: var(--foreground);
         cursor: pointer;
         font-weight: 700;
+        font-size: var(--type-small, 0.875rem);
       }
-      button:disabled {
+      .action-button:disabled {
         cursor: not-allowed;
         opacity: 0.55;
       }
       .retry-all {
-        border-color: var(--danger, #b42318);
-        color: var(--danger, #b42318);
+        border-color: var(--danger);
+        color: var(--danger);
       }
       .queue-health {
-        margin: 0;
-        padding: 12px 16px;
-        border-radius: 12px;
-        background: color-mix(in srgb, var(--accent, #0a6c74) 8%, transparent);
-        color: var(--muted-foreground, #52606d);
-        font-weight: 650;
+        padding: 0.75rem 1rem;
+        border: 1px solid var(--border);
+        border-radius: var(--personality-card-radius, var(--border-radius-md));
+        background: var(--surface);
+        color: var(--foreground-muted);
+        font-size: var(--type-small, 0.875rem);
+        font-weight: 600;
       }
       .queue-health.attention {
-        color: var(--danger, #b42318);
-        background: color-mix(in srgb, var(--danger, #b42318) 10%, transparent);
+        color: var(--danger);
+        border-color: var(--danger);
       }
       .table-wrap {
         overflow-x: auto;
@@ -237,61 +247,44 @@ import {
       table {
         width: 100%;
         border-collapse: collapse;
-        margin-top: 18px;
+        margin-top: 1rem;
         text-align: left;
+        font-size: var(--type-small, 0.875rem);
       }
       th,
       td {
-        border-top: 1px solid var(--border-color, #d6d6d6);
-        padding: 12px 8px;
+        border-top: 1px solid var(--border);
+        padding: 0.75rem 0.5rem;
         vertical-align: top;
       }
       th {
-        color: var(--muted-foreground, #52606d);
-        font-size: 0.75rem;
-        letter-spacing: 0.06em;
-        text-transform: uppercase;
+        color: var(--foreground-muted);
+        font-weight: 600;
       }
       .status-badge {
         display: inline-block;
-        border-radius: 999px;
+        border: 1px solid var(--border);
+        border-radius: 9999px;
         padding: 0.2rem 0.55rem;
         text-transform: capitalize;
-        font-size: 0.8rem;
         font-weight: 700;
-        background: color-mix(in srgb, var(--accent, #0a6c74) 12%, transparent);
       }
       .status-badge.failed {
-        color: var(--danger, #b42318);
-        background: color-mix(in srgb, var(--danger, #b42318) 12%, transparent);
+        color: var(--danger);
+        border-color: var(--danger);
       }
       .status-badge.ready {
-        color: var(--success, #18794e);
-        background: color-mix(
-          in srgb,
-          var(--success, #18794e) 12%,
-          transparent
-        );
+        color: var(--success);
+        border-color: var(--success);
       }
       .error-detail {
         max-width: 26rem;
-        color: var(--danger, #b42318);
-      }
-      .empty,
-      .error {
-        padding: 16px;
-        border-radius: 12px;
-        background: color-mix(in srgb, var(--accent, #0a6c74) 8%, transparent);
-      }
-      .error {
-        color: var(--danger, #b42318);
-        background: color-mix(in srgb, var(--danger, #b42318) 10%, transparent);
+        color: var(--danger);
       }
       @media (max-width: 700px) {
         :host {
-          padding: 16px;
+          padding: 1rem;
         }
-        .hero,
         .panel-heading {
           flex-direction: column;
         }
@@ -303,6 +296,7 @@ export class VideoProcessingMonitorComponent implements OnInit {
   private readonly processingService = inject(VideoProcessingService);
   private readonly destroyRef = inject(DestroyRef);
   private readonly platformId = inject(PLATFORM_ID);
+  private readonly confirm = inject(OwnerConfirmService);
   readonly statuses = ['pending', 'processing', 'ready', 'failed'] as const;
   overview: VideoProcessingOverview | null = null;
   loading = false;
@@ -369,16 +363,17 @@ export class VideoProcessingMonitorComponent implements OnInit {
       });
   }
 
-  retryFailed(): void {
-    if (
-      this.loading ||
-      this.retryingAll ||
-      !this.overview?.totals.failed ||
-      !confirm(
-        `Queue ${this.overview.totals.failed} failed video job(s) for retry?`
-      )
-    )
+  async retryFailed(): Promise<void> {
+    if (this.loading || this.retryingAll || !this.overview?.totals.failed)
       return;
+    const count = this.overview.totals.failed;
+    const { confirmed } = await this.confirm.confirm({
+      level: 'plain',
+      title: 'Retry failed videos',
+      body: `Queue ${count} failed video job(s) to be processed again?`,
+      confirmLabel: 'Retry all failed',
+    });
+    if (!confirmed) return;
     this.retryingAll = true;
     this.processingService
       .retryFailed()

@@ -1,4 +1,4 @@
-import { Component, OnInit } from '@angular/core';
+import { Component, OnInit, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import {
   FormsModule,
@@ -16,6 +16,11 @@ import {
 import { TextInputComponent } from '@optimistic-tanuki/form-ui';
 import { ModalComponent } from '@optimistic-tanuki/common-ui';
 import { MessageService } from '@optimistic-tanuki/message-ui';
+import {
+  OwnerConfirmService,
+  OwnerPageHeaderComponent,
+  OwnerStateComponent,
+} from '@optimistic-tanuki/owner-page-ui';
 import {
   CommunityMemberDto,
   CommunityMemberRole,
@@ -42,6 +47,8 @@ type CommunityLifecycleAction = 'suspend' | 'reactivate';
     ButtonComponent,
     TextInputComponent,
     ModalComponent,
+    OwnerPageHeaderComponent,
+    OwnerStateComponent,
   ],
   templateUrl: './community-members.component.html',
   styles: [
@@ -177,6 +184,8 @@ export class CommunityMembersComponent implements OnInit {
   members: CommunityMemberDto[] = [];
   currentManager: CommunityManagerRecord | null = null;
   loading = false;
+  loadError: string | null = null;
+  private readonly confirm = inject(OwnerConfirmService);
   showAddMemberModal = false;
   inviteForm: FormGroup;
   inviting = false;
@@ -204,6 +213,7 @@ export class CommunityMembersComponent implements OnInit {
 
   loadMembers(): void {
     this.loading = true;
+    this.loadError = null;
     this.communityService.getCommunityMembers(this.communityId).subscribe({
       next: (members) => {
         this.members = members;
@@ -211,6 +221,9 @@ export class CommunityMembersComponent implements OnInit {
       },
       error: (err) => {
         this.loading = false;
+        this.loadError =
+          err?.error?.message ||
+          'The member list could not be loaded. Try again.';
         this.messageService.addMessage({
           content: err.error?.message || 'Failed to load members.',
           type: 'error',
@@ -262,26 +275,30 @@ export class CommunityMembersComponent implements OnInit {
       });
   }
 
-  removeMember(member: CommunityMemberDto): void {
-    if (confirm(`Remove ${member.profileId} from community?`)) {
-      this.communityService
-        .removeMember(this.communityId, member.id)
-        .subscribe({
-          next: () => {
-            this.messageService.addMessage({
-              content: 'Member removed successfully.',
-              type: 'success',
-            });
-            this.loadMembers();
-          },
-          error: (err) => {
-            this.messageService.addMessage({
-              content: err.error?.message || 'Failed to remove member.',
-              type: 'error',
-            });
-          },
+  async removeMember(member: CommunityMemberDto): Promise<void> {
+    const { confirmed } = await this.confirm.confirm({
+      level: 'plain',
+      title: 'Remove member',
+      body: `Remove ${member.profileId} from this community? They lose access until they are invited again.`,
+      confirmLabel: 'Remove member',
+      destructive: true,
+    });
+    if (!confirmed) return;
+    this.communityService.removeMember(this.communityId, member.id).subscribe({
+      next: () => {
+        this.messageService.addMessage({
+          content: 'Member removed successfully.',
+          type: 'success',
         });
-    }
+        this.loadMembers();
+      },
+      error: (err) => {
+        this.messageService.addMessage({
+          content: err.error?.message || 'Failed to remove member.',
+          type: 'error',
+        });
+      },
+    });
   }
 
   getLifecycleState(

@@ -49,7 +49,7 @@ Each panel has its own **Retry** if it could not load.
 
 ![Public edge activity](images/system--security.jpg)
 
-The page title is "Public edge activity". It updates every five seconds and keeps raw events for seven days. It is read-only and has no actions.
+The page title is "Security". It updates every five seconds and keeps raw events for seven days. It is read-only and has no actions.
 
 **What you see.**
 
@@ -64,7 +64,7 @@ The page title is "Public edge activity". It updates every five seconds and keep
 
 ![Application performance](images/system--performance.jpg)
 
-The page title is "Application performance": aggregated browser and route telemetry across the Angular portfolio. It refreshes every 30 seconds.
+The page title is "Performance": aggregated browser and route telemetry across the Angular portfolio. It refreshes every 30 seconds.
 
 **What you see.**
 
@@ -81,14 +81,14 @@ The picture shows the page before any data had arrived, so the counters read zer
 
 ![The video processing queue](images/system--video-processing.jpg)
 
-The page title is "Processing queue": monitor transcoding progress and recover failed video jobs without overwhelming the worker queue. It updates every ten seconds.
+The page title is "Video processing": monitor transcoding progress and recover failed video jobs without overwhelming the worker queue. It updates every ten seconds.
 
 **What you see.** Counters for Pending, Processing, Ready and Failed, and "Recent jobs" with the video, status, last update, failure detail and an action. With none it says "No processing jobs were found."
 
 **What you can do.**
 
 - **Refresh** reloads the page.
-- **Retry all failed** queues every failed job again. It is unavailable when no job has failed. The browser asks "Queue N failed video job(s) for retry?"
+- **Retry all failed** queues every failed job again. It is unavailable when no job has failed. The console asks for a plain confirmation first ("Retry all failed").
 - Retry a single job from its row. The button is disabled while a retry is running and for jobs that are already ready.
 
 ---

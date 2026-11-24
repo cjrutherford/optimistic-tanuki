@@ -16,7 +16,7 @@ Pick a town to review its boundary, directory queues and communities. The town y
 
 ![The overview of one town](images/towns--towns-overview.jpg)
 
-**Needs a town.** The overview shows the town's name and a workspace panel with its state ("Attention" or "Healthy"), a link to its governance route, direct actions, related entities, and links to Social Governance and Forum Governance for that town. If the town cannot be read it says "This town's details are unavailable right now."
+**Needs a town.** The overview shows the town's name and a workspace panel with its state ("Attention" or "Healthy"), a link to its governance route, direct actions, related entities, and links to Social Governance and Forum moderation for that town. If the town cannot be read it says "This town's details are unavailable right now."
 
 **What you can do.** The panel also holds a small case journal:
 
@@ -30,7 +30,7 @@ Pick a town to review its boundary, directory queues and communities. The town y
 
 ![The communities of one town, with a search and filters](images/towns--towns-communities.jpg)
 
-Community governance and member records for the selected town, headed "Communities and members".
+Community governance and member records for the selected town, headed "Town communities".
 
 **Needs a town.**
 
@@ -54,9 +54,9 @@ Every community on the platform, across all towns. Deleting one removes it for a
 
 ### Managing community members
 
-The "Community Members" page has **Add Member** (which opens "Invite Member", where you enter a User ID and choose **Invite**) and **Back to Community**. It shows the "Current manager", with **Revoke Manager**. The table lists User ID, Profile ID, Role, Lifecycle and Joined, and each row has these buttons: **Make Admin**, **Appoint Manager**, **Demote**, **Remove**, **Suspend**, **Reactivate** and **View audit**.
+The "Community members" page has **Add member** (which opens "Invite Member", where you enter a User ID and choose **Invite**) and **Back to community**. It shows the "Current manager", with **Revoke manager**. The table lists User ID, Profile ID, Role, Lifecycle and Joined, and each row has these buttons: **Make Admin**, **Appoint Manager**, **Demote**, **Remove**, **Suspend**, **Reactivate** and **View audit**.
 
-**Remove** uses the browser's own confirmation, "Remove <profileId> from community?", with no reason field.
+**Remove** asks for a plain confirmation in the console's own dialog ("Remove member"), with no reason field. If the member list cannot be loaded the page shows an error with **Retry**.
 
 ## Cities
 

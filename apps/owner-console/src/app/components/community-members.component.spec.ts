@@ -8,6 +8,11 @@ import {
 import { of, throwError } from 'rxjs';
 import { MessageService } from '@optimistic-tanuki/message-ui';
 import { CommunityMembersComponent } from './community-members.component';
+import { OwnerConfirmService } from '@optimistic-tanuki/owner-page-ui';
+import {
+  createOwnerConfirmStub,
+  OwnerConfirmStub,
+} from './owner-confirm.testing';
 import { CommunityService } from '../services/community.service';
 
 describe('CommunityMembersComponent', () => {
@@ -24,6 +29,7 @@ describe('CommunityMembersComponent', () => {
     reactivateMember: jest.Mock;
     getMembershipAudit: jest.Mock;
   };
+  let confirmStub: OwnerConfirmStub;
   let messageService: {
     addMessage: jest.Mock;
   };
@@ -68,6 +74,7 @@ describe('CommunityMembersComponent', () => {
     messageService = {
       addMessage: jest.fn(),
     };
+    confirmStub = createOwnerConfirmStub({ confirmed: true });
 
     TestBed.overrideComponent(CommunityMembersComponent, {
       set: {
@@ -89,6 +96,7 @@ describe('CommunityMembersComponent', () => {
         },
         { provide: CommunityService, useValue: communityService },
         { provide: MessageService, useValue: messageService },
+        { provide: OwnerConfirmService, useValue: confirmStub },
       ],
     }).compileComponents();
 
@@ -277,5 +285,47 @@ describe('CommunityMembersComponent', () => {
     expect(component.membershipAudit).toEqual([
       expect.objectContaining({ action: 'suspend', to: 'suspended' }),
     ]);
+  });
+
+  it('removes a member only after a destructive confirm', async () => {
+    const fixture = TestBed.createComponent(CommunityMembersComponent);
+    fixture.detectChanges();
+
+    await fixture.componentInstance.removeMember({
+      id: 'member-1',
+      profileId: 'profile-1',
+    } as never);
+
+    expect(confirmStub.confirm).toHaveBeenCalledWith(
+      expect.objectContaining({ level: 'plain', destructive: true })
+    );
+    expect(communityService.removeMember).toHaveBeenCalledWith(
+      'community-1',
+      'member-1'
+    );
+  });
+
+  it('keeps the member when the confirm is declined', async () => {
+    confirmStub.confirm.mockResolvedValue({ confirmed: false });
+    const fixture = TestBed.createComponent(CommunityMembersComponent);
+    fixture.detectChanges();
+
+    await fixture.componentInstance.removeMember({
+      id: 'member-1',
+      profileId: 'profile-1',
+    } as never);
+
+    expect(communityService.removeMember).not.toHaveBeenCalled();
+  });
+
+  it('shows a load error with retry instead of an empty list', () => {
+    communityService.getCommunityMembers.mockReturnValue(
+      throwError(() => ({ error: { message: 'boom' } }))
+    );
+    const fixture = TestBed.createComponent(CommunityMembersComponent);
+    fixture.detectChanges();
+
+    expect(fixture.componentInstance.loadError).toBe('boom');
+    expect(fixture.componentInstance.loading).toBe(false);
   });
 });

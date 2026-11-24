@@ -22,6 +22,10 @@ import {
   UpdateCommunityDto,
   LocalityType,
 } from '@optimistic-tanuki/ui-models';
+import {
+  OwnerPageHeaderComponent,
+  OwnerStateComponent,
+} from '@optimistic-tanuki/owner-page-ui';
 import { CommunityService } from '../services/community.service';
 
 @Component({
@@ -35,6 +39,8 @@ import { CommunityService } from '../services/community.service';
     HeadingComponent,
     ButtonComponent,
     TextInputComponent,
+    OwnerPageHeaderComponent,
+    OwnerStateComponent,
   ],
   templateUrl: './city-editor.component.html',
   styles: [
@@ -117,6 +123,7 @@ export class CityEditorComponent implements OnInit, OnDestroy {
   isEditMode = false;
   cityId: string | null = null;
   loading = false;
+  loadError: string | null = null;
   saving = false;
   readonly governanceSummary =
     'You need community permissions to add or change city records.';
@@ -182,6 +189,7 @@ export class CityEditorComponent implements OnInit, OnDestroy {
 
   loadCity(id: string): void {
     this.loading = true;
+    this.loadError = null;
     this.communityService.getCity(id).subscribe({
       next: (city) => {
         this.cityForm.patchValue(city);
@@ -189,6 +197,8 @@ export class CityEditorComponent implements OnInit, OnDestroy {
       },
       error: (err) => {
         this.loading = false;
+        this.loadError =
+          err?.error?.message || 'The city could not be loaded. Try again.';
         this.messageService.addMessage({
           content: err.error?.message || 'Failed to load city.',
           type: 'error',
