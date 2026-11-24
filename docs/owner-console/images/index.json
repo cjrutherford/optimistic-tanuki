@@ -5,7 +5,7 @@
       "file": "apps--app-config-designer.jpg",
       "path": "/dashboard/app-config/designer",
       "headings": [
-        "Application Configuration Designer",
+        "Config designer",
         "Draft",
         "Page structure",
         "Inspector",
@@ -21,7 +21,7 @@
     {
       "file": "apps--app-config.jpg",
       "path": "/dashboard/app-config",
-      "headings": ["Application Configurations"],
+      "headings": ["App configs"],
       "kind": "page",
       "groupId": "apps",
       "group": "Apps & sites",
@@ -48,7 +48,7 @@
       "file": "apps--tenants.jpg",
       "path": "/dashboard/tenants",
       "headings": [
-        "Tenant management",
+        "Tenants",
         "Registered tenants (7)",
         "Configure Apex Mobile Detailing"
       ],
@@ -62,7 +62,7 @@
       "file": "apps--theme.jpg",
       "path": "/dashboard/theme",
       "headings": [
-        "Theme Management",
+        "Themes",
         "Configuration target",
         "Published",
         "Persisted theme fields",
@@ -423,7 +423,7 @@
       "file": "moderation--forum-governance.jpg",
       "path": "/dashboard/forum-governance",
       "headings": [
-        "Forum Governance",
+        "Forum moderation",
         "Topic moderation",
         "Thread moderation",
         "Forum posts",
@@ -550,7 +550,7 @@
       "file": "system--performance.jpg",
       "path": "/dashboard/performance",
       "headings": [
-        "Application performance",
+        "Performance",
         "Route measurements",
         "Runtime resources",
         "Alerts"
@@ -565,7 +565,7 @@
       "file": "system--security.jpg",
       "path": "/dashboard/security",
       "headings": [
-        "Public edge activity",
+        "Security",
         "Request activity",
         "Top paths",
         "Active hosts",
@@ -580,7 +580,7 @@
     {
       "file": "system--video-processing.jpg",
       "path": "/dashboard/video-processing",
-      "headings": ["Processing queue", "Recent jobs"],
+      "headings": ["Video processing", "Recent jobs"],
       "kind": "page",
       "groupId": "system",
       "group": "System",
@@ -639,8 +639,7 @@
       "file": "towns--towns-communities.jpg",
       "path": "/dashboard/towns/town-maple-hollow/communities",
       "headings": [
-        "Communities and members",
-        "Cities, communities and members",
+        "Town communities",
         "Communities",
         "Cities",
         "Member records",
