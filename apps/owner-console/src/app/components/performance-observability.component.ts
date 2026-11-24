@@ -20,6 +20,12 @@ import {
   RuntimeSummary,
 } from '../services/performance-observability.service';
 
+interface PerformanceRow {
+  summary: PerformanceSummary;
+  metric: string;
+  measurement: PerformanceSummary['metrics'][string];
+}
+
 @Component({
   selector: 'app-performance-observability',
   standalone: true,
@@ -350,6 +356,7 @@ export class PerformanceObservabilityComponent implements OnInit, OnDestroy {
       return;
     }
     this.summaries = result.summary;
+    this.rows = this.buildRows();
     this.alerts = result.alerts;
     this.runtimeSnapshots = result.runtime;
     this.loaded = true;
@@ -387,7 +394,14 @@ export class PerformanceObservabilityComponent implements OnInit, OnDestroy {
       (alert) => alert.severity === 'critical' && alert.state === 'active'
     ).length;
   }
-  get rows() {
+  /**
+   * Built once per load, not per change-detection pass: a getter that returns
+   * fresh objects makes *ngFor rebuild every row on every pass and, after
+   * another polling page, locks the renderer up.
+   */
+  rows: PerformanceRow[] = [];
+
+  private buildRows(): PerformanceRow[] {
     return this.summaries.flatMap((summary) =>
       Object.entries(summary.metrics).map(([metric, measurement]) => ({
         summary,
