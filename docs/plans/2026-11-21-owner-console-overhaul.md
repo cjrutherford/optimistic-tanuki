@@ -311,6 +311,23 @@ usability fixes and the operator manual).
 8. **Directory operations.** Durable job state, compose configuration for
    revalidation, and a decision on backup and cohort cutover.
 
+### Slices for the remaining work (U1–U9)
+
+Each slice is verified (unit tests, lint, personality audit, mocked e2e) and
+committed on its own.
+
+| Slice | Covers                                                                                                                                         | Item |
+| ----- | ---------------------------------------------------------------------------------------------------------------------------------------------- | ---- |
+| U1    | Page copy in plain language; `otui-modal` styled from theme tokens                                                                             | 5, 6 |
+| U2    | Page kit: per-town directory queues (address, identity, link, duplicate, listing reports, suppressions) and boundary review                    | 1    |
+| U3    | Page kit: directory acquisition runs, taxonomy cases and runs, rights, exports, operations                                                     | 1    |
+| U4    | Page kit and confirmation ladder: commerce pages (store overview, products, catalog, orders, appointments, availability, resources)            | 1    |
+| U5    | Page kit: themes, config list and designer, tenants, security, performance, video, forum governance, community members and editors, Home       | 1    |
+| U6    | Per-leaf `requiredPermission` from the gateway's real permission names, with a deny e2e for a partial owner                                    | 3    |
+| U7    | Count commands for store, appointments, leads, reports and Daylight notices; attention reports true totals                                     | 4    |
+| U8    | Dialog regression for every modal page; happy paths for commerce, apps and system; run the DB-gated boundary-lock suite                        | 7    |
+| U9    | Fold-in of setup-console deploys and rollouts and business-configurator; directory job durability and compose config (backup/cohort: decision) | 2, 8 |
+
 ## 5. Provider login regression
 
 Moved to its own plan and PR: `docs/plans/2026-11-22-oauth-provider-login.md` on branch `t3/oauth-provider-login-fixes`.
