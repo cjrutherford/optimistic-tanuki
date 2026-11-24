@@ -63,6 +63,21 @@ export class OrdersService {
     });
   }
 
+  /** Orders still open (not complete, fulfilled or cancelled): a true total. */
+  async countOpen(): Promise<{ total: number; oldest: string | null }> {
+    const open = () =>
+      this.orderRepository
+        .createQueryBuilder('o')
+        .where('LOWER(o.status) NOT IN (:...closed)', {
+          closed: ['complete', 'completed', 'fulfilled', 'cancelled'],
+        });
+    const total = await open().getCount();
+    const first = total
+      ? await open().orderBy('o.createdAt', 'ASC').getOne()
+      : null;
+    return { total, oldest: first?.createdAt?.toISOString() ?? null };
+  }
+
   async findByUser(userId: string): Promise<OrderEntity[]> {
     return this.orderRepository.find({
       where: { userId },

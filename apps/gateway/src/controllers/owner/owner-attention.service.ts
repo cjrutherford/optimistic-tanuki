@@ -99,9 +99,6 @@ const asCount = (value: unknown): number => {
   return value as number;
 };
 
-const lowered = (value: unknown): string =>
-  typeof value === 'string' ? value.toLowerCase() : '';
-
 /** From a page of rows: the count, or a lower bound when the page is full. */
 const pageReading = (
   list: Record<string, unknown>[],
@@ -260,7 +257,8 @@ export class OwnerAttentionService {
         'moderation.social',
         'Social reports awaiting review',
         '/dashboard/social-governance',
-        () => this.reports(this.social, PrivacyCommands.GET_ALL_REPORTS, true)
+        () =>
+          this.reports(this.social, PrivacyCommands.COUNT_PENDING_REPORTS, true)
       ),
       run(
         'moderation.forum',
@@ -269,7 +267,7 @@ export class OwnerAttentionService {
         () =>
           this.reports(
             this.forum,
-            ForumModerationCommands.GET_ALL_REPORTS,
+            ForumModerationCommands.COUNT_PENDING_REPORTS,
             false
           )
       ),
@@ -332,6 +330,22 @@ export class OwnerAttentionService {
     }
   }
 
+  /** A count command's reply: a true total and when the oldest item arrived. */
+  private async counted(
+    client: ClientProxy,
+    command: string | { cmd: string },
+    payload: unknown
+  ): Promise<Reading> {
+    const reply = await this.ask<{ total?: unknown; oldest?: unknown } | null>(
+      client,
+      command,
+      payload
+    );
+    const total = asCount(reply?.total);
+    const oldest = typeof reply?.oldest === 'string' ? reply.oldest : null;
+    return { count: total, oldest: earliest([oldest]) };
+  }
+
   /** Pending reports across the app scopes that raise them. */
   private async reports(
     client: ClientProxy,
@@ -339,87 +353,50 @@ export class OwnerAttentionService {
     workspaceWide: boolean
   ): Promise<Reading> {
     const scopes = ['owner-console', 'local-hub', 'client-interface'];
-    const lists = await Promise.all(
+    const readings = await Promise.all(
       scopes.map((appScope) =>
-        this.ask<unknown>(
+        this.counted(
           client,
           cmd,
           workspaceWide ? { appScope, workspaceId: undefined } : { appScope }
         )
       )
     );
-    const pending = lists
-      .flatMap((list) => rows(list))
-      .filter((report) => report['status'] === 'pending');
     return {
-      count: pending.length,
-      oldest: earliest(pending.map((r) => r['createdAt'])),
+      count: readings.reduce((sum, r) => sum + r.count, 0),
+      oldest: earliest(readings.map((r) => r.oldest)),
     };
   }
 
-  private async orders(): Promise<Reading> {
-    const orders = rows(
-      await this.ask<unknown>(this.store, OrderCommands.FIND_ALL_ORDERS, {})
-    );
-    const open = orders.filter(
-      (order) =>
-        !['complete', 'completed', 'fulfilled', 'cancelled'].includes(
-          lowered(order['status'])
-        )
-    );
-    return {
-      count: open.length,
-      oldest: earliest(open.map((o) => o['createdAt'])),
-    };
+  private orders(): Promise<Reading> {
+    return this.counted(this.store, OrderCommands.COUNT_OPEN_ORDERS, {});
   }
 
-  private async appointments(): Promise<Reading> {
-    const all = rows(
-      await this.ask<unknown>(
-        this.store,
-        AppointmentCommands.FIND_ALL_APPOINTMENTS,
-        {}
-      )
+  private appointments(): Promise<Reading> {
+    return this.counted(
+      this.store,
+      AppointmentCommands.COUNT_PENDING_APPOINTMENTS,
+      {}
     );
-    const pending = all.filter((appointment) =>
-      ['pending', 'requested', 'awaiting_approval'].includes(
-        lowered(appointment['status'])
-      )
-    );
-    return {
-      count: pending.length,
-      oldest: earliest(pending.map((a) => a['createdAt'] ?? a['startTime'])),
-    };
   }
 
-  private async newLeads(actor: AttentionActor): Promise<Reading> {
-    if (!actor.profileId) throw new SourceError('No active leads profile');
-    const leads = rows(
-      await this.ask<unknown>(this.leads, LeadCommands.FIND_ALL, {
-        status: 'new',
-        userId: actor.userId,
-        profileId: actor.profileId,
-        appScope: 'owner-console',
-      })
-    );
-    return {
-      count: leads.length,
-      oldest: earliest(leads.map((l) => l['createdAt'])),
-    };
+  private newLeads(actor: AttentionActor): Promise<Reading> {
+    if (!actor.profileId)
+      return Promise.reject(new SourceError('No active leads profile'));
+    return this.counted(this.leads, LeadCommands.COUNT, {
+      status: 'new',
+      userId: actor.userId,
+      profileId: actor.profileId,
+      appScope: 'owner-console',
+    });
   }
 
-  private async takedowns(): Promise<Reading> {
-    const notices = rows(
-      await this.ask<unknown>(
-        this.civicContributions,
-        CivicCommunityCommands.ListTakedownNotices,
-        { state: 'received' }
-      )
+  private takedowns(): Promise<Reading> {
+    return this.counted(
+      this.civicContributions,
+      CivicCommunityCommands.CountTakedownNotices,
+      { state: 'received' }
     );
-    return {
-      count: notices.length,
-      oldest: earliest(notices.map((n) => n['receivedAt'])),
-    };
   }
 
   private async failedAcquisitionRuns(): Promise<Reading> {

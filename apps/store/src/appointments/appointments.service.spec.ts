@@ -7,6 +7,26 @@ import { InvoiceEntity } from './entities/invoice.entity';
 import { AvailabilityEntity } from './entities/availability.entity';
 import { AvailabilityOverrideEntity } from './entities/availability-override.entity';
 
+/** The slice of a TypeORM query builder the count methods use. */
+interface CountQueryDouble {
+  where: jest.Mock;
+  orderBy: jest.Mock;
+  getCount: jest.Mock;
+  getOne: jest.Mock;
+}
+
+const countQuery = (total: number, oldest: Date | null): CountQueryDouble => {
+  const query: CountQueryDouble = {
+    where: jest.fn(),
+    orderBy: jest.fn(),
+    getCount: jest.fn().mockResolvedValue(total),
+    getOne: jest.fn().mockResolvedValue(oldest ? { createdAt: oldest } : null),
+  };
+  query.where.mockReturnValue(query);
+  query.orderBy.mockReturnValue(query);
+  return query;
+};
+
 describe('AppointmentsService', () => {
   let appointmentRepository: jest.Mocked<Repository<AppointmentEntity>>;
   let invoiceRepository: jest.Mocked<Repository<InvoiceEntity>>;
@@ -328,6 +348,25 @@ describe('AppointmentsService', () => {
       ).resolves.toEqual(
         expect.objectContaining({ id: 'invoice-1', amount: 150 })
       );
+    });
+  });
+
+  describe('countPending', () => {
+    it('counts pending appointments in the database and reports the oldest', async () => {
+      const query = countQuery(125, new Date('2026-02-01T00:00:00Z'));
+      (appointmentRepository.createQueryBuilder as jest.Mock) = jest
+        .fn()
+        .mockReturnValue(query);
+
+      await expect(service.countPending()).resolves.toEqual({
+        total: 125,
+        oldest: '2026-02-01T00:00:00.000Z',
+      });
+      expect(query.where).toHaveBeenCalledWith(
+        'LOWER(appointment.status) IN (:...waiting)',
+        { waiting: ['pending', 'requested', 'awaiting_approval'] }
+      );
+      expect(appointmentRepository.find).not.toHaveBeenCalled();
     });
   });
 });

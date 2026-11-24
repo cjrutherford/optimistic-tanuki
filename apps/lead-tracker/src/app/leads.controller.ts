@@ -69,6 +69,20 @@ export class LeadsController {
     return this.leadsService.findAll(filters);
   }
 
+  @MessagePattern({ cmd: LeadCommands.COUNT })
+  async count(
+    @Payload()
+    filters?: {
+      status?: string;
+      source?: string;
+      appScope?: string;
+      profileId: string;
+      ownerConsoleAccess?: boolean;
+    }
+  ) {
+    return this.leadsService.count(filters);
+  }
+
   @MessagePattern({ cmd: LeadCommands.FIND_ONE })
   async findOne(
     @Payload()

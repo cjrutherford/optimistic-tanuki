@@ -1,5 +1,6 @@
 import { Controller } from '@nestjs/common';
 import { MessagePattern, Payload } from '@nestjs/microservices';
+import { AppointmentCommands } from '@optimistic-tanuki/constants';
 import {
   CreateAppointmentDto,
   UpdateAppointmentDto,
@@ -15,6 +16,11 @@ export class AppointmentsController {
   @MessagePattern({ cmd: 'createAppointment' })
   create(@Payload() createAppointmentDto: CreateAppointmentDto) {
     return this.appointmentsService.create(createAppointmentDto);
+  }
+
+  @MessagePattern(AppointmentCommands.COUNT_PENDING_APPOINTMENTS)
+  countPending() {
+    return this.appointmentsService.countPending();
   }
 
   @MessagePattern({ cmd: 'findAllAppointments' })

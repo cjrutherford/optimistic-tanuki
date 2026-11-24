@@ -77,6 +77,7 @@ describe('PrivacyService', () => {
           provide: getRepositoryToken(ContentReport),
           useValue: {
             find: jest.fn(),
+            count: jest.fn(),
             create: jest.fn(),
             save: jest.fn(),
             update: jest.fn(),
@@ -645,6 +646,37 @@ describe('PrivacyService', () => {
         where: { appScope: 'local-hub', workspaceId: expect.anything() },
         order: { createdAt: 'DESC' },
       });
+    });
+
+    it('counts pending reports with the same scope as the list', async () => {
+      jest.spyOn(contentReportRepo, 'count').mockResolvedValue(430);
+      jest.spyOn(contentReportRepo, 'findOne').mockResolvedValue({
+        ...mockContentReport,
+        createdAt: new Date('2026-03-01T00:00:00Z'),
+      });
+
+      const result = await service.countPendingReports(null, 'local-hub');
+
+      expect(result).toEqual({
+        total: 430,
+        oldest: '2026-03-01T00:00:00.000Z',
+      });
+      expect(contentReportRepo.count).toHaveBeenCalledWith({
+        where: {
+          appScope: 'local-hub',
+          status: 'pending',
+          workspaceId: expect.anything(),
+        },
+      });
+      expect(contentReportRepo.find).not.toHaveBeenCalled();
+    });
+
+    it('counts nothing for a blank scope without querying', async () => {
+      jest.spyOn(contentReportRepo, 'count').mockClear();
+      await expect(
+        service.countPendingReports(undefined, ' ')
+      ).resolves.toEqual({ total: 0, oldest: null });
+      expect(contentReportRepo.count).not.toHaveBeenCalled();
     });
 
     it('lists only reports for the resolved workspace', async () => {

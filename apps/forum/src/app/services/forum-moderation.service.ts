@@ -84,6 +84,21 @@ export class ForumModerationService {
     });
   }
 
+  /** Reports still pending review in a scope: a true total. */
+  async countPendingReports(
+    appScope: string
+  ): Promise<{ total: number; oldest: string | null }> {
+    if (!appScope?.trim()) {
+      throw new BadRequestException('Application scope is required.');
+    }
+    const where = { appScope, status: 'pending' as const };
+    const total = await this.reportRepo.count({ where });
+    const first = total
+      ? await this.reportRepo.findOne({ where, order: { createdAt: 'ASC' } })
+      : null;
+    return { total, oldest: first?.createdAt?.toISOString() ?? null };
+  }
+
   async updateReportStatus(
     id: string,
     status: 'pending' | 'reviewed' | 'actioned' | 'dismissed',

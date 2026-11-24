@@ -18,6 +18,12 @@ const client = (
   send: jest.fn((pattern: { cmd: string }) => reply(pattern)),
 });
 
+const NONE = { total: 0, oldest: null };
+
+/** Answers every count with nothing waiting and every list with no rows. */
+const quiet = (pattern: { cmd: string }): Observable<unknown> =>
+  of(/count/i.test(pattern.cmd) ? NONE : []);
+
 const asProxy = (c: ClientDouble) => c as unknown as ClientProxy;
 
 describe('OwnerAttentionService', () => {
@@ -43,33 +49,87 @@ describe('OwnerAttentionService', () => {
     civic?: ClientDouble;
   }) =>
     new OwnerAttentionService(
-      asProxy(overrides.store ?? client(() => of([]))),
-      asProxy(overrides.social ?? client(() => of([]))),
-      asProxy(overrides.forum ?? client(() => of([]))),
-      asProxy(overrides.leads ?? client(() => of([]))),
-      asProxy(overrides.civic ?? client(() => of([])))
+      asProxy(overrides.store ?? client(quiet)),
+      asProxy(overrides.social ?? client(quiet)),
+      asProxy(overrides.forum ?? client(quiet)),
+      asProxy(overrides.leads ?? client(quiet)),
+      asProxy(overrides.civic ?? client(quiet))
     );
 
   const find = (items: AttentionItem[], source: string) =>
     items.find((item) => item.source === source);
 
-  it('counts open orders and finds the oldest', async () => {
+  it('takes the order total and oldest from the count command, not a list', async () => {
     const store = client((p) =>
-      p.cmd === 'findAllOrders'
-        ? of([
-            { status: 'pending', createdAt: '2026-01-02T00:00:00Z' },
-            { status: 'pending', createdAt: '2026-01-01T00:00:00Z' },
-            { status: 'completed', createdAt: '2025-01-01T00:00:00Z' },
-          ])
-        : of([])
+      p.cmd === 'countOpenOrders'
+        ? of({ total: 340, oldest: '2026-01-01T00:00:00Z' })
+        : quiet(p)
     );
     const report = await build({ store }).collect({ profileId: 'p' });
     const orders = find(report.items, 'commerce.orders');
     expect(orders).toMatchObject({
       status: 'ok',
-      count: 2,
+      count: 340,
       oldest: '2026-01-01T00:00:00.000Z',
       link: '/dashboard/store/orders',
+    });
+    expect(orders?.capped).toBeUndefined();
+    const asked = store.send.mock.calls.map(
+      (c) => (c[0] as { cmd: string }).cmd
+    );
+    expect(asked).not.toContain('findAllOrders');
+    expect(asked).not.toContain('findAllAppointments');
+  });
+
+  it('reports true totals for appointments, leads, reports and takedown notices', async () => {
+    const reply = (cmd: string) => (p: { cmd: string }) =>
+      p.cmd === cmd ? of({ total: 250, oldest: null }) : quiet(p);
+    const report = await build({
+      store: client(reply('countPendingAppointments')),
+      leads: client(reply('lead.count')),
+      civic: client(reply('Community:CountTakedownNotices')),
+      forum: client(reply('COUNT_PENDING_FORUM_REPORTS')),
+      social: client(reply('COUNT_PENDING_REPORTS')),
+    }).collect({ profileId: 'p', userId: 'u' });
+    for (const source of [
+      'commerce.appointments',
+      'leads.new',
+      'daylight.takedowns',
+    ]) {
+      expect(find(report.items, source)).toMatchObject({
+        status: 'ok',
+        count: 250,
+      });
+      expect(find(report.items, source)?.capped).toBeUndefined();
+    }
+    // Reports are summed over the three app scopes.
+    expect(find(report.items, 'moderation.social')?.count).toBe(750);
+    expect(find(report.items, 'moderation.forum')?.count).toBe(750);
+  });
+
+  it('asks for new leads with the actor profile', async () => {
+    const leads = client(quiet);
+    await build({ leads }).collect({ profileId: 'p', userId: 'u' });
+    expect(leads.send).toHaveBeenCalledWith(
+      { cmd: 'lead.count' },
+      {
+        status: 'new',
+        userId: 'u',
+        profileId: 'p',
+        appScope: 'owner-console',
+      }
+    );
+  });
+
+  it('shows a malformed count reply as unavailable, never zero', async () => {
+    const store = client((p) =>
+      p.cmd === 'countOpenOrders' ? of([]) : quiet(p)
+    );
+    const report = await build({ store }).collect({ profileId: 'p' });
+    expect(find(report.items, 'commerce.orders')).toMatchObject({
+      status: 'unavailable',
+      count: null,
+      error: 'Unexpected reply',
     });
   });
 
@@ -128,7 +188,7 @@ describe('OwnerAttentionService', () => {
     const social = client((p) =>
       p.cmd === 'LIST_LOCALITY_COMMUNITIES'
         ? of([{ id: TOWN, name: 'Springfield' }, { id: 'not-a-uuid' }])
-        : of([])
+        : quiet(p)
     );
     fetchSpy.mockImplementation(async (input) => {
       const url = String(input);

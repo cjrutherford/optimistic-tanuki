@@ -1,6 +1,7 @@
 export const AppointmentCommands = {
   CREATE_APPOINTMENT: { cmd: 'createAppointment' },
   FIND_ALL_APPOINTMENTS: { cmd: 'findAllAppointments' },
+  COUNT_PENDING_APPOINTMENTS: { cmd: 'countPendingAppointments' },
   FIND_USER_APPOINTMENTS: { cmd: 'findUserAppointments' },
   FIND_ONE_APPOINTMENT: { cmd: 'findOneAppointment' },
   UPDATE_APPOINTMENT: { cmd: 'updateAppointment' },

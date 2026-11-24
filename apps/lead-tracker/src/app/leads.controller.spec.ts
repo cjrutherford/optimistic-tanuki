@@ -32,6 +32,7 @@ describe('LeadsController', () => {
   beforeEach(async () => {
     const mockService = {
       findAll: jest.fn(),
+      count: jest.fn(),
       findOne: jest.fn(),
       create: jest.fn(),
       commitHardwareProposal: jest.fn(),
@@ -242,5 +243,16 @@ describe('LeadsController', () => {
       'leads.onboarding.mad-lib.analyze'
     );
     expect(LeadAnalysisCommands.RUN).toBe('leads.analysis.run');
+  });
+
+  it('passes count filters through to the leads service', async () => {
+    service.count.mockResolvedValue({ total: 3, oldest: null });
+    const filters = { status: 'new', profileId: 'profile-1' };
+
+    await expect(controller.count(filters)).resolves.toEqual({
+      total: 3,
+      oldest: null,
+    });
+    expect(service.count).toHaveBeenCalledWith(filters);
   });
 });

@@ -38,6 +38,7 @@ export const CommunityCommands = {
   ConfirmOfficialCallback: 'Community:ConfirmOfficialCallback',
   FileTakedownNotice: 'Community:FileTakedownNotice',
   ListTakedownNotices: 'Community:ListTakedownNotices',
+  CountTakedownNotices: 'Community:CountTakedownNotices',
   ActOnTakedownNotice: 'Community:ActOnTakedownNotice',
   FileCounterNotice: 'Community:FileCounterNotice',
   Surface: 'Community:Surface',

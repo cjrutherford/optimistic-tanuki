@@ -2032,6 +2032,16 @@ export class AppController {
     );
   }
 
+  @MessagePattern({ cmd: PrivacyCommands.COUNT_PENDING_REPORTS })
+  async countPendingReports(
+    @Payload() data: { workspaceId?: string | null; appScope: string }
+  ) {
+    return await this.privacyService.countPendingReports(
+      data.workspaceId,
+      data.appScope
+    );
+  }
+
   @MessagePattern({ cmd: PrivacyCommands.UPDATE_REPORT_STATUS })
   async updateReportStatus(
     @Payload()

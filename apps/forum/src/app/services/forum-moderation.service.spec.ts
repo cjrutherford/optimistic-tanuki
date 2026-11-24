@@ -14,6 +14,7 @@ describe('ForumModerationService', () => {
     create: jest.fn(),
     save: jest.fn(),
     find: jest.fn(),
+    count: jest.fn(),
     update: jest.fn(),
     findOne: jest.fn(),
     manager: {
@@ -148,6 +149,24 @@ describe('ForumModerationService', () => {
       where: { appScope: 'client-interface' },
       order: { createdAt: 'DESC' },
     });
+  });
+
+  it('counts pending reports in the requested app scope', async () => {
+    reportRepo.count.mockResolvedValue(220);
+    reportRepo.findOne.mockResolvedValue({
+      createdAt: new Date('2026-04-01T00:00:00Z'),
+    });
+
+    await expect(service.countPendingReports('local-hub')).resolves.toEqual({
+      total: 220,
+      oldest: '2026-04-01T00:00:00.000Z',
+    });
+    expect(reportRepo.count).toHaveBeenCalledWith({
+      where: { appScope: 'local-hub', status: 'pending' },
+    });
+    await expect(service.countPendingReports(' ')).rejects.toThrow(
+      'Application scope is required.'
+    );
   });
 
   it('rejects unknown report status before opening an audit transaction', async () => {

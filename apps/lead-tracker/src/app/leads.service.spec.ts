@@ -328,6 +328,51 @@ describe('LeadsService', () => {
     });
   });
 
+  describe('count', () => {
+    interface CountQueryDouble {
+      andWhere: jest.Mock;
+      orderBy: jest.Mock;
+      getCount: jest.Mock;
+      getOne: jest.Mock;
+    }
+
+    it('counts with the same filters as findAll and reports the oldest', async () => {
+      const query: CountQueryDouble = {
+        andWhere: jest.fn(),
+        orderBy: jest.fn(),
+        getCount: jest.fn().mockResolvedValue(180),
+        getOne: jest
+          .fn()
+          .mockResolvedValue({ createdAt: new Date('2026-05-01T00:00:00Z') }),
+      };
+      query.andWhere.mockReturnValue(query);
+      query.orderBy.mockReturnValue(query);
+      repository.createQueryBuilder.mockReturnValue(query as any);
+
+      const result = await service.count({
+        status: 'new',
+        profileId: 'test-profile',
+        appScope: 'owner-console',
+      });
+
+      expect(result).toEqual({
+        total: 180,
+        oldest: '2026-05-01T00:00:00.000Z',
+      });
+      expect(query.andWhere).toHaveBeenCalledWith(
+        'lead.profileId = :profileId',
+        { profileId: 'test-profile' }
+      );
+      expect(query.andWhere).toHaveBeenCalledWith(
+        'lead.appScope != :restrictedAppScope',
+        { restrictedAppScope: 'hai' }
+      );
+      expect(query.andWhere).toHaveBeenCalledWith('lead.status = :status', {
+        status: 'new',
+      });
+    });
+  });
+
   describe('findOne', () => {
     it('should return a single lead by id', async () => {
       repository.findOne.mockResolvedValue({

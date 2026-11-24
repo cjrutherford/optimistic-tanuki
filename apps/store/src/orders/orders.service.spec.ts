@@ -7,6 +7,26 @@ import { OrderItemEntity } from './entities/order-item.entity';
 import { ProductEntity } from '../products/entities/product.entity';
 import { CreateOrderDto } from '@optimistic-tanuki/models';
 
+/** The slice of a TypeORM query builder the count methods use. */
+interface CountQueryDouble {
+  where: jest.Mock;
+  orderBy: jest.Mock;
+  getCount: jest.Mock;
+  getOne: jest.Mock;
+}
+
+const countQuery = (total: number, oldest: Date | null): CountQueryDouble => {
+  const query: CountQueryDouble = {
+    where: jest.fn(),
+    orderBy: jest.fn(),
+    getCount: jest.fn().mockResolvedValue(total),
+    getOne: jest.fn().mockResolvedValue(oldest ? { createdAt: oldest } : null),
+  };
+  query.where.mockReturnValue(query);
+  query.orderBy.mockReturnValue(query);
+  return query;
+};
+
 describe('OrdersService', () => {
   let service: OrdersService;
   let orderRepository: Repository<OrderEntity>;
@@ -180,6 +200,38 @@ describe('OrdersService', () => {
         'Order total cannot be negative'
       );
       expect(orderRepository.save).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('countOpen', () => {
+    it('counts open orders in the database and reports the oldest', async () => {
+      const query = countQuery(340, new Date('2026-01-01T00:00:00Z'));
+      (orderRepository.createQueryBuilder as jest.Mock) = jest
+        .fn()
+        .mockReturnValue(query);
+
+      await expect(service.countOpen()).resolves.toEqual({
+        total: 340,
+        oldest: '2026-01-01T00:00:00.000Z',
+      });
+      expect(query.where).toHaveBeenCalledWith(
+        'LOWER(o.status) NOT IN (:...closed)',
+        { closed: ['complete', 'completed', 'fulfilled', 'cancelled'] }
+      );
+      expect(orderRepository.find).not.toHaveBeenCalled();
+    });
+
+    it('skips the oldest lookup when nothing is open', async () => {
+      const query = countQuery(0, null);
+      (orderRepository.createQueryBuilder as jest.Mock) = jest
+        .fn()
+        .mockReturnValue(query);
+
+      await expect(service.countOpen()).resolves.toEqual({
+        total: 0,
+        oldest: null,
+      });
+      expect(query.getOne).not.toHaveBeenCalled();
     });
   });
 });

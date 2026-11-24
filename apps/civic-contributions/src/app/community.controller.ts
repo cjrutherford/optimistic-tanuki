@@ -100,6 +100,11 @@ export class CommunityController {
     return this.guard(() => this.copyright.list(data?.state));
   }
 
+  @MessagePattern({ cmd: CommunityCommands.CountTakedownNotices })
+  countNotices(@Payload() data: { state?: string }) {
+    return this.guard(() => this.copyright.count(data?.state));
+  }
+
   @MessagePattern({ cmd: CommunityCommands.ActOnTakedownNotice })
   actOnNotice(
     @Payload()

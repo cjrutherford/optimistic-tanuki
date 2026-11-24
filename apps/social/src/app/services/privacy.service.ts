@@ -244,6 +244,31 @@ export class PrivacyService {
     });
   }
 
+  /** Reports still pending review in a scope: a true total. */
+  async countPendingReports(
+    workspaceId: string | null | undefined,
+    appScope: string
+  ): Promise<{ total: number; oldest: string | null }> {
+    if (!appScope?.trim()) {
+      return { total: 0, oldest: null };
+    }
+    const where = {
+      appScope,
+      status: 'pending' as const,
+      ...(workspaceId === undefined
+        ? {}
+        : { workspaceId: workspaceId === null ? IsNull() : workspaceId }),
+    };
+    const total = await this.contentReportRepo.count({ where });
+    const first = total
+      ? await this.contentReportRepo.findOne({
+          where,
+          order: { createdAt: 'ASC' },
+        })
+      : null;
+    return { total, oldest: first?.createdAt?.toISOString() ?? null };
+  }
+
   async updateReportStatus(
     id: string,
     status: 'pending' | 'reviewed' | 'actioned' | 'dismissed',
