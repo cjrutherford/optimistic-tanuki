@@ -768,20 +768,18 @@
     "box-shadow": 1
   },
   "apps/owner-console/src/app/components/app-config-designer/app-config-designer.component.scss": {
-    "font-size": 11,
-    "letter-spacing": 2,
     "border-radius": 17,
-    "box-shadow": 4
+    "font-size": 9,
+    "box-shadow": 4,
+    "letter-spacing": 1
   },
   "apps/owner-console/src/app/components/app-config-designer/section-editors/section-editor.component.scss": {
     "font-size": 7,
     "border-radius": 4
   },
   "apps/owner-console/src/app/components/whitebox-tenant-management/whitebox-tenant-management.component.scss": {
-    "font-size": 20,
-    "letter-spacing": 1,
-    "line-height": 1,
     "border-radius": 10,
+    "font-size": 17,
     "box-shadow": 1
   },
   "apps/owner-console/src/styles.scss": {
