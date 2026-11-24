@@ -269,6 +269,48 @@ Done:
   real run needs the typed phrase `RENORMALIZE`; status polls with backoff and
   stops when the job is done, fails repeatedly, or the page closes.
 
+## 4b. Rescore (2026-11-24)
+
+Scored the same way as §1, against the branch at `13a901287` (S0–S7, the
+usability fixes and the operator manual).
+
+| #   | Dimension          | Was | Now   | Evidence                                                                                                                                                                                                                             | What still holds it back                                                                                                                                                                                                                      |
+| --- | ------------------ | --- | ----- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1   | Findability        | 2   | **8** | Every routed page is a leaf in `OWNER_NAV` (51 leaves) and the coverage spec fails on an orphan. Sidebar opens at desktop width, the town switcher keeps you on the same tab, Ctrl-K search and breadcrumbs come from the same tree. | Decision 3 ("fold in now") is only partly done: S6c moved hardware quotes, but setup-console deploys and rollouts and business-configurator are still separate apps.                                                                          |
+| 2   | Orientation        | 4   | **8** | Home is the attention inbox over directory queues per town, moderation, orders, appointments, leads, draft configs, failed runs and Daylight notices, with a live health strip and nav badges.                                       | Five attention sources still count by fetching a list (`owner-attention.service.ts:355-420`); past the page limit they report `capped`, not a total.                                                                                          |
+| 3   | Trustworthiness    | 2   | **7** | No `catchError(() => of([]))` remains; failed requests explain themselves on screen (`77cb8a2e5`). The registry is database-backed with an audit log. Health comes from live probes.                                                 | Re-normalize jobs live in memory. The revalidate route answers 503 until `DIRECTORY_CONTACT_STAGE_*` and the HMAC key are set in compose. Capped counts (row 2).                                                                              |
+| 4   | Coverage           | 5   | **7** | Daylight mirrored with SD.6, unified moderation, BTO quotes folded in, directory follow-ups (suspended bindings, mapping deactivate, boundary lock, re-normalize). The `directory_operator_event` migration now exists.              | Setup-console and business-configurator (row 1). Directory backup and cohort cutover need a product decision. Classifieds moderation is not a moderation source.                                                                              |
+| 5   | Language           | 3   | **6** | Nav labels are plain throughout ("Address review", "Leads", "App access").                                                                                                                                                           | Page copy still leaks internals: "Locality and membership control plane" (`towns/town-communities.component.ts:34`), "Community Ops" (`city-management`, `social-governance`), Tenants' "Platform administration / whitebox client tenants".  |
+| 6   | Consistency        | 4   | **6** | 17 pages use the shared page header and the confirmation ladder; 14 use the shared empty/error states.                                                                                                                               | About 40 pages are still bespoke: all six per-town directory queues, boundary review, acquisition and taxonomy runs, rights, exports, every commerce CRUD page, themes, designer, security, performance, video. 11 native `confirm()` remain. |
+| 7   | Task efficiency    | 3   | **8** | Ctrl-K, breadcrumbs, persistent town, active nav from router events. Most tasks are one or two hops from Home.                                                                                                                       | Commerce CRUD pages still open their own forms rather than the shared kit.                                                                                                                                                                    |
+| 8   | Maintainability    | 4   | **6** | Largest component fell from 1,493 to 979 lines; one nav registry; 95 suites and 1,150 unit tests.                                                                                                                                    | Five files are 798–979 lines (designer, themes, business-site catalog, permissions inspector, forum governance). The 718-line mutation-matrix fixture. 163 baselined style literals in 12 files.                                              |
+| 9   | Verified behaviour | 3   | **7** | Mocked suite (nav smoke over every leaf, deny, failure, crash, dialogs) and full-stack suite (nav smoke, deny, four happy paths) pass locally.                                                                                       | The empty-dialog bug reached the screenshot run, so only four dialogs have a regression test. Commerce, apps and system have no happy path. The DB-gated boundary-lock suite has not been run.                                                |
+| 10  | Access safety      | 6   | **8** | Non-owners go to "no access"; system-configurator no longer sends the owner-console scope; `/control-center` redirects to sign-in.                                                                                                   | No nav leaf sets `requiredPermission`, so every owner role sees every page. A moderator-only or commerce-only owner is not possible yet.                                                                                                      |
+
+**Overall: 7.1 / 10** (was 3.6).
+
+### Not yet overhauled
+
+1. **Page kit migration, second half.** The per-town directory queues, boundary
+   review, directory runs/taxonomy/rights/exports, commerce CRUD (products,
+   catalog, orders, appointments, availability, resources, store overview),
+   themes, config designer and list, security, performance and video still use
+   their own headers, hero CSS and native `confirm()`.
+2. **Fold-in (decision 3).** Setup-console deploys and rollouts and
+   business-configurator.
+3. **Per-leaf permissions.** `requiredPermission` is plumbed through the nav,
+   guard and filter but no leaf sets one.
+4. **Count commands.** Store, appointment, lead, report and notice counts.
+5. **Page copy.** Remove "control plane", "Community Ops" and the Tenants
+   eyebrow and description.
+6. **Shared modal styling.** `otui-modal` renders off-theme (green and
+   magenta) on every dialog.
+7. **Verification gaps.** Dialog regression tests for every modal page,
+   happy paths for commerce, apps and system, and the DB-gated boundary-lock
+   suite.
+8. **Directory operations.** Durable job state, compose configuration for
+   revalidation, and a decision on backup and cohort cutover.
+
 ## 5. Provider login regression
 
 Moved to its own plan and PR: `docs/plans/2026-11-22-oauth-provider-login.md` on branch `t3/oauth-provider-login-fixes`.
