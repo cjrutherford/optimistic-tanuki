@@ -79,10 +79,13 @@ describe('BoundaryReviewPageComponent', () => {
       .flush('', { status: 503, statusText: 'Unavailable' });
     fixture.detectChanges();
     const text = fixture.nativeElement.textContent.toLowerCase();
-    expect(text).toContain('candidate unavailable');
+    expect(text).toContain('could not confirm a current eligible town');
     expect(text).not.toContain('no current candidate');
+    expect(
+      fixture.nativeElement.querySelector('ot-owner-state[data-kind="error"]')
+    ).toBeTruthy();
   });
-  it('records a confirmed review against the candidate the reviewer inspected', () => {
+  it('records a confirmed review against the candidate the reviewer inspected', async () => {
     const fixture = TestBed.createComponent(BoundaryReviewPageComponent);
     fixture.detectChanges();
     const http = TestBed.inject(HttpTestingController);
@@ -112,13 +115,27 @@ describe('BoundaryReviewPageComponent', () => {
       configurable: true,
     });
     const component: any = fixture.componentInstance;
-    component.recordDecision(
+    await component.recordDecision(
       candidate,
       'https://www.census.gov/example',
       false
     );
     http.expectNone(`/api/directory/towns/${id}/boundary-decisions`);
-    component.recordDecision(candidate, 'https://www.census.gov/example', true);
+    confirmStub.confirm.mockResolvedValueOnce({ confirmed: false });
+    await component.recordDecision(
+      candidate,
+      'https://www.census.gov/example',
+      true
+    );
+    expect(confirmStub.confirm).toHaveBeenCalledWith(
+      expect.objectContaining({ level: 'plain' })
+    );
+    http.expectNone(`/api/directory/towns/${id}/boundary-decisions`);
+    await component.recordDecision(
+      candidate,
+      'https://www.census.gov/example',
+      true
+    );
     const req = http.expectOne(`/api/directory/towns/${id}/boundary-decisions`);
     expect(req.request.method).toBe('POST');
     expect(req.request.body.candidate.geographyHash).toBe(
@@ -128,6 +145,37 @@ describe('BoundaryReviewPageComponent', () => {
     req.flush({ recorded: true });
     fixture.detectChanges();
     expect(fixture.nativeElement.textContent).toContain('Review recorded');
+  });
+  it('reports a review that could not be recorded', async () => {
+    const fixture = TestBed.createComponent(BoundaryReviewPageComponent);
+    fixture.detectChanges();
+    const http = TestBed.inject(HttpTestingController);
+    const candidate = {
+      communityId: id,
+      changeToken: id,
+      geographyHash: 'b'.repeat(64),
+      geoid: '1323872',
+      layer: 'place',
+      vintage: '2026',
+      stateFips: '13',
+      archiveSha256: 'a'.repeat(64),
+      reviewContext: {
+        name: 'Douglas, GA',
+        city: 'Douglas',
+        adminArea: 'GA',
+        countryCode: 'US',
+        localityType: 'city',
+      },
+    };
+    http
+      .expectOne(`/api/directory/towns/${id}/boundary-candidate`)
+      .flush({ candidate });
+    const component: any = fixture.componentInstance;
+    await component.recordDecision(candidate, 'https://www.census.gov/x', true);
+    http
+      .expectOne(`/api/directory/towns/${id}/boundary-decisions`)
+      .flush('', { status: 500, statusText: 'Server Error' });
+    expect(component.message).toContain('could not be recorded');
   });
   describe('boundary lock', () => {
     const lockUrl = `/api/directory/towns/${id}/boundary-lock`;

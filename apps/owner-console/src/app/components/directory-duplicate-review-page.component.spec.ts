@@ -13,6 +13,11 @@ import {
   type DuplicateCaseSummary,
   type DuplicateSample,
 } from './directory-duplicate-review-page.component';
+import { OwnerConfirmService } from '@optimistic-tanuki/owner-page-ui';
+import {
+  OwnerConfirmStub,
+  createOwnerConfirmStub,
+} from './owner-confirm.testing';
 
 const town = 'c52cfef1-9180-46ba-96d8-cca7149f9bdf';
 const url = `http://localhost:3000/api/directory/towns/${town}/duplicate-cases`;
@@ -81,8 +86,10 @@ describe('DirectoryDuplicateReviewPageComponent', () => {
   let fixture: ComponentFixture<DirectoryDuplicateReviewPageComponent>;
   let http: HttpTestingController;
   let component: DirectoryDuplicateReviewPageComponent;
+  let confirmStub: OwnerConfirmStub;
 
   beforeEach(async () => {
+    confirmStub = createOwnerConfirmStub();
     await TestBed.configureTestingModule({
       imports: [
         DirectoryDuplicateReviewPageComponent,
@@ -91,6 +98,7 @@ describe('DirectoryDuplicateReviewPageComponent', () => {
       ],
       providers: [
         { provide: API_BASE_URL, useValue: 'http://localhost:3000/api' },
+        { provide: OwnerConfirmService, useValue: confirmStub },
         {
           provide: ActivatedRoute,
           useValue: {
@@ -184,14 +192,16 @@ describe('DirectoryDuplicateReviewPageComponent', () => {
     expect(component.message).toBe('Decision recorded.');
   });
 
-  it('swaps the kept listing only after confirmation, sending the kept row it saw', () => {
+  it('swaps the kept listing after a reason confirmation, sending the kept row it saw', async () => {
     open();
-    component.askSwap(component.cases[0]);
-    expect(component.swapPending).toBe(caseId);
-    component.swap(detail('queued'), ' ');
-    expect(component.message).toContain('reason');
-    http.expectNone(`${url}/${caseId}/decide`);
-    component.swap(detail('queued'), 'other is better');
+    confirmStub.confirm.mockResolvedValue({
+      confirmed: true,
+      reason: 'other is better',
+    });
+    await component.requestSwap(detail('queued'));
+    expect(confirmStub.confirm).toHaveBeenCalledWith(
+      expect.objectContaining({ level: 'reason', destructive: true })
+    );
     const req = http.expectOne(`${url}/${caseId}/decide`);
     expect(req.request.body).toEqual({
       action: 'swap_kept',
@@ -201,7 +211,53 @@ describe('DirectoryDuplicateReviewPageComponent', () => {
     });
     req.flush({ recorded: true, replayed: false, state: 'queued' });
     http.expectOne(`${url}/${caseId}`).flush(detail('queued'));
-    expect(component.swapPending).toBeNull();
+  });
+
+  it('sends nothing when a swap or merge confirmation is cancelled', async () => {
+    open();
+    confirmStub.confirm.mockResolvedValue({ confirmed: false });
+    await component.requestSwap(detail('queued'));
+    await component.request(component.cases[0], 'merge');
+    http.expectNone(`${url}/${caseId}/decide`);
+  });
+
+  it('merges and keeps separate through a reason confirmation', async () => {
+    open();
+    confirmStub.confirm.mockResolvedValue({
+      confirmed: true,
+      reason: 'same shop',
+    });
+    await component.request(component.cases[0], 'merge');
+    expect(confirmStub.confirm).toHaveBeenLastCalledWith(
+      expect.objectContaining({ level: 'reason', destructive: true })
+    );
+    const req = http.expectOne(`${url}/${caseId}/decide`);
+    expect(req.request.body.action).toBe('merge');
+    expect(req.request.body.reason).toBe('same shop');
+    req.flush({ recorded: true, replayed: false, state: 'merged' });
+    http.expectOne(`${url}/${caseId}`).flush(detail('merged'));
+    await component.request(component.cases[0], 'keep_separate');
+    expect(confirmStub.confirm).toHaveBeenLastCalledWith(
+      expect.objectContaining({ level: 'reason', destructive: false })
+    );
+    http
+      .expectOne(`${url}/${caseId}/decide`)
+      .flush({ recorded: true, replayed: false, state: 'kept_separate' });
+    http.expectOne(`${url}/${caseId}`).flush(detail('kept_separate'));
+  });
+
+  it('shows a failed load as an error state with retry, not an empty list', () => {
+    http
+      .expectOne(listUrl)
+      .flush('', { status: 500, statusText: 'Server Error' });
+    fixture.detectChanges();
+    const el = fixture.nativeElement as HTMLElement;
+    expect(el.querySelector('ot-owner-state[data-kind="error"]')).toBeTruthy();
+    expect(el.querySelector('ot-owner-state[data-kind="empty"]')).toBeNull();
+    component.refresh();
+    http
+      .expectOne(listUrl)
+      .flush({ cases: [], total: 0, limit: 25, offset: 0 });
   });
 
   it('filters to auto-resolved pairs and shows the status counts', () => {

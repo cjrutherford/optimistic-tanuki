@@ -11,14 +11,16 @@ import {
   BadgeComponent,
   ButtonComponent,
   CardComponent,
-  EmptyStateComponent,
-  ErrorStateComponent,
   DecisionHistoryComponent,
   type DecisionHistoryEntry,
   type DecisionUndoRequest,
   IconComponent,
-  LoadingStateComponent,
 } from '@optimistic-tanuki/common-ui';
+import {
+  OwnerConfirmService,
+  OwnerPageHeaderComponent,
+  OwnerStateComponent,
+} from '@optimistic-tanuki/owner-page-ui';
 import {
   CheckboxComponent,
   TextInputComponent,
@@ -91,11 +93,10 @@ interface ReviewCandidate {
     BadgeComponent,
     ButtonComponent,
     CardComponent,
-    EmptyStateComponent,
-    ErrorStateComponent,
     DecisionHistoryComponent,
     IconComponent,
-    LoadingStateComponent,
+    OwnerPageHeaderComponent,
+    OwnerStateComponent,
     CheckboxComponent,
     TextInputComponent,
   ],
@@ -105,11 +106,13 @@ interface ReviewCandidate {
 export class DirectoryAddressReviewPageComponent implements OnInit {
   private readonly admin = inject(DirectoryAdminService);
   private readonly route = inject(ActivatedRoute);
+  private readonly confirm = inject(OwnerConfirmService);
 
   town = '';
   status: ReviewStatus = 'needs_human';
   candidates: ReviewCandidate[] = [];
   loading = false;
+  loadError = '';
   message = '';
   histories: Record<string, AddressReviewHistoryEntry[]> = {};
   undoing = false;
@@ -156,11 +159,12 @@ export class DirectoryAddressReviewPageComponent implements OnInit {
         this.town
       )
     ) {
-      this.message = 'This town is unavailable.';
+      this.loadError = 'This town is unavailable.';
       return;
     }
     const town = this.town;
     this.loading = true;
+    this.loadError = '';
     this.message = '';
     this.admin
       .listAddressCandidates<{ candidates: ReviewCandidate[] }>(
@@ -179,19 +183,19 @@ export class DirectoryAddressReviewPageComponent implements OnInit {
         error: () => {
           if (this.town !== town) return;
           this.loading = false;
-          this.message =
+          this.loadError =
             'The address review queue is unavailable. Please try again.';
         },
       });
   }
 
-  decide(
+  async decide(
     candidate: ReviewCandidate,
     decision: ReviewDecision,
     evidenceUrl: string,
     attested: boolean,
     reason: string
-  ): void {
+  ): Promise<void> {
     if (!attested) {
       this.message =
         'Confirm that you compared the source record and the evidence.';
@@ -201,6 +205,15 @@ export class DirectoryAddressReviewPageComponent implements OnInit {
       this.message = 'An HTTPS evidence URL is required for approval.';
       return;
     }
+    const label = decision.replace('_', ' ');
+    const { confirmed } = await this.confirm.confirm({
+      level: 'plain',
+      title: `${label.replace(/^./, (c) => c.toUpperCase())} candidate`,
+      body: `Record "${label}" for ${candidate.name}. The decision is added to its history and can be undone from there.`,
+      confirmLabel: label.replace(/^./, (c) => c.toUpperCase()),
+      destructive: decision === 'reject' || decision === 'revoke',
+    });
+    if (!confirmed) return;
     const town = this.town;
     this.message = '';
     // One id per attempt: a retry after a network error replays instead of duplicating.

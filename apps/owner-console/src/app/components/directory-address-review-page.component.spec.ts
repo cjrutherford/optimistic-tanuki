@@ -7,6 +7,11 @@ import { ActivatedRoute, convertToParamMap } from '@angular/router';
 import { RouterTestingModule } from '@angular/router/testing';
 import { of } from 'rxjs';
 import { API_BASE_URL } from '@optimistic-tanuki/ui-models';
+import { OwnerConfirmService } from '@optimistic-tanuki/owner-page-ui';
+import {
+  OwnerConfirmStub,
+  createOwnerConfirmStub,
+} from './owner-confirm.testing';
 import {
   DirectoryAddressReviewPageComponent,
   STALE_MESSAGE,
@@ -38,6 +43,7 @@ const candidate = {
 describe('DirectoryAddressReviewPageComponent', () => {
   let fixture: ComponentFixture<DirectoryAddressReviewPageComponent>;
   let http: HttpTestingController;
+  let confirmStub: OwnerConfirmStub;
 
   it('offers revocation for published candidates', () => {
     http
@@ -72,6 +78,7 @@ describe('DirectoryAddressReviewPageComponent', () => {
   });
 
   beforeEach(async () => {
+    confirmStub = createOwnerConfirmStub();
     let n = 0;
     Object.defineProperty(globalThis, 'crypto', {
       configurable: true,
@@ -88,6 +95,7 @@ describe('DirectoryAddressReviewPageComponent', () => {
       ],
       providers: [
         { provide: API_BASE_URL, useValue: 'http://localhost:3000/api' },
+        { provide: OwnerConfirmService, useValue: confirmStub },
         {
           provide: ActivatedRoute,
           useValue: {
@@ -116,14 +124,14 @@ describe('DirectoryAddressReviewPageComponent', () => {
     expect(fixture.nativeElement.textContent).toContain('rights');
   });
 
-  it('records a human decision and refreshes the queue', () => {
+  it('records a human decision and refreshes the queue', async () => {
     const initial = http.expectOne(
       `http://localhost:3000/api/directory/towns/${town}/address-review-candidates?status=needs_human&limit=25&offset=0`
     );
     initial.flush({ candidates: [candidate] });
     fixture.detectChanges();
 
-    fixture.componentInstance.decide(
+    await fixture.componentInstance.decide(
       candidate as never,
       'needs_info',
       '',
@@ -160,14 +168,14 @@ describe('DirectoryAddressReviewPageComponent', () => {
     );
   });
 
-  it('does not submit an approval without an attestation or evidence', () => {
+  it('does not submit an approval without an attestation or evidence', async () => {
     const initial = http.expectOne(
       `http://localhost:3000/api/directory/towns/${town}/address-review-candidates?status=needs_human&limit=25&offset=0`
     );
     initial.flush({ candidates: [candidate] });
     fixture.detectChanges();
 
-    fixture.componentInstance.decide(
+    await fixture.componentInstance.decide(
       candidate as never,
       'approve',
       '',
@@ -185,10 +193,10 @@ describe('DirectoryAddressReviewPageComponent', () => {
   const queueUrl = `http://localhost:3000/api/directory/towns/${town}/address-review-candidates?status=needs_human&limit=25&offset=0`;
   const itemUrl = `http://localhost:3000/api/directory/towns/${town}/address-review-candidates/${candidate.id}`;
 
-  it('on a 409 says the item changed and reloads the queue', () => {
+  it('on a 409 says the item changed and reloads the queue', async () => {
     http.expectOne(queueUrl).flush({ candidates: [candidate] });
     fixture.detectChanges();
-    fixture.componentInstance.decide(
+    await fixture.componentInstance.decide(
       candidate as never,
       'reject',
       '',
@@ -257,5 +265,50 @@ describe('DirectoryAddressReviewPageComponent', () => {
       .flush({ code: 'not_latest' }, { status: 409, statusText: 'Conflict' });
     expect(component.message).toBe(STALE_MESSAGE);
     http.expectOne(queueUrl).flush({ candidates: [candidate] });
+  });
+
+  it('asks for a plain confirmation and sends nothing when it is declined', async () => {
+    http.expectOne(queueUrl).flush({ candidates: [candidate] });
+    confirmStub.confirm.mockResolvedValue({ confirmed: false });
+    await fixture.componentInstance.decide(
+      candidate as never,
+      'reject',
+      '',
+      true,
+      'no'
+    );
+    expect(confirmStub.confirm).toHaveBeenCalledWith(
+      expect.objectContaining({ level: 'plain', destructive: true })
+    );
+    http.expectNone(`${itemUrl}/decisions`);
+  });
+
+  it('shows a failed load as an error state with retry, not an empty list', () => {
+    http
+      .expectOne(queueUrl)
+      .flush({}, { status: 500, statusText: 'Server Error' });
+    fixture.detectChanges();
+    const el = fixture.nativeElement as HTMLElement;
+    expect(el.querySelector('ot-owner-state[data-kind="error"]')).toBeTruthy();
+    expect(el.querySelector('ot-owner-state[data-kind="empty"]')).toBeNull();
+    fixture.componentInstance.refresh();
+    http.expectOne(queueUrl).flush({ candidates: [] });
+  });
+
+  it('reports a decision that could not be recorded', async () => {
+    http.expectOne(queueUrl).flush({ candidates: [candidate] });
+    await fixture.componentInstance.decide(
+      candidate as never,
+      'reject',
+      '',
+      true,
+      'no'
+    );
+    http
+      .expectOne(`${itemUrl}/decisions`)
+      .flush({}, { status: 500, statusText: 'Server Error' });
+    expect(fixture.componentInstance.message).toContain(
+      'could not be recorded'
+    );
   });
 });

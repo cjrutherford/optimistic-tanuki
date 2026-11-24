@@ -1,0 +1,135 @@
+<section class="review-page" aria-label="Boundary review">
+  <a routerLink="/dashboard/towns" class="back-link">← All towns</a>
+  <ot-owner-page-header
+    title="Boundary review"
+    description="Town geography, private review. Compare the proposed Census boundary with an official government source before using it for a town."
+  />
+  @if (view.state === 'loading') {
+  <ot-owner-state kind="loading" message="Checking the current candidate…" />
+  } @else if (view.state === 'error') {
+  <ot-owner-state
+    kind="error"
+    message="The review service could not confirm a current eligible town. Try again later or check the service configuration."
+    (retry)="refresh()"
+  />
+  } @else if (view.state === 'empty') {
+  <ot-owner-state
+    kind="empty"
+    message="This town has no current candidate ready for review. Its boundary-dependent searches remain pending."
+  />
+  } @else if (view.candidate; as c) {
+  <otui-card
+    ><div class="card-content" aria-live="polite">
+      <h2>Boundary candidate</h2>
+      <p class="status">Not verified</p>
+      <h3>{{ c.reviewContext.name }}</h3>
+      <p>
+        {{ c.reviewContext.city }}, {{ c.reviewContext.adminArea }} ·
+        {{ c.reviewContext.countryCode }}
+      </p>
+      <dl>
+        <div>
+          <dt>Community type</dt>
+          <dd>{{ c.reviewContext.localityType }}</dd>
+        </div>
+        <div>
+          <dt>Census layer</dt>
+          <dd>{{ c.layer === 'place' ? 'Places' : 'County subdivisions' }}</dd>
+        </div>
+        <div>
+          <dt>Census identifier</dt>
+          <dd>{{ c.geoid }}</dd>
+        </div>
+        <div>
+          <dt>Boundary vintage</dt>
+          <dd>{{ c.vintage }}</dd>
+        </div>
+        <div class="fingerprint">
+          <dt>Source archive SHA-256</dt>
+          <dd>{{ c.archiveSha256 }}</dd>
+        </div>
+      </dl>
+      <p class="notice">
+        A point or name match alone is not sufficient. Compare the boundary in
+        the pinned source archive and its Census identifier against an official
+        government source. Leave ambiguous matches pending.
+      </p>
+      <div class="decision-form">
+        <label for="official-source">Official government source URL</label>
+        <input
+          id="official-source"
+          #source
+          type="url"
+          maxlength="2048"
+          placeholder="https://www.census.gov/..."
+          autocomplete="off"
+        />
+        <label class="confirmation"
+          ><input #confirmed type="checkbox" /> I checked both the boundary and
+          identifier against this official source and found no ambiguity.</label
+        >
+        <otui-button
+          [disabled]="submitting"
+          (click)="recordDecision(c, source.value, confirmed.checked)"
+          >Record verification</otui-button
+        >
+        @if (message) {
+        <p role="status">{{ message }}</p>
+        }
+        <p>
+          Recording this review does not install a boundary or authorize public
+          release.
+        </p>
+      </div>
+      <otui-button variant="secondary" (click)="refresh()"
+        >Refresh candidate</otui-button
+      >
+    </div></otui-card
+  >
+  }
+  <otui-card
+    ><div class="card-content lock-panel" aria-live="polite">
+      <h2>Boundary lock</h2>
+      @if (lockLoading) {
+      <ot-owner-state kind="loading" message="Checking the lock…" />
+      } @else if (lockError) {
+      <ot-owner-state
+        kind="error"
+        message="The lock state could not be read."
+        (retry)="loadLock()"
+      />
+      } @else if (lockState; as l) { @if (l.locked && l.lock; as k) {
+      <p class="status">Locked</p>
+      <p>
+        The boundary ({{ k.geoid }}) is locked
+        {{ k.source === 'manifest' ? 'from a manifest' : 'from this console' }}
+        since {{ k.lockedAt }}. Recovery keeps it. @if (k.reason) { Reason:
+        {{ k.reason }} }
+      </p>
+      <otui-button [disabled]="lockBusy" (click)="unlock()"
+        >Unlock boundary</otui-button
+      >
+      } @else {
+      <p class="status">Not locked</p>
+      <p>
+        Locking pins the verified boundary this town serves now. It needs a
+        verified current boundary.
+      </p>
+      <label for="lock-reason">Reason</label>
+      <input
+        id="lock-reason"
+        type="text"
+        maxlength="1024"
+        autocomplete="off"
+        [value]="lockReason"
+        (input)="lockReason = $any($event.target).value"
+      />
+      <otui-button [disabled]="lockBusy" (click)="lock()"
+        >Lock boundary</otui-button
+      >
+      } } @if (lockMessage) {
+      <p role="status">{{ lockMessage }}</p>
+      }
+    </div></otui-card
+  >
+</section>

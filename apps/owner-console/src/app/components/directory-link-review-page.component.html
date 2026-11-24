@@ -1,0 +1,64 @@
+<section class="link-review-page" aria-label="Link review">
+  <a routerLink="/dashboard/towns">← All towns</a>
+  <ot-owner-page-header
+    title="Link review"
+    description="Compare the directory listing and the business page with independent evidence. Approval makes the connection visible while both remain eligible and public."
+  />
+  <label class="adult-option"
+    ><input #adultOpt type="checkbox" /> Include adult-oriented listings in
+    comparisons</label
+  >
+  <p class="status" aria-live="polite">{{ message }}</p>
+  @if (loadError) {
+  <ot-owner-state kind="error" [message]="loadError" (retry)="refresh()" />
+  } @else if (loading && !requests.length) {
+  <ot-owner-state kind="loading" message="Loading link requests…" />
+  } @else if (!loading && !requests.length) {
+  <ot-owner-state
+    kind="empty"
+    message="No pending link requests for this town."
+  />
+  } @for (request of requests; track request.requestId) {
+  <otui-card
+    ><div class="review-card">
+      @if (selected?.requestId === request.requestId && preview; as details) {
+      <h3>{{ details.listing.name }}</h3>
+      <p>Location type: {{ details.listing.category }}</p>
+      <p>Business page: {{ details.page.name }} ({{ details.page.slug }})</p>
+      <label
+        >Evidence URL
+        <input #evidence type="url" maxlength="2048" placeholder="https://…"
+      /></label>
+      <label
+        ><input #attested type="checkbox" /> I compared the listing, business
+        page and evidence.</label
+      >
+      <button
+        type="button"
+        [disabled]="submitting"
+        (click)="decide(request, 'approve', evidence.value, attested.checked)"
+      >
+        Approve link
+      </button>
+      <button
+        type="button"
+        [disabled]="submitting"
+        (click)="decide(request, 'reject', evidence.value, attested.checked)"
+      >
+        Reject link
+      </button>
+      } @else {
+      <button type="button" (click)="inspect(request, adultOpt.checked)">
+        Compare listing and business page
+      </button>
+      }
+    </div></otui-card
+  >
+  } @if (nextCursor) {<button
+    type="button"
+    [disabled]="loading"
+    (click)="loadNext()"
+  >
+    Show more requests</button
+  >}
+</section>

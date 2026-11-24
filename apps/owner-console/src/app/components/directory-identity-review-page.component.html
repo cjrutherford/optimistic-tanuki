@@ -4,23 +4,17 @@
     All towns
   </a>
 
-  <header class="page-header">
-    <p class="page-kicker">Directory</p>
-    <h1 id="identity-review-title">Business identity review</h1>
-    <p>
-      Decide the businesses a data refresh could not settle by itself. Confirm
-      or retire a business, merge it into another, or split rows out of it.
-      Merge and split are refused while an owner link is attached. Business
-      owners have no action here.
-    </p>
-  </header>
+  <ot-owner-page-header
+    title="Identity review"
+    description="Decide the businesses a data refresh could not settle by itself. Confirm or retire a business, merge it into another, or split rows out of it. Merge and split are refused while an owner link is attached. Business owners have no action here."
+  />
 
   @if (message) {
   <p class="page-message" role="status">{{ message }}</p>
-  } @if (loading && !data) {
-  <otui-loading-state
-    headline="Loading business identity queue…"
-  ></otui-loading-state>
+  } @if (loadError) {
+  <ot-owner-state kind="error" [message]="loadError" (retry)="load()" />
+  } @else if (loading && !data) {
+  <ot-owner-state kind="loading" message="Loading business identity queue…" />
   } @if (data; as view) {
   <dl class="health" aria-label="Identity health">
     <div>
@@ -47,10 +41,10 @@
 
   <h2 class="section-title">Carried, unbound</h2>
   @if (!view.queue.carriedUnbound.length) {
-  <otui-empty-state
-    headline="None"
-    body="No carried business is waiting for a binding."
-  ></otui-empty-state>
+  <ot-owner-state
+    kind="empty"
+    message="No carried business is waiting for a binding."
+  />
   } @for (row of view.queue.carriedUnbound; track rowKey(row) + row.businessId)
   {
   <p class="row-line">
@@ -60,10 +54,7 @@
 
   <h2 class="section-title">Unresolved</h2>
   @if (!view.queue.unresolved.length) {
-  <otui-empty-state
-    headline="None"
-    body="No row is waiting for a decision."
-  ></otui-empty-state>
+  <ot-owner-state kind="empty" message="No row is waiting for a decision." />
   } @for (row of view.queue.unresolved; track rowKey(row) + row.businessId) {
   <p class="row-line">
     <code>{{ row.businessId }}</code> row {{ row.sourceFileRowNumber }}
@@ -203,9 +194,9 @@
     </div>
   </otui-card>
   } @if (!businesses().length) {
-  <otui-empty-state
-    headline="Nothing to review"
-    body="No business in this town needs an identity decision."
-  ></otui-empty-state>
+  <ot-owner-state
+    kind="empty"
+    message="No business in this town needs an identity decision."
+  />
   } }
 </section>

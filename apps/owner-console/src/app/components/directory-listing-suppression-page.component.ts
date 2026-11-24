@@ -7,10 +7,14 @@ import {
   BadgeComponent,
   ButtonComponent,
   CardComponent,
-  EmptyStateComponent,
   IconComponent,
-  LoadingStateComponent,
 } from '@optimistic-tanuki/common-ui';
+import {
+  OwnerConfirmService,
+  OwnerFilterBarComponent,
+  OwnerPageHeaderComponent,
+  OwnerStateComponent,
+} from '@optimistic-tanuki/owner-page-ui';
 
 export const SUPPRESSION_REASONS = [
   'rights-request',
@@ -71,9 +75,10 @@ export const REFUSED_MESSAGE =
     BadgeComponent,
     ButtonComponent,
     CardComponent,
-    EmptyStateComponent,
     IconComponent,
-    LoadingStateComponent,
+    OwnerFilterBarComponent,
+    OwnerPageHeaderComponent,
+    OwnerStateComponent,
   ],
   templateUrl: './directory-listing-suppression-page.component.html',
   styleUrls: ['./directory-listing-suppression-page.component.scss'],
@@ -81,6 +86,7 @@ export const REFUSED_MESSAGE =
 export class DirectoryListingSuppressionPageComponent implements OnInit {
   private readonly admin = inject(DirectoryAdminService);
   private readonly route = inject(ActivatedRoute);
+  private readonly confirm = inject(OwnerConfirmService);
 
   readonly reasons = SUPPRESSION_REASONS;
   readonly liftReasons = LIFT_REASONS;
@@ -89,6 +95,7 @@ export class DirectoryListingSuppressionPageComponent implements OnInit {
   hits: SearchHit[] = [];
   searched = false;
   loading = false;
+  loadError = '';
   submitting = false;
   message = '';
   form: SuppressForm | null = null;
@@ -107,11 +114,12 @@ export class DirectoryListingSuppressionPageComponent implements OnInit {
 
   load(): void {
     if (!UUID.test(this.town)) {
-      this.message = 'This town is unavailable.';
+      this.loadError = 'This town is unavailable.';
       return;
     }
     const town = this.town;
     this.loading = true;
+    this.loadError = '';
     this.admin
       .listListingSuppressions<{ suppressions: Suppression[] }>(this.town)
       .subscribe({
@@ -123,7 +131,7 @@ export class DirectoryListingSuppressionPageComponent implements OnInit {
         error: () => {
           if (this.town !== town) return;
           this.loading = false;
-          this.message =
+          this.loadError =
             'The suppression list is unavailable. Please try again.';
         },
       });
@@ -154,6 +162,11 @@ export class DirectoryListingSuppressionPageComponent implements OnInit {
         this.message = 'Listing search is unavailable. Paste a listing id.';
       },
     });
+  }
+
+  clearSearch(): void {
+    this.hits = [];
+    this.searched = false;
   }
 
   /** One suppressionId per opened form: a retry after a network error replays instead of duplicating. */
@@ -201,7 +214,7 @@ export class DirectoryListingSuppressionPageComponent implements OnInit {
     if (this.liftForm) this.liftForm.reasonCode = value as LiftReason;
   }
 
-  submit(): void {
+  async submit(): Promise<void> {
     const form = this.form;
     if (!form || this.submitting) return;
     const note = form.note.trim();
@@ -218,6 +231,20 @@ export class DirectoryListingSuppressionPageComponent implements OnInit {
         'Confirm that you reviewed this listing and want it hidden from every public view.';
       return;
     }
+    const { confirmed } = await this.confirm.confirm({
+      level: 'plain',
+      title: 'Suppress listing',
+      body: `Hide listing ${
+        form.listingId
+      } from every public view (${form.reasonCode
+        .split('-')
+        .join(
+          ' '
+        )}). The source record is not changed and the suppression can be lifted.`,
+      confirmLabel: 'Suppress listing',
+      destructive: true,
+    });
+    if (!confirmed || this.submitting) return;
     const town = this.town;
     this.message = '';
     this.submitting = true;
@@ -251,13 +278,20 @@ export class DirectoryListingSuppressionPageComponent implements OnInit {
       });
   }
 
-  submitLift(): void {
+  async submitLift(): Promise<void> {
     const form = this.liftForm;
     if (!form || this.submitting) return;
     if (!form.attested) {
       this.message = 'Confirm that you want this listing public again.';
       return;
     }
+    const { confirmed } = await this.confirm.confirm({
+      level: 'plain',
+      title: 'Lift suppression',
+      body: 'Make this listing public again. It stays hidden if anything else hides it.',
+      confirmLabel: 'Lift suppression',
+    });
+    if (!confirmed || this.submitting) return;
     const town = this.town;
     this.message = '';
     this.submitting = true;

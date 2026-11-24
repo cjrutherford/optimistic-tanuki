@@ -4,15 +4,10 @@
     All towns
   </a>
 
-  <header class="page-header">
-    <p class="page-kicker">Directory</p>
-    <h1 id="duplicate-review-title">Duplicate review</h1>
-    <p>
-      The importer hides the weaker listing of a pair it cannot settle. Confirm
-      the duplicate to keep it hidden, or keep the pair separate to bring the
-      listing back. Every decision is audited and can be undone.
-    </p>
-  </header>
+  <ot-owner-page-header
+    title="Duplicate review"
+    description="The importer hides the weaker listing of a pair it cannot settle. Confirm the duplicate to keep it hidden, or keep the pair separate to bring the listing back. Every decision is audited and can be undone."
+  />
 
   <div class="status-bar" role="group" aria-label="Section">
     <otui-button
@@ -74,13 +69,15 @@
   </div>
   <p class="muted">{{ total }} pairs match. Showing {{ cases.length }}.</p>
 
-  @if (loading && cases.length === 0) {
-  <otui-loading-state headline="Loading duplicate pairs…"></otui-loading-state>
+  @if (loadError) {
+  <ot-owner-state kind="error" [message]="loadError" (retry)="refresh()" />
+  } @else if (loading && cases.length === 0) {
+  <ot-owner-state kind="loading" message="Loading duplicate pairs…" />
   } @else if (!loading && cases.length === 0) {
-  <otui-empty-state
-    headline="No pairs here"
-    body="There are no duplicate pairs matching these filters."
-  ></otui-empty-state>
+  <ot-owner-state
+    kind="empty"
+    message="There are no duplicate pairs matching these filters."
+  />
   }
 
   <div class="case-list">
@@ -149,18 +146,13 @@
       </p>
       <div class="case-decision">
         @if (canDecide(d)) {
-        <lib-text-input
-          #reason
-          label="Reason (required)"
-          placeholder="Why are these the same business, or not?"
-        ></lib-text-input>
         <div class="decision-actions">
           <otui-button
             size="sm"
             tone="danger"
             emphasis="outline"
             [disabled]="deciding"
-            (click)="decide(d, 'merge', reason.value)"
+            (click)="request(d, 'merge')"
           >
             Confirm duplicate (merge)
           </otui-button>
@@ -169,52 +161,24 @@
             tone="success"
             emphasis="outline"
             [disabled]="deciding"
-            (click)="decide(d, 'keep_separate', reason.value)"
+            (click)="request(d, 'keep_separate')"
           >
             Not a duplicate
           </otui-button>
         </div>
-        } @if (canSwap(d)) { @if (swapPending === d.caseId) {
-        <lib-text-input
-          #swapReason
-          label="Reason for swapping (required)"
-          placeholder="Why is the hidden listing the better one to keep?"
-        ></lib-text-input>
-        <p class="muted">
-          The kept listing will be hidden and the hidden one will return.
-        </p>
-        <div class="decision-actions">
-          <otui-button
-            size="sm"
-            tone="danger"
-            emphasis="outline"
-            [disabled]="deciding"
-            (click)="swap(d, swapReason.value)"
-          >
-            Confirm swap
-          </otui-button>
-          <otui-button
-            size="sm"
-            tone="neutral"
-            emphasis="ghost"
-            (click)="cancelSwap()"
-          >
-            Cancel
-          </otui-button>
-        </div>
-        } @else {
+        } @if (canSwap(d)) {
         <div class="decision-actions">
           <otui-button
             size="sm"
             tone="neutral"
             emphasis="outline"
             [disabled]="deciding"
-            (click)="askSwap(d)"
+            (click)="requestSwap(d)"
           >
             Swap kept listing
           </otui-button>
         </div>
-        } }
+        }
         <otui-decision-history
           [entries]="historyEntries(c.caseId)"
           [busy]="deciding"
@@ -268,13 +232,19 @@
     </div>
   </otui-card>
 
-  @if (!samplesLoaded) {
-  <otui-loading-state headline="Loading samples…"></otui-loading-state>
+  @if (samplesError) {
+  <ot-owner-state
+    kind="error"
+    [message]="samplesError"
+    (retry)="loadSamples()"
+  />
+  } @else if (!samplesLoaded) {
+  <ot-owner-state kind="loading" message="Loading samples…" />
   } @else if (samples.length === 0) {
-  <otui-empty-state
-    headline="No samples yet"
-    body="Draw a sample to measure the wrong-merge rate for a review round."
-  ></otui-empty-state>
+  <ot-owner-state
+    kind="empty"
+    message="No samples yet. Draw a sample to measure the wrong-merge rate for a review round."
+  />
   }
 
   <div class="case-list">

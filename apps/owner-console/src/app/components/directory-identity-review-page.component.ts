@@ -14,10 +14,13 @@ import {
   DecisionHistoryComponent,
   type DecisionHistoryEntry,
   type DecisionUndoRequest,
-  EmptyStateComponent,
   IconComponent,
-  LoadingStateComponent,
 } from '@optimistic-tanuki/common-ui';
+import {
+  OwnerConfirmService,
+  OwnerPageHeaderComponent,
+  OwnerStateComponent,
+} from '@optimistic-tanuki/owner-page-ui';
 
 type IdentityAction = 'confirm' | 'retire' | 'merge' | 'split';
 
@@ -76,9 +79,9 @@ export const REFUSED_MESSAGE =
     ButtonComponent,
     CardComponent,
     DecisionHistoryComponent,
-    EmptyStateComponent,
     IconComponent,
-    LoadingStateComponent,
+    OwnerPageHeaderComponent,
+    OwnerStateComponent,
   ],
   templateUrl: './directory-identity-review-page.component.html',
   styleUrls: ['./directory-identity-review-page.component.scss'],
@@ -86,11 +89,13 @@ export const REFUSED_MESSAGE =
 export class DirectoryIdentityReviewPageComponent implements OnInit {
   private readonly admin = inject(DirectoryAdminService);
   private readonly route = inject(ActivatedRoute);
+  private readonly confirm = inject(OwnerConfirmService);
 
   readonly actions: IdentityAction[] = ['confirm', 'retire', 'merge', 'split'];
   town = '';
   data: IdentityQueue | null = null;
   loading = false;
+  loadError = '';
   submitting = false;
   message = '';
   form: ActionForm | null = null;
@@ -111,11 +116,12 @@ export class DirectoryIdentityReviewPageComponent implements OnInit {
 
   load(): void {
     if (!UUID.test(this.town)) {
-      this.message = 'This town is unavailable.';
+      this.loadError = 'This town is unavailable.';
       return;
     }
     const town = this.town;
     this.loading = true;
+    this.loadError = '';
     this.admin.getIdentityQueue<IdentityQueue>(this.town).subscribe({
       next: (result) => {
         if (this.town !== town) return;
@@ -125,7 +131,7 @@ export class DirectoryIdentityReviewPageComponent implements OnInit {
       error: () => {
         if (this.town !== town) return;
         this.loading = false;
-        this.message =
+        this.loadError =
           'The business identity queue is unavailable. Please try again.';
       },
     });
@@ -246,13 +252,26 @@ export class DirectoryIdentityReviewPageComponent implements OnInit {
     return body;
   }
 
-  submit(): void {
+  async submit(): Promise<void> {
     const form = this.form;
     if (!form || this.submitting) return;
     const body = this.body(form);
     if (typeof body === 'string') {
       this.message = body;
       return;
+    }
+    // Retire, merge and split change which businesses exist; confirming one
+    // restores links, so it keeps the reason and attestation alone.
+    if (form.action !== 'confirm') {
+      const verb = form.action.replace(/^./, (c) => c.toUpperCase());
+      const { confirmed } = await this.confirm.confirm({
+        level: 'plain',
+        title: `${verb} business`,
+        body: `Record "${form.action}" for business ${form.businessId} with the reason you entered. It can be undone from the decision history.`,
+        confirmLabel: verb,
+        destructive: true,
+      });
+      if (!confirmed) return;
     }
     const town = this.town;
     this.message = '';

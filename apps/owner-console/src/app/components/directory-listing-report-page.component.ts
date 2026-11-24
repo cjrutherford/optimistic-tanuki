@@ -7,10 +7,13 @@ import {
   BadgeComponent,
   ButtonComponent,
   CardComponent,
-  EmptyStateComponent,
   IconComponent,
-  LoadingStateComponent,
 } from '@optimistic-tanuki/common-ui';
+import {
+  OwnerConfirmService,
+  OwnerPageHeaderComponent,
+  OwnerStateComponent,
+} from '@optimistic-tanuki/owner-page-ui';
 import { scrollToFocused } from '../focus-item';
 import type {
   ListingReportReviewItem,
@@ -41,9 +44,9 @@ const STATUS_LABELS: Record<ListingReportStatus, string> = {
     BadgeComponent,
     ButtonComponent,
     CardComponent,
-    EmptyStateComponent,
     IconComponent,
-    LoadingStateComponent,
+    OwnerPageHeaderComponent,
+    OwnerStateComponent,
   ],
   templateUrl: './directory-listing-report-page.component.html',
   styleUrls: ['./directory-listing-report-page.component.scss'],
@@ -51,6 +54,7 @@ const STATUS_LABELS: Record<ListingReportStatus, string> = {
 export class DirectoryListingReportPageComponent implements OnInit {
   private readonly admin = inject(DirectoryAdminService);
   private readonly route = inject(ActivatedRoute);
+  private readonly confirm = inject(OwnerConfirmService);
 
   readonly filters = REPORT_FILTERS;
   town = '';
@@ -59,10 +63,9 @@ export class DirectoryListingReportPageComponent implements OnInit {
   filter: ReportFilter = 'open';
   reports: ListingReportReviewItem[] | null = null;
   loading = false;
+  loadError = '';
   submitting = false;
   message = '';
-  declineFor: string | null = null;
-  declineNote = '';
 
   ngOnInit(): void {
     const query = this.route.snapshot?.queryParamMap;
@@ -101,6 +104,7 @@ export class DirectoryListingReportPageComponent implements OnInit {
     if (!this.town) return;
     const town = this.town;
     this.loading = true;
+    this.loadError = '';
     this.admin
       .listListingReports<{ reports: ListingReportReviewItem[] }>(
         this.town,
@@ -116,8 +120,7 @@ export class DirectoryListingReportPageComponent implements OnInit {
         error: (error: HttpErrorResponse) => {
           if (this.town !== town) return;
           this.loading = false;
-          this.reports = this.reports ?? [];
-          this.message = this.failure(error);
+          this.loadError = this.failure(error);
         },
       });
   }
@@ -126,27 +129,19 @@ export class DirectoryListingReportPageComponent implements OnInit {
     this.act(report, 'review', {}, 'Report marked under review.');
   }
 
-  openDecline(report: ListingReportReviewItem): void {
-    this.declineFor = report.reportId;
-    this.declineNote = '';
-    this.message = '';
-  }
-
-  setDeclineNote(value: string): void {
-    this.declineNote = value;
-  }
-
-  cancel(): void {
-    this.declineFor = null;
-    this.declineNote = '';
-  }
-
-  submitDecline(report: ListingReportReviewItem): void {
-    const note = this.declineNote.trim();
-    if (!note) {
-      this.message = 'Add a note explaining why the report is declined.';
-      return;
-    }
+  /** A decline is explained to the reporter's record, so it asks for a reason. */
+  async decline(report: ListingReportReviewItem): Promise<void> {
+    if (this.submitting) return;
+    const { confirmed, reason } = await this.confirm.confirm({
+      level: 'reason',
+      title: 'Decline report',
+      body: `Decline the report about ${
+        report.listingName || 'this listing'
+      }. Nothing is hidden. Say why the report is not a listing issue.`,
+      confirmLabel: 'Decline report',
+    });
+    const note = (reason ?? '').trim();
+    if (!confirmed || !note) return;
     this.act(report, 'decline', { note }, 'Report declined.');
   }
 
@@ -154,8 +149,20 @@ export class DirectoryListingReportPageComponent implements OnInit {
    * Suppress the reported listing using the existing suppression route, then
    * resolve the report linking the suppression. Both calls are replay-safe.
    */
-  openSuppression(report: ListingReportReviewItem): void {
+  async openSuppression(report: ListingReportReviewItem): Promise<void> {
     if (this.submitting || !this.isOpen(report)) return;
+    const { confirmed } = await this.confirm.confirm({
+      level: 'plain',
+      title: 'Suppress listing',
+      body: `Hide ${
+        report.listingName || 'this listing'
+      } from public display for "${this.reasonLabel(
+        report.reasonCode
+      )}" and resolve this report. The suppression can be lifted from Listing suppressions.`,
+      confirmLabel: 'Suppress listing',
+      destructive: true,
+    });
+    if (!confirmed || this.submitting) return;
     const suppressionId = report.suppressionId ?? crypto.randomUUID();
     const town = this.town;
     this.message = '';
@@ -202,8 +209,6 @@ export class DirectoryListingReportPageComponent implements OnInit {
         next: () => {
           if (this.town !== town) return;
           this.submitting = false;
-          this.declineFor = null;
-          this.declineNote = '';
           this.message = done;
           this.load();
         },

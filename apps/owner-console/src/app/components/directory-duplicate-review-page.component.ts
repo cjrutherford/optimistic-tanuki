@@ -10,10 +10,13 @@ import {
   DecisionHistoryComponent,
   type DecisionHistoryEntry,
   type DecisionUndoRequest,
-  EmptyStateComponent,
   IconComponent,
-  LoadingStateComponent,
 } from '@optimistic-tanuki/common-ui';
+import {
+  OwnerConfirmService,
+  OwnerPageHeaderComponent,
+  OwnerStateComponent,
+} from '@optimistic-tanuki/owner-page-ui';
 import { TextInputComponent } from '@optimistic-tanuki/form-ui';
 
 export const DUPLICATE_STALE_MESSAGE = 'This pair changed since you opened it';
@@ -135,9 +138,9 @@ export interface DuplicateSampleItem {
     ButtonComponent,
     CardComponent,
     DecisionHistoryComponent,
-    EmptyStateComponent,
     IconComponent,
-    LoadingStateComponent,
+    OwnerPageHeaderComponent,
+    OwnerStateComponent,
     TextInputComponent,
   ],
   templateUrl: './directory-duplicate-review-page.component.html',
@@ -146,6 +149,7 @@ export interface DuplicateSampleItem {
 export class DirectoryDuplicateReviewPageComponent implements OnInit {
   private readonly admin = inject(DirectoryAdminService);
   private readonly route = inject(ActivatedRoute);
+  private readonly confirm = inject(OwnerConfirmService);
 
   town = '';
   tab: Tab = 'queue';
@@ -153,11 +157,12 @@ export class DirectoryDuplicateReviewPageComponent implements OnInit {
   rule: RuleFilter = 'all';
   status: StatusFilter = 'all';
   counts: DuplicateStatusCounts | null = null;
-  swapPending: string | null = null;
   cases: DuplicateCaseSummary[] = [];
   total = 0;
   details: Record<string, DuplicateCaseDetail> = {};
   loading = false;
+  loadError = '';
+  samplesError = '';
   deciding = false;
   message = '';
 
@@ -250,6 +255,7 @@ export class DirectoryDuplicateReviewPageComponent implements OnInit {
   private load(): void {
     if (!this.town) return;
     this.loading = true;
+    this.loadError = '';
     const filters =
       (this.state === 'all' ? '' : `state=${this.state}&`) +
       (this.status === 'all' ? '' : `status=${this.status}&`) +
@@ -271,7 +277,7 @@ export class DirectoryDuplicateReviewPageComponent implements OnInit {
         },
         error: () => {
           this.loading = false;
-          this.message =
+          this.loadError =
             'The duplicate queue is unavailable. Please try again.';
         },
       });
@@ -316,12 +322,42 @@ export class DirectoryDuplicateReviewPageComponent implements OnInit {
     return c.state === 'queued' || c.state === 'merged';
   }
 
-  askSwap(c: DuplicateCaseSummary): void {
-    this.swapPending = c.caseId;
+  /** Merge and keep-separate both need a reason, so the ladder asks for one. */
+  async request(
+    c: DuplicateCaseSummary,
+    action: 'merge' | 'keep_separate'
+  ): Promise<void> {
+    if (this.deciding) return;
+    const merge = action === 'merge';
+    const { confirmed, reason } = await this.confirm.confirm({
+      level: 'reason',
+      title: merge ? 'Confirm duplicate' : 'Keep pair separate',
+      body: merge
+        ? `Merge ${c.keptName || 'this listing'} with ${
+            c.hiddenName || 'the weaker listing'
+          }. The weaker listing stays hidden. The decision can be undone from the history.`
+        : `Keep ${c.keptName || 'this listing'} and ${
+            c.hiddenName || 'the weaker listing'
+          } separate. The hidden listing returns.`,
+      confirmLabel: merge ? 'Confirm duplicate' : 'Not a duplicate',
+      destructive: merge,
+    });
+    if (!confirmed) return;
+    this.decide(c, action, reason ?? '');
   }
 
-  cancelSwap(): void {
-    this.swapPending = null;
+  /** Swapping hides the kept listing and returns the hidden one, with a reason. */
+  async requestSwap(d: DuplicateCaseDetail): Promise<void> {
+    if (this.deciding) return;
+    const { confirmed, reason } = await this.confirm.confirm({
+      level: 'reason',
+      title: 'Swap kept listing',
+      body: 'The kept listing will be hidden and the hidden one will return. Say why the hidden listing is the better one to keep.',
+      confirmLabel: 'Swap kept listing',
+      destructive: true,
+    });
+    if (!confirmed) return;
+    this.swap(d, reason ?? '');
   }
 
   /** Swap which listing is kept; sends the pair the reviewer saw so a moved pair is refused. */
@@ -360,7 +396,6 @@ export class DirectoryDuplicateReviewPageComponent implements OnInit {
       .subscribe({
         next: (result) => {
           this.deciding = false;
-          this.swapPending = null;
           this.message = result.replayed
             ? 'That decision was already recorded.'
             : 'Decision recorded.';
@@ -432,7 +467,8 @@ export class DirectoryDuplicateReviewPageComponent implements OnInit {
 
   // ---- D18 wrong-merge sample ----
 
-  private loadSamples(): void {
+  loadSamples(): void {
+    this.samplesError = '';
     this.admin
       .listDuplicateSamples<{ samples: DuplicateSample[] }>(this.town)
       .subscribe({
@@ -441,7 +477,7 @@ export class DirectoryDuplicateReviewPageComponent implements OnInit {
           this.samplesLoaded = true;
         },
         error: () => {
-          this.message = 'The samples are unavailable. Please try again.';
+          this.samplesError = 'The samples are unavailable. Please try again.';
         },
       });
   }

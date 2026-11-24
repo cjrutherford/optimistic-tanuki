@@ -1,0 +1,42 @@
+.link-review-page {
+  display: grid;
+  gap: 1rem;
+  max-width: 1200px;
+  margin: 0 auto;
+  padding: 1.5rem;
+  color: var(--foreground);
+  font-family: var(--font-body, inherit);
+  font-size: var(--type-body, 1rem);
+  line-height: var(--line-height, 1.5);
+
+  a {
+    width: fit-content;
+    color: var(--primary-text, var(--primary));
+  }
+}
+
+.status {
+  margin: 0;
+  color: var(--foreground-muted);
+  font-size: var(--type-small, 0.85rem);
+}
+
+.review-card {
+  display: grid;
+  gap: 0.75rem;
+  padding: 1.25rem;
+}
+
+label {
+  display: block;
+}
+
+input[type='url'] {
+  display: block;
+  width: 100%;
+  max-width: 42rem;
+}
+
+button {
+  width: max-content;
+}

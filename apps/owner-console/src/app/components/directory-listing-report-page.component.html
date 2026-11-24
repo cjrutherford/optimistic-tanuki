@@ -4,15 +4,10 @@
     All towns
   </a>
 
-  <header class="page-header">
-    <p class="page-kicker">Directory</p>
-    <h1 id="report-title">Listing reports</h1>
-    <p>
-      Reports from the public about a listing. Nothing is hidden automatically.
-      Safety and rights requests are listed first. Reporters are anonymous and
-      their contact details are never shown here.
-    </p>
-  </header>
+  <ot-owner-page-header
+    title="Listing reports"
+    description="Reports from the public about a listing. Nothing is hidden automatically. Safety and rights requests are listed first. Reporters are anonymous and their contact details are never shown here."
+  />
 
   @if (message) {
   <p class="page-message" role="status">{{ message }}</p>
@@ -31,13 +26,12 @@
     }
   </div>
 
-  @if (loading && !reports) {
-  <otui-loading-state headline="Loading reports…"></otui-loading-state>
-  } @if (reports; as list) { @if (!list.length) {
-  <otui-empty-state
-    headline="No reports"
-    body="No reports match this filter."
-  ></otui-empty-state>
+  @if (loadError) {
+  <ot-owner-state kind="error" [message]="loadError" (retry)="load()" />
+  } @else if (loading && !reports) {
+  <ot-owner-state kind="loading" message="Loading reports…" />
+  } @else if (reports; as list) { @if (!list.length) {
+  <ot-owner-state kind="empty" message="No reports match this filter." />
   } @for (item of list; track item.reportId) {
   <otui-card
     class="report-card"
@@ -91,46 +85,11 @@
         tone="neutral"
         emphasis="ghost"
         [disabled]="submitting"
-        (click)="openDecline(item)"
+        (click)="decline(item)"
       >
         Decline
       </otui-button>
     </div>
-    } @if (declineFor === item.reportId) {
-    <form
-      class="decision-form"
-      (submit)="$event.preventDefault(); submitDecline(item)"
-    >
-      <label class="field">
-        <span>Decline note (required)</span>
-        <textarea
-          class="control"
-          name="declineNote"
-          rows="3"
-          maxlength="1000"
-          (input)="setDeclineNote($any($event.target).value)"
-        ></textarea>
-      </label>
-      <div class="review-actions">
-        <otui-button
-          size="sm"
-          tone="brand"
-          emphasis="solid"
-          [disabled]="submitting"
-          (click)="submitDecline(item)"
-        >
-          Decline report
-        </otui-button>
-        <otui-button
-          size="sm"
-          tone="neutral"
-          emphasis="ghost"
-          (click)="cancel()"
-        >
-          Cancel
-        </otui-button>
-      </div>
-    </form>
     }
   </otui-card>
   } }

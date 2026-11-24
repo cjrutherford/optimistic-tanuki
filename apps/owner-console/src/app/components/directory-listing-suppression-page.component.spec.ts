@@ -7,6 +7,11 @@ import { ActivatedRoute, convertToParamMap } from '@angular/router';
 import { RouterTestingModule } from '@angular/router/testing';
 import { of } from 'rxjs';
 import { API_BASE_URL } from '@optimistic-tanuki/ui-models';
+import { OwnerConfirmService } from '@optimistic-tanuki/owner-page-ui';
+import {
+  OwnerConfirmStub,
+  createOwnerConfirmStub,
+} from './owner-confirm.testing';
 import {
   DirectoryListingSuppressionPageComponent,
   REFUSED_MESSAGE,
@@ -51,8 +56,10 @@ describe('DirectoryListingSuppressionPageComponent', () => {
   let fixture: ComponentFixture<DirectoryListingSuppressionPageComponent>;
   let component: DirectoryListingSuppressionPageComponent;
   let http: HttpTestingController;
+  let confirmStub: OwnerConfirmStub;
 
   beforeEach(async () => {
+    confirmStub = createOwnerConfirmStub();
     const ids = [newId, 'd0000000-0000-4000-8000-000000000002'];
     Object.defineProperty(globalThis, 'crypto', {
       configurable: true,
@@ -66,6 +73,7 @@ describe('DirectoryListingSuppressionPageComponent', () => {
       ],
       providers: [
         { provide: API_BASE_URL, useValue: 'http://localhost:3000/api' },
+        { provide: OwnerConfirmService, useValue: confirmStub },
         {
           provide: ActivatedRoute,
           useValue: { paramMap: of(convertToParamMap({ communityId: town })) },
@@ -101,26 +109,26 @@ describe('DirectoryListingSuppressionPageComponent', () => {
     expect(component.isOpen(list.suppressions[0] as never)).toBe(true);
   });
 
-  it('refuses to submit without deliberate confirmation', () => {
+  it('refuses to submit without deliberate confirmation', async () => {
     component.openSuppress(listing);
     fill(false);
-    component.submit();
+    await component.submit();
     http.expectNone(url);
     expect(component.message).toContain('Confirm');
   });
 
-  it('refuses an invalid listing id', () => {
+  it('refuses an invalid listing id', async () => {
     component.openSuppress('not-a-uuid');
     component.setAttested(true);
-    component.submit();
+    await component.submit();
     http.expectNone(url);
     expect(component.message).toContain('valid listing id');
   });
 
-  it('posts a suppression with a fixed id and reloads', () => {
+  it('posts a suppression with a fixed id and reloads', async () => {
     component.openSuppress();
     fill();
-    component.submit();
+    await component.submit();
     const req = http.expectOne(url);
     expect(req.request.method).toBe('POST');
     expect(req.request.body).toEqual({
@@ -136,26 +144,26 @@ describe('DirectoryListingSuppressionPageComponent', () => {
     http.expectOne(url).flush(list);
   });
 
-  it('keeps the form and its id after a failure so a retry replays', () => {
+  it('keeps the form and its id after a failure so a retry replays', async () => {
     component.openSuppress(listing);
     fill();
-    component.submit();
+    await component.submit();
     http.expectOne(url).flush('', { status: 503, statusText: 'x' });
     expect(component.form?.suppressionId).toBe(newId);
-    component.submit();
+    await component.submit();
     const retry = http.expectOne(url);
     expect(retry.request.body.suppressionId).toBe(newId);
     retry.flush('', { status: 409, statusText: 'Conflict' });
     expect(component.message).toBe(REFUSED_MESSAGE);
   });
 
-  it('lifts a suppression with an attested reason', () => {
+  it('lifts a suppression with an attested reason', async () => {
     component.openLift(list.suppressions[0] as never);
     component.setLiftReason('mistaken-suppression');
-    component.submitLift();
+    await component.submitLift();
     http.expectNone(`${url}/${open}/lift`);
     component.setAttested(true);
-    component.submitLift();
+    await component.submitLift();
     const req = http.expectOne(`${url}/${open}/lift`);
     expect(req.request.body).toEqual({
       reasonCode: 'mistaken-suppression',
@@ -181,5 +189,37 @@ describe('DirectoryListingSuppressionPageComponent', () => {
     expect(component.hits).toHaveLength(1);
     component.openSuppress(component.hits[0].id);
     expect(component.form?.listingId).toBe(listing);
+  });
+
+  it('suppresses nothing when the plain confirmation is declined', async () => {
+    confirmStub.confirm.mockResolvedValue({ confirmed: false });
+    component.openSuppress();
+    fill();
+    await component.submit();
+    expect(confirmStub.confirm).toHaveBeenCalledWith(
+      expect.objectContaining({ level: 'plain', destructive: true })
+    );
+    http.expectNone(url);
+  });
+
+  it('lifts nothing when the plain confirmation is declined', async () => {
+    confirmStub.confirm.mockResolvedValue({ confirmed: false });
+    component.openLift(list.suppressions[0] as never);
+    component.setAttested(true);
+    await component.submitLift();
+    expect(confirmStub.confirm).toHaveBeenCalledWith(
+      expect.objectContaining({ level: 'plain' })
+    );
+    http.expectNone(`${url}/${open}/lift`);
+  });
+
+  it('shows a failed load as an error state with retry, not an empty list', () => {
+    component.load();
+    http.expectOne(url).flush('', { status: 500, statusText: 'Server Error' });
+    fixture.detectChanges();
+    const el = fixture.nativeElement as HTMLElement;
+    expect(el.querySelector('ot-owner-state[data-kind="error"]')).toBeTruthy();
+    component.load();
+    http.expectOne(url).flush(list);
   });
 });
