@@ -305,8 +305,7 @@ export class OperationsWorkspaceComponent implements OnInit {
     this.queueError = null;
     this.operatorQueueService.getOverviewQueue().subscribe({
       next: (items) => (this.queueItems = items),
-      error: () =>
-        (this.queueError = 'The operator queue could not be loaded.'),
+      error: () => (this.queueError = 'The work queue could not be loaded.'),
     });
   }
 

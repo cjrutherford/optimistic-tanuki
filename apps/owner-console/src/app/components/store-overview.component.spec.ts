@@ -249,7 +249,7 @@ describe('StoreOverviewComponent', () => {
     const fixture = TestBed.createComponent(StoreOverviewComponent);
     fixture.detectChanges();
 
-    expect(fixture.nativeElement.textContent).toContain('Commerce Queue');
+    expect(fixture.nativeElement.textContent).toContain('Commerce work queue');
     expect(fixture.nativeElement.textContent).toContain(
       'Appointments awaiting approval'
     );
@@ -260,7 +260,7 @@ describe('StoreOverviewComponent', () => {
     fixture.detectChanges();
 
     const text = fixture.nativeElement.textContent;
-    expect(text).toContain('Commerce Operations Workspace');
+    expect(text).toContain('Store overview');
     expect(text).toContain('Pending appointments');
     expect(text).toContain('Fulfillment backlog');
     expect(text).toContain('Catalog readiness');

@@ -18,11 +18,11 @@ import { describeHttpError } from '../services/describe-http-error';
   template: `
     <section class="governance-page">
       <header class="hero">
-        <p class="hero-kicker">Community Ops</p>
+        <p class="hero-kicker">Moderation</p>
         <h1>Forum Governance</h1>
         <p>
-          Moderate current forum topics, threads, posts, and incoming forum
-          reports directly from owner-console.
+          Review forum topics, threads, posts and reports. Hide or restore
+          content from this page.
         </p>
       </header>
 
@@ -50,7 +50,7 @@ import { describeHttpError } from '../services/describe-http-error';
 
       <section class="panel" *ngIf="handoffContext">
         <div class="panel-heading">
-          <h2>Opened from Community Ops</h2>
+          <h2>Opened from a town page</h2>
           <p>
             Investigating {{ handoffContext.entityType }} context for
             {{ handoffContext.entityTitle }} in

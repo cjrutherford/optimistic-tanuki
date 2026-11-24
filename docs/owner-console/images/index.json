@@ -99,7 +99,7 @@
       "path": "/dashboard/contacts",
       "headings": [
         "Contacts",
-        "CRM Queue",
+        "Lead work queue",
         "Assignment queues",
         "Source analytics",
         "Inbox"
@@ -135,7 +135,7 @@
       "path": "/dashboard/store/business-site",
       "headings": [
         "Business-site catalog source",
-        "Experience Queue",
+        "Catalog work queue",
         "Catalog mode",
         "Store service products"
       ],
@@ -173,10 +173,10 @@
       "file": "commerce--store-overview.jpg",
       "path": "/dashboard/store/overview",
       "headings": [
-        "Commerce Operations Workspace",
-        "Commerce Queue",
+        "Store overview",
+        "Commerce work queue",
         "Commerce backlog",
-        "Workspace triage",
+        "Work to do first",
         "Exception board",
         "Recent donations",
         "Subscriptions"
@@ -315,8 +315,8 @@
         "Commerce Surfaces",
         "Communities",
         "Service Appointments",
-        "Operator Queue",
-        "Needs operator attention"
+        "Work queue",
+        "Where to look next"
       ],
       "kind": "page",
       "groupId": "home",
@@ -336,8 +336,8 @@
         "Commerce Surfaces",
         "Communities",
         "Service Appointments",
-        "Operator Queue",
-        "Needs operator attention"
+        "Work queue",
+        "Where to look next"
       ],
       "kind": "interaction",
       "groupId": "commerce",
@@ -357,8 +357,8 @@
         "Commerce Surfaces",
         "Communities",
         "Service Appointments",
-        "Operator Queue",
-        "Needs operator attention"
+        "Work queue",
+        "Where to look next"
       ],
       "kind": "interaction",
       "groupId": null,
@@ -534,7 +534,7 @@
         "Operations",
         "Domain status",
         "Where to step in",
-        "Operator queue",
+        "Work queue",
         "Business-site catalog linkage",
         "Deployment health",
         "Image updates",
@@ -628,11 +628,7 @@
     {
       "file": "towns--towns-boundary-review.jpg",
       "path": "/dashboard/towns/town-maple-hollow/boundary-review",
-      "headings": [
-        "Boundary candidate",
-        "Candidate unavailable",
-        "Boundary lock"
-      ],
+      "headings": ["Boundary review", "Boundary lock"],
       "kind": "page",
       "groupId": "towns",
       "group": "Towns",
@@ -644,7 +640,7 @@
       "path": "/dashboard/towns/town-maple-hollow/communities",
       "headings": [
         "Communities and members",
-        "Locality and membership control plane",
+        "Cities, communities and members",
         "Communities",
         "Cities",
         "Member records",
@@ -680,7 +676,7 @@
     {
       "file": "towns--towns-directory-address-review.jpg",
       "path": "/dashboard/towns/town-maple-hollow/directory-address-review",
-      "headings": ["Address review queue"],
+      "headings": ["Address review"],
       "kind": "page",
       "groupId": "towns",
       "group": "Towns",
@@ -700,7 +696,7 @@
     {
       "file": "towns--towns-directory-identity-review.jpg",
       "path": "/dashboard/towns/town-maple-hollow/directory-identity-review",
-      "headings": ["Business identity review"],
+      "headings": ["Identity review"],
       "kind": "page",
       "groupId": "towns",
       "group": "Towns",
@@ -710,7 +706,7 @@
     {
       "file": "towns--towns-directory-link-review.jpg",
       "path": "/dashboard/towns/town-maple-hollow/directory-link-review",
-      "headings": ["Business page link reviews"],
+      "headings": ["Link review"],
       "kind": "page",
       "groupId": "towns",
       "group": "Towns",
@@ -730,7 +726,7 @@
     {
       "file": "towns--towns-directory-listing-suppressions.jpg",
       "path": "/dashboard/towns/town-maple-hollow/directory-listing-suppressions",
-      "headings": ["Suppress listings", "Find a listing", "Suppressions"],
+      "headings": ["Listing suppressions", "Find a listing", "Suppressions"],
       "kind": "page",
       "groupId": "towns",
       "group": "Towns",

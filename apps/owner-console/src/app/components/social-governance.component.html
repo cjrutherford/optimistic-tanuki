@@ -54,12 +54,12 @@
     [items]="queueItems"
     heading="Community Moderation Queue"
     description="Shared queue items that still require moderation review or follow-through."
-    emptyStateCopy="No community moderation queue items are currently prioritized."
+    emptyStateCopy="No moderation work is waiting."
   ></app-operator-queue-panel>
 
   <section class="panel" *ngIf="handoffContext">
     <div class="panel-heading">
-      <h2>Opened from Community Ops</h2>
+      <h2>Opened from a town page</h2>
       <p>
         Investigating {{ handoffContext.entityType }} context for
         {{ handoffContext.entityTitle }} in {{ handoffContext.communityName }}.

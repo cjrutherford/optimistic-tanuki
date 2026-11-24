@@ -73,8 +73,8 @@ Home answers "what needs attention across the platform". Reading it top to botto
 1. **Needs your attention** lists work waiting for you, grouped by source, with how many items are waiting and the age of the oldest. Each row is a link to the page where you can deal with it. The **Refresh** button reloads the list. A source that could not be read shows "Unavailable" with a **Retry** button. When nothing is waiting it says "Nothing is waiting on you right now."
 2. **Service health** shows a chip for each platform service with Up, Degraded or Down and how long it took to answer. Use **Refresh** to check again.
 3. **Metric cards** show Governed Profiles, Published Experiences, Commerce Surfaces, Communities and Service Appointments. A card that cannot be read shows "Unavailable" and "unknown, not zero".
-4. **Operator Queue** is a cross-domain list of work with severity and domain, with chips for Governance, Experience, Commerce, CRM and Community Ops.
-5. **Needs operator attention** has shortcuts such as "Experience changes waiting on publish review", "Commerce exceptions" and "Booking follow-up", plus an **Open Operations** link.
+4. **Work queue** is a cross-domain list of work with severity and domain, with chips for Governance, Experience, Commerce, CRM and Community Ops.
+5. **Where to look next** has shortcuts such as "Experience changes waiting on publish review", "Commerce exceptions" and "Booking follow-up", plus an **Open service health** link.
 
 ## A daily routine
 

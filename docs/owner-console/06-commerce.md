@@ -10,16 +10,16 @@ Several pages share a strip of tabs for moving between Overview, Products, Catal
 
 ## Store overview
 
-![The commerce operations workspace](images/commerce--store-overview.jpg)
+![The store overview](images/commerce--store-overview.jpg)
 
-The page title is "Commerce Operations Workspace". Triage appointments, fulfilment backlog, subscriptions and catalog readiness from one place before opening the detailed screens.
+The page title is "Store overview". Check appointments, orders to fulfil, subscriptions and catalog readiness here, then open a detail page to act on any of them.
 
 **What you see.**
 
 - Links to Appointments, Orders and Catalog.
-- A "Commerce Queue" of commerce work from the shared operator queue.
+- A "Commerce work queue" of orders, appointments and subscriptions that need action.
 - Cards: "Pending appointments", "Fulfillment backlog" (with the dollar value waiting), "Catalog readiness" and "Recurring revenue".
-- "Workspace triage" and an "Exception board". With nothing open it says "No cross-lane commerce exceptions are currently open."
+- "Work to do first" and an "Exception board". With nothing open it says "No cross-lane commerce exceptions are currently open."
 - "Recent donations" and "Subscriptions", each with its own table and an empty message.
 - "Commerce backlog": a Lane filter (All backlog, Appointments, Orders, Subscriptions, Catalog) and presets **All work**, **Approval desk**, **Fulfillment focus** and **Catalog blockers**. Each row has a checkbox, its lane and status, and an **Open** link.
 
@@ -52,7 +52,7 @@ The page title is "Business-site catalog source". Control whether the public bus
 
 **What you see.**
 
-- An "Experience Queue" of readiness work from the shared queue.
+- A "Catalog work queue" of catalog work that is ready to start.
 - Counters: "Service products", "Ready for publish" and "Catalog status", with any "Readiness issues".
 - "Store service products", each tagged Ready or Attention.
 
@@ -146,7 +146,7 @@ The sidebar calls this page "Leads" and the page title is "Contacts": respond to
 - Counters: "Open leads", "Overdue follow-up", "Assigned queue" and "Qualified pipeline".
 - A search ("Search leads") and filters for App, Status and Queue (All leads, Unassigned, Assigned, Overdue), plus **Refresh** and **Clear**.
 - Presets **All work**, **Assigned queue**, **Stale follow-up** and **Qualified pipeline**.
-- A "CRM Queue" of lead work from the shared queue, "Assignment queues" and "Source analytics".
+- A "Lead work queue" of leads that need a reply or follow-up, "Assignment queues" and "Source analytics".
 - The "Inbox" table. Select a lead to see its details (email, phone, company, source, subject and message), its follow-up and response times, and an "Interaction timeline". With none selected: "Select a lead to review submission details, apply templates, and manage follow-up."
 
 **What you can do.**

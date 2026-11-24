@@ -30,11 +30,11 @@ import { TOWN_OPS_STYLES } from './community-ops.styles';
 
       <section class="community-ops-page">
         <header class="hero">
-          <p class="hero-kicker">Community Ops</p>
-          <h1>Locality and membership control plane</h1>
+          <p class="hero-kicker">Overview</p>
+          <h1>Cities, communities and members</h1>
           <p>
-            Unify city, community, and member governance in one workspace while
-            preserving the existing edit and moderation tools behind it.
+            See every city, community and member record in this town. Open any
+            record to edit it or moderate it.
           </p>
         </header>
 
@@ -53,7 +53,7 @@ import { TOWN_OPS_STYLES } from './community-ops.styles';
             <div class="panel-heading">
               <div>
                 <h2>Entity browser</h2>
-                <p>Pivot across communities and member governance signals.</p>
+                <p>Switch between communities and member records.</p>
               </div>
             </div>
 
@@ -130,7 +130,7 @@ import { TOWN_OPS_STYLES } from './community-ops.styles';
             <article class="metric-card skeleton">
               <span class="metric-value">…</span>
               <h2>Loading…</h2>
-              <p>Aggregating community data.</p>
+              <p>Loading community data.</p>
             </article>
             }
           </section>

@@ -165,7 +165,7 @@ describe('ContactLeadsManagementComponent', () => {
     const fixture = TestBed.createComponent(ContactLeadsManagementComponent);
     fixture.detectChanges();
 
-    expect(fixture.nativeElement.textContent).toContain('CRM Queue');
+    expect(fixture.nativeElement.textContent).toContain('Lead work queue');
     expect(fixture.nativeElement.textContent).toContain(
       'New leads need first response'
     );

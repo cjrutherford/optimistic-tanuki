@@ -284,12 +284,12 @@ describe('SocialGovernanceComponent', () => {
     );
   });
 
-  it('renders the scoped Community Ops handoff context when opened from an entity', () => {
+  it('renders the scoped town page handoff context when opened from an entity', () => {
     const fixture = TestBed.createComponent(SocialGovernanceComponent);
     fixture.detectChanges();
 
     expect(fixture.nativeElement.textContent).toContain(
-      'Opened from Community Ops'
+      'Opened from a town page'
     );
     expect(fixture.nativeElement.textContent).toContain('Makers Guild');
     expect(fixture.nativeElement.textContent).toContain('profile-2');

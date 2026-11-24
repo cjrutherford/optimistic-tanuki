@@ -198,12 +198,12 @@ describe('ForumGovernanceComponent', () => {
     );
   });
 
-  it('renders the scoped Community Ops handoff context when opened from a community', () => {
+  it('renders the scoped town page handoff context when opened from a community', () => {
     const fixture = TestBed.createComponent(ForumGovernanceComponent);
     fixture.detectChanges();
 
     expect(fixture.nativeElement.textContent).toContain(
-      'Opened from Community Ops'
+      'Opened from a town page'
     );
     expect(fixture.nativeElement.textContent).toContain('Makers Guild');
   });

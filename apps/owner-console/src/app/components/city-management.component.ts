@@ -34,7 +34,7 @@ export class CityManagementComponent implements OnInit {
   /** Set when the list could not be loaded; shows Unavailable + Retry. */
   loadError = '';
   readonly governanceSummary =
-    'City records are governed through Community Ops permissions on the shared communities API.';
+    'You need community permissions to add or change city records.';
 
   searchQuery = '';
   sortBy: 'name' | 'population' | 'createdAt' = 'name';

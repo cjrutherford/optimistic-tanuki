@@ -106,7 +106,7 @@ interface AttentionItem {
       @if (queueStatus === 'error') {
       <section class="attention-panel queue-error">
         <div class="panel-heading">
-          <h2>Operator Queue</h2>
+          <h2>Work queue</h2>
         </div>
         <p>Unavailable. The work queue could not be loaded.</p>
         <button type="button" class="retry" (click)="retryQueue()">
@@ -122,8 +122,8 @@ interface AttentionItem {
 
       <section class="attention-panel">
         <div class="panel-heading">
-          <h2>Needs operator attention</h2>
-          <a routerLink="/dashboard/operations">Open Operations</a>
+          <h2>Where to look next</h2>
+          <a routerLink="/dashboard/operations">Open service health</a>
         </div>
         <div class="attention-grid">
           @for (item of attentionItems; track item.key) {

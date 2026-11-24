@@ -383,7 +383,7 @@ describe('BusinessSiteCatalogManagementComponent', () => {
   it('renders the shared experience queue item on the catalog workspace', () => {
     const fixture = createComponent();
 
-    expect(fixture.nativeElement.textContent).toContain('Experience Queue');
+    expect(fixture.nativeElement.textContent).toContain('Catalog work queue');
     expect(fixture.nativeElement.textContent).toContain(
       'Business-site catalog readiness'
     );

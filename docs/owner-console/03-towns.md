@@ -62,7 +62,7 @@ The "Community Members" page has **Add Member** (which opens "Invite Member", wh
 
 ![City records](images/towns--cities.jpg)
 
-City records are governed through Community Ops permissions on the shared communities API. This page does not need a town.
+You need community permissions to add or change city records. This page does not need a town.
 
 **What you see.** A search box ("Search cities"), a type filter (All Types, City, Town, Neighborhood, County, Region), and cards with the name, description, population and location.
 

@@ -48,9 +48,9 @@ const REQUIRED_SCOPE = 'business-site';
 
       <app-operator-queue-panel
         [items]="queueItems()"
-        heading="Experience Queue"
-        description="Experience readiness work prioritized from the shared operator queue."
-        emptyStateCopy="No experience queue items are currently prioritized."
+        heading="Catalog work queue"
+        description="Catalog work that is ready for you to start."
+        emptyStateCopy="No catalog work is waiting."
       ></app-operator-queue-panel>
 
       <app-commerce-workspace-nav></app-commerce-workspace-nav>

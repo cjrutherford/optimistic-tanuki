@@ -211,7 +211,7 @@ describe('OperationsWorkspaceComponent', () => {
     fixture.detectChanges();
 
     const text = fixture.nativeElement.textContent;
-    expect(text).toContain('Operator queue');
+    expect(text).toContain('Work queue');
     expect(text).toContain('Appointments awaiting approval');
     expect(text).toContain('New leads need first response');
     expect(text).toContain('Moderation reports pending review');

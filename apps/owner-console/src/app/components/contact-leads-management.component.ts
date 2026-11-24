@@ -280,7 +280,7 @@ export class ContactLeadsManagementComponent implements OnInit {
         key: 'all',
         label: 'All leads',
         count: this.leads.length,
-        helper: 'Everything currently in the CRM workspace.',
+        helper: 'Every lead.',
       },
       {
         key: 'unassigned',

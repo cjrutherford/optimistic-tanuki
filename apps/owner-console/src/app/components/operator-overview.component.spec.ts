@@ -176,13 +176,13 @@ describe('OperatorOverviewComponent', () => {
     }).compileComponents();
   });
 
-  it('renders an overview-first operator queue with cross-domain work items', () => {
+  it('renders an work queue with cross-domain work items', () => {
     const fixture = TestBed.createComponent(OperatorOverviewComponent);
 
     fixture.detectChanges();
 
     const text = fixture.nativeElement.textContent;
-    expect(text).toContain('Operator Queue');
+    expect(text).toContain('Work queue');
     expect(text).toContain('Appointments awaiting approval');
     expect(text).toContain('New leads need first response');
     expect(text).toContain('Business-site catalog readiness');

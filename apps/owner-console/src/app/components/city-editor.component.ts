@@ -119,7 +119,7 @@ export class CityEditorComponent implements OnInit, OnDestroy {
   loading = false;
   saving = false;
   readonly governanceSummary =
-    'City mutations use Community Ops permissions through the shared communities API.';
+    'You need community permissions to add or change city records.';
   private destroy$ = new Subject<void>();
 
   constructor(

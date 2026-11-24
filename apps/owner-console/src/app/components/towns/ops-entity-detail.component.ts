@@ -28,7 +28,7 @@ import { TOWN_OPS_STYLES } from './community-ops.styles';
     <section class="detail-panel" *ngIf="entity() as entity">
       <div class="panel-heading">
         <div>
-          <p class="detail-kicker">{{ entity.entityType }} workspace</p>
+          <p class="detail-kicker">{{ entity.entityType }}</p>
           <h2>{{ entity.title }}</h2>
           <p>{{ entity.subtitle }}</p>
         </div>
@@ -64,10 +64,7 @@ import { TOWN_OPS_STYLES } from './community-ops.styles';
 
       <div class="related-panel" *ngIf="related().length">
         <h3>Related entities</h3>
-        <p>
-          Pivot directly into linked locality and membership records without
-          leaving the town workspace.
-        </p>
+        <p>Open the cities, communities and members linked to this record.</p>
         <div class="related-entity-list">
           @for (item of related(); track item.id) {
           <button
@@ -183,11 +180,8 @@ import { TOWN_OPS_STYLES } from './community-ops.styles';
         <section class="journal-panel">
           <div class="panel-heading journal-heading">
             <div>
-              <h3>Operator notes</h3>
-              <p>
-                Capture localized governance context without leaving the
-                workspace.
-              </p>
+              <h3>Notes</h3>
+              <p>Write down context for other owners.</p>
             </div>
           </div>
           <textarea

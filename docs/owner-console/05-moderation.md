@@ -51,7 +51,7 @@ The page title is "Social governance": review reported content and decide what s
 - Counters for Reports (pending review) and Actioned (dismissed).
 - "Towne Square app reports", with **Show Towne Square reports** and **Show Optimistic Tanuki reports**. This queue is tied to the app and does not need a community workspace.
 - A "Community Moderation Queue".
-- A banner "Opened from Community Ops" when you arrived from a town page.
+- A banner "Opened from a town page" when you arrived from a town page.
 - The "Report triage queue". Each report shows its status, content type, reason, content id and the reporter's description, or "No reporter description provided." With nothing queued: "No content reports are currently queued."
 
 **What you can do.**
@@ -65,7 +65,7 @@ The page title is "Social governance": review reported content and decide what s
 
 ![Forum governance](images/moderation--forum-governance.jpg)
 
-The page title is "Forum Governance": moderate current forum topics, threads, posts and incoming forum reports directly from the console. The sidebar badge counts forum reports awaiting review.
+The page title is "Forum Governance": review forum topics, threads, posts and reports, and hide or restore content. The sidebar badge counts forum reports awaiting review.
 
 **What you see.** Sections for Topics, Threads, Posts and Reports. Where there is nothing to show, each says so, for example "No forum moderation reports are currently queued."
 

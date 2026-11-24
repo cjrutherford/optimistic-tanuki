@@ -289,7 +289,7 @@ export class CommunityOpsDataService {
       {
         label: 'Cities',
         value: String(cities.length),
-        detail: 'Locality records currently surfaced through Community Ops.',
+        detail: 'Cities in this town.',
       },
       {
         label: 'Member records',

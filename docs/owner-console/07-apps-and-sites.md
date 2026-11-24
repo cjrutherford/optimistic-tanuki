@@ -89,7 +89,7 @@ There is no confirmation on this page. Colours come from the theme values you en
 
 ![Tenant management](images/apps--tenants.jpg)
 
-The page title is "Tenant management" (platform administration). Configure white-label client tenants, hardware appliance tiers and trade service catalogues. Changes synchronise directly to backend site configurations and client applications.
+The page title is "Tenant management" (eyebrow "Apps & sites"). Set up client tenants, hardware tiers and trade service catalogs. Your changes reach the live sites right away.
 
 **What you see.** A filter by vertical (All verticals, Trade and field, CPA and tax, Legal and title, Commercial builders), and "Registered tenants" with each tenant's trade category, hardware tier, business name, deposit and number of services.
 
