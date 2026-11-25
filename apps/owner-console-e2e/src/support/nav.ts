@@ -58,12 +58,34 @@ export async function signInThroughForm(
   await page.locator('form').getByRole('button').last().click();
 }
 
+/**
+ * The owner-console stack runs no store, contact, forum, business,
+ * communities or local-hub service.
+ * The gateway holds those calls open until its RPC timeout (5-30s), and Home
+ * fires several at once, so they fill the browser's six connections per host
+ * and the lazy chunk of the next page queues behind them: the first sidebar
+ * click then goes nowhere. Answer them at once with the 503 a missing backend
+ * is, which FULL_STACK_ALLOWED already tolerates.
+ */
+export async function failFastWithoutBackends(page: Page): Promise<void> {
+  await page.route(
+    /\/api\/(store|contact|forum|business|communities|local-hub)(\/|\?|$)/,
+    (route) =>
+      route.fulfill({
+        status: 503,
+        contentType: 'application/json',
+        body: JSON.stringify({ message: 'Service not part of this stack' }),
+      })
+  );
+}
+
 /** Sign in and wait for the shell (the sidebar) to render. */
 export async function signInAsOwner(
   page: Page,
   email: string,
   password: string
 ): Promise<void> {
+  await failFastWithoutBackends(page);
   await signInThroughForm(page, email, password);
   await expect(page).toHaveURL(/\/dashboard/);
   await expect(
