@@ -299,8 +299,8 @@ describe('document payload contract', () => {
     expect(result?.kind).toBe('fetched');
   });
 
-  it('refuses a document over the 100 MiB download cap', async () => {
-    expect(DOCUMENT_MAX_BYTES).toBe(100 * 1024 * 1024);
+  it('refuses a document over the 400 MiB download cap', async () => {
+    expect(DOCUMENT_MAX_BYTES).toBe(400 * 1024 * 1024);
     const policy = new OutboundPolicy({
       resolveHostname: async () => ['93.184.216.34'],
       fetch: async (input) =>

@@ -39,8 +39,8 @@ const DOCX_TYPE =
 const UA = 'civic-pipeline/0.1 (civic intelligence POC)';
 const MAX_BYTES = DOCUMENT_MAX_BYTES;
 const FETCH_TIMEOUT_MS = 60_000;
-// A 100 MiB packet from a slow municipal host needs longer than an index page.
-const DOCUMENT_FETCH_TIMEOUT_MS = 300_000;
+// Municipal hosts serve packets at 1-2 MB/s: a 350 MB packet took 288 s.
+const DOCUMENT_FETCH_TIMEOUT_MS = 15 * 60_000;
 const DEFAULT_MAX_INDEX_PAGES = 12;
 const DEFAULT_MAX_DOCS = 50;
 export const BODY_CHAR_CAP = 12_000;
@@ -269,7 +269,9 @@ async function downloadPdf(
       retryable: false,
       detail: `PDF over cap after download: ${url}`,
     });
-  if (isDocx(buf)) return blobStore.put(new Uint8Array(buf), DOCX_TYPE);
+  // A view over the downloaded bytes, not a copy: packets run to 400 MiB.
+  const bytes = new Uint8Array(buf.buffer, buf.byteOffset, buf.byteLength);
+  if (isDocx(buf)) return blobStore.put(bytes, DOCX_TYPE);
   if (buf.subarray(0, 5).toString('ascii') !== '%PDF-') {
     throw new DocumentDownloadError({
       code: 'invalid-pdf-signature',
@@ -294,7 +296,7 @@ async function downloadPdf(
       detail: `Not a PDF (${type})`,
     });
   }
-  return blobStore.put(new Uint8Array(buf), type || 'application/pdf');
+  return blobStore.put(bytes, type || 'application/pdf');
 }
 
 export async function extractPdfText(data: Uint8Array): Promise<string> {

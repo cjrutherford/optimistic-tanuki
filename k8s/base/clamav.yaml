@@ -21,6 +21,15 @@ spec:
           imagePullPolicy: IfNotPresent
           ports:
             - containerPort: 3310
+          env:
+            # Daylight scans council packets up to 400 MiB (DOCUMENT_MAX_BYTES);
+            # see docker-compose.yaml.
+            - name: CLAMD_CONF_StreamMaxLength
+              value: '400M'
+            - name: CLAMD_CONF_MaxFileSize
+              value: '400M'
+            - name: CLAMD_CONF_MaxScanSize
+              value: '2000M'
           volumeMounts:
             - name: signatures
               mountPath: /var/lib/clamav

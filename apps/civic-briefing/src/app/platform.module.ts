@@ -38,7 +38,15 @@ import { BLOB_STORE, HTTP_CLIENT } from './tokens';
           createLocalBlobStore(config.getOrThrow<string>('blobDirectory')),
           {
             scan: async (content, name) => {
-              const result = await scanner.scanFile(Buffer.from(content), name);
+              // A view, not a copy, of a document that may be 400 MiB.
+              const result = await scanner.scanFile(
+                Buffer.from(
+                  content.buffer,
+                  content.byteOffset,
+                  content.byteLength
+                ),
+                name
+              );
               return {
                 clean: result.isClean,
                 threats: result.threats ?? [],
