@@ -611,9 +611,10 @@ services:
       PIPELINE_TICK_MS: ${PIPELINE_TICK_MS:-600000}
       # Every fetched document is virus-scanned before it is stored (D22).
       CLAMAV_HOST: ${CLAMAV_HOST:-clamav}
-      # Agenda packets are large PDFs: give clamd time to scan them.
-      CLAMAV_SOCKET_TIMEOUT_MS: ${CIVIC_CLAMAV_SOCKET_TIMEOUT_MS:-30000}
-      CLAMAV_SCAN_DEADLINE_MS: ${CIVIC_CLAMAV_SCAN_DEADLINE_MS:-120000}
+      # Agenda packets run to 100 MiB: clamd can sit silent for a minute or more
+      # scanning one, so the idle timeout must outlast the scan itself.
+      CLAMAV_SOCKET_TIMEOUT_MS: ${CIVIC_CLAMAV_SOCKET_TIMEOUT_MS:-120000}
+      CLAMAV_SCAN_DEADLINE_MS: ${CIVIC_CLAMAV_SCAN_DEADLINE_MS:-300000}
       # Pipeline alerts (P5.2): new failed runs and failing or quiet sources.
       DAYLIGHT_ALERT_EMAIL: ${DAYLIGHT_ALERT_EMAIL:-}
       # Daily digest of what worked, what failed and what to improve; goes to

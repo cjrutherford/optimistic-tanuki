@@ -11,6 +11,7 @@ import {
 import {
   createLocalBlobStore,
   createScanningBlobStore,
+  DOCUMENT_MAX_BYTES,
   OutboundPolicy,
 } from '@optimistic-tanuki/civic-core';
 import type { HttpResponse } from '@optimistic-tanuki/civic-core';
@@ -282,6 +283,46 @@ describe('document payload contract', () => {
     ).toBe(
       'https://example.test/AgendaCenter/ViewFile/Minutes/_07272026-35?id=4'
     );
+  });
+
+  it('downloads a council packet larger than the old 25 MB cap', async () => {
+    // A packet with its attachments bound in: the PDF plus 30 MB of trailing
+    // bytes, which readers ignore after %%EOF.
+    const packet = Buffer.concat([
+      Buffer.from(shortTextPdf()),
+      Buffer.alloc(30 * 1024 * 1024, 0x20),
+    ]);
+    const [result] = await documentFetchAdapter(packet).fetch(source, {
+      locality: {} as never,
+      httpClient: {} as never,
+    });
+    expect(result?.kind).toBe('fetched');
+  });
+
+  it('refuses a document over the 100 MiB download cap', async () => {
+    expect(DOCUMENT_MAX_BYTES).toBe(100 * 1024 * 1024);
+    const policy = new OutboundPolicy({
+      resolveHostname: async () => ['93.184.216.34'],
+      fetch: async (input) =>
+        input.endsWith('/docs')
+          ? new Response('<a href="/agenda.pdf">agenda</a>', {
+              status: 200,
+              headers: { 'content-type': 'text/html' },
+            })
+          : new Response(Buffer.from(shortTextPdf()), {
+              status: 200,
+              headers: {
+                'content-type': 'application/pdf',
+                'content-length': String(DOCUMENT_MAX_BYTES + 1),
+              },
+            }),
+    });
+    const [result] = await createDocumentAdapter(undefined, undefined, {
+      outboundPolicy: policy,
+    }).fetch(source, { locality: {} as never, httpClient: {} as never });
+    expect(result?.kind).toBe('failed');
+    if (result?.kind !== 'failed') return;
+    expect(result.error.message).toContain(String(DOCUMENT_MAX_BYTES));
   });
 
   it('fails closed on an empty PDF response with structured diagnostics', async () => {

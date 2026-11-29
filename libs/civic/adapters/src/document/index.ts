@@ -28,6 +28,7 @@ import {
 import {
   OutboundPolicy,
   restrictedPublisherDomains,
+  DOCUMENT_MAX_BYTES,
 } from '@optimistic-tanuki/civic-core';
 import { ocrPdfBytes } from './ocr.js';
 import { extractDocxText, isDocx } from './docx.js';
@@ -36,8 +37,10 @@ const DOCX_TYPE =
   'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
 
 const UA = 'civic-pipeline/0.1 (civic intelligence POC)';
-const MAX_BYTES = 25 * 1024 * 1024;
+const MAX_BYTES = DOCUMENT_MAX_BYTES;
 const FETCH_TIMEOUT_MS = 60_000;
+// A 100 MiB packet from a slow municipal host needs longer than an index page.
+const DOCUMENT_FETCH_TIMEOUT_MS = 300_000;
 const DEFAULT_MAX_INDEX_PAGES = 12;
 const DEFAULT_MAX_DOCS = 50;
 export const BODY_CHAR_CAP = 12_000;
@@ -210,10 +213,10 @@ async function downloadPdf(
   // Municipal sites often serve documents from their CMS host ("cms5.revize.com").
   // Public redirects are allowed; private addresses and restricted publishers are still refused.
   // The adapter's own limit, not the policy's general 2 MB: a council packet
-  // with its attachments is routinely ten or twenty.
+  // with its attachments is routinely tens of megabytes.
   const res = await httpClient.fetch(url, {
     headers: { 'User-Agent': UA },
-    signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
+    signal: AbortSignal.timeout(DOCUMENT_FETCH_TIMEOUT_MS),
     maxBytes: MAX_BYTES,
     policy: {
       allowPublicCrossOriginRedirects: true,

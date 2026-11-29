@@ -3,9 +3,13 @@ import { ConfigService } from '@nestjs/config';
 import {
   createLocalBlobStore,
   createScanningBlobStore,
+  DOCUMENT_MAX_BYTES,
   OutboundPolicy,
 } from '@optimistic-tanuki/civic-core';
-import { VirusScanService } from '@optimistic-tanuki/storage';
+import {
+  VIRUS_SCAN_OPTIONS,
+  VirusScanService,
+} from '@optimistic-tanuki/storage';
 import { BLOB_STORE, HTTP_CLIENT } from './tokens';
 
 /**
@@ -17,6 +21,12 @@ import { BLOB_STORE, HTTP_CLIENT } from './tokens';
 @Module({
   providers: [
     { provide: HTTP_CLIENT, useFactory: () => new OutboundPolicy() },
+    // The scanner's general limit is sized for uploads (25 MiB); Daylight
+    // scans every document it accepts, so the two limits must agree.
+    {
+      provide: VIRUS_SCAN_OPTIONS,
+      useValue: { maxScanBytes: DOCUMENT_MAX_BYTES },
+    },
     VirusScanService,
     {
       // Every fetched document is virus-scanned before it is stored (D22).
