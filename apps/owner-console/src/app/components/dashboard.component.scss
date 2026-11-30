@@ -10,15 +10,24 @@
   align-items: flex-start;
 }
 
+// The animated background runs behind the whole shell. Page headings, filters
+// and empty states sit outside any card, so the content column carries its own
+// opaque surface to keep them readable over the animation.
 .content {
   flex: 1;
+  align-self: stretch;
   min-width: 0;
   padding: 2rem;
+  margin: 0 1rem 1rem;
+  background: var(--background);
+  border: 1px solid var(--border, transparent);
+  border-radius: var(--personality-card-radius, 12px);
 }
 
 @media (max-width: 768px) {
   .content {
     padding: 1rem;
+    margin: 0 0.5rem 0.5rem;
   }
 
   .search-button kbd {
