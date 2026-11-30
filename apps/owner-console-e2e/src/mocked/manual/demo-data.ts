@@ -1453,6 +1453,36 @@ export const DEMO_IMAGES = [
   image('directory', '2026.11.1', '2026.11.3'),
 ];
 
+const workspace = (
+  slug: string,
+  displayName: string,
+  kind: 'business-site' | 'community',
+  status: 'draft' | 'active'
+) => ({
+  workspaceId: `00000000-0000-4000-8000-${slug.length
+    .toString()
+    .padStart(12, '0')}`,
+  kind,
+  slug,
+  displayName,
+  appScope: kind,
+  status,
+  membershipRole: 'owner',
+  membershipStatus: 'active',
+});
+
+export const DEMO_WORKSPACES = [
+  workspace('hearth-bakery', 'Hearth Bakery', 'business-site', 'active'),
+  workspace(
+    'main-street-books',
+    'Main Street Books',
+    'business-site',
+    'active'
+  ),
+  workspace('porch-light-cafe', 'Porch Light Cafe', 'business-site', 'draft'),
+  workspace('maple-neighbors', 'Maple Street Neighbors', 'community', 'active'),
+];
+
 const oauthProvider = (
   name: string,
   status: 'configured' | 'pending' | 'error'
@@ -1810,6 +1840,8 @@ export function demoMockOptions(): ApiMockOptions {
       '/admin-api/api/oauth/apps': DEMO_OAUTH_APPS,
       '/admin-api/api/deployment/health': DEMO_DEPLOYMENT_HEALTH,
       '/admin-api/api/deployment/images': DEMO_IMAGES,
+      '/admin-api/api/deployment/images/refresh': DEMO_IMAGES,
+      '/api/workspaces': DEMO_WORKSPACES,
       '/api/security/metrics': DEMO_SECURITY_METRICS,
       '/api/security/events': DEMO_SECURITY_EVENTS,
       '/api/directory/runs': DEMO_DIRECTORY_RUNS,

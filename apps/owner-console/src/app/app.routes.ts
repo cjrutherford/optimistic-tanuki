@@ -275,6 +275,13 @@ export const appRoutes: Route[] = [
           ),
       },
       {
+        path: 'release-health',
+        loadComponent: () =>
+          import('./components/release-health-page.component').then(
+            (m) => m.ReleaseHealthPageComponent
+          ),
+      },
+      {
         path: 'users',
         loadComponent: () =>
           import('./components/users-management.component').then(
@@ -335,6 +342,13 @@ export const appRoutes: Route[] = [
         loadComponent: () =>
           import('./components/product-management.component').then(
             (m) => m.ProductManagementComponent
+          ),
+      },
+      {
+        path: 'business-sites',
+        loadComponent: () =>
+          import('./components/business-sites-page.component').then(
+            (m) => m.BusinessSitesPageComponent
           ),
       },
       {

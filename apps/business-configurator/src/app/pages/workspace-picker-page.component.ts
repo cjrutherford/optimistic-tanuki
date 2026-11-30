@@ -18,6 +18,10 @@ import {
           Your workspaces are resolved from your signed-in owner session. Pick
           one to continue with its configuration tools.
         </p>
+        <p class="lede">
+          This list now lives in the Owner Console under Commerce → Business
+          sites, where you can manage each site's catalog.
+        </p>
       </header>
 
       @if (store.loading()) {

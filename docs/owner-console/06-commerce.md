@@ -162,6 +162,16 @@ The sidebar calls this page "Leads" and the page title is "Contacts": respond to
 4. Choose **Send reply** and confirm.
 5. Use **Save changes** to assign the lead and set the next follow-up.
 
+## Business sites
+
+![Business sites](images/commerce--business-sites.jpg)
+
+The page title is "Business sites": the business sites and communities you run, the list the business configurator opens with.
+
+**What you see.** A table with name, type, address name and status (Draft, Live, Suspended or Archived), and a search box. Choose a row to see its shortcuts.
+
+**What you can do.** For a business site, choose **Open catalog** (opens Catalog for that site), Products or Orders. Communities are managed from Towns and People & access. Changing a site's look and first-time site setup are still done in the business configurator.
+
 ## Hardware quotes
 
 ![Hardware quotes](images/commerce--store-hardware-quotes.jpg)

@@ -1,0 +1,52 @@
+<section class="sites-page">
+  <ot-owner-page-header
+    title="Business sites"
+    description="The business sites and communities you run. Pick a business site to manage what it sells."
+  />
+
+  <ot-owner-filter-bar
+    label="Find a site"
+    placeholder="Name or address name"
+    (query)="query.set($event)"
+    (cleared)="query.set('')"
+  />
+
+  <ot-owner-data-table
+    [columns]="columns"
+    [rows]="rows()"
+    [error]="error()"
+    emptyMessage="You do not run any business sites yet."
+    height="20rem"
+    (rowClick)="select($event)"
+    (retry)="load()"
+  />
+
+  @if (selected(); as site) {
+  <section class="detail" aria-label="Selected site">
+    <h2>{{ site.displayName }}</h2>
+    <p>{{ kindLabel(site) }} · {{ site.slug }}</p>
+    @if (site.kind === 'business-site') {
+    <ul class="actions">
+      <li>
+        <a
+          routerLink="/dashboard/store/business-site"
+          [queryParams]="{ slug: site.slug }"
+          >Open catalog</a
+        >
+      </li>
+      <li><a routerLink="/dashboard/store/products">Products</a></li>
+      <li><a routerLink="/dashboard/store/orders">Orders</a></li>
+    </ul>
+    } @else {
+    <p class="hint">
+      Communities are managed from Towns and People &amp; access.
+    </p>
+    }
+  </section>
+  }
+
+  <p class="hint">
+    Changing a site's look and first-time site setup are still done in the
+    business configurator.
+  </p>
+</section>

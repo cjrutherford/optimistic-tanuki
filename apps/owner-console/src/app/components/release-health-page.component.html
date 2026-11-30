@@ -1,0 +1,76 @@
+<section class="release-page">
+  <ot-owner-page-header
+    title="Release health"
+    description="Whether the running deployment is healthy, and which services have a newer image. To roll out a new version, use Deployments & OAuth."
+  >
+    <div ot-actions class="header-actions">
+      <button
+        type="button"
+        class="secondary"
+        (click)="checkForUpdates()"
+        [disabled]="refreshing()"
+      >
+        {{ refreshing() ? 'Checking…' : 'Check for updates' }}
+      </button>
+      <a class="link-button" routerLink="/dashboard/deployments"
+        >Go to Deployments</a
+      >
+    </div>
+  </ot-owner-page-header>
+
+  <section class="health" aria-label="Deployment health">
+    <h2>Deployment health</h2>
+    @if (healthError()) {
+    <ot-owner-state
+      kind="error"
+      [message]="healthError() ?? undefined"
+      (retry)="loadHealth()"
+    />
+    } @else if (health() === null) {
+    <ot-owner-state kind="loading" />
+    } @else {
+    <ul class="tiles">
+      @for (tile of tiles(); track tile.label) {
+      <li class="tile" [class.bad]="!tile.ok">
+        <span class="tile-label">{{ tile.label }}</span>
+        <strong>{{ tile.value }}</strong>
+      </li>
+      }
+    </ul>
+    }
+  </section>
+
+  <section aria-label="Service images">
+    <h2>
+      Service images @if (images() !== null) {
+      <span class="count"
+        >{{ outdated() }} of {{ images()?.length }} have an update</span
+      >
+      }
+    </h2>
+    <div class="filters">
+      <ot-owner-filter-bar
+        label="Find a service"
+        placeholder="Service or image name"
+        (query)="query.set($event)"
+        (cleared)="query.set('')"
+      />
+      <label class="check"
+        ><input
+          type="checkbox"
+          [checked]="updatesOnly()"
+          (change)="setUpdatesOnly($event)"
+        />
+        Only services with an update</label
+      >
+    </div>
+    <ot-owner-data-table
+      [columns]="columns"
+      [rows]="rows()"
+      [error]="imagesError()"
+      emptyMessage="No services match."
+      height="22rem"
+      (retry)="loadImages()"
+    />
+  </section>
+</section>

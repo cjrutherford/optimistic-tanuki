@@ -411,6 +411,17 @@ export const OWNER_NAV: readonly OwnerNavGroup[] = [
         keywords: ['crm', 'contacts', 'inquiries'],
       },
       {
+        label: 'Business sites',
+        path: '/dashboard/business-sites',
+        icon: '⌂',
+        keywords: [
+          'workspaces',
+          'business configurator',
+          'site',
+          'communities',
+        ],
+      },
+      {
         label: 'Hardware quotes',
         path: '/dashboard/store/hardware-quotes',
         icon: '▥',
@@ -478,6 +489,19 @@ export const OWNER_NAV: readonly OwnerNavGroup[] = [
         path: '/dashboard/deployments',
         icon: '⇪',
         keywords: ['rollouts', 'releases', 'control center', 'providers'],
+      },
+      {
+        label: 'Release health',
+        path: '/dashboard/release-health',
+        icon: '✔',
+        keywords: [
+          'images',
+          'updates',
+          'versions',
+          'tags',
+          'deploy health',
+          'setup console',
+        ],
       },
       {
         label: 'Security',

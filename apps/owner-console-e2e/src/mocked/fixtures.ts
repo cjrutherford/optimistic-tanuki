@@ -182,6 +182,8 @@ const HEALTHY_GETS: Record<string, unknown> = {
     secretsHealth: 'all-keys-present',
   },
   '/admin-api/api/deployment/images': [],
+  '/admin-api/api/deployment/images/refresh': [],
+  '/api/workspaces': [],
   '/api/performance/summary': [],
   '/api/performance/alerts': [],
   '/api/performance/runtime': [],

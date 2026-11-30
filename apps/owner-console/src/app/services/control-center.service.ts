@@ -156,6 +156,13 @@ export class ControlCenterService {
     return this.http.get<ImageInfo[]>(`${this.apiUrl}/deployment/images`);
   }
 
+  /** Asks the registry again, then answers with the fresh image list. */
+  refreshImages(): Observable<ImageInfo[]> {
+    return this.http.get<ImageInfo[]>(
+      `${this.apiUrl}/deployment/images/refresh`
+    );
+  }
+
   getOAuthProviders(): Observable<{
     enabled: boolean;
     bridgeAppId: string;

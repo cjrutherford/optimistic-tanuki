@@ -1,6 +1,6 @@
 # System
 
-The System group is where you check that the platform is running, release a new version, watch public traffic and application speed, and look after the video queue. Most of it is for reading. The two places that change things are Deployments & OAuth and Video processing. None of these pages needs a town.
+The System group is where you check that the platform is running, release a new version, watch public traffic and application speed, and look after the video queue. Most of it is for reading. The two places that change things are Deployments & OAuth and Video processing; Release health sits beside Deployments & OAuth and only reads. None of these pages needs a town.
 
 ## Service health
 
@@ -44,6 +44,19 @@ The page title is "Production rollout": preview and deploy a tagged release, and
 Each panel has its own **Retry** if it could not load.
 
 **Safeguards.** Deploying needs you to type the target tag. Preview first, and check the sign-in providers panel for any provider with a missing secret before you release.
+
+## Release health
+
+![Release health](images/system--release-health.jpg)
+
+The page title is "Release health": whether the running deployment is healthy, and which service images have a newer tag. It replaces the after-deploy checks that used to live in the setup console. It is read-only; to release a new version, use Deployments & OAuth.
+
+**What you see.**
+
+- "Deployment health": tiles for configuration, infrastructure, databases, secrets and the last deploy. A tile with a problem has a red edge.
+- "Service images": each service, the tag it runs, the newest tag, and "Update available" or "Up to date". The heading counts how many have an update.
+
+**What you can do.** Search by service or image name, tick "Only services with an update", or choose **Check for updates** to ask the image registry again. Choose **Go to Deployments** to roll out. Each panel has its own **Retry**.
 
 ## Security
 
