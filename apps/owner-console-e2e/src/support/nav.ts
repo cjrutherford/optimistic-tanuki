@@ -85,7 +85,10 @@ export async function signInAsOwner(
   email: string,
   password: string
 ): Promise<void> {
-  await failFastWithoutBackends(page);
+  // The mocked suite stubs those backends itself; this would override it.
+  if (process.env['OWNER_CONSOLE_MOCKED'] !== 'true') {
+    await failFastWithoutBackends(page);
+  }
   await signInThroughForm(page, email, password);
   await expect(page).toHaveURL(/\/dashboard/);
   await expect(
