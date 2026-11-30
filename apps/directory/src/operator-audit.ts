@@ -12,7 +12,7 @@ export interface OperatorEvent {
   kind: OperatorEventKind;
   subjectId: string;
   action: string;
-  actorId: string;
+  actorId: string | null;
   reason?: string | null;
   /** Machine values only (outcomes, counts, hashes); never free text. */
   detail?: Record<string, unknown> | null;

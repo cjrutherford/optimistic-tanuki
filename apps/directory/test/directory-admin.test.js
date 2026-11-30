@@ -4,12 +4,17 @@ const { handleDirectoryAdminRoute } = require('../src/directory-admin-routes');
 const { handleTaxonomyRoute } = require('../src/taxonomy-routes');
 const { deactivateTaxonomyMapping } = require('../src/taxonomy-mapping');
 const { ReviewConflictError } = require('../src/review-version');
-const { DirectoryJobs, JOB_RETENTION } = require('../src/directory-jobs');
+const {
+  DirectoryJobs,
+  JOB_RETENTION,
+  PgJobStore,
+} = require('../src/directory-jobs');
 const {
   encodeCursor,
   decodeCursor,
   revalidateOne,
   stageRevalidator,
+  missingStageConfig,
   RevalidationUnavailableError,
 } = require('../src/reviewed-binding-admin');
 
@@ -208,12 +213,39 @@ test('admin routes: conflicts, unavailable revalidation and missing rows map to 
   h = fail(Error('Revalidation unavailable'));
   await h.run();
   assert.equal(h.res.status, 503);
+  h = fail(
+    Object.assign(Error('Revalidation unavailable'), {
+      missing: ['DIRECTORY_REVIEWED_BINDING_HMAC_KEY (32+ characters)'],
+    })
+  );
+  await h.run();
+  assert.equal(h.res.status, 503);
+  assert.match(
+    h.res.body.detail,
+    /set DIRECTORY_REVIEWED_BINDING_HMAC_KEY \(32\+ characters\)/
+  );
   h = fail(Error('A job is already running'));
   await h.run();
   assert.deepEqual(h.res.body, {
     code: 'invalid_state',
     detail: 'job_running',
   });
+});
+
+test('missingStageConfig names each unset or weak stage variable and never a value', () => {
+  assert.deepEqual(missingStageConfig({}), [
+    'DIRECTORY_CONTACT_STAGE_DATABASE_URL',
+    'DIRECTORY_CONTACT_STAGE_LABEL',
+    'DIRECTORY_REVIEWED_BINDING_HMAC_KEY (32+ characters)',
+  ]);
+  assert.deepEqual(
+    missingStageConfig({
+      DIRECTORY_CONTACT_STAGE_DATABASE_URL: 'postgres://u:pw@h/s',
+      DIRECTORY_CONTACT_STAGE_LABEL: 'stage',
+      DIRECTORY_REVIEWED_BINDING_HMAC_KEY: 'k'.repeat(32),
+    }),
+    []
+  );
 });
 
 test('taxonomy routes: deactivate needs a reason; activate reason is optional; GET on a version is 405', async () => {
@@ -362,7 +394,7 @@ test('jobs: a dry run walks the scans, reports counts and audits start and finis
   assert.equal(job.status, 'running');
   assert.equal(job.dryRun, true);
   await jobs.settled(job.id);
-  const done = jobs.get(job.id);
+  const done = await jobs.get(job.id);
   assert.equal(done.status, 'succeeded');
   assert.deepEqual(done.counts, {
     scansTotal: 2,
@@ -378,7 +410,7 @@ test('jobs: a dry run walks the scans, reports counts and audits start and finis
     db.events.map((p) => p[2]),
     ['start', 'finish']
   );
-  assert.equal(jobs.get('nope'), null);
+  assert.equal(await jobs.get('nope'), null);
 });
 
 test('jobs: one at a time, a real run needs a reason, failures are recorded without leaking detail', async () => {
@@ -404,7 +436,7 @@ test('jobs: one at a time, a real run needs a reason, failures are recorded with
   );
   release();
   await jobs.settled(first.id);
-  assert.equal(jobs.get(first.id).status, 'succeeded');
+  assert.equal((await jobs.get(first.id)).status, 'succeeded');
 
   const bad = new DirectoryJobs(jobDb(), {
     scans: async () => ['s1'],
@@ -414,7 +446,7 @@ test('jobs: one at a time, a real run needs a reason, failures are recorded with
   });
   const failed = await bad.startRenormalize({ actorId: A });
   await bad.settled(failed.id);
-  const got = bad.get(failed.id);
+  const got = await bad.get(failed.id);
   assert.equal(got.status, 'failed');
   assert.doesNotMatch(got.error, /secret/);
 });
@@ -428,7 +460,59 @@ test('jobs: finished jobs are trimmed to the retention limit', async () => {
     const j = await jobs.startRenormalize({ actorId: A });
     await jobs.settled(j.id);
   }
-  assert.ok(jobs.list(1000).length <= JOB_RETENTION + 1);
+  assert.ok((await jobs.list(1000)).length <= JOB_RETENTION + 1);
+});
+
+test('jobs: a job still running at startup is marked interrupted and audited, never resumed', async () => {
+  const db = jobDb();
+  let release;
+  const gate = new Promise((r) => (release = r));
+  const ran = [];
+  const jobs = new DirectoryJobs(db, {
+    scans: async () => ['s1'],
+    run: async (id) => (
+      ran.push(id), await gate, { scanned: 1, updated: 0, skipped: 1 }
+    ),
+  });
+  const job = await jobs.startRenormalize({ actorId: A });
+  // A second service over the same store stands in for the restarted process.
+  const [interrupted] = await jobs.recoverInterrupted();
+  assert.equal(interrupted.id, job.id);
+  assert.equal(interrupted.status, 'interrupted');
+  assert.ok(interrupted.finishedAt);
+  assert.match(interrupted.error, /restarted/);
+  assert.equal((await jobs.get(job.id)).status, 'interrupted');
+  assert.deepEqual(await jobs.recoverInterrupted(), []);
+  assert.deepEqual(
+    db.events.map((p) => p[2]),
+    ['start', 'interrupt']
+  );
+  release();
+  await jobs.settled(job.id);
+  assert.deepEqual(ran, ['s1']);
+});
+
+test('jobs: the SQL store maps a unique-index violation to job_running', async () => {
+  const store = new PgJobStore({
+    query: async () => {
+      throw Object.assign(new Error('duplicate'), { code: '23505' });
+    },
+  });
+  await assert.rejects(
+    () =>
+      store.insert(
+        {
+          id: JOB,
+          kind: 'renormalize',
+          status: 'running',
+          dryRun: true,
+          townId: null,
+          counts: {},
+        },
+        A
+      ),
+    /already running/
+  );
 });
 
 test('bindings: cursor round-trips, revalidate refuses without a stage and audits when it runs', async () => {

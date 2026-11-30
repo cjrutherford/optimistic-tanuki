@@ -1108,6 +1108,38 @@ const inventory: DirectoryLifecycleInventory = {
       ],
     },
     {
+      table: 'directory_job',
+      entity: 'DirectoryJob',
+      subject: 'profile',
+      rule: 'actorId is the operator profile that started the job. A match on the account or a legacy identifier is ambiguous and blocks.',
+      columns: [
+        {
+          fields: ['actorId'],
+          class: 'identity',
+          domain: 'profile',
+          deletion: 'null-when-domain-matches',
+          export: 'exclude',
+        },
+        {
+          fields: [
+            'id',
+            'kind',
+            'status',
+            'dryRun',
+            'townId',
+            'counts',
+            'error',
+            'startedAt',
+            'finishedAt',
+          ],
+          class: 'history',
+          deletion: 'preserve',
+          export: 'exclude',
+          note: 'Which maintenance pass ran, how far it got and how it ended; error is a fixed machine message, never operator text.',
+        },
+      ],
+    },
+    {
       table: 'directory_listing_report',
       entity: 'DirectoryListingReport',
       subject: 'profile',

@@ -407,6 +407,12 @@
         "command": "TS_NODE_PROJECT=apps/directory/tsconfig.json timeout 90s node -r ts-node/register/transpile-only --test apps/directory/test/register-pending-runtime.test.js"
       }
     },
+    "test-directory-jobs-postgres": {
+      "executor": "nx:run-commands",
+      "options": {
+        "command": "test -n \"$DIRECTORY_TEST_DATABASE_URL\" && TS_NODE_PROJECT=apps/directory/tsconfig.json timeout 120s node -r ts-node/register/transpile-only --test apps/directory/test/directory-jobs.postgres.test.js"
+      }
+    },
     "test-compose-proof": {
       "executor": "nx:run-commands",
       "options": {

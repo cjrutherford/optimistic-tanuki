@@ -65,6 +65,19 @@ Measured timings:
 
 Rollback tags currently exist up to `:pre-s9`; the worker also has `:pre-s9-probe`.
 
+### Configuration the owner console depends on
+
+| Variable                               | Compose default                                                        | Notes                                                                                                                                                                                |
+| -------------------------------------- | ---------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `DIRECTORY_RECEIPT_CAPACITY`           | `100000`                                                               | Receipt slot pool, 1 to 1,000,000. Read by the migration and the service, which must agree. Blank aborts a from-scratch migrate. Changing it later is offline (S3-receipt-capacity). |
+| `DIRECTORY_CONTACT_STAGE_DATABASE_URL` | `ot_directory_census_stage` on the stack's own Postgres (`POSTGRES_*`) | The read-only stage session used to revalidate a binding.                                                                                                                            |
+| `DIRECTORY_CONTACT_STAGE_LABEL`        | `local-census-stage`                                                   | Must equal the stage installation id recorded on the bindings.                                                                                                                       |
+| `DIRECTORY_REVIEWED_BINDING_HMAC_KEY`  | none (secret)                                                          | 32+ characters. Generate with `openssl rand -hex 32` and keep it in the env file only. `.env.sample` lists it blank.                                                                 |
+
+The `directory` service and the worker take all three. While any is missing, `POST /internal/reviewed-bindings/:id/revalidate` answers 503 with a body that names the missing variable (never a value).
+
+Re-normalize jobs are stored in `directory_job`, so their status survives a restart. The database allows one running job per kind (409 `job_running`). At startup any job still `running` is marked `interrupted` and audited as `interrupt`; it is never resumed. Start a new pass instead. This assumes one Directory instance, which is how it is deployed.
+
 ## 2. Operating controls
 
 There is one global row per control in `directory_operating_control`. Each change is versioned and recorded in `directory_operating_control_event`, with actor, reason and time.

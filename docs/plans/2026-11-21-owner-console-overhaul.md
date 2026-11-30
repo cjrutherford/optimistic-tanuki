@@ -240,11 +240,15 @@ Open:
   which has not been run.
 - **Revalidation needs configuration.** The directory service reads
   `DIRECTORY_CONTACT_STAGE_DATABASE_URL`, `DIRECTORY_CONTACT_STAGE_LABEL` and
-  `DIRECTORY_REVIEWED_BINDING_HMAC_KEY` (32+ characters). Compose does not set
-  them, so the revalidate route answers 503 until it does.
-- **Jobs are in memory.** Re-normalize job state does not survive a Directory
-  restart; the console says so and treats a 404 on a known job as final. One job
-  runs at a time (409 `job_running`). Start and finish are audited durably.
+  `DIRECTORY_REVIEWED_BINDING_HMAC_KEY` (32+ characters). Compose now defaults
+  the stage URL (the stack's own `ot_directory_census_stage`) and the label
+  (`local-census-stage`) and passes all three to the service; the key is a
+  secret set in the env file (`openssl rand -hex 32`, see `.env.sample`). While
+  one is missing the route answers 503 with a body naming it.
+- **Jobs are durable.** Re-normalize job state lives in `directory_job` and
+  survives a restart. One job runs at a time (409 `job_running`), enforced by a
+  partial unique index. A job still running at startup becomes `interrupted`
+  (new status, never resumed). Start and finish are audited durably.
 - **Backup and cohort cutover are out of scope.** No code exists for either, and
   both need a product decision (what is backed up, where, and which cohorts)
   before an endpoint can be specified.

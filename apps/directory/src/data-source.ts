@@ -76,6 +76,7 @@ import {
   DirectoryOperatingControl,
   DirectoryOperatingControlEvent,
   DirectoryOperatorEvent,
+  DirectoryJob,
 } from './entity';
 import { AccountDeletionWriteFenceEntity } from '../../../libs/storage/src/lib/account-deletion-write-fence';
 
@@ -157,6 +158,7 @@ const dataSource = new DataSource({
     DirectoryOperatingControl,
     DirectoryOperatingControlEvent,
     DirectoryOperatorEvent,
+    DirectoryJob,
     AccountDeletionWriteFenceEntity,
   ],
   migrations: [__dirname + '/../migrations/*{.ts,.js}'],

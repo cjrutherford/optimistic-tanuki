@@ -21,7 +21,14 @@ services:
       DIRECTORY_LOCAL_EVALUATION_SECRET: ${DIRECTORY_LOCAL_EVALUATION_SECRET:-}
       DIRECTORY_BUSINESS_LINK_SECRET: ${DIRECTORY_BUSINESS_LINK_SECRET:-}
       DIRECTORY_DATABASE_URL: ${DIRECTORY_DATABASE_URL:-}
-      DIRECTORY_RECEIPT_CAPACITY: ${DIRECTORY_RECEIPT_CAPACITY:-}
+      # Receipt slot pool size (1 to 1,000,000). It must match across the migration and every instance, and a change
+      # needs the offline procedure in S3-receipt-capacity.md, so pick it once. Blank used to abort a from-scratch migrate.
+      DIRECTORY_RECEIPT_CAPACITY: ${DIRECTORY_RECEIPT_CAPACITY:-100000}
+      # Owner-console revalidation of suspended bindings; it answers 503 naming each variable that is missing.
+      DIRECTORY_CONTACT_STAGE_DATABASE_URL: ${DIRECTORY_CONTACT_STAGE_DATABASE_URL:-postgres://${POSTGRES_USER:-postgres}:${POSTGRES_PASSWORD:-postgres}@${POSTGRES_HOST:-db}:${POSTGRES_PORT:-5432}/ot_directory_census_stage}
+      DIRECTORY_CONTACT_STAGE_LABEL: ${DIRECTORY_CONTACT_STAGE_LABEL:-local-census-stage}
+      # Secret, 32+ characters, never defaulted here: `openssl rand -hex 32`. See .env.sample.
+      DIRECTORY_REVIEWED_BINDING_HMAC_KEY: ${DIRECTORY_REVIEWED_BINDING_HMAC_KEY:-}
       SOCIAL_HOST: social
       SOCIAL_PORT: 3003
       DIRECTORY_SOCIAL_SECRET: ${DIRECTORY_SOCIAL_SECRET:-}
@@ -74,8 +81,9 @@ services:
       DIRECTORY_REGISTER_REPAIR_SECRET: ${DIRECTORY_REGISTER_REPAIR_SECRET:-}
       DIRECTORY_REGISTER_SWEEP_INTERVAL_MS: ${DIRECTORY_REGISTER_SWEEP_INTERVAL_MS:-60000}
       DIRECTORY_DATABASE_URL: ${DIRECTORY_DATABASE_URL:-}
-      DIRECTORY_CONTACT_STAGE_DATABASE_URL: ${DIRECTORY_CONTACT_STAGE_DATABASE_URL:-}
-      DIRECTORY_CONTACT_STAGE_LABEL: ${DIRECTORY_CONTACT_STAGE_LABEL:-}
+      DIRECTORY_CONTACT_STAGE_DATABASE_URL: ${DIRECTORY_CONTACT_STAGE_DATABASE_URL:-postgres://${POSTGRES_USER:-postgres}:${POSTGRES_PASSWORD:-postgres}@${POSTGRES_HOST:-db}:${POSTGRES_PORT:-5432}/ot_directory_census_stage}
+      DIRECTORY_CONTACT_STAGE_LABEL: ${DIRECTORY_CONTACT_STAGE_LABEL:-local-census-stage}
+      # Secret, 32+ characters, never defaulted here: `openssl rand -hex 32`. See .env.sample.
       DIRECTORY_REVIEWED_BINDING_HMAC_KEY: ${DIRECTORY_REVIEWED_BINDING_HMAC_KEY:-}
       DIRECTORY_BINDING_SWEEP_INTERVAL_MS: ${DIRECTORY_BINDING_SWEEP_INTERVAL_MS:-3600000}
       DIRECTORY_AUTO_GEOMETRY: ${DIRECTORY_AUTO_GEOMETRY:-on}
@@ -136,7 +144,9 @@ services:
       target: builder
     environment:
       DIRECTORY_DATABASE_URL: ${DIRECTORY_DATABASE_URL:-}
-      DIRECTORY_RECEIPT_CAPACITY: ${DIRECTORY_RECEIPT_CAPACITY:-}
+      # Receipt slot pool size (1 to 1,000,000). It must match across the migration and every instance, and a change
+      # needs the offline procedure in S3-receipt-capacity.md, so pick it once. Blank used to abort a from-scratch migrate.
+      DIRECTORY_RECEIPT_CAPACITY: ${DIRECTORY_RECEIPT_CAPACITY:-100000}
       NX_DAEMON: 'false'
       NX_ISOLATE_PLUGINS: 'false'
     command: ['sh', 'apps/directory/migrate-with-retry.sh']

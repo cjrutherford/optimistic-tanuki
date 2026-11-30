@@ -181,7 +181,7 @@ import {
 } from './export-job';
 import { handleTaxonomyRoute } from './taxonomy-routes';
 import { handleDirectoryAdminRoute } from './directory-admin-routes';
-import { DirectoryJobs, productionRunner } from './directory-jobs';
+import { DirectoryJobs, PgJobStore, productionRunner } from './directory-jobs';
 import {
   lockBoundary,
   readBoundaryLock,
@@ -191,6 +191,7 @@ import {
   listSuspendedBindings,
   revalidateOne,
   stageRevalidator,
+  missingStageConfig,
 } from './reviewed-binding-admin';
 import { handleAcquisitionRoute } from './acquisition-routes';
 import { requestTownAcquisition } from './acquisition-refresh';
@@ -1871,10 +1872,15 @@ export function pendingChecks(
     opsSetControl: (v: Parameters<typeof setControl>[1]) =>
       setControl(db as unknown as Parameters<typeof setControl>[0], v),
   };
-  // Operator routes (S6d). Jobs live in process memory (see directory-jobs.ts); revalidation needs the stage database.
+  // Operator routes (S6d). Job state is durable in directory_job (see directory-jobs.ts); revalidation needs the stage database.
   const adminDb = db as unknown as Parameters<typeof lockBoundary>[0] &
     Parameters<typeof listSuspendedBindings>[0];
-  const jobs = new DirectoryJobs(db, productionRunner(db as never));
+  const jobs = new DirectoryJobs(
+    db,
+    productionRunner(db as never),
+    undefined,
+    new PgJobStore(db as never)
+  );
   const revalidator = stageRevalidator(
     db as unknown as DataSource,
     process.env,
@@ -1893,7 +1899,15 @@ export function pendingChecks(
     suspendedBindings: (o: Parameters<typeof listSuspendedBindings>[1]) =>
       listSuspendedBindings(adminDb, o),
     bindingRevalidate: (id: string, v: { actorId: string }) =>
-      revalidateOne({ db: adminDb, run: revalidator }, id, v.actorId),
+      revalidateOne(
+        {
+          db: adminDb,
+          run: revalidator,
+          missing: missingStageConfig(process.env),
+        },
+        id,
+        v.actorId
+      ),
     boundaryLockRead: (townId: string) => readBoundaryLock(db, townId),
     boundaryLock: (townId: string, v: { actorId: string; reason: string }) =>
       lockBoundary(adminDb, { communityId: townId, ...v }),
@@ -1902,7 +1916,9 @@ export function pendingChecks(
     jobStartRenormalize: (
       v: Parameters<DirectoryJobs['startRenormalize']>[0]
     ) => jobs.startRenormalize(v),
-    jobGet: async (id: string) => jobs.get(id),
+    jobGet: (id: string) => jobs.get(id),
+    /** Startup only: a job still running belongs to a process that died. */
+    jobsRecoverInterrupted: () => jobs.recoverInterrupted(),
   };
   return {
     ...rights,
@@ -3720,8 +3736,20 @@ export async function runPendingRuntime(): Promise<void> {
     await db.initialize();
     if (stopping) return;
     await analyzeServedRowTables(db);
+    const checks = pendingChecks(
+      db,
+      source,
+      config.identity,
+      config.localSecret
+    );
+    // Mark jobs left running by a dead process interrupted before serving; never resume them.
+    await checks
+      .jobsRecoverInterrupted()
+      .catch((error: unknown) =>
+        console.warn('directory: could not mark interrupted jobs', error)
+      );
     server = pendingServer(
-      pendingChecks(db, source, config.identity, config.localSecret),
+      checks,
       config.reviewSecret,
       config.pendingSecret,
       config.decisionSecret,

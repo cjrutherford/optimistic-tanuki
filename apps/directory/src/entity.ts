@@ -1902,3 +1902,27 @@ export class DirectoryOperatorEvent {
   > | null;
   @Column({ type: 'timestamptz', default: () => 'now()' }) at!: Date;
 }
+
+/**
+ * Durable state of a guarded maintenance job started from the owner console. At most one row per kind is `running`
+ * (partial unique index), which is how the one-at-a-time rule survives concurrent starts and restarts. A row still
+ * `running` when the process starts is marked `interrupted`; it is never resumed.
+ */
+@Entity({ name: 'directory_job' })
+@Index('IDX_directory_job_started', ['startedAt'])
+@Index('UQ_directory_job_one_running', ['kind'], {
+  unique: true,
+  where: `"status" = 'running'`,
+})
+export class DirectoryJob {
+  @PrimaryColumn({ type: 'uuid' }) id!: string;
+  @Column({ type: 'varchar', length: 32 }) kind!: string;
+  @Column({ type: 'varchar', length: 16 }) status!: string;
+  @Column({ type: 'boolean' }) dryRun!: boolean;
+  @Column({ type: 'uuid', nullable: true }) townId!: string | null;
+  @Column({ type: 'uuid', nullable: true }) actorId!: string | null;
+  @Column({ type: 'jsonb' }) counts!: Record<string, number>;
+  @Column({ type: 'text', nullable: true }) error!: string | null;
+  @Column({ type: 'timestamptz' }) startedAt!: Date;
+  @Column({ type: 'timestamptz', nullable: true }) finishedAt!: Date | null;
+}

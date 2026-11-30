@@ -120,9 +120,22 @@ export async function listSuspendedBindings(
 }
 
 export class RevalidationUnavailableError extends Error {
-  constructor() {
+  /** Names of the environment variables that are unset or too weak; never their values. */
+  constructor(readonly missing: string[] = []) {
     super('Revalidation unavailable');
   }
+}
+
+/** The stage settings `stageRevalidator` needs and the environment does not supply. */
+export function missingStageConfig(env: NodeJS.ProcessEnv): string[] {
+  const missing: string[] = [];
+  if (!(env.DIRECTORY_CONTACT_STAGE_DATABASE_URL ?? '').trim())
+    missing.push('DIRECTORY_CONTACT_STAGE_DATABASE_URL');
+  if (!(env.DIRECTORY_CONTACT_STAGE_LABEL ?? '').trim())
+    missing.push('DIRECTORY_CONTACT_STAGE_LABEL');
+  if ((env.DIRECTORY_REVIEWED_BINDING_HMAC_KEY ?? '').length < 32)
+    missing.push('DIRECTORY_REVIEWED_BINDING_HMAC_KEY (32+ characters)');
+  return missing;
 }
 
 export interface RevalidateOneResult {
@@ -142,13 +155,15 @@ export async function revalidateOne(
   deps: {
     db: Queryable;
     run: ((id: string) => Promise<BindingResult>) | null;
+    /** Why `run` is null, for the 503 body. */
+    missing?: string[];
   },
   bindingId: string,
   actorId: string
 ): Promise<RevalidateOneResult> {
   if (!UUID.test(bindingId || '') || !UUID.test(actorId || ''))
     throw Error('Invalid binding revalidation');
-  if (!deps.run) throw new RevalidationUnavailableError();
+  if (!deps.run) throw new RevalidationUnavailableError(deps.missing);
   const [before] = await deps.db.query(
     'SELECT state FROM directory_reviewed_binding WHERE id=$1',
     [bindingId]

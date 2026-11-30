@@ -184,8 +184,21 @@ export async function handleDirectoryAdminRoute(
       });
     else if (message === 'A job is already running')
       send(res, 409, { code: 'invalid_state', detail: 'job_running' });
-    else if (message === 'Revalidation unavailable') send(res, 503);
-    else if (message === 'Binding not found' || message === 'Town not found')
+    else if (message === 'Revalidation unavailable') {
+      const missing = (error as { missing?: unknown }).missing;
+      send(
+        res,
+        503,
+        Array.isArray(missing) && missing.length
+          ? {
+              code: 'unavailable',
+              detail: `Revalidation is not configured; set ${missing.join(
+                ', '
+              )}`,
+            }
+          : undefined
+      );
+    } else if (message === 'Binding not found' || message === 'Town not found')
       send(res, 404);
     else if (/^Invalid /.test(message)) send(res, 400);
     else send(res, 503);
