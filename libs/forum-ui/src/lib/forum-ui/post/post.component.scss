@@ -43,3 +43,7 @@
     @include p.hover-lift(none, none);
   }
 }
+
+.post-body.plain-text {
+  white-space: pre-line;
+}

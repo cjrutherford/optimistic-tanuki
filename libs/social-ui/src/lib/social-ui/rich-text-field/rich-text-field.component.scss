@@ -1,0 +1,56 @@
+:host {
+  display: block;
+}
+
+.rich-text-field {
+  display: grid;
+  gap: var(--spacing-sm, 8px);
+}
+
+.editor-wrap {
+  position: relative;
+}
+
+.placeholder {
+  position: absolute;
+  top: 16px;
+  left: 16px;
+  right: 16px;
+  pointer-events: none;
+  color: var(--muted-foreground, #6b7280);
+  font-family: var(--font-body, system-ui, sans-serif);
+  font-size: var(--type-body, 1rem);
+  line-height: var(--line-height, 1.5);
+}
+
+.tiptap-editor-styles ::ng-deep .ProseMirror {
+  border: var(--border-width, 2px) solid
+    color-mix(in srgb, var(--primary) 30%, transparent);
+  background: var(--background, #fff);
+  color: var(--foreground, #374151);
+  font-family: var(--font-body, system-ui, sans-serif);
+  font-size: var(--type-body, 1rem);
+  line-height: var(--line-height, 1.5);
+  border-radius: var(--border-radius-md, 16px);
+  min-height: var(--rich-text-min-height, 160px);
+  padding: 16px;
+
+  &:focus,
+  &:focus-within {
+    outline: none;
+    border-color: color-mix(in srgb, var(--primary) 60%, transparent);
+    box-shadow: var(
+      --shadow-md,
+      0 0 0 4px color-mix(in srgb, var(--primary) 10%, transparent)
+    );
+  }
+
+  p {
+    margin: 0 0 12px 0;
+  }
+
+  img {
+    max-width: 100%;
+    height: auto;
+  }
+}

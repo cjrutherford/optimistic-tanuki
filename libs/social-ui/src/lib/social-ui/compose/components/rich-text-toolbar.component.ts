@@ -116,8 +116,7 @@ export interface ToolbarTool {
       </div>
       @if (!$last) {
       <div class="toolbar-separator"></div>
-      } }
-
+      } } @if (showComponents) {
       <!-- Component injection section -->
       <div class="toolbar-separator"></div>
       <div class="toolbar-group">
@@ -134,12 +133,15 @@ export interface ToolbarTool {
           </button>
         </div>
       </div>
+      }
     </div>
   `,
   styleUrls: ['./rich-text-toolbar.component.scss'],
 })
 export class RichTextToolbarComponent {
   @Input({ required: true }) editor!: Editor;
+  /** Hosts without component injection (e.g. plain rich text fields) hide it. */
+  @Input() showComponents = true;
   @Output() componentsClicked = new EventEmitter<void>();
   @Output() imageUploadClicked = new EventEmitter<void>();
 

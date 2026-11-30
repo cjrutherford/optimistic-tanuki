@@ -2,6 +2,7 @@ import { Component, Input, Output, EventEmitter } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { CardComponent, ButtonComponent } from '@optimistic-tanuki/common-ui';
 import { ThreadDto } from '../models';
+import { isPlainText } from '../post/is-plain-text';
 
 @Component({
   selector: 'lib-forum-thread',
@@ -21,6 +22,8 @@ export class ThreadComponent {
   onThreadClick() {
     this.threadClicked.emit(this.thread);
   }
+
+  readonly isPlainText = isPlainText;
 
   onEdit() {
     this.editClicked.emit(this.thread);

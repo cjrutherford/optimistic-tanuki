@@ -166,8 +166,7 @@
       display: grid;
       gap: 12px;
 
-      .edit-title,
-      .edit-content {
+      .edit-title {
         width: 100%;
         border: 1px solid color-mix(in srgb, var(--primary) 25%, transparent);
         border-radius: var(--border-radius-lg, 12px);
@@ -178,8 +177,8 @@
       }
 
       .edit-content {
-        min-height: 180px;
-        resize: vertical;
+        display: block;
+        width: 100%;
       }
 
       .edit-actions {

@@ -171,7 +171,7 @@
               }
             </div>
           </div>
-          <p>{{ thread.description }}</p>
+          <p [innerHTML]="thread.description"></p>
           <div class="thread-footer">
             <span>Created: {{ thread.createdAt | date }}</span>
           </div>

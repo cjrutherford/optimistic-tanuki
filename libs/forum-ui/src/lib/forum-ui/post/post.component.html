@@ -1,6 +1,10 @@
 <otui-card>
   <div class="post-content">
-    {{ post.content }}
+    <div
+      class="post-body"
+      [class.plain-text]="isPlainText(post.content)"
+      [innerHTML]="post.content"
+    ></div>
     <span *ngIf="post.isEdited" class="edited-badge">(edited)</span>
   </div>
   <div class="post-meta">

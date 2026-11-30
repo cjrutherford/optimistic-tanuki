@@ -48,6 +48,7 @@ import {
 import { ProfilePhotoComponent } from '@optimistic-tanuki/profile-ui';
 import { LinkType } from '../link/link.component';
 import { ImageUploadCallback } from '..';
+import { RichTextFieldComponent } from '../rich-text-field/rich-text-field.component';
 import { SocialComponentPersistenceService } from '../../services/social-component-persistence.service';
 
 // Component map for dynamic reconstruction
@@ -92,6 +93,7 @@ export type PostSaveState = {
     CommentListComponent,
     ProfilePhotoComponent,
     DropdownComponent,
+    RichTextFieldComponent,
   ],
   providers: [],
   templateUrl: './post.component.html',
@@ -306,8 +308,8 @@ export class PostComponent implements AfterViewInit, OnChanges, OnDestroy {
     this.editTitle = (event.target as HTMLInputElement).value;
   }
 
-  onEditContentInput(event: Event) {
-    this.editContent = (event.target as HTMLTextAreaElement).value;
+  onEditContentChange(html: string) {
+    this.editContent = html;
   }
 
   get attachmentRows() {

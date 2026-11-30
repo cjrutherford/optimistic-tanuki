@@ -2,6 +2,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { PostComponent, PostProfileStub } from './post.component';
+import { RichTextFieldComponent } from '../rich-text-field/rich-text-field.component';
 import { CommonModule } from '@angular/common';
 import { VoteComponent } from '../vote/vote.component';
 import { CommentComponent } from '../comment/comment.component';
@@ -416,5 +417,30 @@ describe('PostComponent', () => {
     fixture.detectChanges();
 
     expect(fixture.nativeElement.textContent).toContain('Edited');
+  });
+
+  it('edits post HTML in the rich text field and saves it through postUpdated', () => {
+    component.content = {
+      ...component.content,
+      content: '<p>Existing <em>html</em></p>',
+    } as typeof component.content;
+    component.startEdit();
+    fixture.detectChanges();
+    const el = fixture.nativeElement as HTMLElement;
+    expect(el.querySelector('textarea.edit-content')).toBeNull();
+    const field = fixture.debugElement.query(
+      (d) => d.componentInstance instanceof RichTextFieldComponent
+    ).componentInstance as RichTextFieldComponent;
+    expect(field.editor.getHTML()).toBe('<p>Existing <em>html</em></p>');
+
+    const update = jest.fn();
+    component.postUpdated.subscribe(update);
+    field.editor.commands.setContent('<p>Edited <strong>now</strong></p>', {
+      emitUpdate: true,
+    });
+    component.saveEdit();
+    expect(update).toHaveBeenCalledWith(
+      expect.objectContaining({ content: '<p>Edited <strong>now</strong></p>' })
+    );
   });
 });

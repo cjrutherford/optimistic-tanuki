@@ -87,11 +87,13 @@
         [value]="editTitle"
         (input)="onEditTitleInput($event)"
       />
-      <textarea
+      <lib-rich-text-field
         class="edit-content"
+        ariaLabel="Post content"
         [value]="editContent"
-        (input)="onEditContentInput($event)"
-      ></textarea>
+        (valueChange)="onEditContentChange($event)"
+        [imageUploadCallback]="commentImageUploadCallback"
+      ></lib-rich-text-field>
       @if (saveState?.status === 'pending') {
       <div class="edit-save-status" role="status" aria-live="polite">
         Saving changes…

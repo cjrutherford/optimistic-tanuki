@@ -2,6 +2,7 @@ import { Component, Input, Output, EventEmitter } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { CardComponent, ButtonComponent } from '@optimistic-tanuki/common-ui';
 import { ForumPostDto } from '../models';
+import { isPlainText } from './is-plain-text';
 
 @Component({
   selector: 'lib-forum-post',
@@ -16,6 +17,8 @@ export class ForumPostComponent {
   @Input() canDelete = false;
   @Output() editClicked = new EventEmitter<ForumPostDto>();
   @Output() deleteClicked = new EventEmitter<ForumPostDto>();
+
+  readonly isPlainText = isPlainText;
 
   onEdit() {
     this.editClicked.emit(this.post);
