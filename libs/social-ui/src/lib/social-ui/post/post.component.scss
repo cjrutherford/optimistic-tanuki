@@ -162,7 +162,11 @@
       }
     }
 
+    // The editor replaces the body, so it spans every column of the
+    // multi-column layout rather than landing in the first cell.
     .edit-form {
+      grid-column: 1 / -1;
+      min-width: 0;
       display: grid;
       gap: 12px;
 
