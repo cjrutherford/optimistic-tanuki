@@ -51,6 +51,7 @@ import {
 import {
   PostComponent,
   PostDto,
+  PostSaveState,
   ReportDialogComponent,
 } from '@optimistic-tanuki/social-ui';
 import { OptomisitcTanukiAPIService as ProfileAPIService } from '@optimistic-tanuki/profile-ui-data-access';
@@ -193,6 +194,7 @@ export class CityComponent implements OnInit, OnDestroy {
     contentId: string;
   } | null>(null);
   reportTargetPostId = signal<string | null>(null);
+  postSaveStates = signal<Record<string, PostSaveState>>({});
   creatingCommunity = signal(false);
   creatingBusiness = signal(false);
 
@@ -554,6 +556,63 @@ export class CityComponent implements OnInit, OnDestroy {
 
   navigateToPost(communitySlug: string): void {
     this.router.navigate(['/c', communitySlug]);
+  }
+
+  /**
+   * Opens the post's community, unless the click came from an interactive
+   * control inside the post (edit menu, editor, buttons, links).
+   */
+  onDiscussionPostClick(event: Event, post: PostDto): void {
+    const target = event.target as Element | null;
+    if (
+      target?.closest?.(
+        'button, a, input, textarea, select, [role="menu"], [role="menuitem"], .dropdown, [class*="dropdown"], .edit-form'
+      )
+    ) {
+      return;
+    }
+    if (this.postSaveStates()[post.id]?.status === 'pending') return;
+    const slug = this.posts().find((p) => p.id === post.id)?.communitySlug;
+    if (slug) this.navigateToPost(slug);
+  }
+
+  getPostSaveState(id: string): PostSaveState {
+    return this.postSaveStates()[id] || { status: 'idle', requestId: 0 };
+  }
+
+  private setPostSaveState(id: string, state: PostSaveState): void {
+    this.postSaveStates.update((states) => ({ ...states, [id]: state }));
+  }
+
+  async updateDiscussionPost(
+    id: string,
+    changes: { title?: string; content?: string }
+  ): Promise<void> {
+    const previous = this.postSaveStates()[id];
+    if (previous?.status === 'pending') return;
+    const requestId = (previous?.requestId ?? 0) + 1;
+    this.setPostSaveState(id, { status: 'pending', requestId });
+    try {
+      const updated = await this.communityService.updatePost(id, changes);
+      this.posts.update((posts) =>
+        posts.map((p) =>
+          p.id === id
+            ? {
+                ...p,
+                title: updated?.title ?? p.title,
+                content: updated?.content ?? p.content,
+              }
+            : p
+        )
+      );
+      this.setPostSaveState(id, { status: 'saved', requestId });
+    } catch (err) {
+      console.error('Failed to update post', err);
+      const message =
+        'Your post could not be saved. Your draft is still here; try again.';
+      this.setPostSaveState(id, { status: 'error', requestId, error: message });
+      this.messageService.addMessage({ content: message, type: 'error' });
+    }
   }
 
   navigateToCities(): void {

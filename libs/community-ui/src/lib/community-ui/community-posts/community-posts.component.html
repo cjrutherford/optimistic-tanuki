@@ -98,6 +98,8 @@
         (reactionChange)="onReactionChanged($event)"
         (startChat)="onStartChat($event)"
         (newCommentAdded)="onCommentAdded($event)"
+        [saveState]="getPostSaveState(post.id)"
+        (postUpdated)="updatePost(post.id, $event)"
         (reportPost)="reportPost(post)"
       ></lib-post>
       } @empty {

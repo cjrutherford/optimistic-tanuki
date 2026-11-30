@@ -6130,6 +6130,11 @@
       "permissionAppScope": "social"
     },
     {
+      "role": "local_hub_community_poster",
+      "permission": "social.post.update",
+      "permissionAppScope": "social"
+    },
+    {
       "role": "local_hub_member",
       "permission": "classified.create",
       "permissionAppScope": "local-hub"
@@ -6162,6 +6167,11 @@
     {
       "role": "local_hub_member",
       "permission": "social.post.create",
+      "permissionAppScope": "social"
+    },
+    {
+      "role": "local_hub_member",
+      "permission": "social.post.update",
       "permissionAppScope": "social"
     },
     {
@@ -7316,6 +7326,11 @@
     },
     {
       "role": "video_client_member",
+      "permission": "social.post.update",
+      "permissionAppScope": "social"
+    },
+    {
+      "role": "video_client_member",
       "permission": "social.post.read",
       "permissionAppScope": "social"
     },
@@ -7412,6 +7427,11 @@
     {
       "role": "video_channel_creator",
       "permission": "social.post.create",
+      "permissionAppScope": "social"
+    },
+    {
+      "role": "video_channel_creator",
+      "permission": "social.post.update",
       "permissionAppScope": "social"
     },
     {
