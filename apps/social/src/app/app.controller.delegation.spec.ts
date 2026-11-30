@@ -1057,11 +1057,13 @@ describe('AppController delegation', () => {
         h.controller.setCommunityChatRoom({
           communityId: 'c1',
           chatRoomId: 'room-1',
+          requesterId: 'u1',
         })
       ).resolves.toEqual({ success: true });
       expect(h.communityService.setCommunityChatRoom).toHaveBeenCalledWith(
         'c1',
-        'room-1'
+        'room-1',
+        'u1'
       );
     });
 
@@ -1180,8 +1182,16 @@ describe('AppController delegation', () => {
         'cand'
       );
 
-      await h.controller.closeElection({ electionId: 'e1' });
-      expect(h.communityService.closeElection).toHaveBeenCalledWith('e1');
+      await h.controller.closeElection({
+        electionId: 'e1',
+        requesterId: 'u1',
+        communityId: 'c1',
+      });
+      expect(h.communityService.closeElection).toHaveBeenCalledWith(
+        'e1',
+        'u1',
+        'c1'
+      );
 
       await h.controller.withdrawFromElection({
         communityId: 'c1',

@@ -445,4 +445,97 @@ describe('Social CommunityController membership lifecycle', () => {
       );
     });
   });
+
+  describe('community authority over global permissions', () => {
+    const platformOwner = { userId: 'platform-owner', profileId: 'p' } as any;
+    let chatClient: { send: jest.Mock };
+    let ctl: CommunityController;
+
+    beforeEach(() => {
+      chatClient = { send: jest.fn().mockReturnValue(of({ id: 'room-1' })) };
+      ctl = new CommunityController(
+        socialClient,
+        permissionsClient,
+        chatClient as unknown as ClientProxy,
+        {} as ClientProxy,
+        authClient,
+        profileClient,
+        { provision: jest.fn() } as any,
+        inviteMailer as never
+      );
+    });
+
+    it('refuses the chat room repair for a non-owner before creating a room', async () => {
+      socialClient.send.mockImplementation(
+        () => of({ id: 'community-1', ownerId: 'someone-else' }) as any
+      );
+      await expect(
+        ctl.ensureChatRoom('community-1', { ownerId: 'x' }, platformOwner)
+      ).rejects.toThrow('Only the community owner can manage its chat room');
+      expect(chatClient.send).not.toHaveBeenCalled();
+      expect(socialClient.send).not.toHaveBeenCalledWith(
+        { cmd: 'SET_COMMUNITY_CHAT_ROOM' },
+        expect.anything()
+      );
+    });
+
+    it('lets the owner repair the chat room, passing the token user to social', async () => {
+      await ctl.ensureChatRoom('community-1', { ownerId: 'owner-profile' }, {
+        userId: 'owner-user-1',
+        profileId: 'owner-profile',
+      } as any);
+      expect(socialClient.send).toHaveBeenCalledWith(
+        { cmd: 'SET_COMMUNITY_CHAT_ROOM' },
+        {
+          communityId: 'community-1',
+          chatRoomId: 'room-1',
+          requesterId: 'owner-user-1',
+        }
+      );
+    });
+
+    it('revokes the posting role of the member social identified, not the body', async () => {
+      socialClient.send.mockImplementation((pattern: any) =>
+        of(
+          pattern?.cmd === CommunityCommands.FIND_MEMBER
+            ? { id: 'm1', profileId: 'real-profile', communityId: 'real-c' }
+            : { success: true }
+        )
+      );
+      const unassign = jest
+        .spyOn(ctl as any, 'unassignCommunityPostingRole')
+        .mockResolvedValue(undefined);
+
+      await ctl.removeMember(
+        'm1',
+        { userId: 'mod-1', profileId: 'mp' } as any,
+        'local-hub'
+      );
+
+      expect(socialClient.send).toHaveBeenCalledWith(
+        { cmd: CommunityCommands.REMOVE_MEMBER },
+        { memberId: 'm1', removerId: 'mod-1' }
+      );
+      expect(unassign).toHaveBeenCalledWith(
+        'real-profile',
+        'real-c',
+        'local-hub'
+      );
+    });
+
+    it('does not revoke any role when social refuses the removal', async () => {
+      socialClient.send.mockImplementation((pattern: any) =>
+        pattern?.cmd === CommunityCommands.REMOVE_MEMBER
+          ? (throwError(() => new Error('Not a member')) as any)
+          : (of({ profileId: 'p1', communityId: 'c1' }) as any)
+      );
+      const unassign = jest
+        .spyOn(ctl as any, 'unassignCommunityPostingRole')
+        .mockResolvedValue(undefined);
+      await expect(
+        ctl.removeMember('m1', platformOwner, 'local-hub')
+      ).rejects.toThrow('Not a member');
+      expect(unassign).not.toHaveBeenCalled();
+    });
+  });
 });

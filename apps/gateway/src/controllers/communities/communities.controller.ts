@@ -196,7 +196,7 @@ export class CommunitiesController {
       return await firstValueFrom(
         this.socialClient.send(
           { cmd: CommunityCommands.REMOVE_MEMBER },
-          { communityId: id, memberId, userId: user.userId }
+          { communityId: id, memberId, removerId: user.userId }
         )
       );
     } catch (error) {
@@ -535,11 +535,19 @@ export class CommunitiesController {
       required: ['electionId'],
     },
   })
-  closeElection(@Param('id') id: string, @Body() body: { electionId: string }) {
+  closeElection(
+    @Param('id') id: string,
+    @Body() body: { electionId: string },
+    @User() user: UserDetails
+  ) {
     return firstValueFrom(
       this.socialClient.send(
         { cmd: CommunityCommands.CLOSE_ELECTION },
-        { electionId: body.electionId }
+        {
+          electionId: body.electionId,
+          communityId: id,
+          requesterId: user.userId,
+        }
       )
     );
   }
