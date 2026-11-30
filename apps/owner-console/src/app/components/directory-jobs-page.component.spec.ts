@@ -142,6 +142,13 @@ describe('DirectoryJobsPageComponent', () => {
     expect(component.polling()).toBe(false);
   });
 
+  it('names an interrupted job in plain words', () => {
+    expect(component.statusLabel('interrupted')).toBe(
+      'Interrupted by a restart'
+    );
+    expect(component.statusLabel('succeeded')).toBe('Finished');
+  });
+
   it('stops polling when the job is no longer known', async () => {
     await component.start();
     http.expectOne(startUrl).flush(job());

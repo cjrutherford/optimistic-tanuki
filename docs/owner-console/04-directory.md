@@ -76,7 +76,7 @@ Re-normalise stored listings against the current rules. A dry run reports what w
 
 **What you can do.** Choose **Start dry run**, or untick the box and choose **Start real run**. A real run needs a reason ("A real run needs a reason." appears if you leave it out) and asks you to type RENORMALIZE, then **Start re-normalize**.
 
-**Note.** Job state is kept in memory and is lost if the directory service restarts. The audit record is kept.
+**Note.** Job state survives a restart of the directory service. A pass that was running when the service restarted shows **Interrupted by a restart** and is never resumed; start a new pass. Every start and finish is audited.
 
 ## Rights
 

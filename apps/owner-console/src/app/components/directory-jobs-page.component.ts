@@ -16,7 +16,7 @@ export const JOB_POLL_MAX_ERRORS = 3;
 export interface DirectoryJob {
   id: string;
   kind: 'renormalize';
-  status: 'running' | 'succeeded' | 'failed';
+  status: 'running' | 'succeeded' | 'failed' | 'interrupted';
   dryRun: boolean;
   townId: string | null;
   startedAt: string;
@@ -30,6 +30,14 @@ export interface DirectoryJob {
   };
   error: string | null;
 }
+
+/** Plain words for a job status; `interrupted` means Directory restarted mid-pass. */
+export const JOB_STATUS_LABEL: Record<DirectoryJob['status'], string> = {
+  running: 'Running',
+  succeeded: 'Finished',
+  failed: 'Failed',
+  interrupted: 'Interrupted by a restart',
+};
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -56,6 +64,8 @@ export class DirectoryJobsPageComponent implements OnDestroy {
   private readonly confirm = inject(OwnerConfirmService);
 
   readonly job = signal<DirectoryJob | null>(null);
+  readonly statusLabel = (status: DirectoryJob['status']): string =>
+    JOB_STATUS_LABEL[status] ?? status;
   readonly starting = signal(false);
   readonly actionError = signal('');
   readonly pollError = signal('');
@@ -163,11 +173,11 @@ export class DirectoryJobsPageComponent implements OnDestroy {
       },
       error: (err: { status?: number }) => {
         this.errors += 1;
-        // A restart drops the job registry; that is final, not transient.
+        // Jobs are durable, so a 404 means the job aged out of the kept history.
         if (err?.status === 404) {
           this.stopPolling();
           this.pollError.set(
-            'The job is no longer known. Directory may have restarted.'
+            'The job is no longer known. Only recent jobs are kept.'
           );
         } else if (this.errors >= JOB_POLL_MAX_ERRORS) {
           this.stopPolling();
