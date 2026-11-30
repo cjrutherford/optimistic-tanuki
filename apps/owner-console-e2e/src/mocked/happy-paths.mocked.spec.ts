@@ -241,4 +241,55 @@ test.describe('Owner console happy paths (mocked API)', () => {
       .click();
     await sent;
   });
+
+  test('towns: a pending member is approved from the community panel', async ({
+    page,
+  }) => {
+    await installApiMocks(page, demoMockOptions());
+    await signInAsOwner(page, 'owner@example.test', 'irrelevant');
+    await selectTown(page, DEMO_TOWN.id);
+    await page.goto(`/dashboard/towns/${DEMO_TOWN.id}/communities`);
+
+    await page
+      .getByRole('button', { name: /p5.*Hollow Gardeners member/ })
+      .click();
+    const attention = page.locator('.attention-block');
+    await expect(attention).toContainText('Waiting for approval to join');
+
+    const approved = page.waitForRequest(
+      (r) =>
+        r.method() === 'POST' &&
+        /\/api\/social\/community\/members\/m3\/approve$/.test(
+          new URL(r.url()).pathname
+        )
+    );
+    await attention.getByRole('button', { name: 'Approve' }).click();
+    await approved;
+
+    await expect(page.getByText('Member approved.')).toBeVisible();
+    await expect(page.locator('.attention-block')).toHaveCount(0);
+  });
+
+  test('towns: a community the owner does not own shows the note and no Approve', async ({
+    page,
+  }) => {
+    await installApiMocks(page, demoMockOptions());
+    await signInAsOwner(page, 'owner@example.test', 'irrelevant');
+    await selectTown(page, DEMO_TOWN.id);
+    await page.goto(`/dashboard/towns/${DEMO_TOWN.id}/communities`);
+
+    await page
+      .getByRole('button', { name: /Select Board Watch member/ })
+      .filter({ hasText: 'p5' })
+      .click();
+    const attention = page.locator('.attention-block');
+    await expect(attention).toContainText('Waiting for approval to join');
+    await expect(attention).toContainText("You don't own this community");
+    await expect(
+      attention.getByRole('button', { name: 'Approve' })
+    ).toHaveCount(0);
+    await expect(
+      page.getByRole('link', { name: 'Edit Community' })
+    ).toHaveCount(0);
+  });
 });

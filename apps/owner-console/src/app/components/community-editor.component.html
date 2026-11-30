@@ -12,6 +12,14 @@
     (retry)="communityId && loadCommunity(communityId)"
   />
 
+  <p
+    *ngIf="!loading && !loadError && readOnly"
+    class="not-owner-note"
+    data-testid="not-owner-note"
+  >
+    {{ notOwnerNote }}
+  </p>
+
   <form
     *ngIf="!loading && !loadError"
     [formGroup]="communityForm"
@@ -116,7 +124,12 @@
     ></lib-text-input>
 
     <div class="form-actions">
-      <otui-button variant="primary" type="submit" [disabled]="saving">
+      <otui-button
+        *ngIf="!readOnly"
+        variant="primary"
+        type="submit"
+        [disabled]="saving"
+      >
         {{ saving ? 'Saving...' : isEditMode ? 'Update' : 'Create' }}
       </otui-button>
       <otui-button variant="secondary" (click)="cancel()">Cancel</otui-button>

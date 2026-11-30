@@ -5,6 +5,7 @@ import { MessageService } from '@optimistic-tanuki/message-ui';
 import { OwnerConfirmService } from '@optimistic-tanuki/owner-page-ui';
 
 import { CommunityManagementComponent } from './community-management.component';
+import { AuthService } from '../services/auth.service';
 import { CommunityService } from '../services/community.service';
 import {
   createOwnerConfirmStub,
@@ -18,6 +19,7 @@ interface CommunityServiceDouble {
 
 const community = {
   id: 'community-1',
+  ownerId: 'me',
   name: 'Makers Guild',
   description: 'A collaborative community.',
   memberCount: 3,
@@ -50,6 +52,10 @@ describe('CommunityManagementComponent', () => {
       providers: [
         provideRouter([]),
         { provide: CommunityService, useValue: communityService },
+        {
+          provide: AuthService,
+          useValue: { getSessionUser: () => ({ userId: 'me' }) },
+        },
         { provide: MessageService, useValue: messageService },
         { provide: OwnerConfirmService, useValue: confirmStub },
       ],
@@ -121,6 +127,17 @@ describe('CommunityManagementComponent', () => {
       'community-1'
     );
     expect(communityService.getCommunities).toHaveBeenCalledTimes(2);
+  });
+
+  it('refuses to delete a community the user does not own', async () => {
+    render();
+    const component = fixture.componentInstance;
+    await component.deleteCommunity({
+      ...community,
+      ownerId: 'other',
+    } as never);
+    expect(confirmStub.confirm).not.toHaveBeenCalled();
+    expect(communityService.deleteCommunity).not.toHaveBeenCalled();
   });
 
   it('does not delete when the confirmation is declined', async () => {

@@ -394,6 +394,56 @@ export const TOWN_OPS_STYLES = `
         color: var(--foreground, #111827);
       }
 
+      .attention-block {
+        margin-top: 16px;
+        padding: 16px;
+        border-radius: var(--personality-card-radius, 18px);
+        border: 1px solid
+          color-mix(in srgb, var(--warning, #b45309) 55%, var(--border-color, #d6d6d6));
+        background: color-mix(
+          in srgb,
+          var(--warning, #b45309) 12%,
+          var(--surface, #ffffff)
+        );
+      }
+
+      .attention-block h3 {
+        margin: 0 0 4px;
+      }
+
+      .attention-reason {
+        margin: 0 0 12px;
+        font-weight: 700;
+      }
+
+      .attention-hint {
+        margin: 0 0 12px;
+        font-size: var(--type-small, 0.875rem);
+      }
+
+      .attention-feedback {
+        margin: 12px 0 0;
+        font-weight: 600;
+      }
+
+      .attention-feedback.success {
+        color: var(--success, #15803d);
+      }
+
+      .attention-feedback.error {
+        color: var(--danger, #b91c1c);
+      }
+
+      .action-link.danger {
+        background: var(--danger, #b91c1c);
+        color: var(--on-primary, var(--primary-foreground, #ffffff));
+      }
+
+      .action-link:disabled {
+        opacity: 0.6;
+        cursor: not-allowed;
+      }
+
       .empty-state {
         padding: 20px;
         border-radius: var(--personality-card-radius, 18px);

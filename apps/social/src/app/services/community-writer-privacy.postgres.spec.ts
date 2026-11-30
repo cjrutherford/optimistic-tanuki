@@ -56,8 +56,8 @@ const enabled = optIn === 'disposable-s3social';
           return stale;
         });
         if (action === 'appoint')
-          await service.appointManager(id, 'manager', 'profile');
-        else await service.revokeManager(id);
+          await service.appointManager(id, 'manager', 'profile', stale.ownerId);
+        else await service.revokeManager(id, stale.ownerId);
         const result = await repo.findOneByOrFail({ id });
         expect(result.isPrivate).toBe(true);
         expect(result.managerId).toBe(action === 'appoint' ? 'manager' : null);

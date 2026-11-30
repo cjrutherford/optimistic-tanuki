@@ -1804,18 +1804,30 @@ export class AppController {
 
   @MessagePattern({ cmd: CommunityCommands.APPOINT_MANAGER })
   async appointManager(
-    @Payload() data: { communityId: string; userId: string; profileId: string }
+    @Payload()
+    data: {
+      communityId: string;
+      userId: string;
+      profileId: string;
+      requesterId: string;
+    }
   ) {
     return await this.communityService.appointManager(
       data.communityId,
       data.userId,
-      data.profileId
+      data.profileId,
+      data.requesterId
     );
   }
 
   @MessagePattern({ cmd: CommunityCommands.REVOKE_MANAGER })
-  async revokeManager(@Payload() data: { communityId: string }) {
-    return await this.communityService.revokeManager(data.communityId);
+  async revokeManager(
+    @Payload() data: { communityId: string; requesterId: string }
+  ) {
+    return await this.communityService.revokeManager(
+      data.communityId,
+      data.requesterId
+    );
   }
 
   // Notification handlers

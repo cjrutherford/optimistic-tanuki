@@ -667,6 +667,7 @@ describe('CommunityService', () => {
     it('persists the appointed manager user and profile identifiers', async () => {
       const community = {
         id: 'community-1',
+        ownerId: 'owner-1',
         managerId: null,
         managerProfileId: null,
       } as Community;
@@ -677,7 +678,8 @@ describe('CommunityService', () => {
         service.appointManager(
           'community-1',
           'manager-user-1',
-          'manager-profile-1'
+          'manager-profile-1',
+          'owner-1'
         )
       ).resolves.toMatchObject({
         managerId: 'manager-user-1',
@@ -690,6 +692,40 @@ describe('CommunityService', () => {
           managerProfileId: 'manager-profile-1',
         })
       );
+    });
+
+    it('refuses appoint and revoke from anyone but the community owner', async () => {
+      communityRepo.findOne.mockResolvedValue({
+        id: 'community-1',
+        ownerId: 'owner-1',
+        managerId: 'm',
+        managerProfileId: 'mp',
+      } as Community);
+
+      await expect(
+        service.appointManager('community-1', 'u', 'p', 'platform-admin')
+      ).rejects.toThrow('Only the community owner can change its manager');
+      await expect(
+        service.revokeManager('community-1', 'platform-admin')
+      ).rejects.toThrow('Only the community owner can change its manager');
+      await expect(
+        service.revokeManager('community-1', undefined as never)
+      ).rejects.toThrow('Only the community owner can change its manager');
+      expect(communityRepo.save).not.toHaveBeenCalled();
+    });
+
+    it('lets the owner revoke the manager', async () => {
+      communityRepo.findOne.mockResolvedValue({
+        id: 'community-1',
+        ownerId: 'owner-1',
+        managerId: 'm',
+        managerProfileId: 'mp',
+      } as Community);
+      communityRepo.save.mockImplementation(async (v) => v as any);
+
+      await expect(
+        service.revokeManager('community-1', 'owner-1')
+      ).resolves.toMatchObject({ managerId: null });
     });
   });
 

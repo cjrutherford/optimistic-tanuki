@@ -37,6 +37,22 @@ describe('CommunityService', () => {
     expect(result).toEqual([{ id: 'c1' }]);
   });
 
+  it('approves a member', () => {
+    let result: unknown;
+    service.approveMember('m1').subscribe((r) => (result = r));
+    const req = httpMock.expectOne('/api/social/community/members/m1/approve');
+    expect(req.request.method).toBe('POST');
+    req.flush({ id: 'm1', status: 'approved' });
+    expect(result).toEqual({ id: 'm1', status: 'approved' });
+  });
+
+  it('rejects a member', () => {
+    service.rejectMember('m1').subscribe();
+    const req = httpMock.expectOne('/api/social/community/members/m1/reject');
+    expect(req.request.method).toBe('POST');
+    req.flush(null);
+  });
+
   it('reads a single community', () => {
     service.getCommunity('c1').subscribe();
     const req = httpMock.expectOne('/api/social/community/c1');

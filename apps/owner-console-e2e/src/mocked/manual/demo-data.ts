@@ -75,14 +75,15 @@ const community = (
   description: string,
   parentId: string,
   memberCount: number,
-  joinPolicy: 'public' | 'approval_required' | 'invite_only' = 'public'
+  joinPolicy: 'public' | 'approval_required' | 'invite_only' = 'public',
+  ownerId = 'u1'
 ) => ({
   id,
   name,
   slug: id.replace('community-', ''),
   parentId,
   description,
-  ownerId: 'u1',
+  ownerId,
   ownerProfileId: 'p1',
   appScope: 'local-hub',
   isPrivate: joinPolicy === 'invite_only',
@@ -119,7 +120,10 @@ export const DEMO_COMMUNITIES = [
     'Select Board Watch',
     'Agendas and minutes from town meetings, discussed in the open.',
     MAPLE_HOLLOW_ID,
-    162
+    162,
+    'public',
+    // Owned by someone else: the signed-in owner can look but not change it.
+    'u-select-board-chair'
   ),
   community(
     'community-trail-keepers',
@@ -164,10 +168,12 @@ const MEMBERS_BY_COMMUNITY: Record<string, unknown[]> = {
   'community-hollow-parents': [
     member('m4', 'community-hollow-parents', 'p3', 'admin', 'approved', 70),
     member('m5', 'community-hollow-parents', 'p4', 'moderator', 'approved', 30),
+    member('m10', 'community-hollow-parents', 'p6', 'member', 'suspended', 12),
   ],
   'community-select-board-watch': [
     member('m6', 'community-select-board-watch', 'p4', 'admin', 'approved', 60),
     member('m7', 'community-select-board-watch', 'p6', 'member', 'approved', 9),
+    member('m11', 'community-select-board-watch', 'p5', 'member', 'pending', 1),
   ],
   'community-trail-keepers': [
     member('m8', 'community-trail-keepers', 'p2', 'admin', 'approved', 50),

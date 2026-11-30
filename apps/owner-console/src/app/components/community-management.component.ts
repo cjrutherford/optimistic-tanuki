@@ -14,6 +14,8 @@ import {
   CommunityDto,
   CommunityJoinPolicy,
 } from '@optimistic-tanuki/ui-models';
+import { AuthService } from '../services/auth.service';
+import { isCommunityOwner } from '../services/community-ownership';
 import { CommunityService } from '../services/community.service';
 
 @Component({
@@ -59,6 +61,14 @@ export class CommunityManagementComponent implements OnInit {
   ) {}
 
   private readonly confirmService = inject(OwnerConfirmService);
+  private readonly auth = inject(AuthService);
+
+  ownedByMe(community: CommunityDto): boolean {
+    return isCommunityOwner(
+      community.ownerId,
+      this.auth.getSessionUser()?.userId
+    );
+  }
 
   ngOnInit(): void {
     this.loadCommunities();
@@ -159,6 +169,7 @@ export class CommunityManagementComponent implements OnInit {
 
   async deleteCommunity(community: CommunityDto, event?: Event): Promise<void> {
     event?.stopPropagation?.();
+    if (!this.ownedByMe(community)) return;
     const result = await this.confirmService.confirm({
       level: 'typed',
       title: 'Delete this community',

@@ -125,6 +125,7 @@ import { TOWN_OPS_STYLES } from './community-ops.styles';
             [related]="relatedEntities"
             (relatedSelected)="selectEntity($event)"
             (journalChanged)="applyFilters()"
+            (entityChanged)="load(true)"
           ></app-ops-entity-detail>
         </section>
 
@@ -159,8 +160,10 @@ export class TownCommunitiesComponent implements OnInit {
     this.load();
   }
 
-  load(): void {
-    this.loading = true;
+  load(keepPanel = false): void {
+    // A reload after an inline action keeps the list (and the open panel,
+    // with its success message) on screen instead of flashing the spinner.
+    this.loading = !keepPanel;
     this.loadError = null;
     this.data.load({ strict: true }).subscribe({
       next: ({ entities, metrics }) => {
@@ -168,6 +171,11 @@ export class TownCommunitiesComponent implements OnInit {
           (entity) => entity.entityType !== 'city'
         );
         this.summaryMetrics = metrics;
+        if (this.selectedEntity) {
+          const id = this.selectedEntity.id;
+          this.selectedEntity =
+            this.entities.find((entity) => entity.id === id) ?? null;
+        }
         this.applyFilters();
         this.loading = false;
       },

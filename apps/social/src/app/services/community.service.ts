@@ -1977,12 +1977,14 @@ export class CommunityService {
   async appointManager(
     communityId: string,
     userId: string,
-    profileId: string
+    profileId: string,
+    requesterId: string
   ): Promise<Community> {
     const community = await this.findOne(communityId);
     if (!community) {
       throw new RpcException('Community not found');
     }
+    this.assertCanChangeManager(community, requesterId);
 
     community.managerId = userId;
     community.managerProfileId = profileId;
@@ -1994,11 +1996,24 @@ export class CommunityService {
     return community;
   }
 
-  async revokeManager(communityId: string): Promise<Community> {
+  private assertCanChangeManager(
+    community: Pick<Community, 'ownerId'>,
+    requesterId: string | undefined
+  ): void {
+    if (!requesterId || community.ownerId !== requesterId) {
+      throw new RpcException('Only the community owner can change its manager');
+    }
+  }
+
+  async revokeManager(
+    communityId: string,
+    requesterId: string
+  ): Promise<Community> {
     const community = await this.findOne(communityId);
     if (!community) {
       throw new RpcException('Community not found');
     }
+    this.assertCanChangeManager(community, requesterId);
 
     community.managerId = null;
     community.managerProfileId = null;

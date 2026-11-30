@@ -6,7 +6,8 @@ import {
   provideRouter,
 } from '@angular/router';
 import { By } from '@angular/platform-browser';
-import { BehaviorSubject, of } from 'rxjs';
+import { BehaviorSubject, of, throwError } from 'rxjs';
+import { AuthService } from '../../services/auth.service';
 import { CommunityService } from '../../services/community.service';
 import { TownContextService } from '../../services/town-context.service';
 import { buildEntityActions } from './community-ops-data.service';
@@ -21,6 +22,9 @@ interface CommunityServiceStub {
   getCities: jest.Mock;
   getCommunityMembers: jest.Mock;
   getCommunityManager: jest.Mock;
+  approveMember: jest.Mock;
+  rejectMember: jest.Mock;
+  reactivateMember: jest.Mock;
 }
 
 const member = (id: string, status: string, joinedAt: string) => ({
@@ -44,6 +48,7 @@ describe('town pages', () => {
         of([
           {
             id: 'community-1',
+            ownerId: 'me',
             name: 'Makers Guild',
             localityType: 'town',
             description: 'Local makers',
@@ -51,6 +56,7 @@ describe('town pages', () => {
           },
           {
             id: 'community-2',
+            ownerId: 'me',
             name: 'Writers Circle',
             description: 'Weekly workshop',
             createdAt: '2026-06-20T00:00:00.000Z',
@@ -83,11 +89,18 @@ describe('town pages', () => {
       getCommunityManager: jest.fn((id: string) =>
         of(id === 'community-1' ? { userId: 'u', profileId: 'p-m1' } : null)
       ),
+      approveMember: jest.fn(() => of({})),
+      rejectMember: jest.fn(() => of(undefined)),
+      reactivateMember: jest.fn(() => of({})),
     };
     TestBed.configureTestingModule({
       providers: [
         provideRouter([]),
         { provide: CommunityService, useValue: service },
+        {
+          provide: AuthService,
+          useValue: { getSessionUser: () => ({ userId: 'me' }) },
+        },
         {
           provide: ActivatedRoute,
           useValue: {
@@ -205,6 +218,117 @@ describe('town pages', () => {
         'community-1:m2',
         'community-1:m1',
       ]);
+    });
+
+    it('explains why a pending member needs attention and approves them inline', () => {
+      const fixture = create();
+      const component = fixture.componentInstance;
+      component.selectEntity(
+        component.entities.find(
+          (e) => e.id === 'community-2:m3'
+        ) as CommunityOpsEntity
+      );
+      fixture.detectChanges();
+      const el = fixture.nativeElement as HTMLElement;
+      const block = el.querySelector('.attention-block') as HTMLElement;
+      expect(block.textContent).toContain('Waiting for approval to join');
+
+      service.getCommunityMembers.mockImplementation((id: string) =>
+        of(
+          id === 'community-1'
+            ? [member('m1', 'approved', '2026-07-02T00:00:00.000Z')]
+            : [member('m3', 'approved', '2026-06-25T00:00:00.000Z')]
+        )
+      );
+      const approve = Array.from(block.querySelectorAll('button')).find((b) =>
+        b.textContent?.includes('Approve')
+      ) as HTMLButtonElement;
+      approve.click();
+      fixture.detectChanges();
+
+      expect(service.approveMember).toHaveBeenCalledWith('m3');
+      expect(component.selectedEntity?.id).toBe('community-2:m3');
+      expect(component.selectedEntity?.health).toBe('healthy');
+      expect(el.textContent).toContain('Member approved.');
+    });
+
+    it('offers an Appoint a manager link for a community without one', () => {
+      const fixture = create();
+      const component = fixture.componentInstance;
+      component.selectEntity(
+        component.entities.find(
+          (e) => e.id === 'community-2'
+        ) as CommunityOpsEntity
+      );
+      fixture.detectChanges();
+      const link = Array.from(
+        (fixture.nativeElement as HTMLElement).querySelectorAll(
+          '.attention-block a'
+        )
+      ).find((a) => a.textContent?.includes('Appoint a manager'));
+      expect(link?.getAttribute('href')).toBe(
+        '/dashboard/communities/community-2/members'
+      );
+    });
+
+    it('shows the error when an inline approval fails', () => {
+      service.approveMember.mockReturnValue(
+        throwError(() => ({ error: { message: 'Not allowed' } }))
+      );
+      const fixture = create();
+      const component = fixture.componentInstance;
+      component.selectEntity(
+        component.entities.find(
+          (e) => e.id === 'community-2:m3'
+        ) as CommunityOpsEntity
+      );
+      fixture.detectChanges();
+      const detail = fixture.debugElement.query(
+        By.css('app-ops-entity-detail')
+      ).componentInstance;
+      detail.approve();
+      fixture.detectChanges();
+      expect((fixture.nativeElement as HTMLElement).textContent).toContain(
+        'Not allowed'
+      );
+    });
+
+    it('withholds actions and explains why for a community the user does not own', () => {
+      service.getCommunities.mockReturnValue(
+        of([
+          {
+            id: 'community-2',
+            ownerId: 'someone-else',
+            name: 'Writers Circle',
+            description: 'Weekly workshop',
+            createdAt: '2026-06-20T00:00:00.000Z',
+          },
+        ])
+      );
+      const fixture = create();
+      const component = fixture.componentInstance;
+      component.selectEntity(
+        component.entities.find(
+          (e) => e.id === 'community-2:m3'
+        ) as CommunityOpsEntity
+      );
+      fixture.detectChanges();
+      const block = (fixture.nativeElement as HTMLElement).querySelector(
+        '.attention-block'
+      ) as HTMLElement;
+      expect(block.textContent).toContain('Waiting for approval to join');
+      expect(block.textContent).toContain("You don't own this community");
+      expect(
+        Array.from(block.querySelectorAll('button')).map((b) => b.textContent)
+      ).toEqual([]);
+      const detail = fixture.debugElement.query(
+        By.css('app-ops-entity-detail')
+      ).componentInstance;
+      detail.approve();
+      expect(service.approveMember).not.toHaveBeenCalled();
+      expect((fixture.nativeElement as HTMLElement).textContent).not.toContain(
+        'Edit Community'
+      );
     });
 
     it('surfaces journal pressure in the browser once a case exists', () => {

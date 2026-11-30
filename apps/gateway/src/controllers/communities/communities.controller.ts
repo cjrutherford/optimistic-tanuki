@@ -572,6 +572,7 @@ export class CommunitiesController {
     @User() user: UserDetails,
     @AppScope() appScope: string
   ): Promise<void> {
+    await this.assertCommunityOwner(id, user.userId);
     const members = (await firstValueFrom(
       this.socialClient.send(
         { cmd: CommunityCommands.GET_MEMBERS },
@@ -619,6 +620,7 @@ export class CommunitiesController {
             communityId: id,
             userId: appointedMember.userId,
             profileId: appointedMember.profileId,
+            requesterId: user.userId,
           }
         )
       );
@@ -652,8 +654,10 @@ export class CommunitiesController {
   @ApiResponse({ status: 200, description: 'Manager revoked.' })
   async revokeManager(
     @Param('id') id: string,
+    @User() user: UserDetails,
     @AppScope() appScope: string
   ): Promise<void> {
+    await this.assertCommunityOwner(id, user.userId);
     const currentManager = (await firstValueFrom(
       this.socialClient.send(
         { cmd: CommunityCommands.GET_MANAGER },
@@ -691,7 +695,7 @@ export class CommunitiesController {
       await firstValueFrom(
         this.socialClient.send(
           { cmd: CommunityCommands.REVOKE_MANAGER },
-          { communityId: id }
+          { communityId: id, requesterId: user.userId }
         )
       );
     } catch (error) {
@@ -706,6 +710,24 @@ export class CommunitiesController {
         );
       }
       throw error;
+    }
+  }
+
+  /** Only the community's owner may change its manager, whatever global permissions the caller holds. */
+  private async assertCommunityOwner(
+    communityId: string,
+    userId: string
+  ): Promise<void> {
+    const community = (await firstValueFrom(
+      this.socialClient.send(
+        { cmd: CommunityCommands.FIND },
+        { id: communityId }
+      )
+    )) as { ownerId?: string } | null;
+    if (!community || !userId || community.ownerId !== userId) {
+      throw new ForbiddenException(
+        'Only the community owner can change its manager'
+      );
     }
   }
 

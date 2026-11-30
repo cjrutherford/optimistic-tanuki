@@ -65,11 +65,17 @@
         <otui-button variant="secondary" (click)="manageMembers(community)"
           >Members</otui-button
         >
+        @if (ownedByMe(community)) {
         <otui-button
           variant="danger"
           (click)="deleteCommunity(community, $event)"
           >Delete</otui-button
         >
+        } @else {
+        <small class="read-only-hint"
+          >Read-only: you don't own this community.</small
+        >
+        }
       </div>
     </article>
     }

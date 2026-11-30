@@ -29,6 +29,14 @@ export interface CommunityOpsEntity {
   memberRole?: CommunityMemberRole;
   managerProfileId?: string | null;
   memberCount?: number;
+  /** Raw membership id (the entity id is `${communityId}:${memberId}`). */
+  /** The signed-in user owns this community (or the member's community). */
+  ownedByMe?: boolean;
+  communityOwnerId?: string;
+  memberId?: string;
+  memberStatus?: string;
+  /** Plain-English reason the record needs attention. */
+  attentionReason?: string;
 }
 
 export interface CommunityOpsNote {

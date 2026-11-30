@@ -2,7 +2,11 @@
   title="Community members"
   description="Who belongs to this community and what they can do. Change roles, appoint a manager, suspend or remove members."
 >
-  <otui-button ot-actions variant="primary" (click)="openAddMemberModal()"
+  <otui-button
+    *ngIf="canManage"
+    ot-actions
+    variant="primary"
+    (click)="openAddMemberModal()"
     >Add member</otui-button
   >
   <otui-button ot-actions variant="secondary" (click)="back()"
@@ -11,6 +15,13 @@
 </ot-owner-page-header>
 
 <otui-card>
+  <p
+    *ngIf="!loading && !loadError && !canManage"
+    class="not-owner-note"
+    data-testid="not-owner-note"
+  >
+    {{ notOwnerNote }}
+  </p>
   <ot-owner-state *ngIf="loading" kind="loading" message="Loading members…" />
   <ot-owner-state
     *ngIf="!loading && loadError"
@@ -25,7 +36,7 @@
       {{ currentManager?.profileId || 'No manager assigned' }}
     </p>
     <otui-button
-      *ngIf="currentManager"
+      *ngIf="currentManager && canManage"
       variant="secondary"
       (click)="revokeManager()"
     >
@@ -67,48 +78,72 @@
         <td>{{ member.joinedAt | date : 'short' }}</td>
         <td>
           <div class="member-actions">
-            <otui-button
-              *ngIf="member.role !== 'owner'"
-              variant="secondary"
-              (click)="updateRole(member, 'admin')"
-            >
-              Make Admin
-            </otui-button>
-            <otui-button
-              *ngIf="member.role !== 'owner' && !isCurrentManager(member)"
-              variant="secondary"
-              (click)="appointManager(member)"
-            >
-              Appoint Manager
-            </otui-button>
-            <otui-button
-              *ngIf="member.role !== 'member' && member.role !== 'owner'"
-              variant="secondary"
-              (click)="updateRole(member, 'member')"
-            >
-              Demote
-            </otui-button>
-            <otui-button
-              *ngIf="member.role !== 'owner'"
-              variant="danger"
-              (click)="removeMember(member)"
-            >
-              Remove
-            </otui-button>
-            <otui-button
-              *ngIf="getLifecycleAction(member) === 'suspend'"
-              variant="secondary"
-              (click)="suspendMember(member)"
-            >
-              Suspend
-            </otui-button>
-            <otui-button
-              *ngIf="getLifecycleAction(member) === 'reactivate'"
-              variant="secondary"
-              (click)="reactivateMember(member)"
-            >
-              Reactivate
-            </otui-button>
+            <ng-container *ngIf="canManage">
+              <otui-button
+                *ngIf="isPending(member)"
+                variant="primary"
+                (click)="approveMember(member)"
+              >
+                Approve
+              </otui-button>
+              <otui-button
+                *ngIf="isPending(member)"
+                variant="danger"
+                (click)="rejectMember(member)"
+              >
+                Reject
+              </otui-button>
+              <otui-button
+                *ngIf="member.role !== 'owner' && !isPending(member)"
+                variant="secondary"
+                (click)="updateRole(member, 'admin')"
+              >
+                Make Admin
+              </otui-button>
+              <otui-button
+                *ngIf="
+                  member.role !== 'owner' &&
+                  !isPending(member) &&
+                  !isCurrentManager(member)
+                "
+                variant="secondary"
+                (click)="appointManager(member)"
+              >
+                Appoint Manager
+              </otui-button>
+              <otui-button
+                *ngIf="
+                  member.role !== 'member' &&
+                  member.role !== 'owner' &&
+                  !isPending(member)
+                "
+                variant="secondary"
+                (click)="updateRole(member, 'member')"
+              >
+                Demote
+              </otui-button>
+              <otui-button
+                *ngIf="member.role !== 'owner'"
+                variant="danger"
+                (click)="removeMember(member)"
+              >
+                Remove
+              </otui-button>
+              <otui-button
+                *ngIf="getLifecycleAction(member) === 'suspend'"
+                variant="secondary"
+                (click)="suspendMember(member)"
+              >
+                Suspend
+              </otui-button>
+              <otui-button
+                *ngIf="getLifecycleAction(member) === 'reactivate'"
+                variant="secondary"
+                (click)="reactivateMember(member)"
+              >
+                Reactivate
+              </otui-button>
+            </ng-container>
             <otui-button
               variant="secondary"
               (click)="viewMembershipAudit(member)"

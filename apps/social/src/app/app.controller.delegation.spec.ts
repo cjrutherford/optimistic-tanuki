@@ -1196,15 +1196,23 @@ describe('AppController delegation', () => {
         communityId: 'c1',
         userId: 'u1',
         profileId: 'pr1',
+        requesterId: 'owner1',
       });
       expect(h.communityService.appointManager).toHaveBeenCalledWith(
         'c1',
         'u1',
-        'pr1'
+        'pr1',
+        'owner1'
       );
 
-      await h.controller.revokeManager({ communityId: 'c1' });
-      expect(h.communityService.revokeManager).toHaveBeenCalledWith('c1');
+      await h.controller.revokeManager({
+        communityId: 'c1',
+        requesterId: 'owner1',
+      });
+      expect(h.communityService.revokeManager).toHaveBeenCalledWith(
+        'c1',
+        'owner1'
+      );
     });
   });
 

@@ -9,6 +9,10 @@ import {
 } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { RouterModule } from '@angular/router';
+import { Observable } from 'rxjs';
+import { OwnerConfirmService } from '@optimistic-tanuki/owner-page-ui';
+import { CommunityService } from '../../services/community.service';
+import { NOT_OWNER_NOTE } from '../../services/community-ownership';
 import {
   CommunityOpsCase,
   CommunityOpsEntity,
@@ -38,6 +42,84 @@ import { TOWN_OPS_STYLES } from './community-ops.styles';
         >
           {{ entity.health === 'attention' ? 'Attention' : 'Healthy' }}
         </span>
+      </div>
+
+      <p class="attention-feedback success" role="status" *ngIf="actionMessage">
+        {{ actionMessage }}
+      </p>
+      <p class="attention-feedback error" role="alert" *ngIf="actionError">
+        {{ actionError }}
+      </p>
+      <div
+        class="attention-block"
+        *ngIf="entity.health === 'attention'"
+        role="region"
+        aria-label="Needs attention"
+      >
+        <h3>Needs attention</h3>
+        <p class="attention-reason">
+          {{ entity.attentionReason || entity.detail }}
+        </p>
+        @if (!entity.ownedByMe && entity.entityType !== 'city') {
+        <p class="attention-hint" data-testid="not-owner-note">
+          {{ notOwnerNote }}
+        </p>
+        <div class="action-row" *ngIf="entity.entityType === 'member'">
+          <a class="action-link secondary" [routerLink]="entity.route">
+            View the community's members
+          </a>
+        </div>
+        } @else if (entity.entityType === 'member' && entity.memberStatus ===
+        'pending') {
+        <div class="action-row">
+          <button
+            type="button"
+            class="action-link"
+            [disabled]="busy"
+            (click)="approve()"
+          >
+            {{ busy === 'approve' ? 'Approving…' : 'Approve' }}
+          </button>
+          <button
+            type="button"
+            class="action-link danger"
+            [disabled]="busy"
+            (click)="reject()"
+          >
+            {{ busy === 'reject' ? 'Rejecting…' : 'Reject' }}
+          </button>
+        </div>
+        } @else if (entity.entityType === 'member' && entity.memberStatus ===
+        'suspended') {
+        <div class="action-row">
+          <button
+            type="button"
+            class="action-link"
+            [disabled]="busy"
+            (click)="reactivate()"
+          >
+            {{ busy === 'reactivate' ? 'Reactivating…' : 'Reactivate' }}
+          </button>
+        </div>
+        } @else if (entity.entityType === 'member') {
+        <div class="action-row">
+          <a class="action-link secondary" [routerLink]="entity.route">
+            Open the community's members
+          </a>
+        </div>
+        } @else if (entity.entityType === 'community') {
+        <p class="attention-hint">
+          The manager is chosen from the community's members list.
+        </p>
+        <div class="action-row">
+          <a
+            class="action-link"
+            [routerLink]="['/dashboard/communities', entity.id, 'members']"
+          >
+            Appoint a manager
+          </a>
+        </div>
+        }
       </div>
 
       <div class="detail-grid">
@@ -277,12 +359,21 @@ import { TOWN_OPS_STYLES } from './community-ops.styles';
 })
 export class OpsEntityDetailComponent {
   private readonly journal = inject(CommunityOpsJournalService);
+  private readonly communityService = inject(CommunityService);
+  private readonly confirm = inject(OwnerConfirmService);
 
   readonly entity = input.required<CommunityOpsEntity | null>();
   readonly related = input<CommunityOpsEntity[]>([]);
   readonly relatedSelected = output<CommunityOpsEntity>();
   /** Fires after a journal change so a list can refresh its pressure copy. */
   readonly journalChanged = output<void>();
+  /** Fires after a membership change so the page can reload its data. */
+  readonly entityChanged = output<void>();
+
+  readonly notOwnerNote = NOT_OWNER_NOTE;
+  busy: 'approve' | 'reject' | 'reactivate' | null = null;
+  actionMessage = '';
+  actionError = '';
 
   noteDraft = '';
   escalationDraft = '';
@@ -299,6 +390,7 @@ export class OpsEntityDetailComponent {
   constructor() {
     effect(() => {
       this.entity();
+      this.actionError = '';
       this.loadJournal();
     });
   }
@@ -317,6 +409,74 @@ export class OpsEntityDetailComponent {
       communityName: entity.communityName ?? entity.title,
       entityTitle: entity.title,
     };
+  }
+
+  approve(): void {
+    const entity = this.entity();
+    const memberId = entity?.memberId;
+    if (!memberId || !entity?.ownedByMe) return;
+    this.run(
+      'approve',
+      () => this.communityService.approveMember(memberId),
+      'Member approved.',
+      'The member could not be approved. Try again.'
+    );
+  }
+
+  async reject(): Promise<void> {
+    const entity = this.entity();
+    if (!entity?.memberId || !entity.ownedByMe) return;
+    const memberId = entity.memberId;
+    const { confirmed } = await this.confirm.confirm({
+      level: 'plain',
+      title: 'Reject member',
+      body: `Reject ${entity.title}'s request to join ${
+        entity.communityName ?? 'this community'
+      }?`,
+      confirmLabel: 'Reject member',
+      destructive: true,
+    });
+    if (!confirmed) return;
+    this.run(
+      'reject',
+      () => this.communityService.rejectMember(memberId),
+      'Member rejected.',
+      'The member could not be rejected. Try again.'
+    );
+  }
+
+  reactivate(): void {
+    const entity = this.entity();
+    if (!entity?.memberId || !entity.communityId || !entity.ownedByMe) return;
+    const { memberId, communityId } = entity;
+    this.run(
+      'reactivate',
+      () => this.communityService.reactivateMember(communityId, memberId),
+      'Member reactivated.',
+      'The member could not be reactivated. Try again.'
+    );
+  }
+
+  private run(
+    kind: 'approve' | 'reject' | 'reactivate',
+    call: () => Observable<unknown>,
+    success: string,
+    failure: string
+  ): void {
+    this.busy = kind;
+    this.actionMessage = '';
+    this.actionError = '';
+    call().subscribe({
+      next: () => {
+        this.busy = null;
+        this.actionMessage = success;
+        this.entityChanged.emit();
+      },
+      error: (err) => {
+        this.busy = null;
+        this.actionError = err?.error?.message || failure;
+      },
+    });
   }
 
   saveNote(): void {

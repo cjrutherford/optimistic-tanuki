@@ -6,7 +6,9 @@ import {
   CommunityMemberDto,
   CommunityMemberRole,
 } from '@optimistic-tanuki/ui-models';
+import { AuthService } from '../../services/auth.service';
 import { CommunityService } from '../../services/community.service';
+import { isCommunityOwner } from '../../services/community-ownership';
 import {
   CommunityOpsEntity,
   CommunitySnapshot,
@@ -27,14 +29,19 @@ export interface OpsAction {
 export function buildEntityActions(entity: CommunityOpsEntity): OpsAction[] {
   if (entity.entityType === 'community') {
     return [
-      {
-        label: 'Edit Community',
-        route: ['/dashboard/communities', entity.id],
-      },
-      {
-        label: 'Manage Members',
-        route: ['/dashboard/communities', entity.id, 'members'],
-      },
+      // Changing a community is its owner's call, not any platform owner's.
+      ...(entity.ownedByMe
+        ? [
+            {
+              label: 'Edit Community',
+              route: ['/dashboard/communities', entity.id],
+            },
+            {
+              label: 'Manage Members',
+              route: ['/dashboard/communities', entity.id, 'members'],
+            },
+          ]
+        : []),
       ...(['city', 'town'].includes(entity.localityType ?? '')
         ? [
             {
@@ -141,6 +148,7 @@ export function buildEntityActions(entity: CommunityOpsEntity): OpsAction[] {
 @Injectable({ providedIn: 'root' })
 export class CommunityOpsDataService {
   private readonly communityService = inject(CommunityService);
+  private readonly auth = inject(AuthService);
 
   /**
    * Loads communities, cities and members. By default a failed community list
@@ -203,6 +211,7 @@ export class CommunityOpsDataService {
     cities: CommunityDto[],
     snapshots: CommunitySnapshot[]
   ): CommunityOpsEntity[] {
+    const userId = this.auth.getSessionUser()?.userId;
     const communityEntities: CommunityOpsEntity[] = snapshots.map(
       ({ community, members, manager }) => ({
         id: community.id,
@@ -218,6 +227,9 @@ export class CommunityOpsDataService {
         route: `/dashboard/communities/${community.id}`,
         memberCount: members.length,
         managerProfileId: manager?.profileId ?? null,
+        communityOwnerId: community.ownerId,
+        ownedByMe: isCommunityOwner(community.ownerId, userId),
+        attentionReason: manager ? undefined : 'No community manager assigned',
       })
     );
 
@@ -263,6 +275,11 @@ export class CommunityOpsDataService {
           communityName: community.name,
           memberRole: member.role,
           managerProfileId: manager?.profileId ?? null,
+          communityOwnerId: community.ownerId,
+          ownedByMe: isCommunityOwner(community.ownerId, userId),
+          memberId: member.id,
+          memberStatus: String(member.status),
+          attentionReason: this.memberAttentionReason(String(member.status)),
         }))
     );
 
@@ -315,6 +332,23 @@ export class CommunityOpsDataService {
         detail: 'Communities, cities, or members that need operator review.',
       },
     ];
+  }
+
+  private memberAttentionReason(status: string): string | undefined {
+    switch (status) {
+      case 'approved':
+        return undefined;
+      case 'pending':
+        return 'Waiting for approval to join';
+      case 'suspended':
+        return 'Suspended';
+      case 'rejected':
+        return 'Rejected';
+      case 'revoked':
+        return 'Membership revoked';
+      default:
+        return `Membership status is ${status}`;
+    }
   }
 
   private formatRole(role: CommunityMemberRole): string {

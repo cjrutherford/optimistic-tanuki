@@ -30,7 +30,12 @@ import {
   OwnerPageHeaderComponent,
   OwnerStateComponent,
 } from '@optimistic-tanuki/owner-page-ui';
+import { AuthService } from '../services/auth.service';
 import { CommunityService } from '../services/community.service';
+import {
+  NOT_OWNER_NOTE,
+  isCommunityOwner,
+} from '../services/community-ownership';
 
 @Component({
   selector: 'app-community-editor',
@@ -53,6 +58,12 @@ import { CommunityService } from '../services/community.service';
       :host {
         display: block;
         padding: var(--spacing-md);
+      }
+      .not-owner-note {
+        margin: 0 0 var(--spacing-md);
+        padding: var(--spacing-sm);
+        border: 1px solid var(--border-color);
+        border-radius: var(--personality-card-radius, 8px);
       }
       .editor-container {
         max-width: 800px;
@@ -163,6 +174,9 @@ export class CommunityEditorComponent implements OnInit, OnDestroy {
   loadError: string | null = null;
   saving = false;
   private destroy$ = new Subject<void>();
+  /** Editing someone else's community is read-only. */
+  readOnly = false;
+  readonly notOwnerNote = NOT_OWNER_NOTE;
 
   joinPolicyOptions = [
     { value: CommunityJoinPolicy.PUBLIC, label: 'Public' },
@@ -186,7 +200,8 @@ export class CommunityEditorComponent implements OnInit, OnDestroy {
     private route: ActivatedRoute,
     private router: Router,
     private communityService: CommunityService,
-    private messageService: MessageService
+    private messageService: MessageService,
+    private auth: AuthService
   ) {
     this.communityForm = this.fb.group({
       name: ['', Validators.required],
@@ -247,6 +262,13 @@ export class CommunityEditorComponent implements OnInit, OnDestroy {
     this.communityService.getCommunity(id).subscribe({
       next: (community) => {
         this.communityForm.patchValue(community);
+        this.readOnly = !isCommunityOwner(
+          community.ownerId,
+          this.auth.getSessionUser()?.userId
+        );
+        if (this.readOnly) {
+          this.communityForm.disable({ emitEvent: false });
+        }
         this.loading = false;
       },
       error: (err) => {
@@ -263,6 +285,7 @@ export class CommunityEditorComponent implements OnInit, OnDestroy {
   }
 
   save(): void {
+    if (this.readOnly) return;
     if (this.communityForm.invalid) {
       this.messageService.addMessage({
         content: 'Please fill in all required fields.',

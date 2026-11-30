@@ -273,6 +273,16 @@ export async function installApiMocks(
   const communities =
     options.communities === undefined ? [MOCK_TOWN] : options.communities;
   let signedIn = false;
+  // Membership decisions made through the stub, so a reload shows them.
+  const memberStatuses = new Map<string, string>();
+  const withMemberStatuses = (body: unknown): unknown =>
+    Array.isArray(body) && memberStatuses.size > 0
+      ? body.map((item) =>
+          item && typeof item === 'object' && memberStatuses.has(item.id)
+            ? { ...item, status: memberStatuses.get(item.id) }
+            : item
+        )
+      : body;
   const unstubbed: string[] = [];
   unstubbedByPage.set(page, unstubbed);
 
@@ -305,13 +315,27 @@ export async function installApiMocks(
     if (path === '/api/oauth/config') {
       return json(route, { providers: [] });
     }
+    const decision = path.match(
+      /^\/api\/social\/community\/members\/([^/]+)\/(approve|reject|suspend|reactivate)$/
+    );
+    if (decision && method === 'POST') {
+      const [, memberId, action] = decision;
+      const status = {
+        approve: 'approved',
+        reject: 'rejected',
+        suspend: 'suspended',
+        reactivate: 'approved',
+      }[action as 'approve' | 'reject' | 'suspend' | 'reactivate'];
+      memberStatuses.set(memberId, status);
+      return json(route, { id: memberId, status }, 201);
+    }
     if (method === 'GET') {
       const override = options.overrides?.[path];
       if (override !== undefined) return json(route, override);
       const patterned = options.patternOverrides?.find(([pattern]) =>
         pattern.test(path)
       );
-      if (patterned) return json(route, patterned[1]);
+      if (patterned) return json(route, withMemberStatuses(patterned[1]));
     }
     if (path.startsWith('/api/permissions/user-roles/')) {
       return json(route, roles);

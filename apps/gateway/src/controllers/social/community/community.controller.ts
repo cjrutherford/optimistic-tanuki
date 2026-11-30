@@ -15,6 +15,7 @@ import {
   Req,
   UseGuards,
   Logger,
+  ForbiddenException,
 } from '@nestjs/common';
 import { ClientProxy } from '@nestjs/microservices';
 import { firstValueFrom } from 'rxjs';
@@ -941,6 +942,7 @@ export class CommunityController {
     @User() user: UserDetails,
     @AppScope() appScope: string
   ): Promise<void> {
+    await this.assertCommunityOwner(communityId, user.userId);
     const members = (await firstValueFrom(
       this.socialClient.send(
         { cmd: CommunityCommands.GET_MEMBERS },
@@ -989,6 +991,7 @@ export class CommunityController {
             communityId,
             userId: appointedMember.userId,
             profileId: appointedMember.profileId,
+            requesterId: user.userId,
           }
         )
       );
@@ -1041,6 +1044,7 @@ export class CommunityController {
     @User() user: UserDetails,
     @AppScope() appScope: string
   ): Promise<void> {
+    await this.assertCommunityOwner(communityId, user.userId);
     const communityManagerRole = await firstValueFrom(
       this.permissionsClient.send(
         { cmd: RoleCommands.GetByName },
@@ -1072,7 +1076,7 @@ export class CommunityController {
       await firstValueFrom(
         this.socialClient.send(
           { cmd: CommunityCommands.REVOKE_MANAGER },
-          { communityId }
+          { communityId, requesterId: user.userId }
         )
       );
     } catch (error) {
@@ -1194,6 +1198,24 @@ export class CommunityController {
     );
 
     return { id: chatRoom.id };
+  }
+
+  /** Only the community's owner may change its manager, whatever global permissions the caller holds. */
+  private async assertCommunityOwner(
+    communityId: string,
+    userId: string
+  ): Promise<void> {
+    const community = (await firstValueFrom(
+      this.socialClient.send(
+        { cmd: CommunityCommands.FIND },
+        { id: communityId }
+      )
+    )) as { ownerId?: string } | null;
+    if (!community || !userId || community.ownerId !== userId) {
+      throw new ForbiddenException(
+        'Only the community owner can change its manager'
+      );
+    }
   }
 
   private async getCommunityWorkspaceScopeId(
