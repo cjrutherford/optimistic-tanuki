@@ -1795,6 +1795,14 @@ export function demoMockOptions(): ApiMockOptions {
     new RegExp(`^/api/social/community/${id}/members$`),
     list,
   ]);
+  // Each community answers its own detail GET with its real owner, ahead of
+  // the directory's catch-all, so the members page and editor see who owns it.
+  const communityPaths: Array<[RegExp, unknown]> = DEMO_COMMUNITIES.map(
+    (community) => [
+      new RegExp(`^/api/social/community/${community.id}$`),
+      community,
+    ]
+  );
   const managerPaths: Array<[RegExp, unknown]> = Object.entries(
     MANAGERS_BY_COMMUNITY
   ).map(([id, manager]) => [
@@ -1856,6 +1864,7 @@ export function demoMockOptions(): ApiMockOptions {
       ...directory.overrides,
     },
     patternOverrides: json([
+      ...communityPaths,
       ...memberPaths,
       ...managerPaths,
       ...userRolePaths,
