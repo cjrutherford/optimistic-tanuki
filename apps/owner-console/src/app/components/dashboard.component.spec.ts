@@ -190,7 +190,7 @@ describe('DashboardComponent', () => {
 
     // Groups are collapsible: only the active group starts open.
     const toggle = fixture.debugElement.query(
-      By.css('.group-toggle[aria-expanded="false"]')
+      By.css('.nav-tree__toggle[aria-expanded="false"]')
     );
     toggle.nativeElement.click();
     fixture.detectChanges();
@@ -370,7 +370,7 @@ describe('DashboardComponent', () => {
       fixture: ReturnType<typeof create>['fixture']
     ): HTMLAnchorElement[] =>
       fixture.debugElement
-        .queryAll(By.css('app-owner-sidebar .leaves a'))
+        .queryAll(By.css('app-owner-sidebar .nav-tree__list .nav-tree__list a'))
         .map((el) => el.nativeElement as HTMLAnchorElement)
         .filter((a) => a.textContent?.includes('Boundary review'));
 

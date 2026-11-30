@@ -51,6 +51,7 @@ interface NavTreeNode {
   children?: NavTreeNode[];
   badge?: NavTreeBadge;
   disabled?: boolean;
+  muted?: boolean; // still a link, but dimmed and aria-disabled
   hint?: string; // short text beside the label
   description?: string; // tooltip (title)
 }
@@ -68,6 +69,7 @@ Pure helpers `findAncestorIds`, `flattenVisible` and `hasChildren` are exported 
 - A node with children is a disclosure button with `aria-expanded` and `aria-controls`. ArrowRight expands, ArrowLeft collapses; Tab order is native.
 - A node with `href` is a router link. A node with neither `href` nor children is an action-only button that emits `selected`.
 - Disabled nodes render as a non-link element with `aria-disabled="true"`, show their `hint`, and do not emit `selected`. A `hint` is also shown on enabled nodes, which are then not dimmed.
+- `muted` nodes stay links (and emit `selected`) but are dimmed and carry `aria-disabled="true"`; use it for a link that leads somewhere other than its label implies.
 - Badges are `role="img"` with `aria-label` from `badge.label`. `default` is filled `--primary`, `attention` is filled `--danger`, `unavailable` is outlined.
 
 ### Styling

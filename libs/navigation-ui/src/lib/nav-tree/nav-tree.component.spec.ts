@@ -40,6 +40,13 @@ const nodes: NavTreeNode[] = [
         hint: 'Pick a town',
       },
       {
+        id: 'muted',
+        label: 'Muted page',
+        href: '/picker',
+        muted: true,
+        hint: 'Pick one',
+      },
+      {
         id: 'status',
         label: 'Status',
         href: '/status',
@@ -171,6 +178,22 @@ describe('NavTreeComponent', () => {
     );
     row.click();
     expect(selected).toEqual([]);
+  });
+
+  it('keeps muted nodes as dimmed, aria-disabled links that still emit', () => {
+    const { fixture, el } = setup({ expanded: ['settings'] });
+    const selected: NavTreeNode[] = [];
+    fixture.componentInstance.selected.subscribe((n) => selected.push(n));
+    const row = byText(el, '.nav-tree__row', 'Muted page') as HTMLElement;
+    expect(row.tagName).toBe('A');
+    expect(row.getAttribute('href')).toBe('/picker');
+    expect(row.getAttribute('aria-disabled')).toBe('true');
+    expect(row.classList).toContain('nav-tree__row--muted');
+    expect(row.querySelector('.nav-tree__hint')?.textContent).toBe('Pick one');
+    row.click();
+    expect(selected.map((n) => n.id)).toEqual(['muted']);
+    const plain = byText(el, '.nav-tree__row', 'Status') as HTMLElement;
+    expect(plain.getAttribute('aria-disabled')).toBeNull();
   });
 
   it('renders badge tones with accessible labels', () => {

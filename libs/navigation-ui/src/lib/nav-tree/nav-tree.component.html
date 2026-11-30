@@ -74,6 +74,8 @@
   <a
     class="nav-tree__row nav-tree__link"
     [class.nav-tree__row--active]="node.id === activeId()"
+    [class.nav-tree__row--muted]="node.muted"
+    [attr.aria-disabled]="node.muted ? 'true' : null"
     [routerLink]="node.href"
     [queryParams]="node.queryParams"
     [attr.aria-current]="node.id === activeId() ? 'page' : null"
@@ -89,6 +91,8 @@
     type="button"
     class="nav-tree__row nav-tree__link"
     [class.nav-tree__row--active]="node.id === activeId()"
+    [class.nav-tree__row--muted]="node.muted"
+    [attr.aria-disabled]="node.muted ? 'true' : null"
     [attr.aria-current]="node.id === activeId() ? 'page' : null"
     [attr.title]="node.description || null"
     (click)="select(node)"

@@ -22,6 +22,12 @@ export interface NavTreeNode {
   badge?: NavTreeBadge;
   /** Not navigable: rendered with `aria-disabled`, no link, no `selected` event. */
   disabled?: boolean;
+  /**
+   * Still navigable, but dimmed and marked `aria-disabled="true"` (e.g. a link
+   * that leads to a picker instead of its real page). Unlike `disabled`, it
+   * renders as a link and emits `selected`.
+   */
+  muted?: boolean;
   /** Short explanation shown beside the label (e.g. why a node is disabled). */
   hint?: string;
   /** Longer description, exposed as the node's tooltip. */

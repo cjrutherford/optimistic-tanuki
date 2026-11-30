@@ -1,5 +1,8 @@
-import { Component, computed, input, output, signal } from '@angular/core';
-import { RouterLink } from '@angular/router';
+import { Component, computed, input, output } from '@angular/core';
+import {
+  NavTreeComponent,
+  NavTreeNode,
+} from '@optimistic-tanuki/navigation-ui';
 import type { NavBadge } from '../services/attention.service';
 import {
   OwnerNavGroup,
@@ -16,7 +19,7 @@ import {
 @Component({
   selector: 'app-owner-sidebar',
   standalone: true,
-  imports: [RouterLink],
+  imports: [NavTreeComponent],
   template: `
     @if (mode() === 'drawer' && open()) {
     <div class="scrim" (click)="dismissed.emit()" aria-hidden="true"></div>
@@ -30,79 +33,13 @@ import {
       [attr.inert]="open() ? null : ''"
       (keydown.escape)="mode() === 'drawer' && dismissed.emit()"
     >
-      <nav aria-label="Owner console">
-        @for (group of groups(); track group.id) { @if (group.leaves.length ===
-        1) {
-        <a
-          class="link link--solo"
-          [routerLink]="group.leaves[0].path"
-          [class.link--active]="group.leaves[0].path === activePath()"
-          [attr.aria-current]="
-            group.leaves[0].path === activePath() ? 'page' : null
-          "
-          (click)="selected.emit(group.leaves[0].path)"
-        >
-          <span class="icon" aria-hidden="true">{{ group.icon }}</span>
-          {{ group.leaves[0].label }}
-          @if (badgeOf(group.leaves[0]); as badge) {
-          <span
-            class="badge"
-            [class.badge--unavailable]="badge.kind === 'unavailable'"
-            role="img"
-            [attr.aria-label]="badge.label"
-            >{{ badgeText(badge) }}</span
-          >
-          }
-        </a>
-        } @else {
-        <div class="group">
-          <button
-            type="button"
-            class="group-toggle"
-            [attr.aria-expanded]="isExpanded(group)"
-            [attr.aria-controls]="'nav-group-' + group.id"
-            (click)="toggle(group)"
-          >
-            <span class="icon" aria-hidden="true">{{ group.icon }}</span>
-            <span class="group-label">{{ group.label }}</span>
-            <span class="chevron" aria-hidden="true">{{
-              isExpanded(group) ? '▾' : '▸'
-            }}</span>
-          </button>
-          @if (isExpanded(group)) {
-          <ul class="leaves" [id]="'nav-group-' + group.id">
-            @for (leaf of group.leaves; track leaf.path) {
-            <li>
-              <a
-                class="link"
-                [routerLink]="hrefOf(leaf)"
-                [class.link--active]="leaf.path === activePath()"
-                [class.link--disabled]="needsPick(leaf)"
-                [attr.aria-current]="leaf.path === activePath() ? 'page' : null"
-                [attr.aria-disabled]="needsPick(leaf) ? 'true' : null"
-                (click)="selected.emit(hrefOf(leaf))"
-              >
-                <span class="icon" aria-hidden="true">{{ leaf.icon }}</span>
-                {{ leaf.label }}
-                @if (badgeOf(leaf); as badge) {
-                <span
-                  class="badge"
-                  [class.badge--unavailable]="badge.kind === 'unavailable'"
-                  role="img"
-                  [attr.aria-label]="badge.label"
-                  >{{ badgeText(badge) }}</span
-                >
-                } @if (needsPick(leaf)) {
-                <span class="hint">{{ pickHint }}</span>
-                }
-              </a>
-            </li>
-            }
-          </ul>
-          }
-        </div>
-        } }
-      </nav>
+      <otui-nav-tree
+        [nodes]="nodes()"
+        [activeId]="activePath() ?? null"
+        ariaLabel="Owner console"
+        [collapseSingleChild]="true"
+        (selected)="follow($event)"
+      />
     </aside>
   `,
   styles: [
@@ -159,95 +96,6 @@ import {
         transform: none;
         visibility: visible;
       }
-
-      .group-toggle,
-      .link {
-        display: flex;
-        align-items: center;
-        gap: 8px;
-        width: 100%;
-        box-sizing: border-box;
-        padding: 8px 10px;
-        border: 0;
-        border-radius: var(--personality-input-radius, 8px);
-        background: transparent;
-        color: inherit;
-        font: inherit;
-        text-align: left;
-        text-decoration: none;
-        cursor: pointer;
-      }
-
-      .group-toggle {
-        font-weight: 700;
-      }
-
-      .group-label {
-        flex: 1;
-      }
-
-      .group-toggle:hover,
-      .link:hover {
-        background: color-mix(in srgb, var(--primary) 10%, transparent);
-      }
-
-      .group-toggle:focus-visible,
-      .link:focus-visible {
-        outline: 2px solid var(--primary);
-        outline-offset: -2px;
-      }
-
-      .leaves {
-        margin: 0 0 4px;
-        padding: 0 0 0 14px;
-        list-style: none;
-      }
-
-      .link--active {
-        background: color-mix(in srgb, var(--primary) 18%, transparent);
-        font-weight: 700;
-      }
-
-      .link--disabled {
-        opacity: 0.6;
-      }
-
-      .hint {
-        margin-left: auto;
-        font-size: var(--type-small, 0.8rem);
-        font-style: italic;
-      }
-
-      .badge {
-        flex: none;
-        min-width: 1.5em;
-        box-sizing: border-box;
-        margin-left: auto;
-        padding: 0 6px;
-        border-radius: 9999px;
-        background: var(--primary);
-        color: var(--on-primary, var(--primary-foreground, #ffffff));
-        font-size: var(--type-small, 0.8rem);
-        font-weight: 700;
-        line-height: var(--line-height, 1.5);
-        text-align: center;
-      }
-
-      .badge--unavailable {
-        background: transparent;
-        border: 2px solid var(--primary);
-        color: var(--foreground);
-      }
-
-      .icon {
-        width: 1.25em;
-        text-align: center;
-        opacity: 0.8;
-      }
-
-      .chevron {
-        font-size: var(--type-small, 0.8rem);
-      }
     `,
   ],
 })
@@ -267,22 +115,42 @@ export class OwnerSidebarComponent {
   /** Scrim click or Esc while a drawer. */
   readonly dismissed = output<void>();
 
-  private readonly overrides = signal<Record<string, boolean>>({});
-
-  private readonly activeGroupId = computed(() => {
-    const active = this.activePath();
-    return this.groups().find((group) =>
-      group.leaves.some((leaf) => leaf.path === active)
-    )?.id;
+  /** The tree's nodes: groups with their leaves, hrefs resolved for the selected town. */
+  readonly nodes = computed<NavTreeNode[]>(() => {
+    const badges = this.badges();
+    return this.groups().map((group) => ({
+      id: group.id,
+      label: group.label,
+      icon: group.icon,
+      children: group.leaves.map((leaf): NavTreeNode => {
+        const badge = (leaf.countSource && badges[leaf.countSource]) || null;
+        const pick = this.needsPick(leaf);
+        return {
+          id: leaf.path,
+          label: leaf.label,
+          icon: leaf.icon,
+          href: this.hrefOf(leaf),
+          badge: badge
+            ? {
+                text: this.badgeText(badge),
+                label: badge.label,
+                tone: badge.kind === 'unavailable' ? 'unavailable' : 'default',
+              }
+            : undefined,
+          muted: pick,
+          hint: pick ? this.pickHint : undefined,
+        };
+      }),
+    }));
   });
+
+  follow(node: NavTreeNode): void {
+    this.selected.emit(node.href as string);
+  }
 
   /** Where a leaf goes: its route, or the picker while no town is chosen. */
   hrefOf(leaf: OwnerNavLeaf): string {
     return resolveLeafPath(leaf, this.townId()) ?? '/dashboard/towns';
-  }
-
-  badgeOf(leaf: OwnerNavLeaf): NavBadge | null {
-    return (leaf.countSource && this.badges()[leaf.countSource]) || null;
   }
 
   badgeText(badge: NavBadge): string {
@@ -295,14 +163,5 @@ export class OwnerSidebarComponent {
   /** A town page with no town selected: shown disabled, links to the picker. */
   needsPick(leaf: OwnerNavLeaf): boolean {
     return !!leaf.needsTown && !this.townId();
-  }
-
-  isExpanded(group: OwnerNavGroup): boolean {
-    return this.overrides()[group.id] ?? group.id === this.activeGroupId();
-  }
-
-  toggle(group: OwnerNavGroup): void {
-    const next = !this.isExpanded(group);
-    this.overrides.update((current) => ({ ...current, [group.id]: next }));
   }
 }
