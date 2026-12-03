@@ -32,7 +32,7 @@ import { TextInputComponent } from '@optimistic-tanuki/form-ui';
 import { ContextMenuComponent } from '../context-menu/context-menu.component';
 import { ComponentSelectorComponent } from './components/component-selector.component';
 import { PropertyEditorComponent } from './components/property-editor.component';
-import { RichTextToolbarComponent } from './components/rich-text-toolbar.component';
+import { RichTextToolbarComponent } from '@optimistic-tanuki/social-ui';
 import { TiptapEditorDirective } from 'ngx-tiptap';
 
 import { of, ReplaySubject } from 'rxjs';

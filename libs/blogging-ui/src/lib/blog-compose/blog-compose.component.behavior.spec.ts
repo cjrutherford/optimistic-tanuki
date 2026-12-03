@@ -56,6 +56,12 @@ jest.mock('@optimistic-tanuki/compose-lib', () => ({
   },
 }));
 
+// The real social-ui barrel pulls in compose-lib at load time, which the mock
+// above replaces; the toolbar is the only export this component needs.
+jest.mock('@optimistic-tanuki/social-ui', () => ({
+  RichTextToolbarComponent: class RichTextToolbarStub {},
+}));
+
 interface ChainMock {
   focus: jest.Mock;
   insertContentAt: jest.Mock;

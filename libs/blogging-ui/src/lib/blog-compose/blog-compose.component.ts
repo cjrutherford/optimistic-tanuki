@@ -78,7 +78,7 @@ import { PropertyEditorComponent } from './components/property-editor.component'
 import DOMPurify from 'dompurify';
 
 // Rich text toolbar
-import { RichTextToolbarComponent } from './components/rich-text-toolbar.component';
+import { RichTextToolbarComponent } from '@optimistic-tanuki/social-ui';
 
 // Angular Component Node Extension
 import { BlogComposeComponentNode } from './extensions/blog-compose-component.extension';
