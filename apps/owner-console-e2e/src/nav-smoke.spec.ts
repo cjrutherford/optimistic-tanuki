@@ -11,7 +11,7 @@ import {
 } from './support/nav';
 import {
   OWNER_ENV_MISSING_REASON,
-  ownerCredentials,
+  readOwnerCredentials,
 } from './support/owner-credentials';
 
 /**
@@ -19,8 +19,9 @@ import {
  * page in OWNER_NAV. The run needs OWNER_EMAIL and OWNER_PASSWORD (global setup provisions the
  * account). Locally, without them it skips and says so; in CI it fails.
  */
-// Throws in CI when the owner env is missing, so the suite cannot skip green.
-const owner = ownerCredentials();
+// Never throws, so listing specs needs no owner. In CI, global setup fails
+// the run when the owner env is missing, so the suite cannot skip green.
+const owner = readOwnerCredentials();
 const email = owner?.email;
 const password = owner?.password;
 

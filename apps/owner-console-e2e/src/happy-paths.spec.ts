@@ -9,7 +9,7 @@ import {
 } from './support/nav';
 import {
   OWNER_ENV_MISSING_REASON,
-  ownerCredentials,
+  readOwnerCredentials,
 } from './support/owner-credentials';
 
 /**
@@ -18,8 +18,9 @@ import {
  * data the seed may not hold; where the data is missing the test skips and
  * says which row it needed.
  */
-// Throws in CI when the owner env is missing, so the suite cannot skip green.
-const owner = ownerCredentials();
+// Never throws, so listing specs needs no owner. In CI, global setup fails
+// the run when the owner env is missing, so the suite cannot skip green.
+const owner = readOwnerCredentials();
 const email = owner?.email;
 const password = owner?.password;
 
