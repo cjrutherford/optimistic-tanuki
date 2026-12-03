@@ -1,4 +1,4 @@
-<div class="poster-profile">
+<div class="poster-profile" [class.compact]="compact">
   <div class="avatar-container">
     <img
       *ngIf="poster.avatarUrl; else placeholder"
@@ -15,12 +15,16 @@
   <div class="profile-info">
     <div class="name-row">
       <span class="display-name">{{ poster.displayName }}</span>
-      <span class="username">@{{ poster.username }}</span>
+      <span class="username" *ngIf="poster.username"
+        >@{{ poster.username }}</span
+      >
     </div>
 
-    <div>
-      <span class="role-badge" [ngClass]="poster.role">{{ poster.role }}</span>
-      <span class="joined-date"
+    <div *ngIf="!compact && (poster.role || poster.joinedAt)">
+      <span class="role-badge" *ngIf="poster.role" [ngClass]="poster.role">{{
+        poster.role
+      }}</span>
+      <span class="joined-date" *ngIf="poster.joinedAt"
         >Joined {{ poster.joinedAt | date : 'mediumDate' }}</span
       >
     </div>

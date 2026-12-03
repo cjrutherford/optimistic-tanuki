@@ -12,7 +12,8 @@ import { ForumPostComponent } from '../post/post.component';
 import { isPlainText } from '../post/is-plain-text';
 
 import { ForumService } from '../services/forum.service';
-import { ProfileService } from '../services/profile.service';
+import { ProfileService, ForumAuthor } from '../services/profile.service';
+import { PosterProfileComponent } from '../poster-profile/poster-profile.component';
 
 import {
   TopicDto,
@@ -39,6 +40,7 @@ type ParentDeletion =
     ButtonComponent,
     ComposeForumPostComponent,
     ForumPostComponent,
+    PosterProfileComponent,
     ModalComponent,
     CreateTopicComponent,
     CreateThreadComponent,
@@ -67,6 +69,8 @@ export class ForumShellComponent implements OnInit {
   threads = signal<ThreadDto[]>([]);
   showEmptyThreads = signal(false);
   posts = signal<ForumPostDto[]>([]);
+  /** Resolved author profiles keyed by profileId (null = unresolvable). */
+  authors = signal<Record<string, ForumAuthor | null>>({});
   showEmptyPosts = signal(false);
 
   currentTopic = signal<TopicDto | null>(null);
@@ -384,6 +388,7 @@ export class ForumShellComponent implements OnInit {
       const topicLoaded = await this.loadTopic(thread.topicId);
       if (!topicLoaded) return;
       this.currentThread.set(thread);
+      void this.loadAuthors([thread.profileId]);
       await this.loadThreadPosts(threadId);
     } catch (error) {
       this.currentThread.set(null);
@@ -401,6 +406,18 @@ export class ForumShellComponent implements OnInit {
     }
   }
 
+  /** Fills `authors`; failures leave the "Unknown member" fallback in place. */
+  async loadAuthors(profileIds: string[]): Promise<void> {
+    const ids = profileIds.filter((id) => !!id);
+    if (ids.length === 0) return;
+    try {
+      const resolved = await this.profileService.resolveAuthors(ids);
+      this.authors.update((current) => ({ ...current, ...resolved }));
+    } catch (error) {
+      console.warn('Could not load author profiles:', error);
+    }
+  }
+
   retryPosts(threadId: string): void {
     if (this.isBrowser()) void this.loadThreadPosts(threadId);
   }
@@ -414,6 +431,7 @@ export class ForumShellComponent implements OnInit {
       const posts = await this.forumService.getPostsByThread(threadId);
       this.posts.set(posts);
       this.showEmptyPosts.set(posts.length === 0);
+      void this.loadAuthors(posts.map((p) => p.profileId));
     } catch (error) {
       const status = (error as { status?: number } | null)?.status;
       const resource = status === 404 ? 'not found' : 'temporarily unavailable';
@@ -436,11 +454,18 @@ export class ForumShellComponent implements OnInit {
 
       // Create new topic if needed
       if (postData.newTopicName && !topicId) {
+        const topicProfileId = this.getUploadProfileId();
+        if (!topicProfileId) {
+          this.error.set(
+            'Your profile is not available. Reload and try again.'
+          );
+          return;
+        }
         const newTopic: CreateTopicDto = {
           title: postData.newTopicName,
           description: `Topic: ${postData.newTopicName}`,
           userId: this.currentUserId,
-          profileId: this.userProfile()?.id || '',
+          profileId: topicProfileId,
         };
 
         const createdTopic = await this.forumService.createTopic(newTopic);
@@ -522,11 +547,17 @@ export class ForumShellComponent implements OnInit {
     try {
       this.loading.set(true);
 
+      const profileId = this.getUploadProfileId();
+      if (!profileId) {
+        this.error.set('Your profile is not available. Reload and try again.');
+        return;
+      }
+
       // Add user info to the DTO
       const newTopic: CreateTopicDto = {
         ...topicDto,
         userId: this.currentUserId,
-        profileId: this.currentUserId,
+        profileId,
       };
 
       const createdTopic = await this.forumService.createTopic(newTopic);

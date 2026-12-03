@@ -199,6 +199,17 @@
     <div class="thread-detail">
       <otui-card class="thread-header">
         <h2>{{ currentThread()!.title }}</h2>
+        <lib-forum-poster-profile
+          class="thread-author"
+          [compact]="true"
+          [poster]="{
+            id: currentThread()!.profileId,
+            displayName:
+              authors()[currentThread()!.profileId]?.displayName ||
+              'Unknown member',
+            avatarUrl: authors()[currentThread()!.profileId]?.avatarUrl
+          }"
+        ></lib-forum-poster-profile>
         <p>{{ currentThread()!.description }}</p>
         @if (currentThread()!.content) {
         <div
@@ -225,7 +236,10 @@
         @if (detailLoading()) {
         <otui-card class="loading" role="status">Loading posts...</otui-card>
         } @for (post of posts(); track post.id) {
-        <lib-forum-post [post]="post"></lib-forum-post>
+        <lib-forum-post
+          [post]="post"
+          [author]="authors()[post.profileId]"
+        ></lib-forum-post>
         }
       </div>
 

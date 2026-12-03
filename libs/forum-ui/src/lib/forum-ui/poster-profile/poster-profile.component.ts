@@ -12,10 +12,13 @@ import { PosterDto, PosterStatsDto } from '../models';
 export class PosterProfileComponent {
   @Input() poster!: PosterDto;
   @Input() stats?: PosterStatsDto;
+  /** Byline mode: small avatar and name only. */
+  @Input() compact = false;
 
   getInitials(name: string): string {
-    return name
+    return (name || '')
       .split(' ')
+      .filter(Boolean)
       .map((n) => n[0])
       .slice(0, 2)
       .join('')

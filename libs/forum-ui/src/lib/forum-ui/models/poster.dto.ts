@@ -1,10 +1,10 @@
 export interface PosterDto {
   id: string;
-  username: string;
+  username?: string;
   displayName: string;
   avatarUrl?: string;
-  role: 'user' | 'moderator' | 'admin';
-  joinedAt: Date;
+  role?: 'user' | 'moderator' | 'admin';
+  joinedAt?: Date;
 }
 
 export interface PosterStatsDto {

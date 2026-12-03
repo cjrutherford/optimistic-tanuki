@@ -84,4 +84,27 @@ describe('ForumPostComponent', () => {
     expect(body.classList).toContain('plain-text');
     expect(body.textContent).toContain('line one\nline two');
   });
+
+  it('shows the resolved author name and avatar', () => {
+    component.author = { displayName: 'Ann Lee', avatarUrl: '/a.png' };
+    fixture.detectChanges();
+    const el: HTMLElement = fixture.nativeElement;
+    expect(el.querySelector('.display-name')?.textContent).toContain('Ann Lee');
+    expect(el.querySelector('.avatar-container img')?.getAttribute('src')).toBe(
+      '/a.png'
+    );
+  });
+
+  it('falls back to Unknown member with initials when no profile resolves', () => {
+    component.post = { ...mockPost, profileId: '' };
+    component.author = null;
+    fixture.detectChanges();
+    const el: HTMLElement = fixture.nativeElement;
+    expect(el.querySelector('.display-name')?.textContent).toContain(
+      'Unknown member'
+    );
+    expect(el.querySelector('.avatar-placeholder')?.textContent).toContain(
+      'UM'
+    );
+  });
 });

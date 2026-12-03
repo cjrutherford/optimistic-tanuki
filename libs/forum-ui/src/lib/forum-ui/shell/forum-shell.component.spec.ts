@@ -251,6 +251,59 @@ describe('Forum shell thread body and reply author', () => {
     expect(shell.error()).toContain('profile');
   });
 
+  it('sends the session profile id when creating a topic from the composer', async () => {
+    const createTopic = jest.fn().mockResolvedValue({ id: 'topic-1' });
+    const shell = setup({
+      createTopic,
+      getTopics: jest.fn().mockResolvedValue([]),
+    });
+    shell.currentUserId = 'profile-1';
+    await shell.onPostSubmitted({ content: 'hi', newTopicName: 'T' } as any);
+    expect(createTopic).toHaveBeenCalledWith(
+      expect.objectContaining({ profileId: 'profile-1' })
+    );
+  });
+
+  it('sends the session profile id from onCreateTopic and refuses an empty one', async () => {
+    const createTopic = jest.fn().mockResolvedValue({ id: 'topic-1' });
+    const shell = setup({
+      createTopic,
+      getTopics: jest.fn().mockResolvedValue([]),
+    });
+    await shell.onCreateTopic({ title: 'T', description: 'D' } as any);
+    expect(createTopic).not.toHaveBeenCalled();
+    expect(shell.error()).toContain('profile');
+    shell.currentUserId = 'profile-1';
+    await shell.onCreateTopic({ title: 'T', description: 'D' } as any);
+    expect(createTopic).toHaveBeenCalledWith(
+      expect.objectContaining({ profileId: 'profile-1' })
+    );
+  });
+
+  it('merges resolved authors and tolerates lookup failure', async () => {
+    const resolveAuthors = jest
+      .fn()
+      .mockResolvedValueOnce({ a: { id: 'a', displayName: 'Ann' } })
+      .mockRejectedValueOnce(new Error('down'));
+    TestBed.configureTestingModule({
+      providers: [
+        { provide: ForumService, useValue: {} },
+        { provide: ProfileService, useValue: { resolveAuthors } },
+        { provide: Router, useValue: {} },
+        { provide: ActivatedRoute, useValue: {} },
+        { provide: PLATFORM_ID, useValue: 'server' },
+      ],
+    });
+    const shell = TestBed.runInInjectionContext(
+      () => new ForumShellComponent()
+    );
+    await shell.loadAuthors(['a', '']);
+    expect(shell.authors()['a']?.displayName).toBe('Ann');
+    jest.spyOn(console, 'warn').mockImplementation();
+    await shell.loadAuthors(['b']);
+    expect(shell.authors()['a']?.displayName).toBe('Ann');
+  });
+
   it('renders the thread body as sanitized HTML in the detail view', () => {
     TestBed.configureTestingModule({
       providers: [
