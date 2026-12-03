@@ -38,6 +38,7 @@ const METHODS = [
   'mine',
   'officialCandidates',
   'overrides',
+  'pipelineDashboard',
   'pipelineHealth',
   'rejectOfficialCandidate',
   'request',

@@ -524,7 +524,36 @@ const PIPELINE_HEALTH = {
 };
 
 const DAYLIGHT_OPERATIONS: Record<string, unknown> = {
-  'pipeline-health': PIPELINE_HEALTH,
+  'pipeline-dashboard': {
+    data: {
+      health: PIPELINE_HEALTH.data,
+      digest: {
+        since: '2026-11-22T12:00:00.000Z',
+        until: '2026-11-23T12:00:00.000Z',
+        verdict: 'idle',
+        towns: { ran: 0, succeeded: 0, failedOnly: 0 },
+        runs: {
+          total: 0,
+          succeeded: 0,
+          partial: 0,
+          failed: 0,
+          skipped: 0,
+          running: 0,
+        },
+        runFailures: [],
+        calls: { total: 0, successful: 0, unavailable: 0 },
+        models: [],
+        rejections: [],
+        outageHours: 0,
+        sources: { failing: [], stale: 0, staleTowns: 0 },
+        noSources: [],
+        alerts: { opened: 0, resolved: 0 },
+        improvements: [],
+      },
+      trend: [],
+      timeZone: 'America/New_York',
+    },
+  },
   'official-candidates': {
     data: [
       {

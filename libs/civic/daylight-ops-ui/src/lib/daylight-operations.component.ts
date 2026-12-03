@@ -1,5 +1,5 @@
 import { DaylightSourcesComponent } from './daylight-sources.component';
-import { DatePipe } from '@angular/common';
+import { DatePipe, DecimalPipe } from '@angular/common';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -18,12 +18,20 @@ import {
   OptomisitcTanukiAPIService as CivicAPIService,
   DENSITY_TARGET,
   type OfficialCandidate,
-  type PipelineHealthReport,
+  type PipelineDashboard,
   problem,
   type TakedownNoticeRecord,
   type TownDensity,
 } from '@optimistic-tanuki/civic-briefing-data-access';
 import { catchError, map, of, startWith, type Observable } from 'rxjs';
+import {
+  CALL_SERIES,
+  headlines,
+  needsAttention,
+  RUN_SERIES,
+  trendChart,
+  VERDICT_WORDS,
+} from './pipeline-dashboard';
 import {
   DAYLIGHT_OPS_ACCESS,
   type DaylightTownFilter,
@@ -73,7 +81,12 @@ type NoticeAction = 'upheld' | 'declined' | 'restored';
  */
 @Component({
   selector: 'ot-daylight-operations',
-  imports: [DatePipe, ReactiveFormsModule, DaylightSourcesComponent],
+  imports: [
+    DatePipe,
+    DecimalPipe,
+    ReactiveFormsModule,
+    DaylightSourcesComponent,
+  ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './daylight-operations.component.html',
   styleUrl: './daylight-operations.component.scss',
@@ -118,13 +131,16 @@ export class DaylightOperationsComponent {
   );
 
   // ── Pipeline health ────────────────────────────────────────────────────
-  protected readonly pipeline = signal<Loaded<PipelineHealthReport>>({
+  protected readonly pipeline = signal<Loaded<PipelineDashboard>>({
     status: 'loading',
   });
-  private readonly fullPipelineReport = computed(() => {
+  protected readonly dashboard = computed(() => {
     const state = this.pipeline();
     return state.status === 'ready' ? state.value : null;
   });
+  private readonly fullPipelineReport = computed(
+    () => this.dashboard()?.health ?? null
+  );
   protected readonly pipelineReport = computed(() => {
     const report = this.fullPipelineReport();
     if (!report || !this.town()) return report;
@@ -155,6 +171,28 @@ export class DaylightOperationsComponent {
   /** Whether the backfill can be pointed at the filtered town alone. */
   protected readonly canBackfill = computed(
     () => !this.town() || this.townSlug() !== null
+  );
+  protected readonly headlines = computed(() => {
+    const dashboard = this.dashboard();
+    return dashboard ? headlines(dashboard) : [];
+  });
+  protected readonly verdictWords = VERDICT_WORDS;
+  protected readonly runSeries = RUN_SERIES;
+  protected readonly callSeries = CALL_SERIES;
+  protected readonly runTrend = computed(() =>
+    trendChart(this.dashboard()?.trend ?? [], RUN_SERIES)
+  );
+  protected readonly callTrend = computed(() =>
+    trendChart(this.dashboard()?.trend ?? [], CALL_SERIES)
+  );
+  /** Only the towns that need an operator, when set. */
+  protected readonly attentionOnly = signal(false);
+  protected readonly pipelineTowns = computed(() => {
+    const towns = this.pipelineReport()?.towns ?? [];
+    return this.attentionOnly() ? towns.filter(needsAttention) : towns;
+  });
+  protected readonly attentionCount = computed(
+    () => (this.pipelineReport()?.towns ?? []).filter(needsAttention).length
   );
   protected readonly pipelineError = computed(() => {
     const state = this.pipeline();
@@ -295,10 +333,15 @@ export class DaylightOperationsComponent {
 
   protected loadPipeline(): void {
     this.track(
-      this.civic.pipelineHealth().pipe(
+      this.civic.pipelineDashboard().pipe(
         map((reply) => {
-          const report = body(reply?.data);
-          return { ...report, towns: list(report.towns) };
+          const dashboard = body(reply?.data);
+          const health = body(dashboard.health);
+          return {
+            ...dashboard,
+            health: { ...health, towns: list(health.towns) },
+            trend: list(dashboard.trend),
+          };
         })
       ),
       'Pipeline health could not be loaded.'
@@ -477,6 +520,14 @@ export class DaylightOperationsComponent {
   private stopBackfillPoll(): void {
     if (this.backfillPoll) clearTimeout(this.backfillPoll);
     this.backfillPoll = null;
+  }
+
+  protected setAttentionOnly(event: Event): void {
+    this.attentionOnly.set((event.target as HTMLInputElement).checked);
+  }
+
+  protected seconds(ms: number): string {
+    return ms ? `${(ms / 1000).toFixed(ms < 10_000 ? 1 : 0)}s` : '—';
   }
 
   /** A run status in plain words. */

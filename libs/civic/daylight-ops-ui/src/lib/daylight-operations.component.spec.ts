@@ -55,6 +55,40 @@ const idle = {
   problem: null,
 };
 
+const quietDigest = {
+  since: '2026-10-04T12:00:00.000Z',
+  until: '2026-10-05T12:00:00.000Z',
+  verdict: 'idle',
+  towns: { ran: 0, succeeded: 0, failedOnly: 0 },
+  runs: {
+    total: 0,
+    succeeded: 0,
+    partial: 0,
+    failed: 0,
+    skipped: 0,
+    running: 0,
+  },
+  runFailures: [],
+  calls: { total: 0, successful: 0, unavailable: 0 },
+  models: [],
+  rejections: [],
+  outageHours: 0,
+  sources: { failing: [], stale: 0, staleTowns: 0 },
+  noSources: [],
+  alerts: { opened: 0, resolved: 0 },
+  improvements: [],
+};
+
+/** The dashboard reply around a health report. */
+const dashboard = (health: unknown, digest: object = {}) => ({
+  data: {
+    health,
+    digest: { ...quietDigest, ...digest },
+    trend: [],
+    timeZone: 'America/New_York',
+  },
+});
+
 describe('DaylightOperationsComponent', () => {
   async function render(permissions: string[]) {
     TestBed.configureTestingModule({
@@ -166,9 +200,9 @@ describe('DaylightOperationsComponent', () => {
     const { fixture, page } = await render(['town.configure']);
     flushCandidates();
     http()
-      .expectOne(`${API}/operations/pipeline-health`)
-      .flush({
-        data: {
+      .expectOne(`${API}/operations/pipeline-dashboard`)
+      .flush(
+        dashboard({
           configured: true,
           checkedAt: '2026-10-05T12:00:00.000Z',
           towns: [
@@ -196,8 +230,8 @@ describe('DaylightOperationsComponent', () => {
               ],
             },
           ],
-        },
-      });
+        })
+      );
     http().expectOne(`${API}/operations/backfill`).flush({ data: idle });
     fixture.detectChanges();
     const row = page.querySelector('#pipeline-heading')?.closest('section');
@@ -210,18 +244,99 @@ describe('DaylightOperationsComponent', () => {
     );
   });
 
+  it('summarises the last day and narrows the towns to those needing attention', async () => {
+    const { fixture, page } = await render(['town.configure']);
+    flushCandidates();
+    const healthy = {
+      slug: 'quitman-ga',
+      name: 'Quitman',
+      lastRun: null,
+      problems: [],
+    };
+    const failing = {
+      ...healthy,
+      slug: 'adel-ga',
+      name: 'Adel',
+      lastRun: {
+        runId: 7,
+        status: 'failed',
+        cadence: 'daily',
+        startedAt: '2026-10-05T06:00:00.000Z',
+        completedAt: null,
+        currentStage: 'briefing',
+        error: 'model timed out',
+      },
+    };
+    http()
+      .expectOne(`${API}/operations/pipeline-dashboard`)
+      .flush(
+        dashboard(
+          {
+            configured: true,
+            checkedAt: '2026-10-05T12:00:00.000Z',
+            towns: [failing, healthy],
+          },
+          {
+            verdict: 'degraded',
+            towns: { ran: 2, succeeded: 1, failedOnly: 1 },
+            runs: { ...quietDigest.runs, total: 3, failed: 2 },
+            calls: { total: 10, successful: 6, unavailable: 2 },
+            runFailures: [
+              {
+                key: 'model-timeout',
+                label: 'model request timed out',
+                kind: 'model-timeout',
+                count: 2,
+                towns: ['Adel'],
+              },
+            ],
+            improvements: ['Check the Ollama host.'],
+          }
+        )
+      );
+    http().expectOne(`${API}/operations/backfill`).flush({ data: idle });
+    fixture.detectChanges();
+
+    expect(page.querySelector('.verdict')?.textContent?.trim()).toBe(
+      'Degraded'
+    );
+    const tiles = Array.from(page.querySelectorAll('.headline')).map((li) =>
+      Array.from(li.children)
+        .map((span) => span.textContent?.trim())
+        .join(' ')
+    );
+    expect(tiles).toContain('Model output accepted 75% 6 of 8 answered calls');
+    expect(page.querySelector('.cause')?.textContent).toContain(
+      'model request timed out'
+    );
+    expect(page.textContent).toContain('Check the Ollama host.');
+
+    const rows = () =>
+      Array.from(
+        page.querySelectorAll('#pipeline-heading ~ .table-wrap tbody th')
+      ).map((th) => th.textContent?.trim());
+    expect(rows()).toEqual(['Adel', 'Quitman']);
+    const filter = page.querySelector(
+      '.summary-head input[type="checkbox"]'
+    ) as HTMLInputElement;
+    filter.checked = true;
+    filter.dispatchEvent(new Event('change'));
+    fixture.detectChanges();
+    expect(rows()).toEqual(['Adel']);
+  });
+
   it('starts a pull and backfill and shows its progress', async () => {
     const { fixture, page } = await render(['town.configure']);
     flushCandidates();
     http()
-      .expectOne(`${API}/operations/pipeline-health`)
-      .flush({
-        data: {
+      .expectOne(`${API}/operations/pipeline-dashboard`)
+      .flush(
+        dashboard({
           configured: true,
           checkedAt: '2026-10-05T12:00:00Z',
           towns: [],
-        },
-      });
+        })
+      );
     http().expectOne(`${API}/operations/backfill`).flush({ data: idle });
     fixture.detectChanges();
 
@@ -284,8 +399,8 @@ describe('DaylightOperationsComponent', () => {
     async function open(list: unknown[] = [candidate()]) {
       const view = await render(['town.configure']);
       http()
-        .expectOne(`${API}/operations/pipeline-health`)
-        .flush({ data: { configured: false, checkedAt: '', towns: [] } });
+        .expectOne(`${API}/operations/pipeline-dashboard`)
+        .flush(dashboard({ configured: false, checkedAt: '', towns: [] }));
       http().expectOne(`${API}/operations/backfill`).flush({ data: idle });
       flushCandidates(list);
       view.fixture.detectChanges();
@@ -517,17 +632,17 @@ describe('DaylightOperationsComponent in another app', () => {
       town: { name: 'adel' },
     });
     http()
-      .expectOne(`${API}/operations/pipeline-health`)
-      .flush({
-        data: {
+      .expectOne(`${API}/operations/pipeline-dashboard`)
+      .flush(
+        dashboard({
           configured: true,
           checkedAt: '2026-10-01T00:00:00.000Z',
           towns: [
             { slug: 'adel-ga', name: 'Adel', lastRun: null, problems: [] },
             { slug: 'tifton-ga', name: 'Tifton', lastRun: null, problems: [] },
           ],
-        },
-      });
+        })
+      );
     http()
       .expectOne(`${API}/operations/official-candidates`)
       .flush({ data: [] });
@@ -560,8 +675,12 @@ describe('DaylightOperationsComponent in another app', () => {
       [
         'pipeline health',
         'town.configure',
-        'operations/pipeline-health',
-        { configured: false, towns: [], checkedAt: '2026-10-01T00:00:00.000Z' },
+        'operations/pipeline-dashboard',
+        dashboard({
+          configured: false,
+          towns: [],
+          checkedAt: '2026-10-01T00:00:00.000Z',
+        }).data,
       ],
       [
         'official candidates',
@@ -594,7 +713,11 @@ describe('DaylightOperationsComponent in another app', () => {
         // Other panels of the same permission load alongside; settle them.
         for (const other of http().match(() => true))
           other.flush({
-            data: other.request.url.includes('candidates') ? [] : idle,
+            data: other.request.url.includes('candidates')
+              ? []
+              : other.request.url.includes('pipeline-dashboard')
+              ? dashboard({ configured: false, towns: [] }).data
+              : idle,
           });
         pending[0].flush(
           { message: 'down' },
@@ -635,7 +758,7 @@ describe('DaylightOperationsComponent in another app', () => {
     it('shows a failed load, not a TypeError, for empty 200 bodies', async () => {
       const { fixture, page } = await render({ permissions: ALL });
       for (const path of [
-        'pipeline-health',
+        'pipeline-dashboard',
         'official-candidates',
         'density',
         'takedown-notices?state=received',
@@ -650,8 +773,8 @@ describe('DaylightOperationsComponent in another app', () => {
     it('renders a backfill and notices that omit their lists', async () => {
       const { fixture, page } = await render({ permissions: ALL });
       http()
-        .expectOne(`${API}/operations/pipeline-health`)
-        .flush({ data: { configured: true, checkedAt: null } });
+        .expectOne(`${API}/operations/pipeline-dashboard`)
+        .flush(dashboard({ configured: true, checkedAt: null }));
       http()
         .expectOne(`${API}/operations/official-candidates`)
         .flush({ data: [] });

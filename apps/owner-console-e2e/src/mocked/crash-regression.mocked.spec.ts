@@ -67,7 +67,7 @@ test.describe('crash regressions (mocked API)', () => {
   }
 
   const emptyBodies = {
-    'pipeline-health': {},
+    'pipeline-dashboard': {},
     'official-candidates': {},
     density: {},
     'takedown-notices': {},
