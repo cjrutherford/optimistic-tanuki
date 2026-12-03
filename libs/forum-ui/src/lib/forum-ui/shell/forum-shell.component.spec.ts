@@ -211,3 +211,72 @@ describe('Forum parent deletion', () => {
     expect(router.navigate).not.toHaveBeenCalled();
   });
 });
+
+describe('Forum shell thread body and reply author', () => {
+  function setup(service: Record<string, unknown>) {
+    TestBed.configureTestingModule({
+      providers: [
+        { provide: ForumService, useValue: service },
+        { provide: ProfileService, useValue: {} },
+        { provide: Router, useValue: { navigate: jest.fn() } },
+        { provide: ActivatedRoute, useValue: {} },
+        { provide: PLATFORM_ID, useValue: 'server' },
+      ],
+    });
+    const shell = TestBed.runInInjectionContext(
+      () => new ForumShellComponent()
+    );
+    shell.isLoggedIn.set(true);
+    return shell;
+  }
+
+  it('sends the signed-in profile id with a reply', async () => {
+    const createPost = jest.fn().mockResolvedValue({ id: 'p' });
+    const shell = setup({ createPost });
+    shell.currentUserId = 'profile-1';
+    await shell.onPostSubmitted({
+      content: '<p>hi</p>',
+      threadId: 't1',
+    } as any);
+    expect(createPost).toHaveBeenCalledWith(
+      expect.objectContaining({ threadId: 't1', profileId: 'profile-1' })
+    );
+  });
+
+  it('does not send a reply with an empty profile id', async () => {
+    const createPost = jest.fn();
+    const shell = setup({ createPost });
+    await shell.onPostSubmitted({ content: 'hi', threadId: 't1' } as any);
+    expect(createPost).not.toHaveBeenCalled();
+    expect(shell.error()).toContain('profile');
+  });
+
+  it('renders the thread body as sanitized HTML in the detail view', () => {
+    TestBed.configureTestingModule({
+      providers: [
+        { provide: ForumService, useValue: {} },
+        { provide: ProfileService, useValue: {} },
+        { provide: Router, useValue: { navigate: jest.fn() } },
+        {
+          provide: ActivatedRoute,
+          useValue: { data: of({}), params: of({}), queryParams: of({}) },
+        },
+        { provide: PLATFORM_ID, useValue: 'server' },
+      ],
+    });
+    const fixture = TestBed.createComponent(ForumShellComponent);
+    fixture.componentInstance.currentThread.set({
+      id: 't1',
+      title: 'Title',
+      description: 'Desc',
+      content:
+        '<p>Body <strong>text</strong></p><img src=x onerror="alert(1)">',
+      viewCount: 0,
+    } as any);
+    fixture.detectChanges();
+    const body: HTMLElement =
+      fixture.nativeElement.querySelector('.thread-body');
+    expect(body.querySelector('strong')?.textContent).toBe('text');
+    expect(body.innerHTML).not.toContain('onerror');
+  });
+});

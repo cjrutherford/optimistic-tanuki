@@ -9,6 +9,7 @@ import {
 } from '@optimistic-tanuki/common-ui';
 import { ComposeForumPostComponent } from '../compose-forum-post/compose-forum-post.component';
 import { ForumPostComponent } from '../post/post.component';
+import { isPlainText } from '../post/is-plain-text';
 
 import { ForumService } from '../services/forum.service';
 import { ProfileService } from '../services/profile.service';
@@ -57,6 +58,7 @@ export class ForumShellComponent implements OnInit {
   permissionsUnavailable = signal(false);
   permissionsDenied = signal(false);
   userLoggedIn = false;
+  readonly isPlainText = isPlainText;
   currentUserId = '';
 
   // Signals for reactive state
@@ -472,11 +474,18 @@ export class ForumShellComponent implements OnInit {
 
       // Create the forum post
       if (threadId) {
+        const profileId = this.getUploadProfileId();
+        if (!profileId) {
+          this.error.set(
+            'Your profile is not available. Reload and try again.'
+          );
+          return;
+        }
         const newPost: CreateForumPostDto = {
           content: postData.content,
           threadId: threadId,
           userId: this.currentUserId,
-          profileId: this.userProfile()?.id || '',
+          profileId,
         };
 
         await this.forumService.createPost(newPost);

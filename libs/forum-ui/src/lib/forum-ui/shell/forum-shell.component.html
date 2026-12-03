@@ -200,7 +200,13 @@
       <otui-card class="thread-header">
         <h2>{{ currentThread()!.title }}</h2>
         <p>{{ currentThread()!.description }}</p>
-        @if (canDeleteThread(currentThread()!)) {
+        @if (currentThread()!.content) {
+        <div
+          class="thread-body"
+          [class.plain-text]="isPlainText(currentThread()!.content)"
+          [innerHTML]="currentThread()!.content"
+        ></div>
+        } @if (canDeleteThread(currentThread()!)) {
         <otui-button
           variant="danger"
           (click)="$event.stopPropagation()"

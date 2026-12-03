@@ -2,6 +2,8 @@ export interface ThreadDto {
   id: string;
   title: string;
   description: string;
+  /** Thread body (HTML from the rich text field, or legacy plain text). */
+  content?: string;
   userId: string;
   profileId: string;
   topicId: string;
