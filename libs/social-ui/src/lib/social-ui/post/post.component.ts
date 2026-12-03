@@ -222,8 +222,12 @@ export class PostComponent implements AfterViewInit, OnChanges, OnDestroy {
     console.log('Downloading attachment:', attachment);
   }
 
-  openReport(): void {
+  closeMenu(): void {
     this.postMenu?.closeDropdown();
+  }
+
+  openReport(): void {
+    this.closeMenu();
     this.postMenuElement?.nativeElement
       .querySelector<HTMLButtonElement>('.dropdown-trigger')
       ?.focus();

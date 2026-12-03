@@ -192,6 +192,35 @@ describe('PostComponent', () => {
     expect(report).toHaveBeenCalledTimes(1);
   });
 
+  it('closes the menu when Edit post is chosen and hides the card actions while editing', () => {
+    component.profile = { id: 'author', name: 'Author' } as any;
+    component.currentUserId = 'author';
+    component.content = { ...component.content, profileId: 'author' } as any;
+    fixture.detectChanges();
+    const root: HTMLElement = fixture.nativeElement;
+    expect(root.querySelector('.actions')).not.toBeNull();
+
+    const close = jest.spyOn((component as any).postMenu, 'closeDropdown');
+    root.querySelector<HTMLButtonElement>('.dropdown-trigger')?.click();
+    fixture.detectChanges();
+    const edit = Array.from(
+      root.querySelectorAll<HTMLButtonElement>('.dropdown-item')
+    ).find((b) => b.textContent?.trim() === 'Edit post');
+    expect(edit).toBeDefined();
+    edit?.click();
+    fixture.detectChanges();
+
+    expect(close).toHaveBeenCalled();
+    expect(component.isEditing).toBe(true);
+    expect(root.querySelector('.edit-form')).not.toBeNull();
+    expect(root.querySelector('.actions')).toBeNull();
+    expect(root.querySelector('lib-comment')).toBeNull();
+
+    component.cancelEdit();
+    fixture.detectChanges();
+    expect(root.querySelector('.actions')).not.toBeNull();
+  });
+
   it('should set the comments input', () => {
     const testComments: CommentDto[] = [
       { id: '1', content: 'Test Comment' } as CommentDto,

@@ -1078,6 +1078,30 @@ describe('PostService', () => {
     expect(postRepo.update).not.toHaveBeenCalled();
   });
 
+  it('rejects a community post from a non-member with a 403 RpcException', async () => {
+    (service as any).communityService.isMember.mockResolvedValue(false);
+
+    let thrown: unknown;
+    try {
+      await service.create({
+        title: 'Hello',
+        content: 'World',
+        profileId: 'p1',
+        userId: 'u1',
+        communityId: 'community-1',
+      } as CreatePostDto);
+    } catch (error) {
+      thrown = error;
+    }
+
+    expect(thrown).toBeInstanceOf(RpcException);
+    expect((thrown as RpcException).getError()).toEqual({
+      statusCode: 403,
+      message: 'You must be a community member to post',
+    });
+    expect(postRepo.save).not.toHaveBeenCalled();
+  });
+
   it('returns forbidden when a community post editor lacks moderator access', async () => {
     postRepo.findOne.mockResolvedValue({
       id: 'community-post',

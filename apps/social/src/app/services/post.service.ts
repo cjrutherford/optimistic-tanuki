@@ -446,7 +446,10 @@ export class PostService {
         createPostDto.userId
       );
       if (!isMember) {
-        throw new Error('You must be a community member to post');
+        throw new RpcException({
+          statusCode: 403,
+          message: 'You must be a community member to post',
+        });
       }
     }
 
