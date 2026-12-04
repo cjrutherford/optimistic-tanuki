@@ -1,23 +1,16 @@
 <section class="rights-page" aria-labelledby="rights-title">
-  <a class="back-link" routerLink="/dashboard/community-ops">
+  <a class="back-link" routerLink="/dashboard/towns">
     <otui-icon name="arrow-back" [size]="18" stroke="currentColor"></otui-icon>
-    Community operations
+    All towns
   </a>
 
-  <header class="page-header">
-    <p class="page-kicker">Directory</p>
-    <h1 id="rights-title">Rights cases</h1>
-    <p>
-      Each case is one thing a data source's terms may or may not allow us to
-      show. A decision here never grants public display. It excludes a field
-      from what could be shown, records that the terms were read, or notes that
-      the case needs more information. Every decision is audited and can be
-      undone, except a withdrawal, which is permanent.
-    </p>
-    <p>
-      <a routerLink="/dashboard/directory-withdrawals">Withdrawals</a>
-    </p>
-  </header>
+  <ot-owner-page-header
+    title="Rights"
+    description="Each case is one thing a data source's terms may or may not allow us to show. A decision never grants public display. It excludes a field from what could be shown, records that you read the terms, or notes that the case needs more information. Every decision can be undone, except a withdrawal."
+  />
+  <p>
+    <a routerLink="/dashboard/directory-withdrawals">Withdrawals</a>
+  </p>
 
   <div class="sync-bar">
     <lib-text-input
@@ -50,13 +43,12 @@
 
   @if (message) {
   <p class="page-message" role="status">{{ message }}</p>
-  } @if (loading && cases.length === 0) {
-  <otui-loading-state headline="Loading rights cases…"></otui-loading-state>
+  } @if (loadError) {
+  <ot-owner-state kind="error" [message]="loadError" (retry)="refresh()" />
+  } @else if (loading && cases.length === 0) {
+  <ot-owner-state kind="loading" message="Loading rights cases…" />
   } @else if (!loading && cases.length === 0) {
-  <otui-empty-state
-    headline="No cases in this status"
-    body="There are no rights cases waiting in this queue."
-  ></otui-empty-state>
+  <ot-owner-state kind="empty" message="No rights cases in this status." />
   }
 
   <div class="case-list">

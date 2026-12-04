@@ -574,8 +574,10 @@
                 id: post.communityId || '',
                 name: city()!.name
               }"
+              [saveState]="getPostSaveState(post.id)"
+              (postUpdated)="updateDiscussionPost(post.id, $event)"
               (reportPost)="reportDiscussionPost(post)"
-              (click)="navigateToPost(posts()[$index].communitySlug)"
+              (click)="onDiscussionPostClick($event, post)"
             ></lib-post>
             }
           </div>

@@ -7,29 +7,39 @@ import {
   ThreadDto,
   TopicDto,
 } from '@optimistic-tanuki/ui-models';
+import {
+  OwnerConfirmService,
+  OwnerPageHeaderComponent,
+  OwnerStateComponent,
+} from '@optimistic-tanuki/owner-page-ui';
+import { scrollToFocused } from '../focus-item';
 import { ForumModerationReport, ForumService } from '../services/forum.service';
+import { describeHttpError } from '../services/describe-http-error';
 
 @Component({
   selector: 'app-forum-governance',
   standalone: true,
-  imports: [CommonModule, FormsModule],
+  imports: [
+    CommonModule,
+    FormsModule,
+    OwnerPageHeaderComponent,
+    OwnerStateComponent,
+  ],
   template: `
     <section class="governance-page">
-      <header class="hero">
-        <p class="hero-kicker">Community Ops</p>
-        <h1>Forum Governance</h1>
-        <p>
-          Moderate current forum topics, threads, posts, and incoming forum
-          reports directly from owner-console.
-        </p>
-      </header>
+      <ot-owner-page-header
+        title="Forum moderation"
+        description="Review forum topics, threads, posts and reports. Hide or restore content here; hiding can always be undone."
+      />
 
       <section class="summary-grid">
+        @if (loaded.topics) {
         <article class="summary-card">
           <span class="eyebrow">Topics</span>
           <strong>{{ topics.length }}</strong>
           <p>{{ lockedTopicCount }} locked, {{ privateTopicCount }} private</p>
         </article>
+        } @if (loaded.threads) {
         <article class="summary-card">
           <span class="eyebrow">Threads</span>
           <strong>{{ threads.length }}</strong>
@@ -37,20 +47,22 @@ import { ForumModerationReport, ForumService } from '../services/forum.service';
             {{ lockedThreadCount }} locked, {{ privateThreadCount }} private
           </p>
         </article>
+        } @if (loaded.reports) {
         <article class="summary-card">
           <span class="eyebrow">Reports</span>
           <strong>{{ reports.length }}</strong>
           <p>{{ pendingReportCount }} pending review</p>
         </article>
+        }
       </section>
 
-      <div class="error" *ngIf="error">{{ error }}</div>
+      <p class="page-message" role="alert" *ngIf="error">{{ error }}</p>
 
       <section class="panel" *ngIf="handoffContext">
         <div class="panel-heading">
-          <h2>Opened from Community Ops</h2>
+          <h2>Opened from a town page</h2>
           <p>
-            Investigating {{ handoffContext.entityType }} context for
+            Looking into the {{ handoffContext.entityType }}
             {{ handoffContext.entityTitle }} in
             {{ handoffContext.communityName }}.
           </p>
@@ -60,9 +72,23 @@ import { ForumModerationReport, ForumService } from '../services/forum.service';
       <section class="panel">
         <div class="panel-heading">
           <h2>Topic moderation</h2>
-          <p>Adjust visibility, pinning, and lock state for forum topics.</p>
+          <p>
+            Change who can see a topic, pin it to the top, or lock it against
+            new replies.
+          </p>
         </div>
-        <div class="moderation-list" *ngIf="topics.length; else noTopics">
+        @if (failed.topics) {
+        <ot-owner-state
+          kind="error"
+          message="Topics could not be loaded."
+          (retry)="loadTopics()"
+        />
+        } @else if (!loaded.topics) {
+        <ot-owner-state kind="loading" message="Loading topics…" />
+        } @else if (!topics.length) {
+        <ot-owner-state kind="empty" message="No topics yet." />
+        } @else {
+        <div class="moderation-list">
           <article class="moderation-card" *ngFor="let topic of topics">
             <div class="card-copy">
               <h3>{{ topic.title }}</h3>
@@ -92,17 +118,29 @@ import { ForumModerationReport, ForumService } from '../services/forum.service';
             </div>
           </article>
         </div>
-        <ng-template #noTopics>
-          <p class="empty-state">No topics are currently available.</p>
-        </ng-template>
+        }
       </section>
 
       <section class="panel">
         <div class="panel-heading">
           <h2>Thread moderation</h2>
-          <p>Moderate thread visibility, pinning, lock state, and takedown.</p>
+          <p>
+            Change who can see a thread, pin or lock it, or hide it from
+            everyone.
+          </p>
         </div>
-        <div class="moderation-list" *ngIf="threads.length; else noThreads">
+        @if (failed.threads) {
+        <ot-owner-state
+          kind="error"
+          message="Threads could not be loaded."
+          (retry)="loadThreads()"
+        />
+        } @else if (!loaded.threads) {
+        <ot-owner-state kind="loading" message="Loading threads…" />
+        } @else if (!threads.length) {
+        <ot-owner-state kind="empty" message="No threads yet." />
+        } @else {
+        <div class="moderation-list">
           <article class="moderation-card" *ngFor="let thread of threads">
             <div class="card-copy">
               <h3>{{ thread.title }}</h3>
@@ -147,17 +185,26 @@ import { ForumModerationReport, ForumService } from '../services/forum.service';
             </div>
           </article>
         </div>
-        <ng-template #noThreads>
-          <p class="empty-state">No threads are currently available.</p>
-        </ng-template>
+        }
       </section>
 
       <section class="panel">
         <div class="panel-heading">
           <h2>Forum posts</h2>
-          <p>Review reported replies and apply reversible moderation.</p>
+          <p>Hide a reply from everyone, or restore one you hid earlier.</p>
         </div>
-        <div class="moderation-list" *ngIf="posts.length; else noPosts">
+        @if (failed.posts) {
+        <ot-owner-state
+          kind="error"
+          message="Posts could not be loaded."
+          (retry)="loadPosts()"
+        />
+        } @else if (!loaded.posts) {
+        <ot-owner-state kind="loading" message="Loading posts…" />
+        } @else if (!posts.length) {
+        <ot-owner-state kind="empty" message="No forum posts yet." />
+        } @else {
+        <div class="moderation-list">
           <article class="moderation-card" *ngFor="let post of posts">
             <div class="card-copy">
               <h3>Reply · {{ post.id }}</h3>
@@ -185,25 +232,42 @@ import { ForumModerationReport, ForumService } from '../services/forum.service';
             </div>
           </article>
         </div>
-        <ng-template #noPosts>
-          <p class="empty-state">No forum posts are currently available.</p>
-        </ng-template>
+        }
       </section>
 
       <section class="panel">
         <div class="panel-heading">
           <h2>Report triage queue</h2>
           <p>
-            Update report status and apply soft moderation to the reported
-            content.
+            Mark each report as reviewed, actioned or dismissed, and hide the
+            reported content if it breaks the rules.
           </p>
         </div>
-        <div class="moderation-list" *ngIf="reports.length; else noReports">
-          <article class="moderation-card" *ngFor="let report of reports">
+        @if (failed.reports) {
+        <ot-owner-state
+          kind="error"
+          message="Reports could not be loaded."
+          (retry)="loadReports()"
+        />
+        } @else if (!loaded.reports) {
+        <ot-owner-state kind="loading" message="Loading reports…" />
+        } @else if (!reports.length) {
+        <ot-owner-state
+          kind="empty"
+          message="No reports are waiting for review."
+        />
+        } @else {
+        <div class="moderation-list">
+          <article
+            class="moderation-card"
+            *ngFor="let report of reports"
+            [attr.id]="'report-' + report.id"
+            [class.focused]="report.id === focusId"
+          >
             <div class="card-copy">
               <h3>{{ report.contentType }} · {{ report.contentId }}</h3>
               <p>
-                {{ report.description || 'No moderator context supplied.' }}
+                {{ report.description || 'The reporter left no details.' }}
               </p>
               <div class="status-row">
                 <span class="status-pill">{{ report.status }}</span>
@@ -226,7 +290,7 @@ import { ForumModerationReport, ForumService } from '../services/forum.service';
                 (ngModelChange)="
                   updateReportDraft(report.id, 'adminNotes', $event)
                 "
-                placeholder="Operator notes"
+                placeholder="Notes for other moderators"
               ></textarea>
               <div class="action-row">
                 <button class="btn" (click)="saveReport(report)">Save</button>
@@ -248,11 +312,7 @@ import { ForumModerationReport, ForumService } from '../services/forum.service';
             </div>
           </article>
         </div>
-        <ng-template #noReports>
-          <p class="empty-state">
-            No forum moderation reports are currently queued.
-          </p>
-        </ng-template>
+        }
       </section>
     </section>
   `,
@@ -260,126 +320,129 @@ import { ForumModerationReport, ForumService } from '../services/forum.service';
     `
       :host {
         display: block;
-        padding: 24px;
+        padding: 1.5rem;
       }
 
       .governance-page {
         display: grid;
-        gap: 24px;
+        gap: 1.25rem;
       }
 
-      .hero,
       .panel,
       .summary-card {
-        border: 1px solid var(--border-color, #d6d6d6);
-        border-radius: 24px;
-        background: radial-gradient(
-            circle at top left,
-            color-mix(in srgb, var(--info) 10%, transparent),
-            transparent 28%
-          ),
-          linear-gradient(
-            180deg,
-            color-mix(in srgb, var(--surface, #ffffff) 96%, transparent),
-            color-mix(
-              in srgb,
-              var(--surface, #ffffff) 88%,
-              var(--background, #f8fafc)
-            )
-          );
-        padding: 24px;
-        color: var(--foreground, #111827);
+        border: 1px solid var(--border);
+        border-radius: var(--personality-card-radius, var(--border-radius-lg));
+        background: var(--surface);
+        padding: 1.25rem;
+        color: var(--foreground);
       }
 
-      .hero-kicker,
+      .panel-heading h2 {
+        margin: 0;
+        font-family: var(--font-heading);
+        font-size: var(--type-h4, 1.25rem);
+      }
+
+      .panel-heading p,
+      .summary-card p {
+        margin: 0.25rem 0 0;
+        color: var(--foreground-muted);
+        font-size: var(--type-small, 0.875rem);
+      }
+
       .eyebrow {
-        color: color-mix(in srgb, var(--info) 82%, var(--foreground));
-        font-size: 0.8rem;
+        color: var(--foreground-muted);
+        font-size: var(--type-small, 0.875rem);
         font-weight: 700;
-        letter-spacing: 0.08em;
-        text-transform: uppercase;
       }
 
       .summary-grid {
         display: grid;
-        grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
-        gap: 16px;
+        grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr));
+        gap: 1rem;
       }
 
       .summary-card strong {
         display: block;
-        font-size: 2rem;
+        font-size: var(--type-h2, 2rem);
         margin: 0.5rem 0;
       }
 
       .panel-heading {
-        margin-bottom: 16px;
+        margin-bottom: 1rem;
       }
 
       .moderation-list {
         display: grid;
-        gap: 16px;
+        gap: 1rem;
+      }
+
+      .moderation-card.focused {
+        outline: 2px solid var(--primary);
+        outline-offset: 2px;
       }
 
       .moderation-card {
         display: flex;
         justify-content: space-between;
-        gap: 16px;
-        padding: 18px;
-        border: 1px solid var(--border-color, #d6d6d6);
-        border-radius: 18px;
-        background: color-mix(
-          in srgb,
-          var(--surface, #ffffff) 92%,
-          transparent
-        );
+        gap: 1rem;
+        padding: 1rem;
+        border: 1px solid var(--border);
+        border-radius: var(--personality-card-radius, var(--border-radius-md));
+        background: var(--surface);
+      }
+
+      .moderation-card h3 {
+        margin: 0;
+        font-family: var(--font-heading);
+        font-size: var(--type-h5, 1.05rem);
+      }
+
+      .moderation-card p {
+        margin: 0;
+        font-size: var(--type-body);
       }
 
       .card-copy,
       .card-actions {
         display: grid;
-        gap: 8px;
+        gap: 0.5rem;
       }
 
       .card-actions {
         align-content: start;
-        min-width: 220px;
+        min-width: 14rem;
       }
 
       .status-row,
       .action-row {
         display: flex;
         flex-wrap: wrap;
-        gap: 8px;
+        gap: 0.5rem;
       }
 
       .status-pill {
-        padding: 4px 10px;
-        border-radius: 999px;
-        background: color-mix(in srgb, var(--info) 12%, transparent);
-        color: color-mix(in srgb, var(--info) 82%, var(--foreground));
-        font-size: 0.78rem;
+        padding: 0.25rem 0.65rem;
+        border: 1px solid var(--border);
+        border-radius: 9999px;
+        color: var(--foreground);
+        font-size: var(--type-small, 0.875rem);
         font-weight: 700;
-        text-transform: uppercase;
-      }
-
-      .status-pill.soft {
-        background: color-mix(in srgb, var(--info) 8%, transparent);
       }
 
       .status-pill.warning {
-        background: color-mix(in srgb, var(--warning) 14%, transparent);
-        color: color-mix(in srgb, var(--warning) 82%, var(--foreground));
+        border-color: var(--warning);
       }
 
       .btn,
       select,
       textarea {
         padding: 0.55rem 0.85rem;
-        border-radius: 8px;
-        border: 1px solid var(--border-color, #d6d6d6);
-        background: var(--surface, #ffffff);
-        color: var(--foreground, #111827);
+        border-radius: var(--personality-input-radius, var(--border-radius-md));
+        border: 1px solid var(--border);
+        background: var(--surface);
+        color: var(--foreground);
+        font-size: var(--type-small, 0.875rem);
       }
 
       textarea {
@@ -391,17 +454,23 @@ import { ForumModerationReport, ForumService } from '../services/forum.service';
       }
 
       .btn.warning {
-        border-color: color-mix(in srgb, var(--warning) 44%, var(--border));
+        border-color: var(--warning);
       }
 
-      .empty-state,
-      .error {
+      .page-message {
         margin: 0;
+        padding: 0.75rem 1rem;
+        border: 1px solid var(--danger);
+        border-radius: var(--personality-card-radius, var(--border-radius-md));
+        color: var(--danger);
+        font-size: var(--type-small, 0.875rem);
+        font-weight: 600;
       }
 
-      .error {
-        color: color-mix(in srgb, var(--danger) 82%, var(--foreground));
-        font-weight: 600;
+      @media (max-width: 700px) {
+        .moderation-card {
+          flex-direction: column;
+        }
       }
     `,
   ],
@@ -409,12 +478,18 @@ import { ForumModerationReport, ForumService } from '../services/forum.service';
 export class ForumGovernanceComponent implements OnInit {
   private readonly forumService = inject(ForumService);
   private readonly route = inject(ActivatedRoute);
+  private readonly confirm = inject(OwnerConfirmService);
 
   topics: TopicDto[] = [];
   threads: ThreadDto[] = [];
   posts: ForumPostDto[] = [];
   reports: ForumModerationReport[] = [];
+  /** Report to mark, from `?focus=` (set by the moderation queue). */
+  focusId: string | null = null;
   error: string | null = null;
+  /** Which lists have loaded, and which failed, so a failure never reads as empty. */
+  loaded = { topics: false, threads: false, posts: false, reports: false };
+  failed = { topics: false, threads: false, posts: false, reports: false };
   handoffContext: {
     source: string;
     entityType: string;
@@ -450,11 +525,16 @@ export class ForumGovernanceComponent implements OnInit {
   }
 
   ngOnInit(): void {
+    this.focusId = this.route.snapshot.queryParamMap.get('focus');
     this.loadHandoffContext();
     this.loadTopics();
     this.loadThreads();
     this.loadPosts();
     this.loadReports();
+  }
+
+  private clearLoadError(): void {
+    if (!Object.values(this.failed).some(Boolean)) this.error = null;
   }
 
   loadHandoffContext(): void {
@@ -479,10 +559,13 @@ export class ForumGovernanceComponent implements OnInit {
     this.forumService.getTopics().subscribe({
       next: (topics) => {
         this.topics = topics;
+        this.loaded.topics = true;
+        this.failed.topics = false;
+        this.clearLoadError();
       },
       error: (err) => {
-        this.error = 'Failed to load forum topics';
-        console.error(err);
+        this.failed.topics = true;
+        this.error = describeHttpError(err, 'Failed to load forum topics');
       },
     });
   }
@@ -491,10 +574,13 @@ export class ForumGovernanceComponent implements OnInit {
     this.forumService.getThreads().subscribe({
       next: (threads) => {
         this.threads = threads;
+        this.loaded.threads = true;
+        this.failed.threads = false;
+        this.clearLoadError();
       },
       error: (err) => {
-        this.error = 'Failed to load forum threads';
-        console.error(err);
+        this.failed.threads = true;
+        this.error = describeHttpError(err, 'Failed to load forum threads');
       },
     });
   }
@@ -503,10 +589,13 @@ export class ForumGovernanceComponent implements OnInit {
     this.forumService.getPosts().subscribe({
       next: (posts) => {
         this.posts = posts;
+        this.loaded.posts = true;
+        this.failed.posts = false;
+        this.clearLoadError();
       },
       error: (err) => {
-        this.error = 'Failed to load forum posts';
-        console.error(err);
+        this.failed.posts = true;
+        this.error = describeHttpError(err, 'Failed to load forum posts');
       },
     });
   }
@@ -515,6 +604,9 @@ export class ForumGovernanceComponent implements OnInit {
     this.forumService.getReports().subscribe({
       next: (reports) => {
         this.reports = reports;
+        this.loaded.reports = true;
+        this.failed.reports = false;
+        this.clearLoadError();
         this.reportDrafts = {};
         for (const report of reports) {
           this.reportDrafts[report.id] = {
@@ -522,10 +614,11 @@ export class ForumGovernanceComponent implements OnInit {
             adminNotes: report.adminNotes ?? '',
           };
         }
+        scrollToFocused(this.focusId);
       },
       error: (err) => {
-        this.error = 'Failed to load forum reports';
-        console.error(err);
+        this.failed.reports = true;
+        this.error = describeHttpError(err, 'Failed to load forum reports');
       },
     });
   }
@@ -533,16 +626,26 @@ export class ForumGovernanceComponent implements OnInit {
   toggleTopicLock(topic: TopicDto): void {
     this.forumService
       .updateTopic(topic.id, { isLocked: !topic.isLocked })
-      .subscribe(() => {
-        topic.isLocked = !topic.isLocked;
+      .subscribe({
+        next: () => {
+          topic.isLocked = !topic.isLocked;
+        },
+        error: (err) => {
+          this.error = describeHttpError(err, 'Failed to update forum topic');
+        },
       });
   }
 
   toggleTopicPinned(topic: TopicDto): void {
     this.forumService
       .updateTopic(topic.id, { isPinned: !topic.isPinned })
-      .subscribe(() => {
-        topic.isPinned = !topic.isPinned;
+      .subscribe({
+        next: () => {
+          topic.isPinned = !topic.isPinned;
+        },
+        error: (err) => {
+          this.error = describeHttpError(err, 'Failed to update forum topic');
+        },
       });
   }
 
@@ -550,24 +653,39 @@ export class ForumGovernanceComponent implements OnInit {
     if (topic.visibility === visibility) {
       return;
     }
-    this.forumService.updateTopic(topic.id, { visibility }).subscribe(() => {
-      topic.visibility = visibility;
+    this.forumService.updateTopic(topic.id, { visibility }).subscribe({
+      next: () => {
+        topic.visibility = visibility;
+      },
+      error: (err) => {
+        this.error = describeHttpError(err, 'Failed to update forum topic');
+      },
     });
   }
 
   toggleThreadLock(thread: ThreadDto): void {
     this.forumService
       .updateThread(thread.id, { isLocked: !thread.isLocked })
-      .subscribe(() => {
-        thread.isLocked = !thread.isLocked;
+      .subscribe({
+        next: () => {
+          thread.isLocked = !thread.isLocked;
+        },
+        error: (err) => {
+          this.error = describeHttpError(err, 'Failed to update forum thread');
+        },
       });
   }
 
   toggleThreadPinned(thread: ThreadDto): void {
     this.forumService
       .updateThread(thread.id, { isPinned: !thread.isPinned })
-      .subscribe(() => {
-        thread.isPinned = !thread.isPinned;
+      .subscribe({
+        next: () => {
+          thread.isPinned = !thread.isPinned;
+        },
+        error: (err) => {
+          this.error = describeHttpError(err, 'Failed to update forum thread');
+        },
       });
   }
 
@@ -578,8 +696,13 @@ export class ForumGovernanceComponent implements OnInit {
     if (thread.visibility === visibility) {
       return;
     }
-    this.forumService.updateThread(thread.id, { visibility }).subscribe(() => {
-      thread.visibility = visibility;
+    this.forumService.updateThread(thread.id, { visibility }).subscribe({
+      next: () => {
+        thread.visibility = visibility;
+      },
+      error: (err) => {
+        this.error = describeHttpError(err, 'Failed to update forum thread');
+      },
     });
   }
 
@@ -628,8 +751,7 @@ export class ForumGovernanceComponent implements OnInit {
           };
         },
         error: (err) => {
-          this.error = 'Failed to update forum report';
-          console.error(err);
+          this.error = describeHttpError(err, 'Failed to update forum report');
         },
       });
   }
@@ -648,20 +770,60 @@ export class ForumGovernanceComponent implements OnInit {
     return target.moderationStatus ?? 'visible';
   }
 
-  applyThreadModeration(
+  /**
+   * Hiding content affects its author and asks for a reason; restoring is
+   * reversible and needs one click. Resolves to the note to send, or null when
+   * the moderator backed out.
+   */
+  private async confirmModeration(
+    kind: 'thread' | 'post',
+    moderationStatus: 'visible' | 'hidden',
+    existingNotes?: string
+  ): Promise<{ adminNotes: string | undefined } | null> {
+    const hiding = moderationStatus === 'hidden';
+    const result = await this.confirm.confirm(
+      hiding
+        ? {
+            level: 'reason',
+            title: `Hide this ${kind}`,
+            body: `Hide this ${kind} from everyone. Its author is affected. You can restore it later.`,
+            confirmLabel: `Hide ${kind}`,
+            destructive: true,
+          }
+        : {
+            level: 'plain',
+            title: `Restore this ${kind}`,
+            body: `Make this ${kind} visible again.`,
+            confirmLabel: `Restore ${kind}`,
+          }
+    );
+    if (!result.confirmed) return null;
+    // The moderation API has no reason field, so the reason is kept as the
+    // note when none was typed.
+    const note = existingNotes || (hiding ? result.reason : undefined);
+    return { adminNotes: note ?? existingNotes };
+  }
+
+  async applyThreadModeration(
     thread: ThreadDto | undefined,
     moderationStatus: 'visible' | 'hidden',
     report?: ForumModerationReport
-  ): void {
+  ): Promise<void> {
     if (!thread) {
       return;
     }
 
     const draft = report ? this.getReportDraft(report) : undefined;
+    const confirmed = await this.confirmModeration(
+      'thread',
+      moderationStatus,
+      draft?.adminNotes
+    );
+    if (!confirmed) return;
     this.forumService
       .moderateThread(thread.id, {
         moderationStatus,
-        adminNotes: draft?.adminNotes,
+        adminNotes: confirmed.adminNotes,
       })
       .subscribe({
         next: () => {
@@ -671,26 +833,34 @@ export class ForumGovernanceComponent implements OnInit {
           }
         },
         error: (err) => {
-          this.error = 'Failed to moderate forum thread';
-          console.error(err);
+          this.error = describeHttpError(
+            err,
+            'Failed to moderate forum thread'
+          );
         },
       });
   }
 
-  applyPostModeration(
+  async applyPostModeration(
     post: ForumPostDto | undefined,
     moderationStatus: 'visible' | 'hidden',
     report?: ForumModerationReport
-  ): void {
+  ): Promise<void> {
     if (!post) {
       return;
     }
 
     const draft = report ? this.getReportDraft(report) : undefined;
+    const confirmed = await this.confirmModeration(
+      'post',
+      moderationStatus,
+      draft?.adminNotes
+    );
+    if (!confirmed) return;
     this.forumService
       .moderatePost(post.id, {
         moderationStatus,
-        adminNotes: draft?.adminNotes,
+        adminNotes: confirmed.adminNotes,
       })
       .subscribe({
         next: () => {
@@ -700,21 +870,27 @@ export class ForumGovernanceComponent implements OnInit {
           }
         },
         error: (err) => {
-          this.error = 'Failed to moderate forum post';
-          console.error(err);
+          this.error = describeHttpError(err, 'Failed to moderate forum post');
         },
       });
   }
 
-  applyReportContentModeration(
+  async applyReportContentModeration(
     report: ForumModerationReport,
     moderationStatus: 'visible' | 'hidden'
-  ): void {
+  ): Promise<void> {
+    const kind = report.contentType === 'thread' ? 'thread' : 'post';
+    const confirmed = await this.confirmModeration(
+      kind,
+      moderationStatus,
+      this.getReportDraft(report).adminNotes
+    );
+    if (!confirmed) return;
     if (report.contentType === 'thread') {
       this.forumService
         .moderateThread(report.contentId, {
           moderationStatus,
-          adminNotes: this.getReportDraft(report).adminNotes,
+          adminNotes: confirmed.adminNotes,
         })
         .subscribe({
           next: () => {
@@ -728,8 +904,10 @@ export class ForumGovernanceComponent implements OnInit {
             );
           },
           error: (err) => {
-            this.error = 'Failed to moderate forum thread';
-            console.error(err);
+            this.error = describeHttpError(
+              err,
+              'Failed to moderate forum thread'
+            );
           },
         });
       return;
@@ -738,7 +916,7 @@ export class ForumGovernanceComponent implements OnInit {
     this.forumService
       .moderatePost(report.contentId, {
         moderationStatus,
-        adminNotes: this.getReportDraft(report).adminNotes,
+        adminNotes: confirmed.adminNotes,
       })
       .subscribe({
         next: () => {
@@ -752,8 +930,7 @@ export class ForumGovernanceComponent implements OnInit {
           );
         },
         error: (err) => {
-          this.error = 'Failed to moderate forum post';
-          console.error(err);
+          this.error = describeHttpError(err, 'Failed to moderate forum post');
         },
       });
   }
@@ -778,8 +955,7 @@ export class ForumGovernanceComponent implements OnInit {
           };
         },
         error: (err) => {
-          this.error = 'Failed to update forum report';
-          console.error(err);
+          this.error = describeHttpError(err, 'Failed to update forum report');
         },
       });
   }

@@ -191,11 +191,9 @@ import {
 })
 export class OperatorQueuePanelComponent {
   @Input() items: OperatorQueueItem[] = [];
-  @Input() heading = 'Operator Queue';
-  @Input() description =
-    'Prioritized cross-domain work that still needs operator action.';
-  @Input() emptyStateCopy =
-    'No queue items are currently prioritized across the tracked domains.';
+  @Input() heading = 'Work queue';
+  @Input() description = 'Work that needs your action, most urgent first.';
+  @Input() emptyStateCopy = 'No work is waiting.';
   @Input() countLabel = 'items';
 
   readonly domains: OperatorQueueDomain[] = [

@@ -2,7 +2,9 @@ import { inject } from '@angular/core';
 import { Route, Router } from '@angular/router';
 import { authGuard } from './guards/auth.guard';
 import { appConfigDesignerDeactivateGuard } from './components/app-config-designer/app-config-designer-deactivate.guard';
-import { OPERATOR_WORKSPACES } from './operator-workspaces';
+import { AuthService } from './services/auth.service';
+import { HOME_PATH } from './owner-nav';
+import { noAccessGuard, ownerAccessGuard } from './guards/owner-access.guard';
 import {
   emailAuthRoutes,
   OAuthCallbackComponent,
@@ -11,10 +13,17 @@ import {
 export const appRoutes: Route[] = [
   ...emailAuthRoutes('auth_token', true),
   {
+    // The old public status page is gone: visitors sign in, owners go Home.
     path: 'control-center',
+    redirectTo: () =>
+      inject(AuthService).isAuthenticated() ? HOME_PATH : '/login',
+  },
+  {
+    path: 'no-access',
+    canActivate: [noAccessGuard],
     loadComponent: () =>
-      import('./components/public-control-center.component').then(
-        (m) => m.PublicControlCenterComponent
+      import('./components/no-access.component').then(
+        (m) => m.NoAccessComponent
       ),
   },
   {
@@ -37,49 +46,8 @@ export const appRoutes: Route[] = [
         (m) => m.DashboardComponent
       ),
     canActivate: [authGuard],
+    canActivateChild: [ownerAccessGuard],
     children: [
-      {
-        path: 'directory-link-review/:communityId',
-        loadComponent: () =>
-          import('./components/directory-link-review-page.component').then(
-            (m) => m.DirectoryLinkReviewPageComponent
-          ),
-      },
-      {
-        path: 'directory-address-review/:communityId',
-        loadComponent: () =>
-          import('./components/directory-address-review-page.component').then(
-            (m) => m.DirectoryAddressReviewPageComponent
-          ),
-      },
-      {
-        path: 'directory-identity-review/:communityId',
-        loadComponent: () =>
-          import('./components/directory-identity-review-page.component').then(
-            (m) => m.DirectoryIdentityReviewPageComponent
-          ),
-      },
-      {
-        path: 'directory-listing-suppressions/:communityId',
-        loadComponent: () =>
-          import(
-            './components/directory-listing-suppression-page.component'
-          ).then((m) => m.DirectoryListingSuppressionPageComponent),
-      },
-      {
-        path: 'directory-listing-reports/:communityId',
-        loadComponent: () =>
-          import('./components/directory-listing-report-page.component').then(
-            (m) => m.DirectoryListingReportPageComponent
-          ),
-      },
-      {
-        path: 'directory-duplicates/:communityId',
-        loadComponent: () =>
-          import('./components/directory-duplicate-review-page.component').then(
-            (m) => m.DirectoryDuplicateReviewPageComponent
-          ),
-      },
       {
         path: 'directory-rights',
         loadComponent: () =>
@@ -123,52 +91,149 @@ export const appRoutes: Route[] = [
           ),
       },
       {
+        path: 'directory-suspended-bindings',
+        loadComponent: () =>
+          import(
+            './components/directory-suspended-bindings-page.component'
+          ).then((m) => m.DirectorySuspendedBindingsPageComponent),
+      },
+      {
+        path: 'directory-jobs',
+        loadComponent: () =>
+          import('./components/directory-jobs-page.component').then(
+            (m) => m.DirectoryJobsPageComponent
+          ),
+      },
+      {
         path: 'directory-runs',
         loadComponent: () =>
           import('./components/directory-acquisition-runs-page.component').then(
             (m) => m.DirectoryAcquisitionRunsPageComponent
           ),
       },
+      // Town picker, then every per-town page under /dashboard/towns/:townId.
       {
-        path: 'boundary-review/:communityId',
+        path: 'towns',
+        loadComponent: () =>
+          import('./components/towns/towns-picker.component').then(
+            (m) => m.TownsPickerComponent
+          ),
+      },
+      {
+        path: 'towns/:townId',
+        redirectTo: '/dashboard/towns/:townId/overview',
+        pathMatch: 'full',
+      },
+      {
+        path: 'towns/:townId/overview',
+        loadComponent: () =>
+          import('./components/towns/town-overview.component').then(
+            (m) => m.TownOverviewComponent
+          ),
+      },
+      {
+        path: 'towns/:townId/communities',
+        loadComponent: () =>
+          import('./components/towns/town-communities.component').then(
+            (m) => m.TownCommunitiesComponent
+          ),
+      },
+      {
+        path: 'towns/:townId/boundary-review',
         loadComponent: () =>
           import('./components/boundary-review-page.component').then(
             (m) => m.BoundaryReviewPageComponent
           ),
       },
       {
-        path: 'community-ops',
+        path: 'towns/:townId/directory-address-review',
         loadComponent: () =>
-          import('./components/community-ops-workspace.component').then(
-            (m) => m.CommunityOpsWorkspaceComponent
+          import('./components/directory-address-review-page.component').then(
+            (m) => m.DirectoryAddressReviewPageComponent
           ),
       },
       {
-        path: 'experience',
+        path: 'towns/:townId/directory-identity-review',
         loadComponent: () =>
-          import('./components/experience-workspace.component').then(
-            (m) => m.ExperienceWorkspaceComponent
+          import('./components/directory-identity-review-page.component').then(
+            (m) => m.DirectoryIdentityReviewPageComponent
           ),
       },
-      ...OPERATOR_WORKSPACES.filter(
-        (workspace) =>
-          workspace.path !== 'community-ops' && workspace.path !== 'experience'
-      ).map((workspace) => ({
-        path: workspace.path,
-        loadComponent: () =>
-          import('./components/workspace-landing.component').then(
-            (m) => m.WorkspaceLandingComponent
-          ),
-        data: {
-          title: workspace.label,
-          description: workspace.description,
-          summary: workspace.summary,
-          checklist: workspace.checklist,
-          cards: workspace.cards,
-        },
-      })),
       {
-        path: 'overview',
+        path: 'towns/:townId/directory-link-review',
+        loadComponent: () =>
+          import('./components/directory-link-review-page.component').then(
+            (m) => m.DirectoryLinkReviewPageComponent
+          ),
+      },
+      {
+        path: 'towns/:townId/directory-duplicates',
+        loadComponent: () =>
+          import('./components/directory-duplicate-review-page.component').then(
+            (m) => m.DirectoryDuplicateReviewPageComponent
+          ),
+      },
+      {
+        path: 'towns/:townId/directory-listing-reports',
+        loadComponent: () =>
+          import('./components/directory-listing-report-page.component').then(
+            (m) => m.DirectoryListingReportPageComponent
+          ),
+      },
+      {
+        path: 'towns/:townId/directory-listing-suppressions',
+        loadComponent: () =>
+          import(
+            './components/directory-listing-suppression-page.component'
+          ).then((m) => m.DirectoryListingSuppressionPageComponent),
+      },
+      {
+        path: 'towns/:townId/daylight',
+        loadComponent: () =>
+          import('./components/towns/town-daylight.component').then(
+            (m) => m.TownDaylightComponent
+          ),
+      },
+      // Daylight for every town: copyright notices are not tied to a town.
+      {
+        path: 'daylight',
+        loadComponent: () =>
+          import('./components/towns/town-daylight.component').then(
+            (m) => m.TownDaylightComponent
+          ),
+      },
+      // Old per-page URLs keep working: the town id moves into the new path.
+      {
+        path: 'boundary-review/:townId',
+        redirectTo: '/dashboard/towns/:townId/boundary-review',
+      },
+      {
+        path: 'directory-address-review/:townId',
+        redirectTo: '/dashboard/towns/:townId/directory-address-review',
+      },
+      {
+        path: 'directory-identity-review/:townId',
+        redirectTo: '/dashboard/towns/:townId/directory-identity-review',
+      },
+      {
+        path: 'directory-link-review/:townId',
+        redirectTo: '/dashboard/towns/:townId/directory-link-review',
+      },
+      {
+        path: 'directory-duplicates/:townId',
+        redirectTo: '/dashboard/towns/:townId/directory-duplicates',
+      },
+      {
+        path: 'directory-listing-reports/:townId',
+        redirectTo: '/dashboard/towns/:townId/directory-listing-reports',
+      },
+      {
+        path: 'directory-listing-suppressions/:townId',
+        redirectTo: '/dashboard/towns/:townId/directory-listing-suppressions',
+      },
+      { path: 'community-ops', redirectTo: '/dashboard/towns' },
+      {
+        path: 'home',
         loadComponent: () =>
           import('./components/operator-overview.component').then(
             (m) => m.OperatorOverviewComponent
@@ -203,17 +268,17 @@ export const appRoutes: Route[] = [
           ),
       },
       {
-        path: 'control-center',
+        path: 'deployments',
         loadComponent: () =>
           import('./components/admin-control-center.component').then(
             (m) => m.AdminControlCenterComponent
           ),
       },
       {
-        path: 'oauth-inspector',
+        path: 'release-health',
         loadComponent: () =>
-          import('./components/admin-control-center.component').then(
-            (m) => m.AdminControlCenterComponent
+          import('./components/release-health-page.component').then(
+            (m) => m.ReleaseHealthPageComponent
           ),
       },
       {
@@ -280,6 +345,13 @@ export const appRoutes: Route[] = [
           ),
       },
       {
+        path: 'business-sites',
+        loadComponent: () =>
+          import('./components/business-sites-page.component').then(
+            (m) => m.BusinessSitesPageComponent
+          ),
+      },
+      {
         path: 'store/business-site',
         loadComponent: () =>
           import(
@@ -290,6 +362,13 @@ export const appRoutes: Route[] = [
         path: 'business-site/catalog',
         redirectTo: 'store/business-site',
         pathMatch: 'full',
+      },
+      {
+        path: 'store/hardware-quotes',
+        loadComponent: () =>
+          import('./components/hardware-quotes-page.component').then(
+            (m) => m.HardwareQuotesPageComponent
+          ),
       },
       {
         path: 'store/orders',
@@ -393,6 +472,13 @@ export const appRoutes: Route[] = [
           ),
       },
       {
+        path: 'moderation',
+        loadComponent: () =>
+          import('./components/moderation-queue-page.component').then(
+            (m) => m.ModerationQueuePageComponent
+          ),
+      },
+      {
         path: 'social-governance',
         loadComponent: () =>
           import('./components/social-governance.component').then(
@@ -427,8 +513,15 @@ export const appRoutes: Route[] = [
             (m) => m.CityEditorComponent
           ),
       },
-      { path: '', redirectTo: 'overview', pathMatch: 'full' },
+      // Retired pages keep working as redirects so bookmarks land somewhere.
+      { path: '', redirectTo: 'home', pathMatch: 'full' },
+      { path: 'overview', redirectTo: 'home', pathMatch: 'full' },
+      { path: 'control-center', redirectTo: 'deployments', pathMatch: 'full' },
+      { path: 'governance', redirectTo: 'users', pathMatch: 'full' },
+      { path: 'experience', redirectTo: 'app-config', pathMatch: 'full' },
+      { path: 'commerce', redirectTo: 'store/overview', pathMatch: 'full' },
+      { path: 'crm', redirectTo: 'contacts', pathMatch: 'full' },
     ],
   },
-  { path: '', redirectTo: '/control-center', pathMatch: 'full' },
+  { path: '', redirectTo: '/dashboard', pathMatch: 'full' },
 ];

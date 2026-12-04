@@ -149,4 +149,36 @@ describe('CityEditorComponent', () => {
       '/dashboard/cities',
     ]);
   });
+
+  it('shows a load error with retry instead of a blank form', async () => {
+    communityService.getCity.mockReturnValue(
+      throwError(() => ({ error: { message: 'city lookup failed' } }))
+    );
+
+    await TestBed.resetTestingModule();
+    await TestBed.configureTestingModule({
+      imports: [CityEditorComponent],
+      providers: [
+        provideRouter([]),
+        {
+          provide: ActivatedRoute,
+          useValue: {
+            snapshot: { paramMap: convertToParamMap({ id: 'city-1' }) },
+          },
+        },
+        { provide: CommunityService, useValue: communityService },
+        { provide: MessageService, useValue: messageService },
+      ],
+    }).compileComponents();
+
+    const fixture = TestBed.createComponent(CityEditorComponent);
+    fixture.detectChanges();
+
+    const host = fixture.nativeElement as HTMLElement;
+    expect(fixture.componentInstance.loadError).toBe('city lookup failed');
+    expect(
+      host.querySelector('ot-owner-state[data-kind="error"]')
+    ).toBeTruthy();
+    expect(host.querySelector('form')).toBeNull();
+  });
 });

@@ -1,8 +1,8 @@
+import { DirectoryAdminService } from '../services/directory-admin.service';
 import { CommonModule } from '@angular/common';
-import { HttpClient, HttpErrorResponse } from '@angular/common/http';
+import { HttpErrorResponse } from '@angular/common/http';
 import { Component, OnInit, inject } from '@angular/core';
 import { ActivatedRoute, RouterModule } from '@angular/router';
-import { API_BASE_URL } from '@optimistic-tanuki/ui-models';
 import type {
   AddressReviewCandidateDetail,
   AddressReviewHistoryEntry,
@@ -11,14 +11,16 @@ import {
   BadgeComponent,
   ButtonComponent,
   CardComponent,
-  EmptyStateComponent,
-  ErrorStateComponent,
   DecisionHistoryComponent,
   type DecisionHistoryEntry,
   type DecisionUndoRequest,
   IconComponent,
-  LoadingStateComponent,
 } from '@optimistic-tanuki/common-ui';
+import {
+  OwnerConfirmService,
+  OwnerPageHeaderComponent,
+  OwnerStateComponent,
+} from '@optimistic-tanuki/owner-page-ui';
 import {
   CheckboxComponent,
   TextInputComponent,
@@ -91,11 +93,10 @@ interface ReviewCandidate {
     BadgeComponent,
     ButtonComponent,
     CardComponent,
-    EmptyStateComponent,
-    ErrorStateComponent,
     DecisionHistoryComponent,
     IconComponent,
-    LoadingStateComponent,
+    OwnerPageHeaderComponent,
+    OwnerStateComponent,
     CheckboxComponent,
     TextInputComponent,
   ],
@@ -103,14 +104,15 @@ interface ReviewCandidate {
   styleUrls: ['./directory-address-review-page.component.scss'],
 })
 export class DirectoryAddressReviewPageComponent implements OnInit {
-  private readonly http = inject(HttpClient);
+  private readonly admin = inject(DirectoryAdminService);
   private readonly route = inject(ActivatedRoute);
-  private readonly api = inject(API_BASE_URL).replace(/\/$/, '');
+  private readonly confirm = inject(OwnerConfirmService);
 
   town = '';
   status: ReviewStatus = 'needs_human';
   candidates: ReviewCandidate[] = [];
   loading = false;
+  loadError = '';
   message = '';
   histories: Record<string, AddressReviewHistoryEntry[]> = {};
   undoing = false;
@@ -130,7 +132,7 @@ export class DirectoryAddressReviewPageComponent implements OnInit {
 
   ngOnInit(): void {
     this.route.paramMap.subscribe((params) => {
-      this.town = params.get('communityId') ?? '';
+      this.town = params.get('townId') ?? params.get('communityId') ?? '';
       this.refresh();
     });
   }
@@ -157,15 +159,17 @@ export class DirectoryAddressReviewPageComponent implements OnInit {
         this.town
       )
     ) {
-      this.message = 'This town is unavailable.';
+      this.loadError = 'This town is unavailable.';
       return;
     }
     const town = this.town;
     this.loading = true;
+    this.loadError = '';
     this.message = '';
-    this.http
-      .get<{ candidates: ReviewCandidate[] }>(
-        `${this.api}/directory/towns/${town}/address-review-candidates?status=${this.status}&limit=${this.limit}&offset=${this.offset}`
+    this.admin
+      .listAddressCandidates<{ candidates: ReviewCandidate[] }>(
+        town,
+        `status=${this.status}&limit=${this.limit}&offset=${this.offset}`
       )
       .subscribe({
         next: (result) => {
@@ -179,19 +183,19 @@ export class DirectoryAddressReviewPageComponent implements OnInit {
         error: () => {
           if (this.town !== town) return;
           this.loading = false;
-          this.message =
+          this.loadError =
             'The address review queue is unavailable. Please try again.';
         },
       });
   }
 
-  decide(
+  async decide(
     candidate: ReviewCandidate,
     decision: ReviewDecision,
     evidenceUrl: string,
     attested: boolean,
     reason: string
-  ): void {
+  ): Promise<void> {
     if (!attested) {
       this.message =
         'Confirm that you compared the source record and the evidence.';
@@ -201,15 +205,25 @@ export class DirectoryAddressReviewPageComponent implements OnInit {
       this.message = 'An HTTPS evidence URL is required for approval.';
       return;
     }
+    const label = decision.replace('_', ' ');
+    const { confirmed } = await this.confirm.confirm({
+      level: 'plain',
+      title: `${label.replace(/^./, (c) => c.toUpperCase())} candidate`,
+      body: `Record "${label}" for ${candidate.name}. The decision is added to its history and can be undone from there.`,
+      confirmLabel: label.replace(/^./, (c) => c.toUpperCase()),
+      destructive: decision === 'reject' || decision === 'revoke',
+    });
+    if (!confirmed) return;
     const town = this.town;
     this.message = '';
     // One id per attempt: a retry after a network error replays instead of duplicating.
     const key = `${candidate.id}:${decision}`;
     const decisionId = this.decisionIds.get(key) ?? crypto.randomUUID();
     this.decisionIds.set(key, decisionId);
-    this.http
-      .post<{ recorded: boolean; status: string }>(
-        `${this.api}/directory/towns/${town}/address-review-candidates/${candidate.id}/decisions`,
+    this.admin
+      .decideAddressCandidate<{ recorded: boolean; status: string }>(
+        town,
+        candidate.id,
         {
           decisionId,
           expectedVersionToken: candidate.versionToken,
@@ -253,10 +267,8 @@ export class DirectoryAddressReviewPageComponent implements OnInit {
 
   private loadHistory(candidateId: string): void {
     const town = this.town;
-    this.http
-      .get<AddressReviewCandidateDetail>(
-        `${this.api}/directory/towns/${town}/address-review-candidates/${candidateId}`
-      )
+    this.admin
+      .getAddressCandidate<AddressReviewCandidateDetail>(town, candidateId)
       .subscribe({
         next: (detail) => {
           if (this.town !== town) return;
@@ -307,9 +319,10 @@ export class DirectoryAddressReviewPageComponent implements OnInit {
     const town = this.town;
     this.message = '';
     this.undoing = true;
-    this.http
-      .post<{ recorded: boolean; status: string }>(
-        `${this.api}/directory/towns/${town}/address-review-candidates/${candidate.id}/undo`,
+    this.admin
+      .undoAddressDecision<{ recorded: boolean; status: string }>(
+        town,
+        candidate.id,
         {
           decisionId: crypto.randomUUID(),
           undoOf: request.entry.id,

@@ -1,6 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 import { RouterTestingModule } from '@angular/router/testing';
-import { of } from 'rxjs';
+import { of, throwError } from 'rxjs';
 import { LeadStatus } from '@optimistic-tanuki/ui-models';
 import { OperationsWorkspaceComponent } from './operations-workspace.component';
 import { UsersService } from '../services/users.service';
@@ -12,7 +12,6 @@ import { ContactLeadsService } from '../services/contact-leads.service';
 import { ForumService } from '../services/forum.service';
 import { SocialGovernanceService } from '../services/social-governance.service';
 import { StoreService } from '../services/store.service';
-import { OWNER_CONSOLE_MUTATION_MATRIX } from '../owner-console-mutation-matrix';
 import { ControlCenterService } from '../services/control-center.service';
 
 describe('OperationsWorkspaceComponent', () => {
@@ -191,62 +190,6 @@ describe('OperationsWorkspaceComponent', () => {
     ).not.toBeNull();
   });
 
-  it('summarizes mutation coverage counts and exposes incomplete flows', () => {
-    const fixture = TestBed.createComponent(OperationsWorkspaceComponent);
-    fixture.componentInstance.ngOnInit();
-
-    expect(fixture.componentInstance.matrixStatusCards).toEqual([
-      expect.objectContaining({
-        label: 'Complete flows',
-        count: OWNER_CONSOLE_MUTATION_MATRIX.filter(
-          (entry) => entry.status === 'complete'
-        ).length,
-        tone: 'complete',
-      }),
-      expect.objectContaining({
-        label: 'Partial flows',
-        count: OWNER_CONSOLE_MUTATION_MATRIX.filter(
-          (entry) => entry.status === 'partial'
-        ).length,
-        tone: 'partial',
-      }),
-      expect.objectContaining({
-        label: 'Missing flows',
-        count: OWNER_CONSOLE_MUTATION_MATRIX.filter(
-          (entry) => entry.status === 'missing'
-        ).length,
-        tone: 'missing',
-      }),
-    ]);
-
-    expect(
-      fixture.componentInstance.incompleteMatrixEntries.some(
-        (entry) => entry.feature === 'Theme persistence'
-      )
-    ).toBe(false);
-    expect(fixture.componentInstance.incompleteMatrixEntries).toHaveLength(
-      OWNER_CONSOLE_MUTATION_MATRIX.filter(
-        (entry) => entry.status !== 'complete'
-      ).length
-    );
-    expect(fixture.componentInstance.matrixWorkspaceCards).toEqual(
-      expect.arrayContaining([
-        expect.objectContaining({
-          workspace: 'CRM',
-          route: '/dashboard/crm',
-          completionPercent: 100,
-          status: 'Healthy',
-        }),
-        expect.objectContaining({
-          workspace: 'Community Ops',
-          route: '/dashboard/community-ops',
-          completionPercent: 100,
-          status: 'Healthy',
-        }),
-      ])
-    );
-  });
-
   it('surfaces the business-site catalog mode for central commerce auditing', () => {
     const fixture = TestBed.createComponent(OperationsWorkspaceComponent);
     fixture.componentInstance.ngOnInit();
@@ -268,7 +211,7 @@ describe('OperationsWorkspaceComponent', () => {
     fixture.detectChanges();
 
     const text = fixture.nativeElement.textContent;
-    expect(text).toContain('Operator queue');
+    expect(text).toContain('Work queue');
     expect(text).toContain('Appointments awaiting approval');
     expect(text).toContain('New leads need first response');
     expect(text).toContain('Moderation reports pending review');
@@ -284,62 +227,66 @@ describe('OperationsWorkspaceComponent', () => {
         expect.objectContaining({
           title: 'CRM pipeline',
           status: 'Healthy',
-          route: '/dashboard/crm',
+          route: '/dashboard/contacts',
         }),
       ])
     );
   });
 
-  it('surfaces slice progress and projected score impact for the roadmap', () => {
+  it('has a plain page header and no hero banner', () => {
     const fixture = TestBed.createComponent(OperationsWorkspaceComponent);
+    fixture.detectChanges();
+    const el = fixture.nativeElement as HTMLElement;
 
+    expect(el.querySelector('ot-owner-page-header')).not.toBeNull();
+    expect(el.querySelector('.hero')).toBeNull();
+  });
+
+  it('shows an error with Retry when deployment health fails, not invented values', () => {
+    const control = TestBed.inject(ControlCenterService) as unknown as {
+      getDeploymentHealth: jest.Mock;
+    };
+    control.getDeploymentHealth.mockReturnValue(throwError(() => new Error()));
+    const fixture = TestBed.createComponent(OperationsWorkspaceComponent);
+    fixture.detectChanges();
+    const el = fixture.nativeElement as HTMLElement;
+
+    expect(fixture.componentInstance.deploymentHealth).toBeNull();
+    expect(el.querySelector('ot-owner-state[kind="error"]')).not.toBeNull();
+    expect(el.textContent).toContain('Deployment health could not be loaded.');
+
+    control.getDeploymentHealth.mockReturnValue(
+      of({
+        configStatus: 'current',
+        infrastructure: 'compose-up',
+        databaseReadiness: 'all-slots-ready',
+        secretsHealth: 'all-keys-present',
+      })
+    );
+    (
+      el.querySelector('ot-owner-state[kind="error"] button') as HTMLElement
+    ).click();
     fixture.detectChanges();
 
-    expect(fixture.componentInstance.sliceTrackerCards).toEqual(
-      expect.arrayContaining([
-        expect.objectContaining({
-          slice: '0',
-          status: 'complete',
-          primaryDomains: ['All'],
-        }),
-        expect.objectContaining({
-          slice: '7',
-          status: 'complete',
-          primaryDomains: ['All'],
-        }),
-        expect.objectContaining({
-          slice: '8',
-          status: 'complete',
-          primaryDomains: ['Governance'],
-        }),
-        expect.objectContaining({
-          slice: '9',
-          status: 'complete',
-          primaryDomains: ['Experience'],
-        }),
-      ])
-    );
-    expect(fixture.componentInstance.projectedScoreImpactCards).toEqual(
-      expect.arrayContaining([
-        expect.objectContaining({
-          domain: 'CRM',
-          uxDelta: 0.2,
-          completenessDelta: 0.7,
-          practicalityDelta: 0.3,
-        }),
-        expect.objectContaining({
-          domain: 'Community Ops',
-          uxDelta: 0.1,
-          completenessDelta: 0.2,
-          practicalityDelta: 0.2,
-        }),
-      ])
-    );
+    expect(fixture.componentInstance.healthError).toBeNull();
+    expect(fixture.componentInstance.deploymentHealth).not.toBeNull();
+  });
 
-    const text = fixture.nativeElement.textContent;
-    expect(text).toContain('Slice tracker');
-    expect(text).toContain('Operational Confidence and Coverage Tracking');
-    expect(text).toContain('Projected score impact');
-    expect(text).toContain('CRM');
+  it('shows errors for images, sign-in providers and the queue instead of empty lists', () => {
+    const control = TestBed.inject(ControlCenterService) as unknown as {
+      getImages: jest.Mock;
+      getOAuthProviders: jest.Mock;
+    };
+    control.getImages.mockReturnValue(throwError(() => new Error()));
+    control.getOAuthProviders.mockReturnValue(throwError(() => new Error()));
+    const fixture = TestBed.createComponent(OperationsWorkspaceComponent);
+    fixture.detectChanges();
+    const el = fixture.nativeElement as HTMLElement;
+
+    expect(el.textContent).not.toContain('All services are up to date.');
+    expect(el.textContent).toContain('Image status could not be loaded.');
+    expect(el.textContent).toContain(
+      'Sign-in provider status could not be loaded.'
+    );
   });
 });

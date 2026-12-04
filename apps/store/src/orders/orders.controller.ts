@@ -18,6 +18,11 @@ export class OrdersController {
     return this.ordersService.findAll();
   }
 
+  @MessagePattern(OrderCommands.COUNT_OPEN_ORDERS)
+  countOpen() {
+    return this.ordersService.countOpen();
+  }
+
   @MessagePattern(OrderCommands.FIND_USER_ORDERS)
   findUserOrders(@Payload() userId: string) {
     return this.ordersService.findByUser(userId);

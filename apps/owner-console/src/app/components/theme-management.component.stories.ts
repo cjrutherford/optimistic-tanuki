@@ -5,7 +5,7 @@ import { StorybookThemeBridgeComponent } from '@optimistic-tanuki/theme-lib';
 
 const meta: Meta<ThemeManagementComponent> = {
   component: ThemeManagementComponent,
-  title: 'Owner Console/Theme Management',
+  title: 'Owner Console/Themes',
   tags: ['autodocs'],
   parameters: {
     layout: 'fullscreen',

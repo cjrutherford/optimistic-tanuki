@@ -1,42 +1,25 @@
 <section class="suppression-page" aria-labelledby="suppression-title">
-  <a class="back-link" routerLink="/dashboard/community-ops">
+  <a class="back-link" routerLink="/dashboard/towns">
     <otui-icon name="arrow-back" [size]="18" stroke="currentColor"></otui-icon>
-    Community operations
+    All towns
   </a>
 
-  <header class="page-header">
-    <p class="page-kicker">Directory</p>
-    <h1 id="suppression-title">Suppress listings</h1>
-    <p>
-      Hide one listing from every public view. The source record is never
-      changed, and a suppression can be lifted. To correct a listing, suppress
-      it as incorrect details: it is hidden and sent back to address review.
-      Corrected values are not entered here.
-    </p>
-  </header>
+  <ot-owner-page-header
+    title="Listing suppressions"
+    description="Hide one listing from every public view. The source record is never changed, and a suppression can be lifted. To correct a listing, suppress it as incorrect details: it is hidden and sent back to address review. Corrected values are not entered here."
+  />
 
   @if (message) {
   <p class="page-message" role="status">{{ message }}</p>
   }
 
   <h2 class="section-title">Find a listing</h2>
-  <form
-    class="search-form"
-    (submit)="$event.preventDefault(); search(term.value)"
-  >
-    <label class="field">
-      <span>Search this town</span>
-      <input #term class="control" type="text" maxlength="100" name="q" />
-    </label>
-    <otui-button
-      size="sm"
-      tone="neutral"
-      emphasis="outline"
-      (click)="search(term.value)"
-    >
-      Search
-    </otui-button>
-  </form>
+  <ot-owner-filter-bar
+    label="Search this town"
+    placeholder="Listing name"
+    (query)="search($event)"
+    (cleared)="clearSearch()"
+  />
   @for (hit of hits; track hit.id) {
   <p class="row-line">
     {{ hit.name }}
@@ -135,13 +118,15 @@
   }
 
   <h2 class="section-title">Suppressions</h2>
-  @if (loading && !suppressions) {
-  <otui-loading-state headline="Loading suppressions…"></otui-loading-state>
-  } @if (suppressions; as list) { @if (!list.length) {
-  <otui-empty-state
-    headline="None"
-    body="No listing in this town has been suppressed."
-  ></otui-empty-state>
+  @if (loadError) {
+  <ot-owner-state kind="error" [message]="loadError" (retry)="load()" />
+  } @else if (loading && !suppressions) {
+  <ot-owner-state kind="loading" message="Loading suppressions…" />
+  } @else if (suppressions; as list) { @if (!list.length) {
+  <ot-owner-state
+    kind="empty"
+    message="No listing in this town has been suppressed."
+  />
   } @for (item of list; track item.suppressionId) {
   <otui-card class="suppression-card" tone="neutral" emphasis="soft">
     <div class="business-header">

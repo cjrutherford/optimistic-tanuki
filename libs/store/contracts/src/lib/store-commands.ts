@@ -31,6 +31,7 @@ export const DonationCommands = {
 export const OrderCommands = {
   CREATE_ORDER: { cmd: 'createOrder' },
   FIND_ALL_ORDERS: { cmd: 'findAllOrders' },
+  COUNT_OPEN_ORDERS: { cmd: 'countOpenOrders' },
   FIND_USER_ORDERS: { cmd: 'findUserOrders' },
   FIND_ONE_ORDER: { cmd: 'findOneOrder' },
   UPDATE_ORDER: { cmd: 'updateOrder' },

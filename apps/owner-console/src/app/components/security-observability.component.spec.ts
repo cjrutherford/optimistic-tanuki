@@ -1,5 +1,5 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { of } from 'rxjs';
+import { of, throwError } from 'rxjs';
 import { SecurityObservabilityComponent } from './security-observability.component';
 import { SecurityObservabilityService } from '../services/security-observability.service';
 
@@ -65,5 +65,28 @@ describe('SecurityObservabilityComponent', () => {
     expect(
       (fixture.componentInstance as any).translucentThemeColor('--accent', 0.12)
     ).toBe('rgba(10, 108, 116, 0.12)');
+  });
+
+  it('shows an error with Retry, not zero counts, when the load fails', async () => {
+    const failing = {
+      events: jest.fn(() => throwError(() => new Error('down'))),
+      metrics: jest.fn(() => throwError(() => new Error('down'))),
+    };
+    await TestBed.resetTestingModule()
+      .configureTestingModule({
+        imports: [SecurityObservabilityComponent],
+        providers: [
+          { provide: SecurityObservabilityService, useValue: failing },
+        ],
+      })
+      .compileComponents();
+    const failed = TestBed.createComponent(SecurityObservabilityComponent);
+    failed.detectChanges();
+
+    const text = failed.nativeElement.textContent;
+    expect(text).toContain('Security');
+    expect(text).toContain('temporarily unavailable');
+    expect(text).toContain('Retry');
+    expect(text).not.toContain('Unsupported URLs');
   });
 });

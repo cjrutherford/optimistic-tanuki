@@ -111,6 +111,9 @@
       ],
       "@optimistic-tanuki/constants": ["libs/constants/src/index.ts"],
       "@optimistic-tanuki/database": ["libs/database/src/index.ts"],
+      "@optimistic-tanuki/daylight-ops-ui": [
+        "libs/civic/daylight-ops-ui/src/index.ts"
+      ],
       "@optimistic-tanuki/directory-ui": ["libs/directory-ui/src/index.ts"],
       "@optimistic-tanuki/document-text": ["libs/document-text/src/index.ts"],
       "@optimistic-tanuki/email": ["libs/email/src/index.ts"],
@@ -174,6 +177,7 @@
       "@optimistic-tanuki/notification-ui": [
         "libs/notification-ui/src/index.ts"
       ],
+      "@optimistic-tanuki/owner-page-ui": ["libs/owner-page-ui/src/index.ts"],
       "@optimistic-tanuki/payment-fees": [
         "libs/constants/src/lib/libs/payment-fees.ts"
       ],

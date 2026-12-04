@@ -1,268 +1,37 @@
-.order-management {
-  padding: 2rem;
-  max-width: 1400px;
+@use 'commerce-page';
 
-  h2 {
-    margin-bottom: 1.5rem;
+.panel {
+  background: var(--surface);
+  color: var(--foreground);
+}
+
+.modal-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+
+  h3 {
+    margin: 0;
   }
+}
 
-  .error {
-    padding: 1rem;
-    margin-bottom: 1rem;
-    background-color: color-mix(in oklab, var(--danger) 12%, transparent);
-    color: var(--danger);
-    border-radius: 4px;
-  }
+.close-btn {
+  padding: 0.25rem 0.625rem;
+  border: 1px solid var(--border-color);
+  border-radius: var(--personality-input-radius, var(--border-radius-md));
+  background: transparent;
+  color: var(--foreground);
+  font-size: var(--type-h4);
+  cursor: pointer;
+}
 
-  .filters {
-    margin-bottom: 1.5rem;
-    display: flex;
-    align-items: center;
-    gap: 1rem;
+.detail-row {
+  display: flex;
+  gap: 0.5rem;
+  padding: 0.25rem 0;
+}
 
-    label {
-      font-weight: 600;
-    }
-
-    select {
-      padding: 0.5rem;
-      border: 1px solid var(--border);
-      border-radius: 4px;
-      font-size: 1rem;
-    }
-  }
-
-  .orders-list {
-    .loading {
-      text-align: center;
-      padding: 2rem;
-      color: var(
-        --muted-foreground,
-        color-mix(in oklab, var(--foreground) 60%, transparent)
-      );
-    }
-
-    table {
-      width: 100%;
-      border-collapse: collapse;
-      background-color: var(--surface, var(--background));
-      box-shadow: 0 1px 3px
-        color-mix(in srgb, var(--foreground) 10%, transparent);
-
-      thead {
-        background-color: var(--surface, var(--background));
-
-        th {
-          padding: 1rem;
-          text-align: left;
-          font-weight: 600;
-          border-bottom: 2px solid var(--border);
-        }
-      }
-
-      tbody {
-        tr {
-          border-bottom: 1px solid var(--border);
-
-          &:hover {
-            background-color: var(--surface, var(--background));
-          }
-
-          td {
-            padding: 1rem;
-
-            &.actions-cell {
-              white-space: nowrap;
-            }
-          }
-        }
-      }
-
-      .status {
-        padding: 0.25rem 0.75rem;
-        border-radius: 12px;
-        font-size: 0.875rem;
-        font-weight: 500;
-        text-transform: capitalize;
-
-        &.status-pending {
-          background-color: color-mix(
-            in oklab,
-            var(--warning) 15%,
-            transparent
-          );
-          color: var(--on-warning, var(--warning-foreground));
-        }
-
-        &.status-processing {
-          background-color: color-mix(
-            in oklab,
-            var(--info, var(--primary)) 15%,
-            transparent
-          );
-          color: var(--on-info, var(--info-foreground));
-        }
-
-        &.status-completed {
-          background-color: color-mix(
-            in oklab,
-            var(--success) 15%,
-            transparent
-          );
-          color: var(--on-success, var(--success-foreground));
-        }
-
-        &.status-cancelled {
-          background-color: color-mix(in oklab, var(--danger) 15%, transparent);
-          color: var(--on-danger, var(--danger-foreground));
-        }
-      }
-    }
-
-    .btn {
-      padding: 0.25rem 0.5rem;
-      border: none;
-      border-radius: 4px;
-      cursor: pointer;
-      font-size: 0.875rem;
-
-      &.btn-view {
-        background-color: var(--info, var(--primary));
-        color: var(--on-primary, var(--primary-foreground));
-        margin-right: 0.5rem;
-
-        &:hover {
-          background-color: color-mix(in oklab, var(--primary) 90%, black);
-        }
-      }
-    }
-
-    .status-select {
-      padding: 0.25rem 0.5rem;
-      border: 1px solid var(--border);
-      border-radius: 4px;
-      font-size: 0.875rem;
-    }
-
-    .empty-state {
-      text-align: center;
-      padding: 3rem;
-      color: var(
-        --muted-foreground,
-        color-mix(in oklab, var(--foreground) 60%, transparent)
-      );
-    }
-  }
-
-  .modal-overlay {
-    position: fixed;
-    top: 0;
-    left: 0;
-    right: 0;
-    bottom: 0;
-    background-color: color-mix(in srgb, var(--foreground) 36%, transparent);
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    z-index: 1000;
-  }
-
-  .modal {
-    background-color: var(--surface, var(--background));
-    color: var(--foreground);
-    border-radius: 8px;
-    max-width: 800px;
-    width: 90%;
-    max-height: 90vh;
-    overflow-y: auto;
-    box-shadow: 0 4px 6px color-mix(in srgb, var(--foreground) 10%, transparent);
-
-    .modal-header {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      padding: 1.5rem;
-      border-bottom: 1px solid var(--border);
-
-      h3 {
-        margin: 0;
-      }
-
-      .close-btn {
-        background: none;
-        border: none;
-        font-size: 2rem;
-        cursor: pointer;
-        color: var(
-          --muted-foreground,
-          color-mix(in oklab, var(--foreground) 60%, transparent)
-        );
-        padding: 0;
-        width: 2rem;
-        height: 2rem;
-        line-height: 1;
-
-        &:hover {
-          color: var(--foreground);
-        }
-      }
-    }
-
-    .modal-body {
-      padding: 1.5rem;
-
-      .detail-row {
-        display: flex;
-        justify-content: space-between;
-        padding: 0.75rem 0;
-        border-bottom: 1px solid var(--surface, var(--background));
-
-        strong {
-          color: var(--foreground);
-        }
-      }
-
-      h4 {
-        margin-top: 1.5rem;
-        margin-bottom: 1rem;
-      }
-
-      .items-table {
-        width: 100%;
-        border-collapse: collapse;
-        margin-top: 1rem;
-
-        thead {
-          background-color: var(--surface, var(--background));
-
-          th {
-            padding: 0.75rem;
-            text-align: left;
-            font-weight: 600;
-            border-bottom: 2px solid var(--border);
-          }
-        }
-
-        tbody {
-          tr {
-            border-bottom: 1px solid var(--border);
-
-            td {
-              padding: 0.75rem;
-            }
-          }
-        }
-
-        tfoot {
-          background-color: var(--surface, var(--background));
-          font-weight: 600;
-
-          td {
-            padding: 0.75rem;
-            border-top: 2px solid var(--border);
-          }
-        }
-      }
-    }
-  }
+.items-table {
+  margin-top: 0.5rem;
 }

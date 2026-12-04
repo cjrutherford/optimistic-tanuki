@@ -1,76 +1,45 @@
-<div class="product-management">
-  <h2>Product Management</h2>
-  <app-commerce-workspace-nav></app-commerce-workspace-nav>
-
-  <p class="catalog-guidance">
-    Create service products here to make them available for business-site
-    catalog curation and storefront publishing.
-  </p>
-
-  <div class="catalog-summary">
-    <div class="summary-card">
-      <span class="summary-label">Total products</span>
-      <strong>{{ products.length }}</strong>
-    </div>
-    <div class="summary-card">
-      <span class="summary-label">Service products</span>
-      <strong>{{ serviceProductCount }}</strong>
-    </div>
-    <div class="summary-card">
-      <span class="summary-label">Active services</span>
-      <strong>{{ activeServiceProductCount }}</strong>
-    </div>
-  </div>
-
-  <div class="error" *ngIf="error">{{ error }}</div>
-
-  <div class="actions">
+<section class="page">
+  <ot-owner-page-header
+    title="Products"
+    description="What you sell. Add service products here so they can be shown in the business-site catalog and on the storefront."
+  >
     <button
+      ot-actions
+      type="button"
       class="btn btn-primary"
       (click)="startCreate()"
       [disabled]="loading || isCreating || isEditing"
     >
-      Add New Product
+      Add new product
     </button>
+  </ot-owner-page-header>
+
+  <app-commerce-workspace-nav></app-commerce-workspace-nav>
+
+  @if (error) {
+  <p class="message error" role="alert">{{ error }}</p>
+  } @if (loadError) {
+  <ot-owner-state kind="error" [message]="loadError" (retry)="loadProducts()" />
+  } @else if (loading && !products.length && !isCreating && !isEditing) {
+  <ot-owner-state kind="loading" message="Loading products…" />
+  } @else {
+  <div class="stats">
+    <div class="stat-card">
+      <span class="stat-label">Total products</span>
+      <strong>{{ products.length }}</strong>
+    </div>
+    <div class="stat-card">
+      <span class="stat-label">Service products</span>
+      <strong>{{ serviceProductCount }}</strong>
+    </div>
+    <div class="stat-card">
+      <span class="stat-label">Active services</span>
+      <strong>{{ activeServiceProductCount }}</strong>
+    </div>
   </div>
 
-  <div class="filter-row" *ngIf="!isCreating && !isEditing">
-    <button
-      class="btn btn-secondary"
-      [class.is-active]="filter === 'all'"
-      (click)="setFilter('all')"
-      [disabled]="loading"
-    >
-      All
-    </button>
-    <button
-      class="btn btn-secondary"
-      [class.is-active]="filter === 'service'"
-      (click)="setFilter('service')"
-      [disabled]="loading"
-    >
-      Service
-    </button>
-    <button
-      class="btn btn-secondary"
-      [class.is-active]="filter === 'active-service'"
-      (click)="setFilter('active-service')"
-      [disabled]="loading"
-    >
-      Active Services
-    </button>
-    <button
-      class="btn btn-secondary"
-      [class.is-active]="filter === 'inactive'"
-      (click)="setFilter('inactive')"
-      [disabled]="loading"
-    >
-      Inactive
-    </button>
-  </div>
-
-  <!-- Product Form -->
-  <div class="product-form" *ngIf="isCreating || isEditing">
+  @if (isCreating || isEditing) {
+  <div class="form-panel">
     <h3>{{ isCreating ? 'Create Product' : 'Edit Product' }}</h3>
 
     <div class="form-group">
@@ -134,9 +103,9 @@
         <label for="catalogId">Workspace catalog</label>
         <select id="catalogId" [(ngModel)]="productForm.catalogId">
           <option [ngValue]="null">Ungrouped (legacy compatibility)</option>
-          <option *ngFor="let catalog of storeCatalogs" [value]="catalog.id">
-            {{ catalog.name }}
-          </option>
+          @for (catalog of storeCatalogs; track catalog.id) {
+          <option [value]="catalog.id">{{ catalog.name }}</option>
+          }
         </select>
       </div>
     </div>
@@ -154,21 +123,35 @@
       >
         {{ isCreating ? 'Create' : 'Update' }}
       </button>
-      <button
-        class="btn btn-secondary"
-        (click)="cancelEdit()"
-        [disabled]="loading"
-      >
+      <button class="btn" (click)="cancelEdit()" [disabled]="loading">
         Cancel
       </button>
     </div>
   </div>
+  } @else {
+  <ot-owner-filter-bar
+    label="Search products"
+    placeholder="Product name"
+    (query)="onSearch($event)"
+    (cleared)="clearFilters()"
+  >
+    <div class="toolbar" role="group" aria-label="Filter products">
+      @for (item of filterOptions; track item.value) {
+      <button
+        type="button"
+        class="chip"
+        [class.is-active]="filter === item.value"
+        (click)="setFilter(item.value)"
+      >
+        {{ item.label }}
+      </button>
+      }
+    </div>
+  </ot-owner-filter-bar>
 
-  <!-- Products List -->
-  <div class="products-list" *ngIf="!isCreating && !isEditing">
-    <div class="loading" *ngIf="loading">Loading products...</div>
-
-    <table *ngIf="!loading && filteredProducts.length > 0">
+  <div class="panel table-wrap">
+    @if (filteredProducts.length) {
+    <table>
       <thead>
         <tr>
           <th>Name</th>
@@ -180,10 +163,11 @@
         </tr>
       </thead>
       <tbody>
-        <tr *ngFor="let product of filteredProducts">
+        @for (product of filteredProducts; track product.id) {
+        <tr>
           <td>{{ product.name }}</td>
           <td>{{ product.type }}</td>
-          <td>\${{ formatPrice(product.priceCents) }}</td>
+          <td>${{ formatPrice(product.priceCents) }}</td>
           <td>{{ product.stock }}</td>
           <td>
             <span
@@ -194,26 +178,35 @@
               {{ product.active ? 'Active' : 'Inactive' }}
             </span>
           </td>
-          <td class="actions-cell">
-            <button class="btn btn-sm btn-edit" (click)="startEdit(product)">
-              Edit
-            </button>
-            <button
-              class="btn btn-sm btn-delete"
-              (click)="deleteProduct(product)"
-            >
-              Delete
-            </button>
+          <td>
+            <div class="row-actions">
+              <button
+                type="button"
+                class="btn btn-sm"
+                (click)="startEdit(product)"
+              >
+                Edit
+              </button>
+              <button
+                type="button"
+                class="btn btn-sm btn-danger"
+                [disabled]="loading"
+                (click)="deleteProduct(product)"
+              >
+                Delete
+              </button>
+            </div>
           </td>
         </tr>
+        }
       </tbody>
     </table>
-
-    <div class="empty-state" *ngIf="!loading && filteredProducts.length === 0">
-      <p>
-        No products match the current filter. Create or activate products to
-        populate this view.
-      </p>
-    </div>
+    } @else {
+    <ot-owner-state
+      kind="empty"
+      message="No products match the current filter. Create or activate products to populate this view."
+    />
+    }
   </div>
-</div>
+  } }
+</section>

@@ -10,25 +10,30 @@
         <button
           *ngIf="!guardianManagementMode"
           class="dropdown-item"
-          (click)="onProfileClick()"
+          (click)="closeMenu(); onProfileClick()"
         >
           View Profile
         </button>
         @if (canEdit()) {
-        <button class="dropdown-item" (click)="startEdit()">Edit post</button>
+        <button class="dropdown-item" (click)="closeMenu(); startEdit()">
+          Edit post
+        </button>
         } @if (!guardianManagementMode && profile.id !== currentUserId) { @if
         (canFollow) {
-        <button class="dropdown-item" (click)="onFollowToggle()">
+        <button class="dropdown-item" (click)="closeMenu(); onFollowToggle()">
           {{ isFollowing ? 'Unfollow' : 'Follow' }}
         </button>
         }
-        <button class="dropdown-item" (click)="startChat.emit(profile.id)">
+        <button
+          class="dropdown-item"
+          (click)="closeMenu(); startChat.emit(profile.id)"
+        >
           Direct Message
         </button>
-        <button class="dropdown-item" (click)="onBlockToggle()">
+        <button class="dropdown-item" (click)="closeMenu(); onBlockToggle()">
           {{ isBlocked ? 'Unblock' : 'Block' }}
         </button>
-        <button class="dropdown-item" (click)="onMuteToggle()">
+        <button class="dropdown-item" (click)="closeMenu(); onMuteToggle()">
           {{ isMuted ? 'Unmute from feed' : 'Mute from feed' }}
         </button>
         <button class="dropdown-item" (click)="openReport()">
@@ -41,7 +46,7 @@
             @for (community of ownedCommunities; track community.id) {
             <button
               class="dropdown-item"
-              (click)="onInviteToCommunity(community.id)"
+              (click)="closeMenu(); onInviteToCommunity(community.id)"
             >
               {{ community.name }}
             </button>
@@ -87,11 +92,13 @@
         [value]="editTitle"
         (input)="onEditTitleInput($event)"
       />
-      <textarea
+      <lib-rich-text-field
         class="edit-content"
+        ariaLabel="Post content"
         [value]="editContent"
-        (input)="onEditContentInput($event)"
-      ></textarea>
+        (valueChange)="onEditContentChange($event)"
+        [imageUploadCallback]="commentImageUploadCallback"
+      ></lib-rich-text-field>
       @if (saveState?.status === 'pending') {
       <div class="edit-save-status" role="status" aria-live="polite">
         Saving changes…
@@ -141,7 +148,7 @@
         }
       </otui-grid>
     </div>
-    } @if (!guardianManagementMode) {
+    } @if (!guardianManagementMode && !isEditing) {
     <div class="actions">
       <lib-vote
         [postId]="content.id"
@@ -172,7 +179,7 @@
         [imageUploadCallback]="commentImageUploadCallback"
       ></lib-comment>
     </div>
-    } @else if (canDelete) {
+    } @else if (canDelete && !isEditing) {
     <div class="actions">
       <otui-button variant="danger" (action)="onDelete()"
         >Delete eligible post</otui-button

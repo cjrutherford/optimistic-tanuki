@@ -556,6 +556,7 @@ describe('CityComponent', () => {
       createCommunity: jest.Mock;
       nominateForManager: jest.Mock;
       voteForManager: jest.Mock;
+      updatePost: jest.Mock;
     };
     let payments: Record<string, jest.Mock>;
     let classifieds: Record<string, jest.Mock>;
@@ -595,6 +596,7 @@ describe('CityComponent', () => {
       };
       messages = { addMessage: jest.fn() };
       community = {
+        updatePost: jest.fn(),
         getCityBySlug: jest.fn().mockResolvedValue(cityFixture),
         getDirectoryBoundary: jest
           .fn()
@@ -1020,6 +1022,120 @@ describe('CityComponent', () => {
 
         component.navigateToCities();
         expect(router.navigate).toHaveBeenCalledWith(['/cities']);
+      });
+
+      describe('editing and opening discussion posts', () => {
+        const cityPost = (id: string, slug: string) => ({
+          id,
+          communityId: 'city-1',
+          communitySlug: slug,
+          communityName: 'Savannah',
+          title: `Title ${id}`,
+          content: `Body ${id}`,
+          authorName: 'Me',
+          authorProfileId: 'profile-current',
+          authorUserId: 'account-current',
+          createdAt: '2026-01-01T00:00:00.000Z',
+          likes: 0,
+          comments: 0,
+        });
+        const clickOn = (target: Element) => {
+          const event = new Event('click', { bubbles: true });
+          Object.defineProperty(event, 'target', { value: target });
+          return event;
+        };
+
+        beforeEach(() => {
+          component.posts.set([cityPost('p1', 'one'), cityPost('p2', 'two')]);
+        });
+
+        it('replaces the post and records a saved state on success', async () => {
+          community.updatePost.mockResolvedValue({
+            id: 'p2',
+            title: 'New title',
+            content: 'New body',
+          });
+
+          await component.updateDiscussionPost('p2', {
+            title: 'New title',
+            content: 'New body',
+          });
+
+          expect(community.updatePost).toHaveBeenCalledWith('p2', {
+            title: 'New title',
+            content: 'New body',
+          });
+          expect(component.posts()[1].title).toBe('New title');
+          expect(component.posts()[1].content).toBe('New body');
+          expect(component.posts()[0].title).toBe('Title p1');
+          expect(component.getPostSaveState('p2')).toEqual({
+            status: 'saved',
+            requestId: 1,
+          });
+        });
+
+        it('reports an error and keeps the draft state on failure', async () => {
+          community.updatePost.mockRejectedValue(new Error('403'));
+          jest.spyOn(console, 'error').mockImplementation(() => undefined);
+
+          await component.updateDiscussionPost('p1', { title: 'x' });
+
+          expect(component.posts()[0].title).toBe('Title p1');
+          const state = component.getPostSaveState('p1');
+          expect(state.status).toBe('error');
+          expect(state.error).toContain('could not be saved');
+          expect(messages.addMessage).toHaveBeenCalledWith(
+            expect.objectContaining({ type: 'error' })
+          );
+        });
+
+        it('opens the community of the clicked post, not of its index', () => {
+          const host = document.createElement('div');
+          component.onDiscussionPostClick(clickOn(host), {
+            id: 'p2',
+          } as any);
+          expect(router.navigate).toHaveBeenCalledWith(['/c', 'two']);
+        });
+
+        it.each([
+          'button',
+          'a',
+          'input',
+          'textarea',
+          'select',
+          '[role="menu"]',
+          '.edit-form',
+        ])('ignores clicks inside %s', (selector) => {
+          const wrapper = document.createElement('div');
+          wrapper.innerHTML = selector.startsWith('[')
+            ? '<div role="menu"><span id="t"></span></div>'
+            : selector.startsWith('.')
+            ? '<div class="edit-form"><span id="t"></span></div>'
+            : `<${selector}><span id="t"></span></${selector}>`;
+          (router.navigate as jest.Mock).mockClear();
+          component.onDiscussionPostClick(
+            clickOn(
+              wrapper.querySelector<Element>(selector) ??
+                (wrapper.querySelector('#t') as Element)
+            ),
+            { id: 'p1' } as any
+          );
+          expect(router.navigate).not.toHaveBeenCalled();
+        });
+
+        it('ignores clicks while the post is saving', () => {
+          component.postSaveStates.set({
+            p1: { status: 'pending', requestId: 1 },
+          });
+          (router.navigate as jest.Mock).mockClear();
+          component.onDiscussionPostClick(
+            clickOn(document.createElement('p')),
+            {
+              id: 'p1',
+            } as any
+          );
+          expect(router.navigate).not.toHaveBeenCalled();
+        });
       });
 
       it('opens and closes the shared report dialog for a discussion post id', () => {

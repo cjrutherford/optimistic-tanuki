@@ -112,7 +112,7 @@
   },
   "libs/common-ui/src/lib/common-ui/modal/modal.component.scss": {
     "line-height": 2,
-    "font-size": 6,
+    "font-size": 5,
     "letter-spacing": 1
   },
   "libs/common-ui/src/lib/common-ui/notification/notification.component.scss": {
@@ -123,6 +123,17 @@
   "libs/common-ui/src/lib/common-ui/profile-block/profile-block.component.scss": {
     "box-shadow": 1,
     "font-size": 2
+  },
+  "libs/common-ui/src/lib/common-ui/public-contact-page/public-contact-page.component.scss": {
+    "font-size": 4,
+    "letter-spacing": 2,
+    "line-height": 4,
+    "border-radius": 2,
+    "box-shadow": 1
+  },
+  "libs/common-ui/src/lib/common-ui/public-info-footer/public-info-footer.component.scss": {
+    "font-size": 1,
+    "line-height": 1
   },
   "libs/common-ui/src/lib/common-ui/public-landing/public-landing.component.scss": {
     "font-size": 9,
@@ -226,19 +237,24 @@
   "libs/forum-ui/src/lib/forum-ui/topic/topic.component.scss": {
     "line-height": 1
   },
+  "libs/guardian-ui/src/lib/guardian-ui/guardian-console.component.scss": {
+    "font-size": 2,
+    "letter-spacing": 1,
+    "border-radius": 6
+  },
   "libs/hai-ui/src/lib/hai-about-modal/hai-about-modal.component.scss": {
     "box-shadow": 6,
-    "border-radius": 1,
     "font-size": 7,
+    "line-height": 5,
     "letter-spacing": 3,
-    "line-height": 5
+    "border-radius": 1
   },
   "libs/hai-ui/src/lib/hai-about-tag/hai-about-tag.component.scss": {
     "border-radius": 3,
     "box-shadow": 3,
     "font-size": 2,
-    "letter-spacing": 1,
-    "line-height": 1
+    "line-height": 1,
+    "letter-spacing": 1
   },
   "libs/motion-ui/src/lib/motion-ui/blueprint-scan.component.scss": {
     "box-shadow": 1,
@@ -420,37 +436,19 @@
     "letter-spacing": 1,
     "font-size": 1
   },
-  "apps/christopherrutherford-net/src/landing/about/about.component.scss": {
-    "line-height": 3,
-    "border-radius": 1
-  },
   "apps/christopherrutherford-net/src/landing/contact/contact.component.scss": {
-    "font-size": 1,
-    "letter-spacing": 1,
     "line-height": 1
   },
   "apps/christopherrutherford-net/src/landing/hero/hero.component.scss": {
-    "border-radius": 4,
-    "font-size": 4,
-    "letter-spacing": 1,
-    "box-shadow": 3,
-    "line-height": 1
+    "border-radius": 1,
+    "box-shadow": 1
   },
   "apps/christopherrutherford-net/src/landing/landing.component.scss": {
     "border-radius": 1,
     "box-shadow": 1
   },
   "apps/christopherrutherford-net/src/landing/project-grid/project-grid.component.scss": {
-    "font-size": 5,
-    "letter-spacing": 4,
-    "line-height": 3,
-    "box-shadow": 2,
-    "border-radius": 3
-  },
-  "apps/christopherrutherford-net/src/landing/services-grid/services-grid.component.scss": {
-    "font-size": 1,
-    "letter-spacing": 1,
-    "line-height": 1
+    "box-shadow": 2
   },
   "apps/christopherrutherford-net/src/landing/systems-lab/systems-lab.component.scss": {
     "font-size": 12,
@@ -770,56 +768,18 @@
     "box-shadow": 1
   },
   "apps/owner-console/src/app/components/app-config-designer/app-config-designer.component.scss": {
-    "font-size": 11,
-    "letter-spacing": 2,
     "border-radius": 17,
-    "box-shadow": 4
+    "font-size": 9,
+    "box-shadow": 4,
+    "letter-spacing": 1
   },
   "apps/owner-console/src/app/components/app-config-designer/section-editors/section-editor.component.scss": {
     "font-size": 7,
     "border-radius": 4
   },
-  "apps/owner-console/src/app/components/appointment-management.component.scss": {
-    "border-radius": 7,
-    "font-size": 3
-  },
-  "apps/owner-console/src/app/components/availability-management.component.scss": {
-    "border-radius": 6,
-    "font-size": 3
-  },
-  "apps/owner-console/src/app/components/dashboard.component.scss": {
-    "border-radius": 2,
-    "font-size": 2,
-    "letter-spacing": 1,
-    "box-shadow": 1
-  },
-  "apps/owner-console/src/app/components/order-management.component.scss": {
-    "border-radius": 6,
-    "font-size": 5,
-    "box-shadow": 2,
-    "line-height": 1
-  },
-  "apps/owner-console/src/app/components/product-management.component.scss": {
-    "border-radius": 5,
-    "font-size": 4,
-    "box-shadow": 1
-  },
-  "apps/owner-console/src/app/components/resource-management.component.scss": {
-    "border-radius": 6,
-    "font-size": 5,
-    "box-shadow": 1
-  },
-  "apps/owner-console/src/app/components/store-overview.component.scss": {
-    "border-radius": 12,
-    "font-size": 5,
-    "letter-spacing": 2,
-    "line-height": 1
-  },
   "apps/owner-console/src/app/components/whitebox-tenant-management/whitebox-tenant-management.component.scss": {
-    "font-size": 20,
-    "letter-spacing": 1,
-    "line-height": 1,
     "border-radius": 10,
+    "font-size": 17,
     "box-shadow": 1
   },
   "apps/owner-console/src/styles.scss": {
@@ -934,21 +894,5 @@
   },
   "apps/whitebox-project-nexus/src/app/app.component.scss": {
     "font-size": 2
-  },
-  "libs/common-ui/src/lib/common-ui/public-contact-page/public-contact-page.component.scss": {
-    "font-size": 4,
-    "letter-spacing": 2,
-    "line-height": 4,
-    "border-radius": 2,
-    "box-shadow": 1
-  },
-  "libs/common-ui/src/lib/common-ui/public-info-footer/public-info-footer.component.scss": {
-    "font-size": 1,
-    "line-height": 1
-  },
-  "libs/guardian-ui/src/lib/guardian-ui/guardian-console.component.scss": {
-    "font-size": 2,
-    "letter-spacing": 1,
-    "border-radius": 6
   }
 }

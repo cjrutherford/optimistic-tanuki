@@ -1,0 +1,130 @@
+<nav
+  class="nav-tree"
+  [attr.aria-label]="ariaLabel()"
+  [attr.data-density]="density()"
+>
+  <ng-container
+    *ngTemplateOutlet="branch; context: { $implicit: nodes(), depth: 0 }"
+  ></ng-container>
+</nav>
+
+<ng-template #branch let-list let-depth="depth">
+  <ul
+    class="nav-tree__list"
+    [class.nav-tree__list--root]="depth === 0"
+    role="list"
+  >
+    @for (node of list; track node.id) {
+    <li class="nav-tree__item" [style.--nav-tree-depth]="depth">
+      @if (soloChild(node, depth); as solo) {
+      <ng-container
+        *ngTemplateOutlet="leaf; context: { $implicit: solo, icon: node.icon }"
+      ></ng-container>
+      } @else if (hasChildren(node)) {
+      <button
+        type="button"
+        class="nav-tree__row nav-tree__toggle"
+        [attr.aria-expanded]="isExpanded(node.id)"
+        [attr.aria-controls]="panelId(node.id)"
+        [attr.title]="node.description || null"
+        (click)="toggle(node.id)"
+        (keydown.arrowright)="expand($event, node.id)"
+        (keydown.arrowleft)="collapse($event, node.id)"
+      >
+        @if (node.icon) {
+        <span class="nav-tree__icon" aria-hidden="true">{{ node.icon }}</span>
+        }
+        <span class="nav-tree__label">{{ node.label }}</span>
+        <ng-container
+          *ngTemplateOutlet="trailing; context: { $implicit: node }"
+        ></ng-container>
+        <span class="nav-tree__chevron" aria-hidden="true"></span>
+      </button>
+      @if (isExpanded(node.id)) {
+      <div [id]="panelId(node.id)">
+        <ng-container
+          *ngTemplateOutlet="
+            branch;
+            context: { $implicit: node.children, depth: depth + 1 }
+          "
+        ></ng-container>
+      </div>
+      } } @else {
+      <ng-container
+        *ngTemplateOutlet="leaf; context: { $implicit: node, icon: node.icon }"
+      ></ng-container>
+      }
+    </li>
+    }
+  </ul>
+</ng-template>
+
+<ng-template #leaf let-node let-icon="icon">
+  @if (node.disabled) {
+  <span
+    class="nav-tree__row nav-tree__row--disabled"
+    aria-disabled="true"
+    [attr.title]="node.description || null"
+  >
+    <ng-container
+      *ngTemplateOutlet="content; context: { $implicit: node, icon: icon }"
+    ></ng-container>
+  </span>
+  } @else if (node.href) {
+  <a
+    class="nav-tree__row nav-tree__link"
+    [class.nav-tree__row--active]="node.id === activeId()"
+    [class.nav-tree__row--muted]="node.muted"
+    [attr.aria-disabled]="node.muted ? 'true' : null"
+    [routerLink]="node.href"
+    [queryParams]="node.queryParams"
+    [attr.aria-current]="node.id === activeId() ? 'page' : null"
+    [attr.title]="node.description || null"
+    (click)="select(node)"
+  >
+    <ng-container
+      *ngTemplateOutlet="content; context: { $implicit: node, icon: icon }"
+    ></ng-container>
+  </a>
+  } @else {
+  <button
+    type="button"
+    class="nav-tree__row nav-tree__link"
+    [class.nav-tree__row--active]="node.id === activeId()"
+    [class.nav-tree__row--muted]="node.muted"
+    [attr.aria-disabled]="node.muted ? 'true' : null"
+    [attr.aria-current]="node.id === activeId() ? 'page' : null"
+    [attr.title]="node.description || null"
+    (click)="select(node)"
+  >
+    <ng-container
+      *ngTemplateOutlet="content; context: { $implicit: node, icon: icon }"
+    ></ng-container>
+  </button>
+  }
+</ng-template>
+
+<ng-template #content let-node let-icon="icon">
+  @if (icon) {
+  <span class="nav-tree__icon" aria-hidden="true">{{ icon }}</span>
+  }
+  <span class="nav-tree__label">{{ node.label }}</span>
+  <ng-container
+    *ngTemplateOutlet="trailing; context: { $implicit: node }"
+  ></ng-container>
+</ng-template>
+
+<ng-template #trailing let-node>
+  @if (node.hint) {
+  <span class="nav-tree__hint">{{ node.hint }}</span>
+  } @if (node.badge; as badge) {
+  <span
+    class="nav-tree__badge"
+    [class.nav-tree__badge--attention]="badge.tone === 'attention'"
+    [class.nav-tree__badge--unavailable]="badge.tone === 'unavailable'"
+    role="img"
+    [attr.aria-label]="badge.label"
+    >{{ badge.text }}</span
+  >
+  }
+</ng-template>

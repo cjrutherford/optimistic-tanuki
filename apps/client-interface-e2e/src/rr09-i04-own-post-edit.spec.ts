@@ -615,8 +615,8 @@ test.describe('RR09-I04 OT feed own-post editing', () => {
         alternatePostLocator.locator('input.edit-title')
       ).toHaveValue(alternateMarker);
       await expect(
-        alternatePostLocator.locator('textarea.edit-content')
-      ).toHaveValue(`Original body for ${alternateMarker}`);
+        alternatePostLocator.locator('.edit-content .ProseMirror')
+      ).toHaveText(`Original body for ${alternateMarker}`);
       await alternatePostLocator
         .getByRole('button', { name: 'Cancel', exact: true })
         .click();
@@ -634,7 +634,7 @@ test.describe('RR09-I04 OT feed own-post editing', () => {
         .locator('input.edit-title')
         .fill(alternateSavedTitle);
       await alternatePostLocator
-        .locator('textarea.edit-content')
+        .locator('.edit-content .ProseMirror')
         .fill(alternateSavedContent);
       await alternatePostLocator
         .locator('.edit-actions')
@@ -707,9 +707,9 @@ test.describe('RR09-I04 OT feed own-post editing', () => {
       await expect(editAction).toBeFocused();
       await page.keyboard.press('Enter');
       const titleInput = post.locator('input.edit-title');
-      const contentInput = post.locator('textarea.edit-content');
+      const contentInput = post.locator('.edit-content .ProseMirror');
       await expect(titleInput).toHaveValue(fixtureMarker);
-      await expect(contentInput).toHaveValue(
+      await expect(contentInput).toHaveText(
         `Original body for ${fixtureMarker}`
       );
       await post.getByRole('button', { name: 'Cancel', exact: true }).click();
@@ -758,7 +758,9 @@ test.describe('RR09-I04 OT feed own-post editing', () => {
       const draftTitle = `${fixtureMarker} retry draft`;
       const draftContent = `Retry body for ${fixtureMarker}`;
       await reloadedPost.locator('input.edit-title').fill(draftTitle);
-      await reloadedPost.locator('textarea.edit-content').fill(draftContent);
+      await reloadedPost
+        .locator('.edit-content .ProseMirror')
+        .fill(draftContent);
 
       let injectedFailures = 0;
       let editorUpdateRequests = 0;
@@ -792,10 +794,12 @@ test.describe('RR09-I04 OT feed own-post editing', () => {
       await expect(reloadedPost.locator('input.edit-title')).toHaveValue(
         draftTitle
       );
-      await expect(reloadedPost.locator('textarea.edit-content')).toBeVisible();
-      await expect(reloadedPost.locator('textarea.edit-content')).toHaveValue(
-        draftContent
-      );
+      await expect(
+        reloadedPost.locator('.edit-content .ProseMirror')
+      ).toBeVisible();
+      await expect(
+        reloadedPost.locator('.edit-content .ProseMirror')
+      ).toHaveText(draftContent);
       await expect(reloadedPost.getByRole('alert')).toBeVisible({
         timeout: 5_000,
       });

@@ -1,12 +1,9 @@
 <otui-card class="app-config-designer">
-  <div class="designer-header">
-    <div class="designer-header-copy">
-      <p class="workspace-kicker">
-        {{ workspaceMode === 'guided' ? 'Guided Setup' : 'Studio' }} workspace
-      </p>
-      <h1>Application Configuration Designer</h1>
-    </div>
-    <div class="header-actions">
+  <ot-owner-page-header
+    title="Config designer"
+    [description]="designerDescription"
+  >
+    <div class="header-actions" ot-actions>
       <div class="mode-switch" data-editor-mode-switch>
         <button
           type="button"
@@ -35,15 +32,21 @@
       >
       <otui-button (action)="publishConfiguration()">Publish</otui-button>
     </div>
-  </div>
+  </ot-owner-page-header>
 
+  @if (loadFailed) {
+  <ot-owner-state
+    kind="error"
+    [message]="errorMessage"
+    (retry)="reloadLatestConfiguration()"
+  />
+  } @else {
   <div class="release-panel">
     <div class="release-panel-copy">
-      <p class="workspace-kicker">Release Management</p>
       <h2>{{ releaseStatusLabel() }}</h2>
       <p>
-        Publish configuration changes with release notes, preview the target
-        site, and rollback to a previous published revision when needed.
+        Publish your changes with release notes, preview the site, and roll back
+        to an earlier published version if something looks wrong.
       </p>
       @if (previewUrl(); as previewUrlValue) {
       <a [href]="previewUrlValue" target="_blank" rel="noreferrer"
@@ -58,7 +61,7 @@
         <textarea
           [(ngModel)]="releaseNotes"
           rows="3"
-          placeholder="Summarize what operators should know about this release."
+          placeholder="Summarize what changed in this release."
         ></textarea>
       </label>
       <label>
@@ -98,10 +101,7 @@
   <div class="guided-rail">
     <div class="guided-rail-copy">
       <strong>{{ tabs[guidedStepIndex()].label }}</strong>
-      <p>
-        Use the guided flow to move through the same shared config platform one
-        decision group at a time.
-      </p>
+      <p>Work through the setup one group of choices at a time.</p>
     </div>
     <div class="guided-steps">
       @for (tab of tabs; track tab.id; let i = $index) {
@@ -452,7 +452,7 @@
     </div>
     } @if (selectedTab === 'theme') {
     <div class="tab-content">
-      <h2>Unified Design System</h2>
+      <h2>Design system</h2>
       <app-editor-design-system-panel
         [theme]="config.theme"
         [showExtendedPalette]="true"
@@ -463,6 +463,7 @@
     </div>
     }
   </otui-tabs>
+  }
 </otui-card>
 
 <!-- Section Selector Modal -->

@@ -1621,11 +1621,17 @@ export class AppController {
 
   @MessagePattern({ cmd: 'SET_COMMUNITY_CHAT_ROOM' })
   async setCommunityChatRoom(
-    @Payload() data: { communityId: string; chatRoomId: string }
+    @Payload()
+    data: {
+      communityId: string;
+      chatRoomId: string;
+      requesterId: string;
+    }
   ) {
     await this.communityService.setCommunityChatRoom(
       data.communityId,
-      data.chatRoomId
+      data.chatRoomId,
+      data.requesterId
     );
     return { success: true };
   }
@@ -1788,8 +1794,19 @@ export class AppController {
   }
 
   @MessagePattern({ cmd: CommunityCommands.CLOSE_ELECTION })
-  async closeElection(@Payload() data: { electionId: string }) {
-    return await this.communityService.closeElection(data.electionId);
+  async closeElection(
+    @Payload()
+    data: {
+      electionId: string;
+      requesterId: string;
+      communityId?: string;
+    }
+  ) {
+    return await this.communityService.closeElection(
+      data.electionId,
+      data.requesterId,
+      data.communityId
+    );
   }
 
   @MessagePattern({ cmd: CommunityCommands.WITHDRAW_CANDIDATE })
@@ -1804,18 +1821,30 @@ export class AppController {
 
   @MessagePattern({ cmd: CommunityCommands.APPOINT_MANAGER })
   async appointManager(
-    @Payload() data: { communityId: string; userId: string; profileId: string }
+    @Payload()
+    data: {
+      communityId: string;
+      userId: string;
+      profileId: string;
+      requesterId: string;
+    }
   ) {
     return await this.communityService.appointManager(
       data.communityId,
       data.userId,
-      data.profileId
+      data.profileId,
+      data.requesterId
     );
   }
 
   @MessagePattern({ cmd: CommunityCommands.REVOKE_MANAGER })
-  async revokeManager(@Payload() data: { communityId: string }) {
-    return await this.communityService.revokeManager(data.communityId);
+  async revokeManager(
+    @Payload() data: { communityId: string; requesterId: string }
+  ) {
+    return await this.communityService.revokeManager(
+      data.communityId,
+      data.requesterId
+    );
   }
 
   // Notification handlers
@@ -2027,6 +2056,16 @@ export class AppController {
     @Payload() data: { workspaceId?: string | null; appScope: string }
   ) {
     return await this.privacyService.getAllReports(
+      data.workspaceId,
+      data.appScope
+    );
+  }
+
+  @MessagePattern({ cmd: PrivacyCommands.COUNT_PENDING_REPORTS })
+  async countPendingReports(
+    @Payload() data: { workspaceId?: string | null; appScope: string }
+  ) {
+    return await this.privacyService.countPendingReports(
       data.workspaceId,
       data.appScope
     );

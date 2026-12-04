@@ -1,8 +1,8 @@
+import { DirectoryAdminService } from '../services/directory-admin.service';
 import { CommonModule } from '@angular/common';
-import { HttpClient, HttpErrorResponse } from '@angular/common/http';
+import { HttpErrorResponse } from '@angular/common/http';
 import { Component, OnInit, inject } from '@angular/core';
 import { ActivatedRoute, RouterModule } from '@angular/router';
-import { API_BASE_URL } from '@optimistic-tanuki/ui-models';
 import {
   BadgeComponent,
   ButtonComponent,
@@ -10,10 +10,13 @@ import {
   DecisionHistoryComponent,
   type DecisionHistoryEntry,
   type DecisionUndoRequest,
-  EmptyStateComponent,
   IconComponent,
-  LoadingStateComponent,
 } from '@optimistic-tanuki/common-ui';
+import {
+  OwnerConfirmService,
+  OwnerPageHeaderComponent,
+  OwnerStateComponent,
+} from '@optimistic-tanuki/owner-page-ui';
 import { TextInputComponent } from '@optimistic-tanuki/form-ui';
 
 export const DUPLICATE_STALE_MESSAGE = 'This pair changed since you opened it';
@@ -135,18 +138,18 @@ export interface DuplicateSampleItem {
     ButtonComponent,
     CardComponent,
     DecisionHistoryComponent,
-    EmptyStateComponent,
     IconComponent,
-    LoadingStateComponent,
+    OwnerPageHeaderComponent,
+    OwnerStateComponent,
     TextInputComponent,
   ],
   templateUrl: './directory-duplicate-review-page.component.html',
   styleUrls: ['./directory-duplicate-review-page.component.scss'],
 })
 export class DirectoryDuplicateReviewPageComponent implements OnInit {
-  private readonly http = inject(HttpClient);
+  private readonly admin = inject(DirectoryAdminService);
   private readonly route = inject(ActivatedRoute);
-  private readonly api = inject(API_BASE_URL).replace(/\/$/, '');
+  private readonly confirm = inject(OwnerConfirmService);
 
   town = '';
   tab: Tab = 'queue';
@@ -154,11 +157,12 @@ export class DirectoryDuplicateReviewPageComponent implements OnInit {
   rule: RuleFilter = 'all';
   status: StatusFilter = 'all';
   counts: DuplicateStatusCounts | null = null;
-  swapPending: string | null = null;
   cases: DuplicateCaseSummary[] = [];
   total = 0;
   details: Record<string, DuplicateCaseDetail> = {};
   loading = false;
+  loadError = '';
+  samplesError = '';
   deciding = false;
   message = '';
 
@@ -198,17 +202,13 @@ export class DirectoryDuplicateReviewPageComponent implements OnInit {
 
   ngOnInit(): void {
     this.route.paramMap.subscribe((params) => {
-      this.town = params.get('communityId') ?? '';
+      this.town = params.get('townId') ?? params.get('communityId') ?? '';
       this.details = {};
       this.openSample = null;
       this.samples = [];
       this.samplesLoaded = false;
       this.refresh();
     });
-  }
-
-  private get url(): string {
-    return `${this.api}/directory/towns/${this.town}/duplicate-cases`;
   }
 
   setTab(tab: Tab): void {
@@ -255,13 +255,15 @@ export class DirectoryDuplicateReviewPageComponent implements OnInit {
   private load(): void {
     if (!this.town) return;
     this.loading = true;
+    this.loadError = '';
     const filters =
       (this.state === 'all' ? '' : `state=${this.state}&`) +
       (this.status === 'all' ? '' : `status=${this.status}&`) +
       (this.rule === 'all' ? '' : `rule=${this.rule}&`);
-    this.http
-      .get<DuplicatePage>(
-        `${this.url}?${filters}limit=${this.limit}&offset=${this.offset}`
+    this.admin
+      .listDuplicateCases<DuplicatePage>(
+        this.town,
+        `${filters}limit=${this.limit}&offset=${this.offset}`
       )
       .subscribe({
         next: (result) => {
@@ -275,7 +277,7 @@ export class DirectoryDuplicateReviewPageComponent implements OnInit {
         },
         error: () => {
           this.loading = false;
-          this.message =
+          this.loadError =
             'The duplicate queue is unavailable. Please try again.';
         },
       });
@@ -291,17 +293,19 @@ export class DirectoryDuplicateReviewPageComponent implements OnInit {
   }
 
   private loadDetail(caseId: string): void {
-    this.http.get<DuplicateCaseDetail>(`${this.url}/${caseId}`).subscribe({
-      next: (detail) => {
-        this.details = { ...this.details, [caseId]: detail };
-        this.cases = this.cases.map((c) =>
-          c.caseId === caseId ? { ...c, state: detail.state } : c
-        );
-      },
-      error: () => {
-        this.message = 'The pair detail is unavailable. Try again.';
-      },
-    });
+    this.admin
+      .getDuplicateCase<DuplicateCaseDetail>(this.town, caseId)
+      .subscribe({
+        next: (detail) => {
+          this.details = { ...this.details, [caseId]: detail };
+          this.cases = this.cases.map((c) =>
+            c.caseId === caseId ? { ...c, state: detail.state } : c
+          );
+        },
+        error: () => {
+          this.message = 'The pair detail is unavailable. Try again.';
+        },
+      });
   }
 
   /** The pair moved under the reviewer: say so and show its current state. */
@@ -318,12 +322,42 @@ export class DirectoryDuplicateReviewPageComponent implements OnInit {
     return c.state === 'queued' || c.state === 'merged';
   }
 
-  askSwap(c: DuplicateCaseSummary): void {
-    this.swapPending = c.caseId;
+  /** Merge and keep-separate both need a reason, so the ladder asks for one. */
+  async request(
+    c: DuplicateCaseSummary,
+    action: 'merge' | 'keep_separate'
+  ): Promise<void> {
+    if (this.deciding) return;
+    const merge = action === 'merge';
+    const { confirmed, reason } = await this.confirm.confirm({
+      level: 'reason',
+      title: merge ? 'Confirm duplicate' : 'Keep pair separate',
+      body: merge
+        ? `Merge ${c.keptName || 'this listing'} with ${
+            c.hiddenName || 'the weaker listing'
+          }. The weaker listing stays hidden. The decision can be undone from the history.`
+        : `Keep ${c.keptName || 'this listing'} and ${
+            c.hiddenName || 'the weaker listing'
+          } separate. The hidden listing returns.`,
+      confirmLabel: merge ? 'Confirm duplicate' : 'Not a duplicate',
+      destructive: merge,
+    });
+    if (!confirmed) return;
+    this.decide(c, action, reason ?? '');
   }
 
-  cancelSwap(): void {
-    this.swapPending = null;
+  /** Swapping hides the kept listing and returns the hidden one, with a reason. */
+  async requestSwap(d: DuplicateCaseDetail): Promise<void> {
+    if (this.deciding) return;
+    const { confirmed, reason } = await this.confirm.confirm({
+      level: 'reason',
+      title: 'Swap kept listing',
+      body: 'The kept listing will be hidden and the hidden one will return. Say why the hidden listing is the better one to keep.',
+      confirmLabel: 'Swap kept listing',
+      destructive: true,
+    });
+    if (!confirmed) return;
+    this.swap(d, reason ?? '');
   }
 
   /** Swap which listing is kept; sends the pair the reviewer saw so a moved pair is refused. */
@@ -348,20 +382,20 @@ export class DirectoryDuplicateReviewPageComponent implements OnInit {
     }
     this.deciding = true;
     this.message = '';
-    this.http
-      .post<{ recorded: boolean; replayed: boolean; state: DuplicateState }>(
-        `${this.url}/${c.caseId}/decide`,
-        {
-          action,
-          reason: why,
-          expectedState: c.state,
-          ...(expectedKept ? { expectedKept } : {}),
-        }
-      )
+    this.admin
+      .decideDuplicateCase<{
+        recorded: boolean;
+        replayed: boolean;
+        state: DuplicateState;
+      }>(this.town, c.caseId, {
+        action,
+        reason: why,
+        expectedState: c.state,
+        ...(expectedKept ? { expectedKept } : {}),
+      })
       .subscribe({
         next: (result) => {
           this.deciding = false;
-          this.swapPending = null;
           this.message = result.replayed
             ? 'That decision was already recorded.'
             : 'Decision recorded.';
@@ -433,16 +467,17 @@ export class DirectoryDuplicateReviewPageComponent implements OnInit {
 
   // ---- D18 wrong-merge sample ----
 
-  private loadSamples(): void {
-    this.http
-      .get<{ samples: DuplicateSample[] }>(`${this.url}/samples`)
+  loadSamples(): void {
+    this.samplesError = '';
+    this.admin
+      .listDuplicateSamples<{ samples: DuplicateSample[] }>(this.town)
       .subscribe({
         next: (result) => {
           this.samples = result.samples ?? [];
           this.samplesLoaded = true;
         },
         error: () => {
-          this.message = 'The samples are unavailable. Please try again.';
+          this.samplesError = 'The samples are unavailable. Please try again.';
         },
       });
   }
@@ -467,9 +502,9 @@ export class DirectoryDuplicateReviewPageComponent implements OnInit {
     if (seed.trim()) body.seed = seed.trim();
     this.drawing = true;
     this.message = '';
-    this.http
-      .post<{ replayed: boolean; sample: DuplicateSample }>(
-        `${this.url}/samples`,
+    this.admin
+      .createDuplicateSample<{ replayed: boolean; sample: DuplicateSample }>(
+        this.town,
         body
       )
       .subscribe({
@@ -492,10 +527,11 @@ export class DirectoryDuplicateReviewPageComponent implements OnInit {
   }
 
   showSample(sampleId: string): void {
-    this.http
-      .get<{ sample: DuplicateSample; items: DuplicateSampleItem[] }>(
-        `${this.url}/samples/${sampleId}`
-      )
+    this.admin
+      .getDuplicateSample<{
+        sample: DuplicateSample;
+        items: DuplicateSampleItem[];
+      }>(this.town, sampleId)
       .subscribe({
         next: (result) => {
           this.openSample = result;
@@ -511,9 +547,10 @@ export class DirectoryDuplicateReviewPageComponent implements OnInit {
     const { sampleId } = this.openSample.sample;
     this.judging = true;
     this.message = '';
-    this.http
-      .post<{ replayed: boolean; report: WrongMergeReport }>(
-        `${this.url}/samples/${sampleId}/judge`,
+    this.admin
+      .judgeDuplicateSample<{ replayed: boolean; report: WrongMergeReport }>(
+        this.town,
+        sampleId,
         { caseId: item.caseId, verdict }
       )
       .subscribe({

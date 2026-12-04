@@ -101,7 +101,7 @@ describe('CommunitiesController manager authority', () => {
           ]);
         }
 
-        return of({ id: 'community-1' });
+        return of({ id: 'community-1', ownerId: 'owner-user-1' });
       }),
     } as unknown as jest.Mocked<ClientProxy>;
     permissionsClient = {
@@ -153,12 +153,41 @@ describe('CommunitiesController manager authority', () => {
         communityId: 'community-1',
         userId: 'manager-user-1',
         profileId: 'manager-profile-1',
+        requesterId: 'owner-user-1',
       }
     );
   });
 
+  it('refuses manager changes from a non-owner, even one with global community.manage, and grants no role', async () => {
+    socialClient.send.mockImplementation(
+      () => of({ id: 'community-1', ownerId: 'someone-else' }) as any
+    );
+    const platformOwner = { userId: 'platform-owner' } as any;
+
+    await expect(
+      (controller.appointManager as any)(
+        'community-1',
+        { userId: 'x', profileId: 'manager-profile-1' },
+        platformOwner,
+        'owner-console'
+      )
+    ).rejects.toThrow('Only the community owner can change its manager');
+    await expect(
+      (controller.revokeManager as any)(
+        'community-1',
+        platformOwner,
+        'owner-console'
+      )
+    ).rejects.toThrow('Only the community owner can change its manager');
+
+    expect(permissionsClient.send).not.toHaveBeenCalled();
+  });
+
   it('keeps Owner Console manager revocation aligned across role and Social authority', async () => {
     socialClient.send.mockImplementation((pattern: any) => {
+      if (pattern?.cmd === CommunityCommands.FIND) {
+        return of({ id: 'community-1', ownerId: 'owner-user-1' }) as any;
+      }
       if (pattern?.cmd === CommunityCommands.GET_MANAGER) {
         return of({
           userId: 'manager-user-1',
@@ -169,7 +198,11 @@ describe('CommunitiesController manager authority', () => {
       return of({ id: 'community-1', managerProfileId: null }) as any;
     });
 
-    await (controller.revokeManager as any)('community-1', 'owner-console');
+    await (controller.revokeManager as any)(
+      'community-1',
+      { userId: 'owner-user-1' } as any,
+      'owner-console'
+    );
 
     expect(permissionsClient.send).toHaveBeenCalledWith(
       { cmd: 'Unassign:Role:ByTarget' },
@@ -181,7 +214,7 @@ describe('CommunitiesController manager authority', () => {
     );
     expect(socialClient.send).toHaveBeenLastCalledWith(
       { cmd: CommunityCommands.REVOKE_MANAGER },
-      { communityId: 'community-1' }
+      { communityId: 'community-1', requesterId: 'owner-user-1' }
     );
   });
 });

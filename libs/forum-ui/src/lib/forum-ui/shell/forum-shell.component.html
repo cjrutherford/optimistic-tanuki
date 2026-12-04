@@ -171,7 +171,7 @@
               }
             </div>
           </div>
-          <p>{{ thread.description }}</p>
+          <p [innerHTML]="thread.description"></p>
           <div class="thread-footer">
             <span>Created: {{ thread.createdAt | date }}</span>
           </div>
@@ -199,8 +199,25 @@
     <div class="thread-detail">
       <otui-card class="thread-header">
         <h2>{{ currentThread()!.title }}</h2>
+        <lib-forum-poster-profile
+          class="thread-author"
+          [compact]="true"
+          [poster]="{
+            id: currentThread()!.profileId,
+            displayName:
+              authors()[currentThread()!.profileId]?.displayName ||
+              'Unknown member',
+            avatarUrl: authors()[currentThread()!.profileId]?.avatarUrl
+          }"
+        ></lib-forum-poster-profile>
         <p>{{ currentThread()!.description }}</p>
-        @if (canDeleteThread(currentThread()!)) {
+        @if (currentThread()!.content) {
+        <div
+          class="thread-body"
+          [class.plain-text]="isPlainText(currentThread()!.content)"
+          [innerHTML]="currentThread()!.content"
+        ></div>
+        } @if (canDeleteThread(currentThread()!)) {
         <otui-button
           variant="danger"
           (click)="$event.stopPropagation()"
@@ -219,7 +236,10 @@
         @if (detailLoading()) {
         <otui-card class="loading" role="status">Loading posts...</otui-card>
         } @for (post of posts(); track post.id) {
-        <lib-forum-post [post]="post"></lib-forum-post>
+        <lib-forum-post
+          [post]="post"
+          [author]="authors()[post.profileId]"
+        ></lib-forum-post>
         }
       </div>
 

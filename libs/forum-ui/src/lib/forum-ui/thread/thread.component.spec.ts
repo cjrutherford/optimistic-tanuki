@@ -60,4 +60,22 @@ describe('ThreadComponent', () => {
     header.click();
     expect(component.threadClicked.emit).toHaveBeenCalledWith(mockThread);
   });
+
+  it('renders an HTML description as markup', () => {
+    component.thread = {
+      ...mockThread,
+      description: '<p>Hi <em>there</em></p>',
+    };
+    fixture.detectChanges();
+    const el = fixture.nativeElement.querySelector('.thread-content');
+    expect(el.querySelector('em')?.textContent).toBe('there');
+    expect(el.classList).not.toContain('plain-text');
+  });
+
+  it('marks a plain-text description for newline preservation', () => {
+    component.thread = { ...mockThread, description: 'a\nb' };
+    fixture.detectChanges();
+    const el = fixture.nativeElement.querySelector('.thread-content');
+    expect(el.classList).toContain('plain-text');
+  });
 });

@@ -1,54 +1,49 @@
-<div class="resource-management">
-  <h2>Resource Management</h2>
-
-  <app-commerce-workspace-nav></app-commerce-workspace-nav>
-
-  <div class="catalog-summary">
-    <div class="summary-card">
-      <span class="summary-label">Total resources</span>
-      <strong>{{ resources.length }}</strong>
-    </div>
-    <div class="summary-card">
-      <span class="summary-label">Active resources</span>
-      <strong>{{ activeResourceCount }}</strong>
-    </div>
-    <div class="summary-card">
-      <span class="summary-label">Inactive resources</span>
-      <strong>{{ inactiveResourceCount }}</strong>
-    </div>
-  </div>
-
-  <div class="error" *ngIf="error">{{ error }}</div>
-
-  <div class="actions">
+<section class="page">
+  <ot-owner-page-header
+    title="Resources"
+    description="Rooms, equipment and vehicles that customers can book. Keep their details and hourly rates up to date."
+  >
     <button
+      ot-actions
+      type="button"
       class="btn btn-primary"
       (click)="startCreate()"
       [disabled]="loading || isCreating || isEditing"
     >
-      Add New Resource
+      Add new resource
     </button>
+  </ot-owner-page-header>
+
+  <app-commerce-workspace-nav></app-commerce-workspace-nav>
+
+  @if (error) {
+  <p class="message error" role="alert">{{ error }}</p>
+  } @if (loadError) {
+  <ot-owner-state
+    kind="error"
+    [message]="loadError"
+    (retry)="loadResources()"
+  />
+  } @else if (loading && !resources.length && !isCreating && !isEditing) {
+  <ot-owner-state kind="loading" message="Loading resources…" />
+  } @else {
+  <div class="stats">
+    <div class="stat-card">
+      <span class="stat-label">Total resources</span>
+      <strong>{{ resources.length }}</strong>
+    </div>
+    <div class="stat-card">
+      <span class="stat-label">Active resources</span>
+      <strong>{{ activeResourceCount }}</strong>
+    </div>
+    <div class="stat-card">
+      <span class="stat-label">Inactive resources</span>
+      <strong>{{ inactiveResourceCount }}</strong>
+    </div>
   </div>
 
-  <div class="filter-row" *ngIf="!isCreating && !isEditing">
-    <button
-      *ngFor="let item of filters"
-      class="btn btn-secondary"
-      [class.is-active]="filter === item"
-      (click)="setFilter(item)"
-      [disabled]="loading"
-    >
-      {{
-        item === 'all'
-          ? 'All'
-          : item === 'inactive'
-          ? 'Inactive'
-          : (item | titlecase)
-      }}
-    </button>
-  </div>
-
-  <div class="resource-form" *ngIf="isCreating || isEditing">
+  @if (isCreating || isEditing) {
+  <div class="form-panel">
     <h3>{{ isCreating ? 'Create Resource' : 'Edit Resource' }}</h3>
 
     <div class="form-row">
@@ -136,29 +131,52 @@
       >
         {{ isCreating ? 'Create' : 'Update' }}
       </button>
-      <button
-        class="btn btn-secondary"
-        (click)="cancelEdit()"
-        [disabled]="loading"
-      >
+      <button class="btn" (click)="cancelEdit()" [disabled]="loading">
         Cancel
       </button>
     </div>
   </div>
+  } @else {
+  <ot-owner-filter-bar
+    label="Search resources"
+    placeholder="Name or location"
+    (query)="onSearch($event)"
+    (cleared)="clearFilters()"
+  >
+    <div class="toolbar" role="group" aria-label="Filter resources">
+      @for (item of filters; track item) {
+      <button
+        type="button"
+        class="chip"
+        [class.is-active]="filter === item"
+        (click)="setFilter(item)"
+      >
+        {{
+          item === 'all'
+            ? 'All'
+            : item === 'inactive'
+            ? 'Inactive'
+            : (item | titlecase)
+        }}
+      </button>
+      }
+    </div>
+  </ot-owner-filter-bar>
 
-  <div class="resources-list" *ngIf="!isCreating && !isEditing">
-    <div class="loading" *ngIf="loading">Loading resources...</div>
-
+  <div class="panel">
+    @if (filteredResources.length) {
     <otui-ag-grid
-      *ngIf="!loading && filteredResources.length > 0"
       [rowData]="gridResources"
       [columnDefs]="columnDefs"
       [loading]="loading"
       [height]="gridHeight"
     />
-
-    <div class="empty-state" *ngIf="!loading && filteredResources.length === 0">
-      <p>No resources match the current filter.</p>
-    </div>
+    } @else {
+    <ot-owner-state
+      kind="empty"
+      message="No resources match the current filter."
+    />
+    }
   </div>
-</div>
+  } }
+</section>

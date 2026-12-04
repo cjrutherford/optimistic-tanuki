@@ -18,11 +18,11 @@ describe('owner console theme awareness regression', () => {
       },
       {
         name: 'OperationsWorkspaceComponent',
-        styles: sourceFile('./operations-workspace.component.ts'),
+        styles: sourceFile('./operations-workspace.component.scss'),
       },
       {
         name: 'ContactLeadsManagementComponent',
-        styles: sourceFile('./contact-leads-management.component.ts'),
+        styles: sourceFile('./contact-leads-management.component.scss'),
       },
       {
         name: 'PermissionsInspectorComponent',
@@ -31,10 +31,6 @@ describe('owner console theme awareness regression', () => {
       {
         name: 'LoginComponent',
         styles: sourceFile('./login.component.ts'),
-      },
-      {
-        name: 'PublicControlCenterComponent',
-        styles: sourceFile('./public-control-center.component.ts'),
       },
       {
         name: 'ForumGovernanceComponent',
@@ -48,15 +44,15 @@ describe('owner console theme awareness regression', () => {
       },
       {
         name: 'PermissionsManagementComponent',
-        styles: sourceFile('./permissions-management.component.ts'),
+        styles: sourceFile('./permissions-management.component.scss'),
       },
       {
         name: 'AppScopesManagementComponent',
-        styles: sourceFile('./app-scopes-management.component.ts'),
+        styles: sourceFile('./app-scopes-management.component.scss'),
       },
       {
         name: 'CommunityManagementComponent',
-        styles: sourceFile('./community-management.component.ts'),
+        styles: sourceFile('./community-management.component.scss'),
       },
       {
         name: 'CommunityEditorComponent',
@@ -64,11 +60,11 @@ describe('owner console theme awareness regression', () => {
       },
       {
         name: 'RolesManagementComponent',
-        styles: sourceFile('./roles-management.component.ts'),
+        styles: sourceFile('./roles-management.component.scss'),
       },
       {
         name: 'CityManagementComponent',
-        styles: sourceFile('./city-management.component.ts'),
+        styles: sourceFile('./city-management.component.scss'),
       },
       {
         name: 'CityEditorComponent',
@@ -76,19 +72,11 @@ describe('owner console theme awareness regression', () => {
       },
       {
         name: 'AdminControlCenterComponent',
-        styles: sourceFile('./admin-control-center.component.ts'),
+        styles: sourceFile('./admin-control-center.component.scss'),
       },
       {
         name: 'UsersManagementComponent',
-        styles: sourceFile('./users-management.component.ts'),
-      },
-      {
-        name: 'AgUsersTableComponent',
-        styles: sourceFile('./ag-users-table.component.ts'),
-      },
-      {
-        name: 'AgRolesTableComponent',
-        styles: sourceFile('./ag-roles-table.component.ts'),
+        styles: sourceFile('./users-management.component.scss'),
       },
       {
         name: 'AgPermissionsTableComponent',
@@ -100,11 +88,11 @@ describe('owner console theme awareness regression', () => {
       },
       {
         name: 'RegistryManagementComponent',
-        styles: sourceFile('./registry-management.component.ts'),
+        styles: sourceFile('./registry-management.component.scss'),
       },
       {
         name: 'SocialGovernanceComponent',
-        styles: sourceFile('./social-governance.component.ts'),
+        styles: sourceFile('./social-governance.component.scss'),
       },
       {
         name: 'AppointmentManagementComponent',
@@ -143,8 +131,16 @@ describe('owner console theme awareness regression', () => {
         ),
       },
       {
-        name: 'WorkspaceLandingComponent',
-        styles: sourceFile('./workspace-landing.component.ts'),
+        name: 'OwnerSidebarComponent',
+        styles: sourceFile('../shell/owner-sidebar.component.ts'),
+      },
+      {
+        name: 'CommandPaletteComponent',
+        styles: sourceFile('../shell/command-palette.component.ts'),
+      },
+      {
+        name: 'NoAccessComponent',
+        styles: sourceFile('./no-access.component.ts'),
       },
       {
         name: 'CommunityMembersComponent',

@@ -1,16 +1,20 @@
+import { DirectoryAdminService } from '../services/directory-admin.service';
 import { CommonModule } from '@angular/common';
-import { HttpClient, HttpErrorResponse } from '@angular/common/http';
+import { HttpErrorResponse } from '@angular/common/http';
 import { Component, OnInit, inject } from '@angular/core';
 import { ActivatedRoute, RouterModule } from '@angular/router';
-import { API_BASE_URL } from '@optimistic-tanuki/ui-models';
 import {
   BadgeComponent,
   ButtonComponent,
   CardComponent,
-  EmptyStateComponent,
   IconComponent,
-  LoadingStateComponent,
 } from '@optimistic-tanuki/common-ui';
+import {
+  OwnerConfirmService,
+  OwnerFilterBarComponent,
+  OwnerPageHeaderComponent,
+  OwnerStateComponent,
+} from '@optimistic-tanuki/owner-page-ui';
 
 export const SUPPRESSION_REASONS = [
   'rights-request',
@@ -71,17 +75,18 @@ export const REFUSED_MESSAGE =
     BadgeComponent,
     ButtonComponent,
     CardComponent,
-    EmptyStateComponent,
     IconComponent,
-    LoadingStateComponent,
+    OwnerFilterBarComponent,
+    OwnerPageHeaderComponent,
+    OwnerStateComponent,
   ],
   templateUrl: './directory-listing-suppression-page.component.html',
   styleUrls: ['./directory-listing-suppression-page.component.scss'],
 })
 export class DirectoryListingSuppressionPageComponent implements OnInit {
-  private readonly http = inject(HttpClient);
+  private readonly admin = inject(DirectoryAdminService);
   private readonly route = inject(ActivatedRoute);
-  private readonly api = inject(API_BASE_URL).replace(/\/$/, '');
+  private readonly confirm = inject(OwnerConfirmService);
 
   readonly reasons = SUPPRESSION_REASONS;
   readonly liftReasons = LIFT_REASONS;
@@ -90,6 +95,7 @@ export class DirectoryListingSuppressionPageComponent implements OnInit {
   hits: SearchHit[] = [];
   searched = false;
   loading = false;
+  loadError = '';
   submitting = false;
   message = '';
   form: SuppressForm | null = null;
@@ -97,7 +103,7 @@ export class DirectoryListingSuppressionPageComponent implements OnInit {
 
   ngOnInit(): void {
     this.route.paramMap.subscribe((params) => {
-      this.town = params.get('communityId') ?? '';
+      this.town = params.get('townId') ?? params.get('communityId') ?? '';
       this.form = null;
       this.liftForm = null;
       this.hits = [];
@@ -106,29 +112,29 @@ export class DirectoryListingSuppressionPageComponent implements OnInit {
     });
   }
 
-  private get url(): string {
-    return `${this.api}/directory/towns/${this.town}/listing-suppressions`;
-  }
-
   load(): void {
     if (!UUID.test(this.town)) {
-      this.message = 'This town is unavailable.';
+      this.loadError = 'This town is unavailable.';
       return;
     }
     const town = this.town;
     this.loading = true;
-    this.http.get<{ suppressions: Suppression[] }>(this.url).subscribe({
-      next: (result) => {
-        if (this.town !== town) return;
-        this.loading = false;
-        this.suppressions = result.suppressions;
-      },
-      error: () => {
-        if (this.town !== town) return;
-        this.loading = false;
-        this.message = 'The suppression list is unavailable. Please try again.';
-      },
-    });
+    this.loadError = '';
+    this.admin
+      .listListingSuppressions<{ suppressions: Suppression[] }>(this.town)
+      .subscribe({
+        next: (result) => {
+          if (this.town !== town) return;
+          this.loading = false;
+          this.suppressions = result.suppressions;
+        },
+        error: () => {
+          if (this.town !== town) return;
+          this.loading = false;
+          this.loadError =
+            'The suppression list is unavailable. Please try again.';
+        },
+      });
   }
 
   isOpen(item: Suppression): boolean {
@@ -141,26 +147,26 @@ export class DirectoryListingSuppressionPageComponent implements OnInit {
     if (!q || q.length > 100 || !UUID.test(this.town)) return;
     const town = this.town;
     this.searched = false;
-    this.http
-      .get<{ listings: SearchHit[] }>(
-        `${this.api}/directory/towns/${town}/local-evaluation-listings`,
-        { params: { q, identities: '1' } }
-      )
-      .subscribe({
-        next: (result) => {
-          if (this.town !== town) return;
-          this.hits = (result.listings ?? []).filter(
-            (h) => typeof h.id === 'string' && UUID.test(h.id)
-          );
-          this.searched = true;
-        },
-        error: () => {
-          if (this.town !== town) return;
-          this.hits = [];
-          this.searched = true;
-          this.message = 'Listing search is unavailable. Paste a listing id.';
-        },
-      });
+    this.admin.searchListings<{ listings: SearchHit[] }>(town, q).subscribe({
+      next: (result) => {
+        if (this.town !== town) return;
+        this.hits = (result.listings ?? []).filter(
+          (h) => typeof h.id === 'string' && UUID.test(h.id)
+        );
+        this.searched = true;
+      },
+      error: () => {
+        if (this.town !== town) return;
+        this.hits = [];
+        this.searched = true;
+        this.message = 'Listing search is unavailable. Paste a listing id.';
+      },
+    });
+  }
+
+  clearSearch(): void {
+    this.hits = [];
+    this.searched = false;
   }
 
   /** One suppressionId per opened form: a retry after a network error replays instead of duplicating. */
@@ -208,7 +214,7 @@ export class DirectoryListingSuppressionPageComponent implements OnInit {
     if (this.liftForm) this.liftForm.reasonCode = value as LiftReason;
   }
 
-  submit(): void {
+  async submit(): Promise<void> {
     const form = this.form;
     if (!form || this.submitting) return;
     const note = form.note.trim();
@@ -225,17 +231,34 @@ export class DirectoryListingSuppressionPageComponent implements OnInit {
         'Confirm that you reviewed this listing and want it hidden from every public view.';
       return;
     }
+    const { confirmed } = await this.confirm.confirm({
+      level: 'plain',
+      title: 'Suppress listing',
+      body: `Hide listing ${
+        form.listingId
+      } from every public view (${form.reasonCode
+        .split('-')
+        .join(
+          ' '
+        )}). The source record is not changed and the suppression can be lifted.`,
+      confirmLabel: 'Suppress listing',
+      destructive: true,
+    });
+    if (!confirmed || this.submitting) return;
     const town = this.town;
     this.message = '';
     this.submitting = true;
-    this.http
-      .post<{ replayed: boolean; sentToReview: boolean }>(this.url, {
-        suppressionId: form.suppressionId,
-        listingId: form.listingId,
-        reasonCode: form.reasonCode,
-        ...(note ? { note } : {}),
-        attested: true,
-      })
+    this.admin
+      .suppressListing<{ replayed: boolean; sentToReview: boolean }>(
+        this.town,
+        {
+          suppressionId: form.suppressionId,
+          listingId: form.listingId,
+          reasonCode: form.reasonCode,
+          ...(note ? { note } : {}),
+          attested: true,
+        }
+      )
       .subscribe({
         next: (result) => {
           if (this.town !== town) return;
@@ -255,21 +278,32 @@ export class DirectoryListingSuppressionPageComponent implements OnInit {
       });
   }
 
-  submitLift(): void {
+  async submitLift(): Promise<void> {
     const form = this.liftForm;
     if (!form || this.submitting) return;
     if (!form.attested) {
       this.message = 'Confirm that you want this listing public again.';
       return;
     }
+    const { confirmed } = await this.confirm.confirm({
+      level: 'plain',
+      title: 'Lift suppression',
+      body: 'Make this listing public again. It stays hidden if anything else hides it.',
+      confirmLabel: 'Lift suppression',
+    });
+    if (!confirmed || this.submitting) return;
     const town = this.town;
     this.message = '';
     this.submitting = true;
-    this.http
-      .post<{ replayed: boolean }>(`${this.url}/${form.suppressionId}/lift`, {
-        reasonCode: form.reasonCode,
-        attested: true,
-      })
+    this.admin
+      .liftListingSuppression<{ replayed: boolean }>(
+        this.town,
+        form.suppressionId,
+        {
+          reasonCode: form.reasonCode,
+          attested: true,
+        }
+      )
       .subscribe({
         next: (result) => {
           if (this.town !== town) return;

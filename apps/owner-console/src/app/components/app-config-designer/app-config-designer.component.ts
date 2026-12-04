@@ -4,9 +4,11 @@ import {
   Output,
   EventEmitter,
   HostListener,
+  OnDestroy,
   OnInit,
   ChangeDetectionStrategy,
   signal,
+  inject,
 } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
@@ -55,10 +57,16 @@ import {
   EditorDesignSystemPanelComponent,
 } from '@optimistic-tanuki/configurable-client-ui';
 import { AppConfigService } from '../../services/app-config.service';
+import { holdConsoleTheme } from '../../services/hold-console-theme';
 import {
   BlogCatalog,
   BlogCatalogService,
 } from '../../services/blog-catalog.service';
+import {
+  OwnerConfirmService,
+  OwnerPageHeaderComponent,
+  OwnerStateComponent,
+} from '@optimistic-tanuki/owner-page-ui';
 import { SectionSelectorComponent } from './section-editors/section-selector.component';
 import { SectionEditorComponent } from './section-editors/section-editor.component';
 
@@ -86,12 +94,14 @@ import { SectionEditorComponent } from './section-editors/section-editor.compone
     CheckboxComponent,
     SectionSelectorComponent,
     SectionEditorComponent,
+    OwnerPageHeaderComponent,
+    OwnerStateComponent,
   ],
   templateUrl: './app-config-designer.component.html',
   styleUrls: ['./app-config-designer.component.scss'],
   changeDetection: ChangeDetectionStrategy.Default,
 })
-export class AppConfigDesignerComponent implements OnInit {
+export class AppConfigDesignerComponent implements OnInit, OnDestroy {
   @Input() configId?: string;
   @Output() saved = new EventEmitter<AppConfiguration>();
   @Output() cancelled = new EventEmitter<void>();
@@ -158,12 +168,18 @@ export class AppConfigDesignerComponent implements OnInit {
   readonly mobileSheetView = signal<'auto' | 'structure' | 'inspector'>('auto');
   statusMessage = '';
   errorMessage = '';
+  /** The configuration being edited could not be loaded. */
+  loadFailed = false;
+  private readonly confirm = inject(OwnerConfirmService);
   reloadLatestAvailable = false;
   releaseNotes = '';
   changeSummary = '';
   blogCatalogs: BlogCatalog[] = [];
   workspaceSlug: string | null = null;
   private cleanSnapshot = '';
+  private restoreConsoleTheme?: () => void;
+  readonly designerDescription =
+    'Build the pages, theme and features for one app. Save a draft as you go, then publish when it is ready.';
 
   constructor(
     private appConfigService: AppConfigService,
@@ -175,6 +191,7 @@ export class AppConfigDesignerComponent implements OnInit {
 
   ngOnInit(): void {
     this.captureCleanSnapshot();
+    this.restoreConsoleTheme = holdConsoleTheme(this.themeService);
     this.syncThemePreview();
     this.workspaceSlug =
       this.route.snapshot?.queryParamMap?.get('slug') ?? null;
@@ -351,9 +368,11 @@ export class AppConfigDesignerComponent implements OnInit {
   loadConfiguration(id: string): void {
     this.errorMessage = '';
     this.statusMessage = '';
+    this.loadFailed = false;
     this.reloadLatestAvailable = false;
     this.appConfigService.getConfiguration(id).subscribe({
       next: (config) => {
+        this.loadFailed = false;
         this.config = config;
         this.releaseNotes = config.release?.releaseNotes || '';
         this.changeSummary = config.release?.changeSummary || '';
@@ -362,6 +381,7 @@ export class AppConfigDesignerComponent implements OnInit {
         this.captureCleanSnapshot();
       },
       error: (err) => {
+        this.loadFailed = true;
         this.errorMessage = `Failed to load configuration: ${this.describeError(
           err
         )}`;
@@ -478,22 +498,28 @@ export class AppConfigDesignerComponent implements OnInit {
     this.isSectionEditorVisible = true;
   }
 
-  deleteSection(index: number): void {
-    if (
-      this.config.landingPage?.sections &&
-      confirm('Are you sure you want to delete this section?')
-    ) {
-      const section = this.config.landingPage.sections[index];
-      if (!section) {
-        return;
-      }
-
-      const workspace = removeBlockFromWorkspace(
-        this.currentWorkspace(),
-        section.id
-      );
-      this.commitWorkspace(workspace);
+  async deleteSection(index: number): Promise<void> {
+    if (!this.config.landingPage?.sections) {
+      return;
     }
+    const { confirmed } = await this.confirm.confirm({
+      level: 'plain',
+      title: 'Delete section',
+      body: 'Delete this section from the page? Its content is lost unless you leave without saving.',
+      confirmLabel: 'Delete section',
+      destructive: true,
+    });
+    if (!confirmed) return;
+    const section = this.config.landingPage.sections[index];
+    if (!section) {
+      return;
+    }
+
+    const workspace = removeBlockFromWorkspace(
+      this.currentWorkspace(),
+      section.id
+    );
+    this.commitWorkspace(workspace);
   }
 
   toggleSectionVisibility(section: Section): void {
@@ -759,8 +785,8 @@ export class AppConfigDesignerComponent implements OnInit {
       });
   }
 
-  onCancel(): void {
-    if (this.canDeactivate()) {
+  async onCancel(): Promise<void> {
+    if (await this.canDeactivate()) {
       this.cancelled.emit();
       this.router.navigate(['/dashboard/app-config']);
     }
@@ -770,11 +796,20 @@ export class AppConfigDesignerComponent implements OnInit {
     return this.cleanSnapshot !== JSON.stringify(this.config);
   }
 
-  canDeactivate(): boolean {
-    return (
-      !this.isDirty() ||
-      confirm('You have unsaved changes. Are you sure you want to leave?')
-    );
+  /**
+   * Resolves true when it is safe to leave. Unsaved work asks first, so the
+   * route guard holds navigation until the owner answers.
+   */
+  async canDeactivate(): Promise<boolean> {
+    if (!this.isDirty()) return true;
+    const { confirmed } = await this.confirm.confirm({
+      level: 'plain',
+      title: 'Leave without saving',
+      body: 'You have unsaved changes. If you leave now they are lost.',
+      confirmLabel: 'Leave without saving',
+      destructive: true,
+    });
+    return confirmed;
   }
 
   @HostListener('window:beforeunload', ['$event'])
@@ -876,6 +911,12 @@ export class AppConfigDesignerComponent implements OnInit {
       id: this.configId ?? 'draft-config',
       ...this.config,
     };
+  }
+
+  ngOnDestroy(): void {
+    // The config's theme is previewed on the whole console; put the owner's
+    // own theme back.
+    this.restoreConsoleTheme?.();
   }
 
   private syncThemePreview(): void {

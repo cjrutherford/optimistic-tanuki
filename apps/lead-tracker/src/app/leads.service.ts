@@ -9,7 +9,13 @@ import {
 } from '@nestjs/common';
 import { createHash } from 'crypto';
 import { InjectRepository } from '@nestjs/typeorm';
-import { DataSource, LessThanOrEqual, Not, Repository } from 'typeorm';
+import {
+  DataSource,
+  LessThanOrEqual,
+  Not,
+  Repository,
+  SelectQueryBuilder,
+} from 'typeorm';
 import {
   EmailService,
   renderDomainEmailTemplate,
@@ -82,15 +88,16 @@ export class LeadsService implements OnModuleInit, OnModuleDestroy {
     }
   }
 
-  async findAll(filters?: {
-    status?: string;
-    source?: string;
-    appScope?: string;
-    profileId: string;
-    ownerConsoleAccess?: boolean;
-  }): Promise<Array<Lead & { isFlagged: boolean }>> {
-    const query = this.leadRepository.createQueryBuilder('lead');
-    query.leftJoinAndSelect('lead.flags', 'flag');
+  private applyFilters(
+    query: SelectQueryBuilder<Lead>,
+    filters?: {
+      status?: string;
+      source?: string;
+      appScope?: string;
+      profileId: string;
+      ownerConsoleAccess?: boolean;
+    }
+  ): void {
     if (filters?.ownerConsoleAccess && filters.appScope === 'hai') {
       query.andWhere('lead.appScope = :appScope', { appScope: 'hai' });
     } else {
@@ -113,6 +120,38 @@ export class LeadsService implements OnModuleInit, OnModuleDestroy {
         appScope: filters.appScope,
       });
     }
+  }
+
+  /** How many leads `findAll` would return for these filters, and the oldest. */
+  async count(filters?: {
+    status?: string;
+    source?: string;
+    appScope?: string;
+    profileId: string;
+    ownerConsoleAccess?: boolean;
+  }): Promise<{ total: number; oldest: string | null }> {
+    const scoped = () => {
+      const query = this.leadRepository.createQueryBuilder('lead');
+      this.applyFilters(query, filters);
+      return query;
+    };
+    const total = await scoped().getCount();
+    const first = total
+      ? await scoped().orderBy('lead.createdAt', 'ASC').getOne()
+      : null;
+    return { total, oldest: first?.createdAt?.toISOString() ?? null };
+  }
+
+  async findAll(filters?: {
+    status?: string;
+    source?: string;
+    appScope?: string;
+    profileId: string;
+    ownerConsoleAccess?: boolean;
+  }): Promise<Array<Lead & { isFlagged: boolean }>> {
+    const query = this.leadRepository.createQueryBuilder('lead');
+    query.leftJoinAndSelect('lead.flags', 'flag');
+    this.applyFilters(query, filters);
 
     const leads = await query
       .orderBy('lead.nextFollowUp', 'ASC')

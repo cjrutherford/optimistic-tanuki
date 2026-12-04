@@ -5,6 +5,11 @@ import {
 } from '@angular/common/http/testing';
 import { RouterTestingModule } from '@angular/router/testing';
 import { API_BASE_URL } from '@optimistic-tanuki/ui-models';
+import { OwnerConfirmService } from '@optimistic-tanuki/owner-page-ui';
+import {
+  OwnerConfirmStub,
+  createOwnerConfirmStub,
+} from './owner-confirm.testing';
 import {
   DirectoryTaxonomyRunsPageComponent,
   TAXONOMY_POLL_MS,
@@ -72,8 +77,10 @@ describe('DirectoryTaxonomyRunsPageComponent', () => {
   let http: HttpTestingController;
   let component: DirectoryTaxonomyRunsPageComponent;
 
+  let confirmStub: OwnerConfirmStub;
   beforeEach(async () => {
     jest.useFakeTimers();
+    confirmStub = createOwnerConfirmStub();
     let n = 0;
     Object.defineProperty(globalThis, 'crypto', {
       configurable: true,
@@ -90,6 +97,7 @@ describe('DirectoryTaxonomyRunsPageComponent', () => {
       ],
       providers: [
         { provide: API_BASE_URL, useValue: 'http://localhost:3000/api' },
+        { provide: OwnerConfirmService, useValue: confirmStub },
       ],
     }).compileComponents();
     fixture = TestBed.createComponent(DirectoryTaxonomyRunsPageComponent);
@@ -115,15 +123,19 @@ describe('DirectoryTaxonomyRunsPageComponent', () => {
     expect(text).toContain('2 unchanged');
   });
 
-  it('will not apply without the typed confirmation, then applies the named plan', () => {
+  it('will not apply without a reason and the typed confirmation, then applies the named plan', async () => {
     http.expectOne(runsUrl).flush({ runs: [run()] });
     const r = component.runs[0];
-    component.setTyped(r.id, 'apply');
-    component.apply(r, 'go');
-    expect(component.message).toContain('APPLY');
+    await component.apply(r, ' ');
+    expect(component.message).toContain('reason');
+    expect(confirmStub.confirm).not.toHaveBeenCalled();
+    confirmStub.confirm.mockResolvedValueOnce({ confirmed: false });
+    await component.apply(r, 'go');
     http.expectNone(`${base}/runs`);
-    component.setTyped(r.id, 'APPLY');
-    component.apply(r, ' go ');
+    await component.apply(r, ' go ');
+    expect(confirmStub.confirm).toHaveBeenLastCalledWith(
+      expect.objectContaining({ level: 'typed', typedPhrase: 'APPLY' })
+    );
     const req = http.expectOne(`${base}/runs`);
     expect(req.request.body).toMatchObject({
       mode: 'apply',
@@ -135,7 +147,6 @@ describe('DirectoryTaxonomyRunsPageComponent', () => {
       reason: 'go',
     });
     req.flush({ replayed: false, run: run({ mode: 'apply' }) });
-    expect(component.typed[r.id]).toBe('');
     http.expectOne(runsUrl).flush({ runs: [] });
   });
 
@@ -163,7 +174,7 @@ describe('DirectoryTaxonomyRunsPageComponent', () => {
     http.expectOne(runsUrl).flush({ runs: [] });
   });
 
-  it('follows progress while running and cancels with a reason', () => {
+  it('follows progress while running and cancels with a reason', async () => {
     http.expectOne(runsUrl).flush({
       runs: [
         run({
@@ -178,9 +189,15 @@ describe('DirectoryTaxonomyRunsPageComponent', () => {
     });
     fixture.detectChanges();
     expect(fixture.nativeElement.textContent).toContain('4 of 10 rows applied');
-    component.cancel(component.runs[0], ' ');
+    await component.cancel(component.runs[0], ' ');
     expect(component.message).toContain('reason');
-    component.cancel(component.runs[0], 'stop');
+    confirmStub.confirm.mockResolvedValueOnce({ confirmed: false });
+    await component.cancel(component.runs[0], 'stop');
+    http.expectNone(`${base}/runs/${component.runs[0].id}/cancel`);
+    await component.cancel(component.runs[0], 'stop');
+    expect(confirmStub.confirm).toHaveBeenLastCalledWith(
+      expect.objectContaining({ level: 'plain', destructive: true })
+    );
     http
       .expectOne(`${base}/runs/${component.runs[0].id}/cancel`)
       .flush({ replayed: false, run: run({ cancelRequested: true }) });
@@ -195,30 +212,94 @@ describe('DirectoryTaxonomyRunsPageComponent', () => {
     http.expectNone(runsUrl);
   });
 
-  it('rolls back a completed apply only after the typed word', () => {
+  it('rolls back a completed apply only after the typed word', async () => {
     http.expectOne(runsUrl).flush({
       runs: [run({ mode: 'apply', phase: 'apply', appliedRows: 3 })],
     });
     const r = component.runs[0];
     expect(component.canRollback(r)).toBe(true);
     expect(component.canApply(r)).toBe(false);
-    component.rollback(r, 'oops');
-    expect(component.message).toContain('ROLLBACK');
-    component.setTyped(r.id, 'ROLLBACK');
-    component.rollback(r, 'oops');
+    await component.rollback(r, ' ');
+    expect(component.message).toContain('reason');
+    confirmStub.confirm.mockResolvedValueOnce({ confirmed: false });
+    await component.rollback(r, 'oops');
+    http.expectNone(`${base}/runs/${r.id}/rollback`);
+    await component.rollback(r, 'oops');
+    expect(confirmStub.confirm).toHaveBeenLastCalledWith(
+      expect.objectContaining({ level: 'typed', typedPhrase: 'ROLLBACK' })
+    );
     const req = http.expectOne(`${base}/runs/${r.id}/rollback`);
     expect(req.request.body).toEqual({ reason: 'oops', confirm: 'ROLLBACK' });
     req.flush({ replayed: false, run: run({ status: 'rolling_back' }) });
     http.expectOne(runsUrl).flush({ runs: [] });
   });
 
-  it('installs and activates a mapping version', () => {
+  it('shows an error with Retry when the runs fail to load, not an empty list', () => {
+    http
+      .expectOne(runsUrl)
+      .flush('boom', { status: 500, statusText: 'Server Error' });
+    fixture.detectChanges();
+    const el = fixture.nativeElement as HTMLElement;
+    expect(el.querySelector('ot-owner-state[data-kind="error"]')).toBeTruthy();
+    expect(el.querySelector('ot-owner-state[data-kind="empty"]')).toBeNull();
+    component.retryLoad();
     http.expectOne(runsUrl).flush({ runs: [] });
-    component.install(true);
+  });
+
+  it('installs and activates a mapping version', async () => {
+    http.expectOne(runsUrl).flush({ runs: [] });
+    confirmStub.confirm.mockResolvedValueOnce({ confirmed: false });
+    await component.install(true);
+    http.expectNone(`${base}/mappings/install`);
+    await component.install(true);
     const req = http.expectOne(`${base}/mappings/install`);
     expect(req.request.body).toEqual({ version: 'v1', activate: true });
     req.flush({ replayed: true, version: mappings.versions[0] });
     http.expectOne(`${base}/mappings`).flush(mappings);
     expect(component.message).toContain('already installed');
+  });
+
+  it('deactivates a mapping version with a reason confirmation', async () => {
+    http.expectOne(runsUrl).flush({ runs: [] });
+    confirmStub.confirm.mockResolvedValue({ confirmed: true, reason: 'bad' });
+    await component.deactivateMapping('v1');
+    expect(confirmStub.confirm).toHaveBeenCalledWith(
+      expect.objectContaining({ level: 'reason' })
+    );
+    const req = http.expectOne(`${base}/mappings/v1/deactivate`);
+    expect(req.request.body).toEqual({ reason: 'bad' });
+    req.flush({});
+    http.expectOne(`${base}/mappings`).flush(mappings);
+    expect(component.message).toContain('deactivated');
+  });
+
+  it('explains when the only active version cannot be deactivated', async () => {
+    http.expectOne(runsUrl).flush({ runs: [] });
+    confirmStub.confirm.mockResolvedValue({ confirmed: true, reason: 'bad' });
+    await component.deactivateMapping('v1');
+    http
+      .expectOne(`${base}/mappings/v1/deactivate`)
+      .flush(
+        { code: 'invalid_state', detail: 'unmapped_policy_excludes' },
+        { status: 409, statusText: 'Conflict' }
+      );
+    expect(component.message).toContain('only active version');
+  });
+
+  it('activates a mapping version with a plain confirmation', async () => {
+    http.expectOne(runsUrl).flush({ runs: [] });
+    await component.activateMapping('v1');
+    expect(confirmStub.confirm).toHaveBeenCalledWith(
+      expect.objectContaining({ level: 'plain' })
+    );
+    http.expectOne(`${base}/mappings/v1/activate`).flush({});
+    http.expectOne(`${base}/mappings`).flush(mappings);
+  });
+
+  it('does nothing when the deactivation is cancelled', async () => {
+    http.expectOne(runsUrl).flush({ runs: [] });
+    confirmStub.confirm.mockResolvedValue({ confirmed: false });
+    await component.deactivateMapping('v1');
+    http.expectNone(`${base}/mappings/v1/deactivate`);
   });
 });

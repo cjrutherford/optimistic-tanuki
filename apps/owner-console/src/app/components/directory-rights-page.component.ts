@@ -1,8 +1,8 @@
+import { DirectoryAdminService } from '../services/directory-admin.service';
 import { CommonModule } from '@angular/common';
-import { HttpClient, HttpErrorResponse } from '@angular/common/http';
+import { HttpErrorResponse } from '@angular/common/http';
 import { Component, OnInit, inject } from '@angular/core';
 import { RouterModule } from '@angular/router';
-import { API_BASE_URL } from '@optimistic-tanuki/ui-models';
 import type {
   RightsCaseDetail,
   RightsCaseStatus,
@@ -17,10 +17,13 @@ import {
   DecisionHistoryComponent,
   type DecisionHistoryEntry,
   type DecisionUndoRequest,
-  EmptyStateComponent,
   IconComponent,
-  LoadingStateComponent,
 } from '@optimistic-tanuki/common-ui';
+import {
+  OwnerConfirmService,
+  OwnerPageHeaderComponent,
+  OwnerStateComponent,
+} from '@optimistic-tanuki/owner-page-ui';
 import { TextInputComponent } from '@optimistic-tanuki/form-ui';
 
 export const STALE_MESSAGE = 'This case changed since you opened it';
@@ -43,22 +46,23 @@ type StatusFilter = RightsCaseStatus | 'all';
     ButtonComponent,
     CardComponent,
     DecisionHistoryComponent,
-    EmptyStateComponent,
     IconComponent,
-    LoadingStateComponent,
+    OwnerPageHeaderComponent,
+    OwnerStateComponent,
     TextInputComponent,
   ],
   templateUrl: './directory-rights-page.component.html',
   styleUrls: ['./directory-rights-page.component.scss'],
 })
 export class DirectoryRightsPageComponent implements OnInit {
-  private readonly http = inject(HttpClient);
-  private readonly api = inject(API_BASE_URL).replace(/\/$/, '');
+  private readonly admin = inject(DirectoryAdminService);
+  private readonly confirm = inject(OwnerConfirmService);
 
   status: StatusFilter = 'review';
   cases: RightsCaseSummary[] = [];
   details: Record<string, RightsCaseDetail> = {};
   loading = false;
+  loadError = '';
   message = '';
   undoing = false;
   syncing = false;
@@ -102,10 +106,11 @@ export class DirectoryRightsPageComponent implements OnInit {
 
   private load(): void {
     this.loading = true;
+    this.loadError = '';
     const filter = this.status === 'all' ? '' : `status=${this.status}&`;
-    this.http
-      .get<{ cases: RightsCaseSummary[] }>(
-        `${this.api}/directory/rights-cases?${filter}limit=${this.limit}&offset=${this.offset}`
+    this.admin
+      .listRightsCases<{ cases: RightsCaseSummary[] }>(
+        `${filter}limit=${this.limit}&offset=${this.offset}`
       )
       .subscribe({
         next: (result) => {
@@ -117,23 +122,32 @@ export class DirectoryRightsPageComponent implements OnInit {
         },
         error: () => {
           this.loading = false;
-          this.message = 'The rights queue is unavailable. Please try again.';
+          this.loadError = 'The rights queue is unavailable. Please try again.';
         },
       });
   }
 
-  sync(releaseId: string): void {
+  async sync(releaseId: string): Promise<void> {
     const release = releaseId.trim();
     if (release && !/^[A-Za-z0-9._-]{1,100}$/.test(release)) {
       this.message = 'Enter the release id, for example 2026-01-01.0.';
       return;
     }
     if (this.syncing) return;
+    const { confirmed } = await this.confirm.confirm({
+      level: 'plain',
+      title: 'Sync cases from release',
+      body: release
+        ? `Create rights cases from release ${release}. Cases already known are left as they are.`
+        : 'Create rights cases from the release a stage run recorded. Cases already known are left as they are.',
+      confirmLabel: 'Sync cases',
+    });
+    if (!confirmed) return;
     this.syncing = true;
     this.message = '';
     this.syncId ??= crypto.randomUUID();
-    this.http
-      .post<RightsSyncResult>(`${this.api}/directory/rights-cases/sync`, {
+    this.admin
+      .syncRightsCases<RightsSyncResult>({
         syncId: this.syncId,
         ...(release ? { releaseId: release } : {}),
       })
@@ -167,25 +181,23 @@ export class DirectoryRightsPageComponent implements OnInit {
   }
 
   private loadDetail(id: string): void {
-    this.http
-      .get<RightsCaseDetail>(`${this.api}/directory/rights-cases/${id}`)
-      .subscribe({
-        next: (detail) => {
-          this.details = { ...this.details, [id]: detail };
-          this.cases = this.cases.map((c) =>
-            c.id === id
-              ? {
-                  ...c,
-                  status: detail.status,
-                  versionToken: detail.versionToken,
-                }
-              : c
-          );
-        },
-        error: () => {
-          this.message = 'The case detail is unavailable. Try again.';
-        },
-      });
+    this.admin.getRightsCase<RightsCaseDetail>(id).subscribe({
+      next: (detail) => {
+        this.details = { ...this.details, [id]: detail };
+        this.cases = this.cases.map((c) =>
+          c.id === id
+            ? {
+                ...c,
+                status: detail.status,
+                versionToken: detail.versionToken,
+              }
+            : c
+        );
+      },
+      error: () => {
+        this.message = 'The case detail is unavailable. Try again.';
+      },
+    });
   }
 
   /** The case moved under the operator: say so and show its current state. */
@@ -211,13 +223,13 @@ export class DirectoryRightsPageComponent implements OnInit {
     return c.status === 'excluded' || c.status === 'resolved';
   }
 
-  decide(
+  async decide(
     c: RightsCaseSummary,
     action: RightsDecisionAction,
     reason: string,
     termsUrl: string,
     termsSha256: string
-  ): void {
+  ): Promise<void> {
     const why = reason.trim();
     if (!why) {
       this.message = 'A reason is required for every rights decision.';
@@ -240,15 +252,31 @@ export class DirectoryRightsPageComponent implements OnInit {
       body['termsUrl'] = termsUrl.trim();
       body['termsSha256'] = termsSha256.trim();
     }
+    const label = action
+      .replace('_', ' ')
+      .replace(/^./, (ch) => ch.toUpperCase());
+    const { confirmed } = await this.confirm.confirm({
+      level: 'plain',
+      title: `${label}`,
+      body:
+        action === 'exclude_field'
+          ? 'The field is excluded from what could be shown. A decision here never grants public display. It can be undone from the case history.'
+          : action === 'confirm_terms'
+          ? 'Record that you read the source terms at the URL and hash you entered. This never grants public display. It can be undone from the case history.'
+          : `Record "${label.toLowerCase()}" for this case. The decision is added to the case history and can be undone from there.`,
+      confirmLabel: label,
+      destructive: action === 'exclude_field',
+    });
+    if (!confirmed) return;
     const key = `${c.id}:${action}`;
     const decisionId = this.decisionIds.get(key) ?? crypto.randomUUID();
     this.decisionIds.set(key, decisionId);
     this.message = '';
-    this.http
-      .post<{ recorded: boolean; status: string }>(
-        `${this.api}/directory/rights-cases/${c.id}/decisions`,
-        { ...body, decisionId }
-      )
+    this.admin
+      .decideRightsCase<{ recorded: boolean; status: string }>(c.id, {
+        ...body,
+        decisionId,
+      })
       .subscribe({
         next: () => {
           this.decisionIds.delete(key);
@@ -283,16 +311,13 @@ export class DirectoryRightsPageComponent implements OnInit {
     if (this.undoing) return;
     this.undoing = true;
     this.message = '';
-    this.http
-      .post<{ recorded: boolean; status: string }>(
-        `${this.api}/directory/rights-cases/${c.id}/undo`,
-        {
-          decisionId: crypto.randomUUID(),
-          undoOf: request.entry.id,
-          expectedVersionToken: c.versionToken,
-          reason: request.reason,
-        }
-      )
+    this.admin
+      .undoRightsCaseDecision<{ recorded: boolean; status: string }>(c.id, {
+        decisionId: crypto.randomUUID(),
+        undoOf: request.entry.id,
+        expectedVersionToken: c.versionToken,
+        reason: request.reason,
+      })
       .subscribe({
         next: () => {
           this.undoing = false;

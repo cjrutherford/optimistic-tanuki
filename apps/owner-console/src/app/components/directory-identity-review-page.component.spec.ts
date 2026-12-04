@@ -7,6 +7,11 @@ import { ActivatedRoute, convertToParamMap } from '@angular/router';
 import { RouterTestingModule } from '@angular/router/testing';
 import { of } from 'rxjs';
 import { API_BASE_URL } from '@optimistic-tanuki/ui-models';
+import { OwnerConfirmService } from '@optimistic-tanuki/owner-page-ui';
+import {
+  OwnerConfirmStub,
+  createOwnerConfirmStub,
+} from './owner-confirm.testing';
 import {
   DirectoryIdentityReviewPageComponent,
   STALE_MESSAGE,
@@ -62,8 +67,10 @@ describe('DirectoryIdentityReviewPageComponent', () => {
   let component: DirectoryIdentityReviewPageComponent;
   let http: HttpTestingController;
   let ids: string[];
+  let confirmStub: OwnerConfirmStub;
 
   beforeEach(async () => {
+    confirmStub = createOwnerConfirmStub();
     ids = [
       'd0000000-0000-4000-8000-000000000001',
       'd0000000-0000-4000-8000-000000000002',
@@ -81,6 +88,7 @@ describe('DirectoryIdentityReviewPageComponent', () => {
       ],
       providers: [
         { provide: API_BASE_URL, useValue: 'http://localhost:3000/api' },
+        { provide: OwnerConfirmService, useValue: confirmStub },
         {
           provide: ActivatedRoute,
           useValue: { paramMap: of(convertToParamMap({ communityId: town })) },
@@ -111,6 +119,16 @@ describe('DirectoryIdentityReviewPageComponent', () => {
     return req;
   };
 
+  it('shows a failed load as an error state with retry, not an empty list', () => {
+    component.load();
+    http.expectOne(url).flush('', { status: 500, statusText: 'Server Error' });
+    fixture.detectChanges();
+    const el = fixture.nativeElement as HTMLElement;
+    expect(el.querySelector('ot-owner-state[data-kind="error"]')).toBeTruthy();
+    component.load();
+    http.expectOne(url).flush(queue);
+  });
+
   it('renders health, the three sections and read-only awaiting owner', () => {
     const text = fixture.nativeElement.textContent;
     expect(text).toContain('Carried, unbound');
@@ -120,10 +138,10 @@ describe('DirectoryIdentityReviewPageComponent', () => {
     expect(component.businesses()).toEqual([a, b]);
   });
 
-  it('posts confirm', () => {
+  it('posts confirm', async () => {
     component.open(a, 'confirm');
     fill();
-    component.submit();
+    await component.submit();
     submitOk({
       decisionId: 'd0000000-0000-4000-8000-000000000001',
       expectedVersionToken: vt,
@@ -141,10 +159,10 @@ describe('DirectoryIdentityReviewPageComponent', () => {
     expect(component.message).toContain('Recorded confirm');
   });
 
-  it('posts retire', () => {
+  it('posts retire', async () => {
     component.open(a, 'retire');
     fill('closed down');
-    component.submit();
+    await component.submit();
     submitOk({
       decisionId: 'd0000000-0000-4000-8000-000000000001',
       expectedVersionToken: vt,
@@ -161,13 +179,13 @@ describe('DirectoryIdentityReviewPageComponent', () => {
     http.expectOne(url).flush(queue);
   });
 
-  it('posts merge with another queue entry or a pasted id', () => {
+  it('posts merge with another queue entry or a pasted id', async () => {
     component.open(a, 'merge');
     fill();
-    component.submit();
+    await component.submit();
     expect(component.message).toContain('different business');
     component.setOther(` ${b} `);
-    component.submit();
+    await component.submit();
     submitOk({
       decisionId: 'd0000000-0000-4000-8000-000000000001',
       expectedVersionToken: vt,
@@ -185,13 +203,13 @@ describe('DirectoryIdentityReviewPageComponent', () => {
     http.expectOne(url).flush(queue);
   });
 
-  it('posts split with the ticked rows', () => {
+  it('posts split with the ticked rows', async () => {
     component.open(a, 'split');
     fill();
-    component.submit();
+    await component.submit();
     expect(component.message).toContain('at least one row');
     component.toggleRow(queue.queue.carriedUnbound[1], true);
-    component.submit();
+    await component.submit();
     submitOk({
       decisionId: 'd0000000-0000-4000-8000-000000000001',
       expectedVersionToken: vt,
@@ -209,24 +227,24 @@ describe('DirectoryIdentityReviewPageComponent', () => {
     http.expectOne(url).flush(queue);
   });
 
-  it('requires a reason and the attestation before posting', () => {
+  it('requires a reason and the attestation before posting', async () => {
     component.open(a, 'confirm');
-    component.submit();
+    await component.submit();
     expect(component.message).toContain('reason');
     fill('ok', false);
-    component.submit();
+    await component.submit();
     expect(component.message).toContain('Confirm that you reviewed');
     http.expectNone(`${url}/decisions`);
   });
 
-  it('reuses the decisionId when the same form is retried after a failure', () => {
+  it('reuses the decisionId when the same form is retried after a failure', async () => {
     component.open(a, 'confirm');
     fill();
-    component.submit();
+    await component.submit();
     const first = http.expectOne(`${url}/decisions`);
     first.flush('', { status: 503, statusText: 'Unavailable' });
     expect(component.message).toContain('unavailable');
-    component.submit();
+    await component.submit();
     const second = http.expectOne(`${url}/decisions`);
     expect(second.request.body.decisionId).toBe(first.request.body.decisionId);
     second.flush({
@@ -239,10 +257,10 @@ describe('DirectoryIdentityReviewPageComponent', () => {
     expect(component.message).toContain('already recorded');
   });
 
-  it('shows the refusal message for a 409 and keeps the form open', () => {
+  it('shows the refusal message for a 409 and keeps the form open', async () => {
     component.open(a, 'retire');
     fill();
-    component.submit();
+    await component.submit();
     http
       .expectOne(`${url}/decisions`)
       .flush('', { status: 409, statusText: 'Conflict' });
@@ -252,10 +270,10 @@ describe('DirectoryIdentityReviewPageComponent', () => {
     expect(component.form).not.toBeNull();
   });
 
-  it('on a stale_decision 409 says the item changed, closes the form and reloads', () => {
+  it('on a stale_decision 409 says the item changed, closes the form and reloads', async () => {
     component.open(a, 'retire');
     fill();
-    component.submit();
+    await component.submit();
     http
       .expectOne(`${url}/decisions`)
       .flush(
@@ -325,5 +343,24 @@ describe('DirectoryIdentityReviewPageComponent', () => {
     expect(component.message).toBe(STALE_MESSAGE);
     http.expectOne(url).flush(queue);
     http.expectOne(`${url}/${a}`).flush(detail());
+  });
+
+  it('asks for a plain confirmation before retire, merge or split and sends nothing when declined', async () => {
+    confirmStub.confirm.mockResolvedValue({ confirmed: false });
+    component.open(a, 'retire');
+    fill();
+    await component.submit();
+    expect(confirmStub.confirm).toHaveBeenCalledWith(
+      expect.objectContaining({ level: 'plain', destructive: true })
+    );
+    http.expectNone(`${url}/decisions`);
+  });
+
+  it('does not ask for a confirmation to confirm a business', async () => {
+    component.open(a, 'confirm');
+    fill();
+    await component.submit();
+    expect(confirmStub.confirm).not.toHaveBeenCalled();
+    http.expectOne(`${url}/decisions`);
   });
 });

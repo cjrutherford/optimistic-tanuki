@@ -5,6 +5,11 @@ import {
 } from '@angular/common/http/testing';
 import { RouterTestingModule } from '@angular/router/testing';
 import { API_BASE_URL } from '@optimistic-tanuki/ui-models';
+import { OwnerConfirmService } from '@optimistic-tanuki/owner-page-ui';
+import {
+  OwnerConfirmStub,
+  createOwnerConfirmStub,
+} from './owner-confirm.testing';
 import {
   DEFAULT_RELEASE_ID,
   DirectoryExportsPageComponent,
@@ -38,6 +43,7 @@ describe('DirectoryExportsPageComponent', () => {
   let fixture: ComponentFixture<DirectoryExportsPageComponent>;
   let http: HttpTestingController;
   let component: DirectoryExportsPageComponent;
+  let confirmStub: OwnerConfirmStub;
 
   beforeEach(async () => {
     jest.useFakeTimers();
@@ -49,6 +55,7 @@ describe('DirectoryExportsPageComponent', () => {
           `e0000000-0000-4000-8000-${String(++n).padStart(12, '0')}`,
       },
     });
+    confirmStub = createOwnerConfirmStub({ confirmed: true });
     await TestBed.configureTestingModule({
       imports: [
         DirectoryExportsPageComponent,
@@ -56,6 +63,7 @@ describe('DirectoryExportsPageComponent', () => {
         RouterTestingModule,
       ],
       providers: [
+        { provide: OwnerConfirmService, useValue: confirmStub },
         { provide: API_BASE_URL, useValue: 'http://localhost:3000/api' },
       ],
     }).compileComponents();
@@ -83,10 +91,10 @@ describe('DirectoryExportsPageComponent', () => {
     expect(component.releaseId).toBe(DEFAULT_RELEASE_ID);
   });
 
-  it('keeps one idempotency id across a resubmit after a network error', () => {
+  it('keeps one idempotency id across a resubmit after a network error', async () => {
     list([]);
     component.communityId = ' 33333333-3333-4333-8333-333333333333 ';
-    component.submit();
+    await component.submit();
     const first = http.expectOne(url);
     expect(first.request.body).toEqual({
       id: 'e0000000-0000-4000-8000-000000000001',
@@ -95,20 +103,42 @@ describe('DirectoryExportsPageComponent', () => {
     });
     first.error(new ProgressEvent('error'));
     expect(component.submitting).toBe(false);
-    component.submit();
+    await component.submit();
     const retry = http.expectOne(url);
     expect(retry.request.body.id).toBe(first.request.body.id);
     retry.flush(job());
     http.expectOne(`${url}?limit=50`).flush({ items: [job()], total: 1 });
     // A completed submission gets a fresh id next time.
-    component.submit();
+    await component.submit();
     expect(http.expectOne(url).request.body.id).not.toBe(first.request.body.id);
   });
 
-  it('refuses an invalid release id without calling the gateway', () => {
+  it('does not request an export the owner declines to confirm', async () => {
+    list([]);
+    confirmStub.confirm.mockResolvedValueOnce({ confirmed: false });
+    await component.submit();
+    http.expectNone(url);
+    expect(confirmStub.confirm).toHaveBeenCalledWith(
+      expect.objectContaining({ level: 'plain' })
+    );
+  });
+
+  it('shows an error with Retry when the list fails to load, not an empty list', () => {
+    http
+      .expectOne(`${url}?limit=50`)
+      .flush('boom', { status: 500, statusText: 'Server Error' });
+    fixture.detectChanges();
+    const el = fixture.nativeElement as HTMLElement;
+    expect(el.querySelector('ot-owner-state[data-kind="error"]')).toBeTruthy();
+    expect(el.querySelector('ot-owner-state[data-kind="empty"]')).toBeNull();
+    component.refresh();
+    http.expectOne(`${url}?limit=50`).flush({ items: [], total: 0 });
+  });
+
+  it('refuses an invalid release id without calling the gateway', async () => {
     list([]);
     component.releaseId = '../etc';
-    component.submit();
+    await component.submit();
     http.expectNone(url);
     expect(component.message).toContain('release id');
   });
@@ -188,10 +218,10 @@ describe('DirectoryExportsPageComponent', () => {
     http.expectOne(`${url}?limit=50`).flush({ items: [], total: 0 });
   });
 
-  it('retries a failed job', () => {
+  it('retries a failed job', async () => {
     const failed = job({ status: 'failed', errorCode: 'io_error' });
     list([failed]);
-    component.retry(failed as never);
+    await component.retry(failed as never);
     const req = http.expectOne(`${url}/${failed.id}/retry`);
     expect(req.request.method).toBe('POST');
     req.flush(job());

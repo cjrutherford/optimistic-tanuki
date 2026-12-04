@@ -6,6 +6,11 @@ import { ColDef } from '@optimistic-tanuki/ag-grid-ui';
 
 import { AuthService } from '../services/auth.service';
 import { StoreService } from '../services/store.service';
+import { OwnerConfirmService } from '@optimistic-tanuki/owner-page-ui';
+import {
+  OwnerConfirmStub,
+  createOwnerConfirmStub,
+} from './owner-confirm.testing';
 import { AvailabilityManagementComponent } from './availability-management.component';
 
 const slot = (overrides: Partial<Availability> = {}): Availability =>
@@ -29,8 +34,10 @@ describe('AvailabilityManagementComponent', () => {
     deleteAvailability: jest.Mock;
   };
   let authService: { getSessionUser: jest.Mock };
+  let confirmStub: OwnerConfirmStub;
 
   beforeEach(async () => {
+    confirmStub = createOwnerConfirmStub();
     storeService = {
       getAvailabilities: jest.fn().mockReturnValue(of([slot()])),
       createAvailability: jest.fn().mockReturnValue(of(slot())),
@@ -47,6 +54,7 @@ describe('AvailabilityManagementComponent', () => {
         provideRouter([]),
         { provide: StoreService, useValue: storeService },
         { provide: AuthService, useValue: authService },
+        { provide: OwnerConfirmService, useValue: confirmStub },
       ],
     }).compileComponents();
   });
@@ -97,7 +105,7 @@ describe('AvailabilityManagementComponent', () => {
     const component = create();
 
     expect(component.availabilities).toHaveLength(1);
-    expect(component.gridAvailabilities).toBe(component.availabilities);
+    expect(component.gridAvailabilities).toEqual(component.availabilities);
     expect(component.loading).toBe(false);
   });
 
@@ -107,10 +115,54 @@ describe('AvailabilityManagementComponent', () => {
     );
     jest.spyOn(console, 'error').mockImplementation(() => undefined);
 
-    const component = create();
+    const fixture = TestBed.createComponent(AvailabilityManagementComponent);
+    fixture.detectChanges();
+    const component = fixture.componentInstance;
 
-    expect(component.error).toBe('Failed to load availabilities');
+    expect(component.loadError).toBe('Failed to load availabilities: boom');
     expect(component.loading).toBe(false);
+    const el = fixture.nativeElement as HTMLElement;
+    expect(el.querySelector('ot-owner-state[kind="error"]')).toBeTruthy();
+    expect(el.querySelector('ot-owner-state[kind="empty"]')).toBeNull();
+    expect(el.querySelector('otui-ag-grid')).toBeNull();
+  });
+
+  it('retries a failed load from the error state', () => {
+    storeService.getAvailabilities.mockReturnValueOnce(
+      throwError(() => new Error('boom'))
+    );
+    jest.spyOn(console, 'error').mockImplementation(() => undefined);
+    const fixture = TestBed.createComponent(AvailabilityManagementComponent);
+    fixture.detectChanges();
+
+    (
+      fixture.nativeElement.querySelector(
+        '.owner-state__button'
+      ) as HTMLButtonElement
+    ).click();
+    fixture.detectChanges();
+
+    expect(fixture.componentInstance.loadError).toBeNull();
+    expect(fixture.nativeElement.querySelector('otui-ag-grid')).toBeTruthy();
+  });
+
+  it('renders the page header and narrows slots by search and day', () => {
+    const fixture = TestBed.createComponent(AvailabilityManagementComponent);
+    fixture.detectChanges();
+    const component = fixture.componentInstance;
+    expect(
+      fixture.nativeElement.querySelector('ot-owner-page-header h1')
+        ?.textContent
+    ).toContain('Availability');
+
+    component.onSearch('nothing');
+    expect(component.gridAvailabilities).toHaveLength(0);
+    component.onSearch('consult');
+    expect(component.gridAvailabilities).toHaveLength(1);
+    component.dayFilter = '3';
+    expect(component.gridAvailabilities).toHaveLength(0);
+    component.clearFilters();
+    expect(component.gridAvailabilities).toHaveLength(1);
   });
 
   describe('creating', () => {
@@ -141,7 +193,7 @@ describe('AvailabilityManagementComponent', () => {
       component.openCreateModal();
       component.createAvailability();
 
-      expect(component.error).toBe('Failed to create availability');
+      expect(component.error).toBe('Failed to create availability: nope');
       expect(component.showCreateModal).toBe(true);
     });
 
@@ -207,7 +259,7 @@ describe('AvailabilityManagementComponent', () => {
       component.openEditModal(slot());
       component.updateAvailability();
 
-      expect(component.error).toBe('Failed to update availability');
+      expect(component.error).toBe('Failed to update availability: nope');
     });
 
     it('does nothing when no slot is selected', () => {
@@ -220,39 +272,37 @@ describe('AvailabilityManagementComponent', () => {
   });
 
   describe('deleting', () => {
-    it('requires confirmation', () => {
-      const confirmSpy = jest.spyOn(window, 'confirm').mockReturnValue(false);
+    it('asks for a destructive confirmation and aborts when declined', async () => {
+      confirmStub.confirm.mockResolvedValue({ confirmed: false });
       const component = create();
 
-      component.deleteAvailability(slot());
+      await component.deleteAvailability(slot());
 
+      expect(confirmStub.confirm).toHaveBeenCalledWith(
+        expect.objectContaining({ level: 'plain', destructive: true })
+      );
       expect(storeService.deleteAvailability).not.toHaveBeenCalled();
-      confirmSpy.mockRestore();
     });
 
-    it('deletes and reloads once confirmed', () => {
-      const confirmSpy = jest.spyOn(window, 'confirm').mockReturnValue(true);
+    it('deletes and reloads once confirmed', async () => {
       const component = create();
 
-      component.deleteAvailability(slot());
+      await component.deleteAvailability(slot());
 
       expect(storeService.deleteAvailability).toHaveBeenCalledWith('avail-1');
       expect(storeService.getAvailabilities).toHaveBeenCalledTimes(2);
-      confirmSpy.mockRestore();
     });
 
-    it('reports a delete failure', () => {
-      const confirmSpy = jest.spyOn(window, 'confirm').mockReturnValue(true);
+    it('reports a delete failure', async () => {
       storeService.deleteAvailability.mockReturnValue(
         throwError(() => new Error('nope'))
       );
       jest.spyOn(console, 'error').mockImplementation(() => undefined);
       const component = create();
 
-      component.deleteAvailability(slot());
+      await component.deleteAvailability(slot());
 
-      expect(component.error).toBe('Failed to delete availability');
-      confirmSpy.mockRestore();
+      expect(component.error).toBe('Failed to delete availability: nope');
     });
   });
 
@@ -292,8 +342,7 @@ describe('AvailabilityManagementComponent', () => {
       expect(format('Status', false)).toBe('Inactive');
     });
 
-    it('wires the row action buttons to the edit and delete handlers', () => {
-      const confirmSpy = jest.spyOn(window, 'confirm').mockReturnValue(true);
+    it('wires the row action buttons to the edit and delete handlers', async () => {
       const component = create();
       const render = columnFor(component, 'Actions').cellRenderer as (
         p: unknown
@@ -308,8 +357,8 @@ describe('AvailabilityManagementComponent', () => {
       component.closeEditModal();
 
       buttons[1].click();
+      await Promise.resolve();
       expect(storeService.deleteAvailability).toHaveBeenCalledWith('avail-1');
-      confirmSpy.mockRestore();
     });
   });
 });

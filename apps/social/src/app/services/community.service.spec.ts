@@ -652,14 +652,133 @@ describe('CommunityService', () => {
   });
 
   describe('setCommunityChatRoom', () => {
-    it('should set community chat room id', async () => {
+    const community = { id: 'community-1', ownerId: 'owner-1' } as Community;
+
+    it('lets the owner set the community chat room id', async () => {
+      communityRepo.findOne.mockResolvedValue(community);
       communityRepo.update.mockResolvedValue({} as any);
 
-      await service.setCommunityChatRoom('community-1', 'chat-room-123');
+      await service.setCommunityChatRoom(
+        'community-1',
+        'chat-room-123',
+        'owner-1'
+      );
 
       expect(communityRepo.update).toHaveBeenCalledWith('community-1', {
         chatRoomId: 'chat-room-123',
       });
+    });
+
+    it('refuses a non-member, a plain member and a missing requester', async () => {
+      communityRepo.findOne.mockResolvedValue(community);
+      memberRepo.findOne.mockResolvedValue(null);
+      await expect(
+        service.setCommunityChatRoom('community-1', 'room', 'platform-admin')
+      ).rejects.toThrow('Only community admins can change');
+      await expect(
+        service.setCommunityChatRoom('community-1', 'room', undefined as never)
+      ).rejects.toThrow('Only community admins can change');
+
+      memberRepo.findOne.mockResolvedValue({
+        role: CommunityMemberRole.MEMBER,
+      } as CommunityMember);
+      await expect(
+        service.setCommunityChatRoom('community-1', 'room', 'member-1')
+      ).rejects.toThrow('Only community admins can change');
+      expect(communityRepo.update).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('getMember', () => {
+    it('never looks a member up without a community and user id', async () => {
+      await expect(
+        service.getMember('community-1', undefined as never)
+      ).resolves.toBeNull();
+      await expect(
+        service.getMember(undefined as never, 'u')
+      ).resolves.toBeNull();
+      expect(memberRepo.findOne).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('closeElection authority', () => {
+    const election = {
+      id: 'e1',
+      communityId: 'community-1',
+      status: 'open',
+      candidates: [],
+    } as unknown as CommunityElection;
+
+    beforeEach(() => {
+      electionRepo.findOne.mockResolvedValue({ ...election } as any);
+      electionRepo.save.mockImplementation(async (v) => v as any);
+      communityRepo.findOne.mockResolvedValue({
+        id: 'community-1',
+        ownerId: 'owner-1',
+      } as Community);
+    });
+
+    it('refuses a requester who is not a member of that community', async () => {
+      memberRepo.findOne.mockResolvedValue(null);
+      await expect(
+        service.closeElection('e1', 'platform-admin')
+      ).rejects.toThrow('Only community admins can close an election');
+      await expect(
+        service.closeElection('e1', undefined as never)
+      ).rejects.toThrow('Only community admins can close an election');
+      expect(electionRepo.save).not.toHaveBeenCalled();
+    });
+
+    it('refuses a plain member', async () => {
+      memberRepo.findOne.mockResolvedValue({
+        role: CommunityMemberRole.MEMBER,
+      } as CommunityMember);
+      await expect(service.closeElection('e1', 'member-1')).rejects.toThrow(
+        'Only community admins can close an election'
+      );
+    });
+
+    it('refuses when the election belongs to another community than the route', async () => {
+      await expect(
+        service.closeElection('e1', 'owner-1', 'other-community')
+      ).rejects.toThrow('Election not found');
+    });
+
+    it('lets the owner and a community moderator close it', async () => {
+      await expect(
+        service.closeElection('e1', 'owner-1', 'community-1')
+      ).resolves.toMatchObject({ status: 'closed' });
+
+      electionRepo.findOne.mockResolvedValue({ ...election } as any);
+      memberRepo.findOne.mockResolvedValue({
+        role: CommunityMemberRole.MODERATOR,
+      } as CommunityMember);
+      await expect(service.closeElection('e1', 'mod-1')).resolves.toMatchObject(
+        { status: 'closed' }
+      );
+    });
+  });
+
+  describe('cancelInvite authority', () => {
+    it('refuses a non-member and an invite whose community is gone', async () => {
+      inviteRepo.findOne.mockResolvedValue({
+        id: 'i1',
+        communityId: 'community-1',
+      } as CommunityInvite);
+      communityRepo.findOne.mockResolvedValue({
+        id: 'community-1',
+        ownerId: 'owner-1',
+      } as Community);
+      memberRepo.findOne.mockResolvedValue(null);
+      await expect(
+        service.cancelInvite('i1', 'platform-admin')
+      ).rejects.toThrow('Only admins can cancel invites');
+
+      communityRepo.findOne.mockResolvedValue(null);
+      await expect(
+        service.cancelInvite('i1', 'platform-admin')
+      ).rejects.toThrow('Community not found');
+      expect(inviteRepo.remove).not.toHaveBeenCalled();
     });
   });
 
@@ -667,6 +786,7 @@ describe('CommunityService', () => {
     it('persists the appointed manager user and profile identifiers', async () => {
       const community = {
         id: 'community-1',
+        ownerId: 'owner-1',
         managerId: null,
         managerProfileId: null,
       } as Community;
@@ -677,7 +797,8 @@ describe('CommunityService', () => {
         service.appointManager(
           'community-1',
           'manager-user-1',
-          'manager-profile-1'
+          'manager-profile-1',
+          'owner-1'
         )
       ).resolves.toMatchObject({
         managerId: 'manager-user-1',
@@ -690,6 +811,40 @@ describe('CommunityService', () => {
           managerProfileId: 'manager-profile-1',
         })
       );
+    });
+
+    it('refuses appoint and revoke from anyone but the community owner', async () => {
+      communityRepo.findOne.mockResolvedValue({
+        id: 'community-1',
+        ownerId: 'owner-1',
+        managerId: 'm',
+        managerProfileId: 'mp',
+      } as Community);
+
+      await expect(
+        service.appointManager('community-1', 'u', 'p', 'platform-admin')
+      ).rejects.toThrow('Only the community owner can change its manager');
+      await expect(
+        service.revokeManager('community-1', 'platform-admin')
+      ).rejects.toThrow('Only the community owner can change its manager');
+      await expect(
+        service.revokeManager('community-1', undefined as never)
+      ).rejects.toThrow('Only the community owner can change its manager');
+      expect(communityRepo.save).not.toHaveBeenCalled();
+    });
+
+    it('lets the owner revoke the manager', async () => {
+      communityRepo.findOne.mockResolvedValue({
+        id: 'community-1',
+        ownerId: 'owner-1',
+        managerId: 'm',
+        managerProfileId: 'mp',
+      } as Community);
+      communityRepo.save.mockImplementation(async (v) => v as any);
+
+      await expect(
+        service.revokeManager('community-1', 'owner-1')
+      ).resolves.toMatchObject({ managerId: null });
     });
   });
 

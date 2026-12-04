@@ -1,5 +1,5 @@
 import { CommonModule } from '@angular/common';
-import { Component, OnInit } from '@angular/core';
+import { Component, OnInit, inject } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { Appointment } from '@optimistic-tanuki/ui-models';
@@ -17,6 +17,13 @@ import {
   OperatorQueueItem,
   OperatorQueueService,
 } from '../services/operator-queue.service';
+import { describeHttpError } from '../services/describe-http-error';
+import {
+  OwnerConfirmService,
+  OwnerFilterBarComponent,
+  OwnerPageHeaderComponent,
+  OwnerStateComponent,
+} from '@optimistic-tanuki/owner-page-ui';
 
 type CommerceLane =
   | 'all'
@@ -56,6 +63,9 @@ const COMMERCE_WORKSPACE_VIEW_KEY = 'owner-console.commerce-workspace.view';
     RouterLink,
     OperatorQueuePanelComponent,
     CommerceWorkspaceNavComponent,
+    OwnerFilterBarComponent,
+    OwnerPageHeaderComponent,
+    OwnerStateComponent,
   ],
   templateUrl: './store-overview.component.html',
   styleUrls: ['./store-overview.component.scss'],
@@ -75,7 +85,14 @@ export class StoreOverviewComponent implements OnInit {
     'processing';
   bulkAppointmentAction: AppointmentBulkAction = 'approve';
   loading = false;
+  /** True once the workspace data has loaded at least once. */
+  loadedOnce = false;
+  /** A failed load. Shown as an error with Retry, never as zero counts. */
+  loadError: string | null = null;
+  /** A failed action. */
   error: string | null = null;
+  searchText = '';
+  private readonly confirm = inject(OwnerConfirmService);
   successMessage: string | null = null;
   private readonly selectedAppointmentIds = new Set<string>();
   private readonly selectedOrderIds = new Set<string>();
@@ -106,6 +123,7 @@ export class StoreOverviewComponent implements OnInit {
   loadData(): void {
     this.loading = true;
     this.error = null;
+    this.loadError = null;
     this.successMessage = null;
 
     this.businessSiteAdminService.getSiteConfig().subscribe({
@@ -154,6 +172,7 @@ export class StoreOverviewComponent implements OnInit {
         this.storeService.getProducts().subscribe({
           next: (products) => {
             this.products = products;
+            this.loadedOnce = true;
             this.loading = false;
           },
           error: (err) => {
@@ -337,11 +356,22 @@ export class StoreOverviewComponent implements OnInit {
   }
 
   get filteredBacklogItems(): CommerceBacklogItem[] {
-    if (this.backlogFilter === 'all') {
-      return this.backlogItems;
-    }
+    const term = this.searchText.trim().toLowerCase();
+    return this.backlogItems.filter(
+      (item) =>
+        (this.backlogFilter === 'all' || item.lane === this.backlogFilter) &&
+        (!term || `${item.title} ${item.detail}`.toLowerCase().includes(term))
+    );
+  }
 
-    return this.backlogItems.filter((item) => item.lane === this.backlogFilter);
+  onSearch(query: string): void {
+    this.searchText = query;
+  }
+
+  clearFilters(): void {
+    this.searchText = '';
+    this.backlogFilter = 'all';
+    this.activeViewPreset = 'all';
   }
 
   setBacklogFilter(filter: CommerceLane): void {
@@ -386,7 +416,7 @@ export class StoreOverviewComponent implements OnInit {
     ).length;
   }
 
-  applyBulkAppointmentAction(): void {
+  async applyBulkAppointmentAction(): Promise<void> {
     const selectedAppointments = this.pendingAppointments.filter(
       (appointment) => this.selectedAppointmentIds.has(appointment.id)
     );
@@ -395,6 +425,23 @@ export class StoreOverviewComponent implements OnInit {
       this.error =
         'Select at least one pending appointment before applying a bulk action.';
       return;
+    }
+
+    // Cancelling many customers' appointments at once is hard to undo, so it
+    // asks for a typed phrase. Approving does not.
+    if (this.bulkAppointmentAction === 'cancel') {
+      const count = selectedAppointments.length;
+      const { confirmed } = await this.confirm.confirm({
+        level: 'typed',
+        title: 'Cancel selected appointments',
+        body: `This cancels ${count} appointment${
+          count === 1 ? '' : 's'
+        } and cannot be undone from here.`,
+        confirmLabel: 'Cancel appointments',
+        typedPhrase: `CANCEL ${count} APPOINTMENT${count === 1 ? '' : 'S'}`,
+        destructive: true,
+      });
+      if (!confirmed) return;
     }
 
     this.loading = true;
@@ -433,8 +480,10 @@ export class StoreOverviewComponent implements OnInit {
         },
         error: (err) => {
           this.loading = false;
-          this.error = 'Failed to apply bulk appointment action';
-          console.error(err);
+          this.error = describeHttpError(
+            err,
+            'Failed to apply bulk appointment action'
+          );
         },
       });
     });
@@ -459,7 +508,7 @@ export class StoreOverviewComponent implements OnInit {
     ).length;
   }
 
-  applyBulkOrderStatus(): void {
+  async applyBulkOrderStatus(): Promise<void> {
     const selectedOrders = this.fulfillmentBacklog.filter((order) =>
       this.selectedOrderIds.has(order.id)
     );
@@ -468,6 +517,18 @@ export class StoreOverviewComponent implements OnInit {
       this.error =
         'Select at least one fulfillment order before applying a bulk action.';
       return;
+    }
+
+    if (this.bulkOrderStatus === 'cancelled') {
+      const count = selectedOrders.length;
+      const { confirmed } = await this.confirm.confirm({
+        level: 'plain',
+        title: 'Cancel selected orders',
+        body: `Mark ${count} order${count === 1 ? '' : 's'} as cancelled?`,
+        confirmLabel: 'Cancel orders',
+        destructive: true,
+      });
+      if (!confirmed) return;
     }
 
     this.loading = true;
@@ -496,17 +557,30 @@ export class StoreOverviewComponent implements OnInit {
           },
           error: (err) => {
             this.loading = false;
-            this.error = 'Failed to apply bulk order status update';
-            console.error(err);
+            this.error = describeHttpError(
+              err,
+              'Failed to apply bulk order status update'
+            );
           },
         });
     });
   }
 
-  cancelSubscription(subscription: Subscription): void {
-    if (!confirm('Are you sure you want to cancel this subscription?')) {
-      return;
-    }
+  /**
+   * Cancelling affects the customer. The cancel call carries no reason field,
+   * so this is a destructive plain confirmation rather than a reason one.
+   */
+  async cancelSubscription(subscription: Subscription): Promise<void> {
+    const { confirmed } = await this.confirm.confirm({
+      level: 'plain',
+      title: 'Cancel subscription',
+      body: `Cancel the ${
+        subscription.product?.name || 'selected'
+      } subscription? The customer is no longer billed.`,
+      confirmLabel: 'Cancel subscription',
+      destructive: true,
+    });
+    if (!confirmed) return;
 
     this.loading = true;
     this.error = null;
@@ -516,9 +590,8 @@ export class StoreOverviewComponent implements OnInit {
         this.loadData();
       },
       error: (err) => {
-        this.error = 'Failed to cancel subscription';
+        this.error = describeHttpError(err, 'Failed to cancel subscription');
         this.loading = false;
-        console.error(err);
       },
     });
   }
@@ -581,9 +654,11 @@ export class StoreOverviewComponent implements OnInit {
   }
 
   private handleLoadError(error: unknown): void {
-    this.error = 'Failed to load commerce workspace data';
+    this.loadError = describeHttpError(
+      error,
+      'Failed to load commerce workspace data'
+    );
     this.loading = false;
-    console.error(error);
   }
 
   private restoreViewPreset(): void {

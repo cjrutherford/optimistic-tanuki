@@ -1,4 +1,4 @@
-import { Component, OnInit } from '@angular/core';
+import { Component, OnInit, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute } from '@angular/router';
@@ -8,6 +8,13 @@ import {
   UpdateProductDto,
 } from '@optimistic-tanuki/ui-models';
 import { CommerceWorkspaceNavComponent } from './commerce-workspace-nav.component';
+import { describeHttpError } from '../services/describe-http-error';
+import {
+  OwnerConfirmService,
+  OwnerFilterBarComponent,
+  OwnerPageHeaderComponent,
+  OwnerStateComponent,
+} from '@optimistic-tanuki/owner-page-ui';
 
 // The form binds to a dollar-denominated `price` field for a friendlier
 // input UX; it is converted to `priceCents` when building the DTO.
@@ -23,22 +30,36 @@ interface ProductFormModel {
   catalogId?: string | null;
 }
 
+type ProductFilter = 'all' | 'service' | 'active-service' | 'inactive';
+
 @Component({
   selector: 'app-product-management',
   standalone: true,
-  imports: [CommonModule, FormsModule, CommerceWorkspaceNavComponent],
+  imports: [
+    CommonModule,
+    FormsModule,
+    CommerceWorkspaceNavComponent,
+    OwnerFilterBarComponent,
+    OwnerPageHeaderComponent,
+    OwnerStateComponent,
+  ],
   templateUrl: './product-management.component.html',
   styleUrls: ['./product-management.component.scss'],
 })
 export class ProductManagementComponent implements OnInit {
   readonly filters = ['all', 'service', 'active-service', 'inactive'] as const;
-  filter: (typeof this.filters)[number] = 'all';
+  filter: ProductFilter = 'all';
   products: Product[] = [];
   selectedProduct: Product | null = null;
   isEditing = false;
   isCreating = false;
   loading = false;
+  /** A failed list load. Shown as an error with Retry, never as an empty list. */
+  loadError: string | null = null;
+  /** A failed save or delete. */
   error: string | null = null;
+  searchText = '';
+  private readonly confirm = inject(OwnerConfirmService);
   storeCatalogs: StoreCatalog[] = [];
   readonly workspaceSlug: string | null;
 
@@ -62,32 +83,49 @@ export class ProductManagementComponent implements OnInit {
   loadProducts(): void {
     this.loading = true;
     this.error = null;
+    this.loadError = null;
     this.storeService.getProducts().subscribe({
       next: (products) => {
         this.products = products;
         this.loading = false;
       },
       error: (err) => {
-        this.error = 'Failed to load products';
+        this.loadError = describeHttpError(err, 'Failed to load products');
         this.loading = false;
-        console.error(err);
       },
     });
   }
 
   get filteredProducts(): Product[] {
+    let matches: Product[];
     switch (this.filter) {
       case 'service':
-        return this.products.filter((product) => product.type === 'service');
+        matches = this.products.filter((product) => product.type === 'service');
+        break;
       case 'active-service':
-        return this.products.filter(
+        matches = this.products.filter(
           (product) => product.type === 'service' && product.active
         );
+        break;
       case 'inactive':
-        return this.products.filter((product) => !product.active);
+        matches = this.products.filter((product) => !product.active);
+        break;
       default:
-        return this.products;
+        matches = this.products;
     }
+    const query = this.searchText.toLowerCase();
+    return query
+      ? matches.filter((product) => product.name.toLowerCase().includes(query))
+      : matches;
+  }
+
+  onSearch(text: string): void {
+    this.searchText = text.trim();
+  }
+
+  clearFilters(): void {
+    this.searchText = '';
+    this.filter = 'all';
   }
 
   get serviceProductCount(): number {
@@ -100,7 +138,14 @@ export class ProductManagementComponent implements OnInit {
     ).length;
   }
 
-  setFilter(filter: (typeof this.filters)[number]): void {
+  readonly filterOptions: { value: ProductFilter; label: string }[] = [
+    { value: 'all', label: 'All' },
+    { value: 'service', label: 'Service' },
+    { value: 'active-service', label: 'Active services' },
+    { value: 'inactive', label: 'Inactive' },
+  ];
+
+  setFilter(filter: ProductFilter): void {
     this.filter = filter;
   }
 
@@ -182,9 +227,8 @@ export class ProductManagementComponent implements OnInit {
         this.loading = false;
       },
       error: (err) => {
-        this.error = 'Failed to create product';
+        this.error = describeHttpError(err, 'Failed to create product');
         this.loading = false;
-        console.error(err);
       },
     });
   }
@@ -213,17 +257,21 @@ export class ProductManagementComponent implements OnInit {
           this.loading = false;
         },
         error: (err) => {
-          this.error = 'Failed to update product';
+          this.error = describeHttpError(err, 'Failed to update product');
           this.loading = false;
-          console.error(err);
         },
       });
   }
 
-  deleteProduct(product: Product): void {
-    if (!confirm(`Are you sure you want to delete "${product.name}"?`)) {
-      return;
-    }
+  async deleteProduct(product: Product): Promise<void> {
+    const { confirmed } = await this.confirm.confirm({
+      level: 'plain',
+      title: 'Delete product',
+      body: `Delete "${product.name}"? Customers will no longer be able to buy it. This cannot be undone.`,
+      confirmLabel: 'Delete product',
+      destructive: true,
+    });
+    if (!confirmed) return;
 
     this.loading = true;
     this.error = null;
@@ -233,9 +281,8 @@ export class ProductManagementComponent implements OnInit {
         this.loading = false;
       },
       error: (err) => {
-        this.error = 'Failed to delete product';
+        this.error = describeHttpError(err, 'Failed to delete product');
         this.loading = false;
-        console.error(err);
       },
     });
   }

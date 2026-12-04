@@ -41,13 +41,13 @@
 
     <div class="form-group">
       <label for="content">Content</label>
-      <lib-text-area
+      <lib-rich-text-field
         id="content"
         [(ngModel)]="content"
         name="content"
         placeholder="Thread Content"
-        required
-      ></lib-text-area>
+        ariaLabel="Thread content"
+      ></lib-rich-text-field>
     </div>
 
     <div class="form-group">

@@ -177,6 +177,15 @@ export class CommunityService {
     ) as Promise<any[]>;
   }
 
+  updatePost(
+    id: string,
+    changes: { title?: string; content?: string }
+  ): Promise<any> {
+    return firstValueFrom(
+      this.social.socialControllerUpdatePost(id, changes)
+    ) as Promise<any>;
+  }
+
   getCommunityPosts(communityId: string): Promise<any[]> {
     return firstValueFrom(
       this.social.socialControllerSearchPosts({

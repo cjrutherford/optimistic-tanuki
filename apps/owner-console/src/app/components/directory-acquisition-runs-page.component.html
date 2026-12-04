@@ -1,15 +1,8 @@
 <section class="runs-page" aria-labelledby="acquisition-runs-title">
-  <header class="page-header">
-    <p class="page-kicker">Directory</p>
-    <h1 id="acquisition-runs-title">Acquisition runs</h1>
-    <p>
-      Every acquisition run is recorded here with its progress per town or
-      source unit. Runs are made by the local stage scripts; this page watches
-      them and records requests. Resuming or retrying never starts work from
-      here: it shows the command to run locally. Real acquisition is not
-      authorised and nothing acquires automatically.
-    </p>
-  </header>
+  <ot-owner-page-header
+    title="Acquisition runs"
+    description="Watch each data acquisition run, and ask to cancel, resume or retry one. A request never starts work from here: it shows the command to run on the machine that holds the data. Nothing acquires automatically."
+  />
 
   @if (budget) {
   <otui-card class="run-form" tone="neutral" emphasis="soft">
@@ -74,24 +67,12 @@
         label="Reason (required)"
         placeholder="Why retry or reject this release?"
       ></lib-text-input>
-      <lib-text-input
-        #releaseConfirm
-        label="Type RETRY or REJECT to confirm"
-        placeholder="RETRY or REJECT"
-      ></lib-text-input>
       <div class="form-actions">
         <otui-button
           tone="brand"
           emphasis="outline"
           [disabled]="busy"
-          (click)="
-            decideRelease(
-              c.release,
-              'retry',
-              releaseReason.value,
-              releaseConfirm.value
-            )
-          "
+          (click)="decideRelease(c.release, 'retry', releaseReason.value)"
         >
           Retry canaries
         </otui-button>
@@ -99,14 +80,7 @@
           tone="warning"
           emphasis="outline"
           [disabled]="busy"
-          (click)="
-            decideRelease(
-              c.release,
-              'reject',
-              releaseReason.value,
-              releaseConfirm.value
-            )
-          "
+          (click)="decideRelease(c.release, 'reject', releaseReason.value)"
         >
           Reject release
         </otui-button>
@@ -157,17 +131,12 @@
       label="Reason (required)"
       placeholder="Why run this town now?"
     ></lib-text-input>
-    <lib-text-input
-      #townConfirm
-      label="Type RUN to confirm"
-      placeholder="RUN"
-    ></lib-text-input>
     <div class="form-actions">
       <otui-button
         tone="brand"
         emphasis="outline"
         [disabled]="busy"
-        (click)="runTownNow(townId.value, townReason.value, townConfirm.value)"
+        (click)="runTownNow(townId.value, townReason.value)"
       >
         Run this town now
       </otui-button>
@@ -189,13 +158,15 @@
 
   @if (message) {
   <p class="page-message" role="status">{{ message }}</p>
-  } @if (loading && runs.length === 0) {
-  <otui-loading-state headline="Loading runs…"></otui-loading-state>
+  } @if (loadError) {
+  <ot-owner-state kind="error" [message]="loadError" (retry)="retryLoad()" />
+  } @else if (loading && runs.length === 0) {
+  <ot-owner-state kind="loading" message="Loading runs…" />
   } @else if (!loading && runs.length === 0) {
-  <otui-empty-state
-    headline="No runs yet"
-    body="Runs recorded by the stage scripts, and imported history, appear here."
-  ></otui-empty-state>
+  <ot-owner-state
+    kind="empty"
+    message="No runs yet. Runs recorded by the stage scripts, and imported history, appear here."
+  />
   }
 
   <div class="run-list" aria-live="polite">
@@ -309,7 +280,7 @@
               size="sm"
               tone="warning"
               emphasis="outline"
-              [disabled]="busy || !confirmed('retry')"
+              [disabled]="busy"
               (click)="act('retry', reason.value, j.unitKey)"
             >
               Retry
@@ -388,16 +359,12 @@
       <p class="run-meta">{{ resumeBlock(run) }}</p>
       }
       <lib-text-input #reason label="Reason (required)"></lib-text-input>
-      <lib-text-input
-        label="Type CANCEL, RESUME or RETRY to confirm the action you choose"
-        (valueChange)="setTyped($event)"
-      ></lib-text-input>
       <div class="form-actions">
         @if (canResume(run) && !resumeBlock(run)) {
         <otui-button
           tone="brand"
           emphasis="solid"
-          [disabled]="busy || !confirmed('resume')"
+          [disabled]="busy"
           (click)="act('resume', reason.value)"
         >
           Resume
@@ -406,7 +373,7 @@
         <otui-button
           tone="warning"
           emphasis="outline"
-          [disabled]="busy || !confirmed('cancel')"
+          [disabled]="busy"
           (click)="act('cancel', reason.value)"
         >
           Cancel run

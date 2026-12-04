@@ -1,6 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
-import { of } from 'rxjs';
+import { of, throwError } from 'rxjs';
 
 import { OrderManagementComponent } from './order-management.component';
 import { StoreService } from '../services/store.service';
@@ -44,6 +44,75 @@ describe('OrderManagementComponent', () => {
         { provide: StoreService, useValue: storeService },
       ],
     }).compileComponents();
+  });
+
+  it('renders the page header and narrows orders by search and status', () => {
+    const fixture = TestBed.createComponent(OrderManagementComponent);
+    fixture.detectChanges();
+    const component = fixture.componentInstance;
+    expect(
+      fixture.nativeElement.querySelector('ot-owner-page-header h1')
+        ?.textContent
+    ).toContain('Orders');
+
+    component.onSearch('nomatch');
+    expect(component.filteredOrders).toHaveLength(0);
+    component.onSearch('user-1');
+    expect(component.filteredOrders).toHaveLength(1);
+    component.filterStatus = 'completed';
+    expect(component.filteredOrders).toHaveLength(0);
+    component.clearFilters();
+    expect(component.filteredOrders).toHaveLength(1);
+  });
+
+  it('shows a failed load as an error with Retry, not an empty list', () => {
+    storeService.getOrders.mockReturnValueOnce(
+      throwError(() => new Error('boom'))
+    );
+    jest.spyOn(console, 'error').mockImplementation(() => undefined);
+    const fixture = TestBed.createComponent(OrderManagementComponent);
+    fixture.detectChanges();
+    const el = fixture.nativeElement as HTMLElement;
+
+    expect(fixture.componentInstance.loadError).toBe(
+      'Failed to load orders: boom'
+    );
+    expect(el.querySelector('ot-owner-state[kind="error"]')).toBeTruthy();
+    expect(el.querySelector('ot-owner-state[kind="empty"]')).toBeNull();
+    expect(el.querySelector('otui-ag-grid')).toBeNull();
+
+    (el.querySelector('.owner-state__button') as HTMLButtonElement).click();
+    fixture.detectChanges();
+    expect(fixture.componentInstance.loadError).toBeNull();
+    expect(el.querySelector('otui-ag-grid')).toBeTruthy();
+  });
+
+  it('updates an order status and reloads', () => {
+    const fixture = TestBed.createComponent(OrderManagementComponent);
+    fixture.detectChanges();
+    const component = fixture.componentInstance;
+
+    component.updateOrderStatus(component.orders[0], 'completed');
+
+    expect(storeService.updateOrder).toHaveBeenCalledWith('order-1', {
+      status: 'completed',
+    });
+    expect(storeService.getOrders).toHaveBeenCalledTimes(2);
+  });
+
+  it('reports a failed status update without hiding the list', () => {
+    storeService.updateOrder.mockReturnValueOnce(
+      throwError(() => new Error('nope'))
+    );
+    jest.spyOn(console, 'error').mockImplementation(() => undefined);
+    const fixture = TestBed.createComponent(OrderManagementComponent);
+    fixture.detectChanges();
+    const component = fixture.componentInstance;
+
+    component.updateOrderStatus(component.orders[0], 'completed');
+
+    expect(component.error).toBe('Failed to update order status: nope');
+    expect(component.loadError).toBeNull();
   });
 
   it('renders orders through the shared ag-grid table', () => {

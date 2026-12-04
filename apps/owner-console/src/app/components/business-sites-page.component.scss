@@ -1,0 +1,51 @@
+:host {
+  display: block;
+}
+
+.sites-page {
+  display: grid;
+  gap: 1rem;
+  max-width: 1200px;
+  margin: 0 auto;
+  padding: 1.5rem;
+  font-family: var(--font-body, inherit);
+  font-size: var(--type-body, 1rem);
+  line-height: var(--line-height, 1.5);
+  color: var(--foreground);
+}
+
+h2 {
+  margin: 0 0 0.5rem;
+  font-size: var(--type-h3, 1.25rem);
+  line-height: var(--heading-line-height, 1.25);
+}
+
+.detail {
+  padding: 1rem 1.25rem;
+  border: 1px solid var(--border);
+  border-radius: var(--personality-card-radius, 0.75rem);
+  background: var(--card, transparent);
+
+  p {
+    margin: 0 0 0.5rem;
+  }
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+
+  a {
+    color: var(--primary);
+  }
+}
+
+.hint {
+  margin: 0;
+  font-size: var(--type-small, 0.875rem);
+  color: var(--muted-foreground);
+}

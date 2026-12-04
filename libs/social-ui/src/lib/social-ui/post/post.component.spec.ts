@@ -2,6 +2,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { PostComponent, PostProfileStub } from './post.component';
+import { RichTextFieldComponent } from '../rich-text-field/rich-text-field.component';
 import { CommonModule } from '@angular/common';
 import { VoteComponent } from '../vote/vote.component';
 import { CommentComponent } from '../comment/comment.component';
@@ -189,6 +190,35 @@ describe('PostComponent', () => {
     expect(closeDropdown).toHaveBeenCalledTimes(1);
     expect(focus).toHaveBeenCalledTimes(1);
     expect(report).toHaveBeenCalledTimes(1);
+  });
+
+  it('closes the menu when Edit post is chosen and hides the card actions while editing', () => {
+    component.profile = { id: 'author', name: 'Author' } as any;
+    component.currentUserId = 'author';
+    component.content = { ...component.content, profileId: 'author' } as any;
+    fixture.detectChanges();
+    const root: HTMLElement = fixture.nativeElement;
+    expect(root.querySelector('.actions')).not.toBeNull();
+
+    const close = jest.spyOn((component as any).postMenu, 'closeDropdown');
+    root.querySelector<HTMLButtonElement>('.dropdown-trigger')?.click();
+    fixture.detectChanges();
+    const edit = Array.from(
+      root.querySelectorAll<HTMLButtonElement>('.dropdown-item')
+    ).find((b) => b.textContent?.trim() === 'Edit post');
+    expect(edit).toBeDefined();
+    edit?.click();
+    fixture.detectChanges();
+
+    expect(close).toHaveBeenCalled();
+    expect(component.isEditing).toBe(true);
+    expect(root.querySelector('.edit-form')).not.toBeNull();
+    expect(root.querySelector('.actions')).toBeNull();
+    expect(root.querySelector('lib-comment')).toBeNull();
+
+    component.cancelEdit();
+    fixture.detectChanges();
+    expect(root.querySelector('.actions')).not.toBeNull();
   });
 
   it('should set the comments input', () => {
@@ -416,5 +446,30 @@ describe('PostComponent', () => {
     fixture.detectChanges();
 
     expect(fixture.nativeElement.textContent).toContain('Edited');
+  });
+
+  it('edits post HTML in the rich text field and saves it through postUpdated', () => {
+    component.content = {
+      ...component.content,
+      content: '<p>Existing <em>html</em></p>',
+    } as typeof component.content;
+    component.startEdit();
+    fixture.detectChanges();
+    const el = fixture.nativeElement as HTMLElement;
+    expect(el.querySelector('textarea.edit-content')).toBeNull();
+    const field = fixture.debugElement.query(
+      (d) => d.componentInstance instanceof RichTextFieldComponent
+    ).componentInstance as RichTextFieldComponent;
+    expect(field.editor.getHTML()).toBe('<p>Existing <em>html</em></p>');
+
+    const update = jest.fn();
+    component.postUpdated.subscribe(update);
+    field.editor.commands.setContent('<p>Edited <strong>now</strong></p>', {
+      emitUpdate: true,
+    });
+    component.saveEdit();
+    expect(update).toHaveBeenCalledWith(
+      expect.objectContaining({ content: '<p>Edited <strong>now</strong></p>' })
+    );
   });
 });

@@ -1132,6 +1132,12 @@ export class CommunityService {
     communityId: string,
     userId: string
   ): Promise<CommunityMember | null> {
+    // TypeORM drops `undefined` from a where clause, so a missing id would
+    // match an arbitrary member of the community (often its owner) and pass
+    // every authority check built on this lookup.
+    if (!communityId || !userId) {
+      return null;
+    }
     return await this.memberRepo.findOne({ where: { communityId, userId } });
   }
 
@@ -1383,7 +1389,10 @@ export class CommunityService {
     }
 
     const community = await this.findOne(invite.communityId);
-    if (community && community.ownerId !== userId) {
+    if (!community) {
+      throw new RpcException('Community not found');
+    }
+    if (community.ownerId !== userId) {
       const member = await this.getMember(invite.communityId, userId);
       if (
         !member ||
@@ -1740,8 +1749,28 @@ export class CommunityService {
 
   async setCommunityChatRoom(
     communityId: string,
-    chatRoomId: string
+    chatRoomId: string,
+    requesterId: string
   ): Promise<void> {
+    const community = await this.communityRepo.findOne({
+      where: { id: communityId },
+    });
+    if (!community) {
+      throw new RpcException('Community not found');
+    }
+    if (!requesterId || community.ownerId !== requesterId) {
+      const member = await this.getMember(communityId, requesterId);
+      if (
+        !member ||
+        ![CommunityMemberRole.OWNER, CommunityMemberRole.ADMIN].includes(
+          member.role
+        )
+      ) {
+        throw new RpcException(
+          'Only community admins can change the community chat room'
+        );
+      }
+    }
     await this.communityRepo.update(communityId, { chatRoomId });
   }
 
@@ -1937,13 +1966,40 @@ export class CommunityService {
     return election;
   }
 
-  async closeElection(electionId: string): Promise<CommunityElection> {
+  async closeElection(
+    electionId: string,
+    requesterId: string,
+    communityId?: string
+  ): Promise<CommunityElection> {
     const election = await this.electionRepo.findOne({
       where: { id: electionId },
       relations: ['candidates'],
     });
     if (!election) {
       throw new RpcException('Election not found');
+    }
+    if (communityId && election.communityId !== communityId) {
+      throw new RpcException('Election not found');
+    }
+
+    // Same authority as starting an election: the owner, or an admin or
+    // moderator of this community. A global permission is not enough.
+    const community = await this.findOne(election.communityId);
+    if (!community) {
+      throw new RpcException('Community not found');
+    }
+    if (!requesterId || community.ownerId !== requesterId) {
+      const member = await this.getMember(election.communityId, requesterId);
+      if (
+        !member ||
+        ![
+          CommunityMemberRole.OWNER,
+          CommunityMemberRole.ADMIN,
+          CommunityMemberRole.MODERATOR,
+        ].includes(member.role)
+      ) {
+        throw new RpcException('Only community admins can close an election');
+      }
     }
 
     if (election.status !== 'open') {
@@ -1977,12 +2033,14 @@ export class CommunityService {
   async appointManager(
     communityId: string,
     userId: string,
-    profileId: string
+    profileId: string,
+    requesterId: string
   ): Promise<Community> {
     const community = await this.findOne(communityId);
     if (!community) {
       throw new RpcException('Community not found');
     }
+    this.assertCanChangeManager(community, requesterId);
 
     community.managerId = userId;
     community.managerProfileId = profileId;
@@ -1994,11 +2052,24 @@ export class CommunityService {
     return community;
   }
 
-  async revokeManager(communityId: string): Promise<Community> {
+  private assertCanChangeManager(
+    community: Pick<Community, 'ownerId'>,
+    requesterId: string | undefined
+  ): void {
+    if (!requesterId || community.ownerId !== requesterId) {
+      throw new RpcException('Only the community owner can change its manager');
+    }
+  }
+
+  async revokeManager(
+    communityId: string,
+    requesterId: string
+  ): Promise<Community> {
     const community = await this.findOne(communityId);
     if (!community) {
       throw new RpcException('Community not found');
     }
+    this.assertCanChangeManager(community, requesterId);
 
     community.managerId = null;
     community.managerProfileId = null;

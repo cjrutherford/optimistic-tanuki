@@ -1,13 +1,22 @@
+<ot-owner-page-header
+  [title]="isEditMode ? 'Edit city' : 'New city'"
+  [description]="governanceSummary"
+/>
+
 <otui-card>
-  <otui-heading level="2">{{
-    isEditMode ? 'Edit City' : 'Create City'
-  }}</otui-heading>
+  <ot-owner-state *ngIf="loading" kind="loading" message="Loading city…" />
+  <ot-owner-state
+    *ngIf="!loading && loadError"
+    kind="error"
+    [message]="loadError"
+    (retry)="cityId && loadCity(cityId)"
+  />
 
-  <p>{{ governanceSummary }}</p>
-
-  <div *ngIf="loading">Loading...</div>
-
-  <form *ngIf="!loading" [formGroup]="cityForm" (ngSubmit)="save()">
+  <form
+    *ngIf="!loading && !loadError"
+    [formGroup]="cityForm"
+    (ngSubmit)="save()"
+  >
     <lib-text-input
       formControlName="name"
       label="City Name"

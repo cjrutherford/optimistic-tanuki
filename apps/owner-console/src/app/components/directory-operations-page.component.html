@@ -1,17 +1,14 @@
-<section class="operations-page" aria-labelledby="operations-title">
+<section class="operations-page">
   <a class="back-link" routerLink="/dashboard">
     <otui-icon name="arrow-back" [size]="18" stroke="currentColor"></otui-icon>
     Dashboard
   </a>
 
-  <header class="page-header">
-    <p class="page-kicker">Directory</p>
-    <h2 id="operations-title">Operations</h2>
-    <p>
-      Health of the directory and the switches that pause its background work.
-      Withdrawals cannot be paused: a withdrawal always runs to completion.
-    </p>
-    <div class="header-actions">
+  <ot-owner-page-header
+    title="Controls & metrics"
+    description="See how the directory is doing and pause or resume its background work. Withdrawals cannot be paused: a withdrawal always runs to completion."
+  >
+    <div ot-actions class="header-actions">
       <otui-button
         tone="neutral"
         emphasis="soft"
@@ -24,16 +21,18 @@
       <span class="generated">Generated {{ metrics.generatedAt }}</span>
       }
     </div>
-  </header>
+  </ot-owner-page-header>
 
   @if (message) {
   <p class="page-message" role="status">{{ message }}</p>
   } @if (failed) {
-  <p class="page-error" role="alert">
-    Operations data could not be loaded. Try refreshing.
-  </p>
-  } @if (loading && !metrics) {
-  <otui-loading-state headline="Loading operations…"></otui-loading-state>
+  <ot-owner-state
+    kind="error"
+    message="Operations data could not be loaded."
+    (retry)="refresh()"
+  />
+  } @else if (loading && !metrics) {
+  <ot-owner-state kind="loading" message="Loading operations…" />
   }
 
   <section class="controls" aria-labelledby="controls-title">

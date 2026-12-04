@@ -1,11 +1,30 @@
+<ot-owner-page-header
+  [title]="isEditMode ? 'Edit community' : 'New community'"
+  description="Name, privacy, how people join, and where the community is located."
+/>
+
 <otui-card>
-  <otui-heading level="2">{{
-    isEditMode ? 'Edit Community' : 'Create Community'
-  }}</otui-heading>
+  <ot-owner-state *ngIf="loading" kind="loading" message="Loading community…" />
+  <ot-owner-state
+    *ngIf="!loading && loadError"
+    kind="error"
+    [message]="loadError"
+    (retry)="communityId && loadCommunity(communityId)"
+  />
 
-  <div *ngIf="loading">Loading...</div>
+  <p
+    *ngIf="!loading && !loadError && readOnly"
+    class="not-owner-note"
+    data-testid="not-owner-note"
+  >
+    {{ notOwnerNote }}
+  </p>
 
-  <form *ngIf="!loading" [formGroup]="communityForm" (ngSubmit)="save()">
+  <form
+    *ngIf="!loading && !loadError"
+    [formGroup]="communityForm"
+    (ngSubmit)="save()"
+  >
     <lib-text-input
       formControlName="name"
       label="Name"
@@ -105,7 +124,12 @@
     ></lib-text-input>
 
     <div class="form-actions">
-      <otui-button variant="primary" type="submit" [disabled]="saving">
+      <otui-button
+        *ngIf="!readOnly"
+        variant="primary"
+        type="submit"
+        [disabled]="saving"
+      >
         {{ saving ? 'Saving...' : isEditMode ? 'Update' : 'Create' }}
       </otui-button>
       <otui-button variant="secondary" (click)="cancel()">Cancel</otui-button>

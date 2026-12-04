@@ -165,6 +165,11 @@ export class AppController {
     return await this.forumModerationService.getAllReports(appScope);
   }
 
+  @MessagePattern({ cmd: ForumModerationCommands.COUNT_PENDING_REPORTS })
+  async countPendingForumReports(@Payload('appScope') appScope: string) {
+    return await this.forumModerationService.countPendingReports(appScope);
+  }
+
   @MessagePattern({ cmd: ForumModerationCommands.UPDATE_REPORT_STATUS })
   async updateForumReportStatus(
     @Payload()

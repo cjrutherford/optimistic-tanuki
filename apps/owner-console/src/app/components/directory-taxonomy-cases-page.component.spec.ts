@@ -5,6 +5,11 @@ import {
 } from '@angular/common/http/testing';
 import { RouterTestingModule } from '@angular/router/testing';
 import { API_BASE_URL } from '@optimistic-tanuki/ui-models';
+import { OwnerConfirmService } from '@optimistic-tanuki/owner-page-ui';
+import {
+  OwnerConfirmStub,
+  createOwnerConfirmStub,
+} from './owner-confirm.testing';
 import {
   DirectoryTaxonomyCasesPageComponent,
   TAXONOMY_STALE_MESSAGE,
@@ -33,6 +38,7 @@ describe('DirectoryTaxonomyCasesPageComponent', () => {
   let fixture: ComponentFixture<DirectoryTaxonomyCasesPageComponent>;
   let http: HttpTestingController;
   let component: DirectoryTaxonomyCasesPageComponent;
+  let confirmStub: OwnerConfirmStub;
 
   beforeEach(async () => {
     let n = 0;
@@ -43,6 +49,7 @@ describe('DirectoryTaxonomyCasesPageComponent', () => {
           `d0000000-0000-4000-8000-${String(++n).padStart(12, '0')}`,
       },
     });
+    confirmStub = createOwnerConfirmStub({ confirmed: true });
     await TestBed.configureTestingModule({
       imports: [
         DirectoryTaxonomyCasesPageComponent,
@@ -50,6 +57,7 @@ describe('DirectoryTaxonomyCasesPageComponent', () => {
         RouterTestingModule,
       ],
       providers: [
+        { provide: OwnerConfirmService, useValue: confirmStub },
         { provide: API_BASE_URL, useValue: 'http://localhost:3000/api' },
       ],
     }).compileComponents();
@@ -79,22 +87,24 @@ describe('DirectoryTaxonomyCasesPageComponent', () => {
     expect(fixture.nativeElement.textContent).toContain('Corner Diner');
     expect(component.categories.map((c) => c.id)).not.toContain('adult');
     expect(component.categories.map((c) => c.id)).toContain('services');
-    expect(fixture.nativeElement.textContent).toContain('cannot be assigned');
+    expect(fixture.nativeElement.textContent).toContain(
+      'cannot assign the adult'
+    );
   });
 
-  it('requires a reason and a category before sending an assignment', () => {
+  it('requires a reason and a category before sending an assignment', async () => {
     open();
-    component.decide(component.cases[0], 'assign', ' ', 'services');
+    await component.decide(component.cases[0], 'assign', ' ', 'services');
     expect(component.message).toContain('reason');
-    component.decide(component.cases[0], 'assign', 'because', '');
+    await component.decide(component.cases[0], 'assign', 'because', '');
     expect(component.message).toContain('Choose the category');
     http.expectNone(`${api}/${taxonomyCase.id}/decisions`);
   });
 
-  it('assigns with a place type and reuses the id across a retry', () => {
+  it('assigns with a place type and reuses the id across a retry', async () => {
     open();
     const c = component.cases[0];
-    component.decide(c, 'assign', ' fix ', 'services', 'radio_station');
+    await component.decide(c, 'assign', ' fix ', 'services', 'radio_station');
     const first = http.expectOne(`${api}/${taxonomyCase.id}/decisions`);
     expect(first.request.body).toMatchObject({
       action: 'assign',
@@ -104,7 +114,7 @@ describe('DirectoryTaxonomyCasesPageComponent', () => {
       expectedVersionToken: vt,
     });
     first.error(new ProgressEvent('error'));
-    component.decide(c, 'assign', 'fix', 'services', 'radio_station');
+    await component.decide(c, 'assign', 'fix', 'services', 'radio_station');
     const retry = http.expectOne(`${api}/${taxonomyCase.id}/decisions`);
     expect(retry.request.body.decisionId).toBe(first.request.body.decisionId);
     retry.flush({ recorded: true, replayed: false, status: 'assigned' });
@@ -119,9 +129,31 @@ describe('DirectoryTaxonomyCasesPageComponent', () => {
     expect(component.cases[0].versionToken).toBe(vt2);
   });
 
-  it('reloads the case when a decision loses a race', () => {
+  it('does not record a decision the owner declines to confirm', async () => {
     open();
-    component.decide(component.cases[0], 'defer', 'later');
+    confirmStub.confirm.mockResolvedValueOnce({ confirmed: false });
+    await component.decide(component.cases[0], 'reject', 'no');
+    expect(confirmStub.confirm).toHaveBeenCalledWith(
+      expect.objectContaining({ level: 'plain', destructive: true })
+    );
+    http.expectNone(`${api}/${taxonomyCase.id}/decisions`);
+  });
+
+  it('shows an error with Retry when the queue fails to load, not an empty list', () => {
+    http
+      .expectOne(listUrl)
+      .flush('boom', { status: 500, statusText: 'Server Error' });
+    fixture.detectChanges();
+    const el = fixture.nativeElement as HTMLElement;
+    expect(el.querySelector('ot-owner-state[data-kind="error"]')).toBeTruthy();
+    expect(el.querySelector('ot-owner-state[data-kind="empty"]')).toBeNull();
+    component.refresh();
+    http.expectOne(listUrl).flush({ cases: [] });
+  });
+
+  it('reloads the case when a decision loses a race', async () => {
+    open();
+    await component.decide(component.cases[0], 'defer', 'later');
     http
       .expectOne(`${api}/${taxonomyCase.id}/decisions`)
       .flush(
@@ -134,13 +166,17 @@ describe('DirectoryTaxonomyCasesPageComponent', () => {
       .flush({ ...taxonomyCase, versionToken: vt2, history: [] });
   });
 
-  it('dismisses with a required reason and reports a stale token', () => {
+  it('dismisses with a required reason and reports a stale token', async () => {
     open();
     const c = component.cases[0];
-    component.dismiss(c, ' ');
+    await component.dismiss(c, ' ');
     expect(component.message).toContain('reason');
+    expect(confirmStub.confirm).not.toHaveBeenCalled();
     http.expectNone(`${api}/${taxonomyCase.id}/dismiss`);
-    component.dismiss(c, ' not a problem ');
+    confirmStub.confirm.mockResolvedValueOnce({ confirmed: false });
+    await component.dismiss(c, 'declined');
+    http.expectNone(`${api}/${taxonomyCase.id}/dismiss`);
+    await component.dismiss(c, ' not a problem ');
     const req = http.expectOne(`${api}/${taxonomyCase.id}/dismiss`);
     expect(req.request.method).toBe('POST');
     expect(req.request.body).toMatchObject({

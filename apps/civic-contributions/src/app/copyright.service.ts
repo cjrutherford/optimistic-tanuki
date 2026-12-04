@@ -107,6 +107,24 @@ export class CopyrightService {
     }));
   }
 
+  /** How many notices are in a state, and when the oldest arrived. */
+  async count(
+    state?: string
+  ): Promise<{ total: number; oldest: string | null }> {
+    const repo = this.db.getRepository(TakedownNoticeEntity);
+    const where = state ? { state } : {};
+    const total = await repo.count({ where });
+    const first = total
+      ? await repo.findOne({ where, order: { receivedAt: 'ASC' } })
+      : null;
+    return {
+      total,
+      oldest: first?.receivedAt
+        ? new Date(first.receivedAt).toISOString()
+        : null,
+    };
+  }
+
   /** An operator's decision on a notice: uphold it (take down, strike), decline it, or restore after a counter-notice. */
   async act(input: {
     noticeId: string;

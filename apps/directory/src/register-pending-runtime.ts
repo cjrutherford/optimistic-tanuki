@@ -180,6 +180,19 @@ import {
   startExportWorker,
 } from './export-job';
 import { handleTaxonomyRoute } from './taxonomy-routes';
+import { handleDirectoryAdminRoute } from './directory-admin-routes';
+import { DirectoryJobs, PgJobStore, productionRunner } from './directory-jobs';
+import {
+  lockBoundary,
+  readBoundaryLock,
+  unlockBoundary,
+} from './owner-boundary-lock';
+import {
+  listSuspendedBindings,
+  revalidateOne,
+  stageRevalidator,
+  missingStageConfig,
+} from './reviewed-binding-admin';
 import { handleAcquisitionRoute } from './acquisition-routes';
 import { requestTownAcquisition } from './acquisition-refresh';
 import {
@@ -209,6 +222,8 @@ import {
 } from './taxonomy-reclassification';
 import {
   installTaxonomyMapping,
+  deactivateTaxonomyMapping,
+  activateTaxonomyMapping,
   listTaxonomyMappings,
 } from './taxonomy-mapping';
 
@@ -1758,6 +1773,14 @@ export function pendingChecks(
       activate: boolean;
       actorId: string;
     }) => installTaxonomyMapping(taxonomyDb, v),
+    taxonomyDeactivate: (
+      version: string,
+      v: { actorId: string; reason: string }
+    ) => deactivateTaxonomyMapping(taxonomyDb, { version, ...v }),
+    taxonomyActivate: (
+      version: string,
+      v: { actorId: string; reason?: string }
+    ) => activateTaxonomyMapping(taxonomyDb, { version, ...v }),
     taxonomyCases: (o: Parameters<typeof listTaxonomyCases>[1]) =>
       listTaxonomyCases(db, o),
     taxonomyRaise: (v: any) => raiseTaxonomyCase(taxonomyDb, v),
@@ -1849,11 +1872,60 @@ export function pendingChecks(
     opsSetControl: (v: Parameters<typeof setControl>[1]) =>
       setControl(db as unknown as Parameters<typeof setControl>[0], v),
   };
+  // Operator routes (S6d). Job state is durable in directory_job (see directory-jobs.ts); revalidation needs the stage database.
+  const adminDb = db as unknown as Parameters<typeof lockBoundary>[0] &
+    Parameters<typeof listSuspendedBindings>[0];
+  const jobs = new DirectoryJobs(
+    db,
+    productionRunner(db as never),
+    undefined,
+    new PgJobStore(db as never)
+  );
+  const revalidator = stageRevalidator(
+    db as unknown as DataSource,
+    process.env,
+    (url) =>
+      new DataSource({
+        type: 'postgres',
+        url,
+        extra: {
+          options:
+            '-c default_transaction_read_only=on -c statement_timeout=15000',
+          connectionTimeoutMillis: 5000,
+        },
+      })
+  );
+  const directoryAdmin = {
+    suspendedBindings: (o: Parameters<typeof listSuspendedBindings>[1]) =>
+      listSuspendedBindings(adminDb, o),
+    bindingRevalidate: (id: string, v: { actorId: string }) =>
+      revalidateOne(
+        {
+          db: adminDb,
+          run: revalidator,
+          missing: missingStageConfig(process.env),
+        },
+        id,
+        v.actorId
+      ),
+    boundaryLockRead: (townId: string) => readBoundaryLock(db, townId),
+    boundaryLock: (townId: string, v: { actorId: string; reason: string }) =>
+      lockBoundary(adminDb, { communityId: townId, ...v }),
+    boundaryUnlock: (townId: string, v: { actorId: string; reason: string }) =>
+      unlockBoundary(adminDb, { communityId: townId, ...v }),
+    jobStartRenormalize: (
+      v: Parameters<DirectoryJobs['startRenormalize']>[0]
+    ) => jobs.startRenormalize(v),
+    jobGet: (id: string) => jobs.get(id),
+    /** Startup only: a job still running belongs to a process that died. */
+    jobsRecoverInterrupted: () => jobs.recoverInterrupted(),
+  };
   return {
     ...rights,
     ...exportOps,
     ...ops,
     ...taxonomy,
+    ...directoryAdmin,
     ...acquisition,
     reportCreate,
     reportLookup,
@@ -1912,6 +1984,7 @@ export function pendingServer(
     if (await handleExportRoute(req, res, checks, localSecret)) return;
     if (await handlePublicExportRoute(req, res, checks, localSecret)) return;
     if (await handleOpsRoute(req, res, checks, localSecret)) return;
+    if (await handleDirectoryAdminRoute(req, res, checks, localSecret)) return;
     if (await handleTaxonomyRoute(req, res, checks, localSecret)) return;
     if (await handleAcquisitionRoute(req, res, checks, localSecret)) return;
     if (
@@ -3663,8 +3736,20 @@ export async function runPendingRuntime(): Promise<void> {
     await db.initialize();
     if (stopping) return;
     await analyzeServedRowTables(db);
+    const checks = pendingChecks(
+      db,
+      source,
+      config.identity,
+      config.localSecret
+    );
+    // Mark jobs left running by a dead process interrupted before serving; never resume them.
+    await checks
+      .jobsRecoverInterrupted()
+      .catch((error: unknown) =>
+        console.warn('directory: could not mark interrupted jobs', error)
+      );
     server = pendingServer(
-      pendingChecks(db, source, config.identity, config.localSecret),
+      checks,
       config.reviewSecret,
       config.pendingSecret,
       config.decisionSecret,

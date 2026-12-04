@@ -162,12 +162,15 @@
       }
     }
 
+    // The editor replaces the body, so it spans every column of the
+    // multi-column layout rather than landing in the first cell.
     .edit-form {
+      grid-column: 1 / -1;
+      min-width: 0;
       display: grid;
       gap: 12px;
 
-      .edit-title,
-      .edit-content {
+      .edit-title {
         width: 100%;
         border: 1px solid color-mix(in srgb, var(--primary) 25%, transparent);
         border-radius: var(--border-radius-lg, 12px);
@@ -178,8 +181,8 @@
       }
 
       .edit-content {
-        min-height: 180px;
-        resize: vertical;
+        display: block;
+        width: 100%;
       }
 
       .edit-actions {

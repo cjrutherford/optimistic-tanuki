@@ -14,6 +14,12 @@ export interface UserProfile {
   updatedAt: Date;
 }
 
+export interface ForumAuthor {
+  id: string;
+  displayName: string;
+  avatarUrl?: string;
+}
+
 @Injectable({
   providedIn: 'root',
 })
@@ -37,6 +43,54 @@ export class ProfileService {
       createdAt: new Date(),
       updatedAt: new Date(),
     };
+  }
+
+  private readonly authorCache = new Map<string, Promise<ForumAuthor | null>>();
+
+  /**
+   * Resolves author profiles for the given ids with one batched request for
+   * the ids not seen before. Results (including misses) are cached per id, so
+   * a thread with many replies by one author never refetches.
+   */
+  async resolveAuthors(
+    profileIds: string[]
+  ): Promise<Record<string, ForumAuthor | null>> {
+    const ids = [...new Set(profileIds.filter((id) => !!id))];
+    const missing = ids.filter((id) => !this.authorCache.has(id));
+    if (missing.length > 0) {
+      const batch = firstValueFrom(
+        this.profiles.profileControllerGetProfilesByIds<
+          { id: string; profileName?: string; profilePic?: string }[]
+        >({ ids: missing })
+      );
+      for (const id of missing) {
+        this.authorCache.set(
+          id,
+          batch
+            .then((rows) => {
+              const row = (rows ?? []).find((r) => r.id === id);
+              return row
+                ? {
+                    id,
+                    displayName: row.profileName || '',
+                    avatarUrl: row.profilePic || undefined,
+                  }
+                : null;
+            })
+            .catch(() => {
+              this.authorCache.delete(id);
+              return null;
+            })
+        );
+      }
+    }
+    const result: Record<string, ForumAuthor | null> = {};
+    await Promise.all(
+      ids.map(async (id) => {
+        result[id] = (await this.authorCache.get(id)) ?? null;
+      })
+    );
+    return result;
   }
 
   // NOTE: getUserProfile (GET /api/profile/users/:id) was removed — the

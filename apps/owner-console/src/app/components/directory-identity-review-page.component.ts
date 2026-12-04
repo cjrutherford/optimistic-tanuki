@@ -1,8 +1,8 @@
+import { DirectoryAdminService } from '../services/directory-admin.service';
 import { CommonModule } from '@angular/common';
-import { HttpClient, HttpErrorResponse } from '@angular/common/http';
+import { HttpErrorResponse } from '@angular/common/http';
 import { Component, OnInit, inject } from '@angular/core';
 import { ActivatedRoute, RouterModule } from '@angular/router';
-import { API_BASE_URL } from '@optimistic-tanuki/ui-models';
 import type {
   BusinessIdentityHistoryEntry,
   BusinessIdentityReviewDetail,
@@ -14,10 +14,13 @@ import {
   DecisionHistoryComponent,
   type DecisionHistoryEntry,
   type DecisionUndoRequest,
-  EmptyStateComponent,
   IconComponent,
-  LoadingStateComponent,
 } from '@optimistic-tanuki/common-ui';
+import {
+  OwnerConfirmService,
+  OwnerPageHeaderComponent,
+  OwnerStateComponent,
+} from '@optimistic-tanuki/owner-page-ui';
 
 type IdentityAction = 'confirm' | 'retire' | 'merge' | 'split';
 
@@ -76,22 +79,23 @@ export const REFUSED_MESSAGE =
     ButtonComponent,
     CardComponent,
     DecisionHistoryComponent,
-    EmptyStateComponent,
     IconComponent,
-    LoadingStateComponent,
+    OwnerPageHeaderComponent,
+    OwnerStateComponent,
   ],
   templateUrl: './directory-identity-review-page.component.html',
   styleUrls: ['./directory-identity-review-page.component.scss'],
 })
 export class DirectoryIdentityReviewPageComponent implements OnInit {
-  private readonly http = inject(HttpClient);
+  private readonly admin = inject(DirectoryAdminService);
   private readonly route = inject(ActivatedRoute);
-  private readonly api = inject(API_BASE_URL).replace(/\/$/, '');
+  private readonly confirm = inject(OwnerConfirmService);
 
   readonly actions: IdentityAction[] = ['confirm', 'retire', 'merge', 'split'];
   town = '';
   data: IdentityQueue | null = null;
   loading = false;
+  loadError = '';
   submitting = false;
   message = '';
   form: ActionForm | null = null;
@@ -104,24 +108,21 @@ export class DirectoryIdentityReviewPageComponent implements OnInit {
 
   ngOnInit(): void {
     this.route.paramMap.subscribe((params) => {
-      this.town = params.get('communityId') ?? '';
+      this.town = params.get('townId') ?? params.get('communityId') ?? '';
       this.form = null;
       this.load();
     });
   }
 
-  private get url(): string {
-    return `${this.api}/directory/towns/${this.town}/business-identity-review`;
-  }
-
   load(): void {
     if (!UUID.test(this.town)) {
-      this.message = 'This town is unavailable.';
+      this.loadError = 'This town is unavailable.';
       return;
     }
     const town = this.town;
     this.loading = true;
-    this.http.get<IdentityQueue>(this.url).subscribe({
+    this.loadError = '';
+    this.admin.getIdentityQueue<IdentityQueue>(this.town).subscribe({
       next: (result) => {
         if (this.town !== town) return;
         this.loading = false;
@@ -130,7 +131,7 @@ export class DirectoryIdentityReviewPageComponent implements OnInit {
       error: () => {
         if (this.town !== town) return;
         this.loading = false;
-        this.message =
+        this.loadError =
           'The business identity queue is unavailable. Please try again.';
       },
     });
@@ -251,7 +252,7 @@ export class DirectoryIdentityReviewPageComponent implements OnInit {
     return body;
   }
 
-  submit(): void {
+  async submit(): Promise<void> {
     const form = this.form;
     if (!form || this.submitting) return;
     const body = this.body(form);
@@ -259,16 +260,29 @@ export class DirectoryIdentityReviewPageComponent implements OnInit {
       this.message = body;
       return;
     }
+    // Retire, merge and split change which businesses exist; confirming one
+    // restores links, so it keeps the reason and attestation alone.
+    if (form.action !== 'confirm') {
+      const verb = form.action.replace(/^./, (c) => c.toUpperCase());
+      const { confirmed } = await this.confirm.confirm({
+        level: 'plain',
+        title: `${verb} business`,
+        body: `Record "${form.action}" for business ${form.businessId} with the reason you entered. It can be undone from the decision history.`,
+        confirmLabel: verb,
+        destructive: true,
+      });
+      if (!confirmed) return;
+    }
     const town = this.town;
     this.message = '';
     this.submitting = true;
-    this.http
-      .post<{
+    this.admin
+      .recordIdentityDecision<{
         recorded: boolean;
         replayed: boolean;
         businesses: number;
         restoredLinks: number;
-      }>(`${this.url}/decisions`, body)
+      }>(this.town, body)
       .subscribe({
         next: (result) => {
           if (this.town !== town) return;
@@ -305,8 +319,8 @@ export class DirectoryIdentityReviewPageComponent implements OnInit {
 
   private loadHistory(businessId: string): void {
     const town = this.town;
-    this.http
-      .get<BusinessIdentityReviewDetail>(`${this.url}/${businessId}`)
+    this.admin
+      .getIdentityDetail<BusinessIdentityReviewDetail>(this.town, businessId)
       .subscribe({
         next: (detail) => {
           if (this.town !== town) return;
@@ -357,9 +371,10 @@ export class DirectoryIdentityReviewPageComponent implements OnInit {
     const town = this.town;
     this.message = '';
     this.undoing = true;
-    this.http
-      .post<{ recorded: boolean; replayed: boolean }>(
-        `${this.url}/${businessId}/undo`,
+    this.admin
+      .undoIdentityDecision<{ recorded: boolean; replayed: boolean }>(
+        this.town,
+        businessId,
         {
           decisionId: crypto.randomUUID(),
           undoOf: request.entry.id,

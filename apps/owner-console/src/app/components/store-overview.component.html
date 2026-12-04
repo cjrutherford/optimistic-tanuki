@@ -1,46 +1,38 @@
-<section class="store-overview">
-  <header class="hero">
-    <div>
-      <p class="hero-kicker">Commerce Operations</p>
-      <h1>Commerce Operations Workspace</h1>
-      <p>
-        Triage appointments, fulfillment backlog, subscriptions, and catalog
-        readiness from one workspace before drilling into the detailed screens.
-      </p>
-    </div>
-    <div class="hero-actions">
-      <a routerLink="/dashboard/store/appointments" class="hero-link"
-        >Appointments</a
-      >
-      <a routerLink="/dashboard/store/orders" class="hero-link">Orders</a>
-      <a routerLink="/dashboard/store/business-site" class="hero-link"
-        >Catalog</a
-      >
-    </div>
-  </header>
-
-  <div class="error" *ngIf="error">{{ error }}</div>
-  <div class="success" *ngIf="successMessage">{{ successMessage }}</div>
+<section class="page">
+  <ot-owner-page-header
+    title="Store overview"
+    description="Check appointments, orders to fulfil, subscriptions and catalog readiness here. Open a detail page to act on any of them."
+  ></ot-owner-page-header>
 
   <app-commerce-workspace-nav></app-commerce-workspace-nav>
 
+  @if (error) {
+  <p class="message error" role="alert">{{ error }}</p>
+  } @if (successMessage) {
+  <p class="message success" role="status">{{ successMessage }}</p>
+  } @if (loadError) {
+  <ot-owner-state kind="error" [message]="loadError" (retry)="loadData()" />
+  } @else if (loading && !loadedOnce) {
+  <ot-owner-state kind="loading" message="Loading the store overview…" />
+  } @else {
+
   <app-operator-queue-panel
     [items]="queueItems"
-    heading="Commerce Queue"
-    description="Commerce actions prioritized from the shared operator queue."
-    emptyStateCopy="No commerce queue items are currently prioritized."
+    heading="Commerce work queue"
+    description="Orders, appointments and subscriptions that need action."
+    emptyStateCopy="No commerce work is waiting."
   ></app-operator-queue-panel>
 
-  <section class="stats-cards">
+  <section class="stats">
     <article class="stat-card">
       <span class="stat-label">Pending appointments</span>
-      <strong class="stat-value">{{ pendingAppointments.length }}</strong>
+      <strong>{{ pendingAppointments.length }}</strong>
       <p>{{ confirmedAppointments.length }} approved sessions scheduled.</p>
     </article>
 
     <article class="stat-card">
       <span class="stat-label">Fulfillment backlog</span>
-      <strong class="stat-value">{{ fulfillmentBacklog.length }}</strong>
+      <strong>{{ fulfillmentBacklog.length }}</strong>
       <p>
         ${{ (orderValueTotalCents() / 100).toFixed(2) }} waiting across active
         orders.
@@ -49,7 +41,7 @@
 
     <article class="stat-card">
       <span class="stat-label">Catalog readiness</span>
-      <strong class="stat-value">{{ catalogReadinessLabel }}</strong>
+      <strong>{{ catalogReadinessLabel }}</strong>
       <p>
         {{ publishReadyServiceProducts.length }} of
         {{ serviceProducts.length }} service products are publish ready.
@@ -58,7 +50,7 @@
 
     <article class="stat-card">
       <span class="stat-label">Recurring revenue</span>
-      <strong class="stat-value">{{ activeSubscriptions }}</strong>
+      <strong>{{ activeSubscriptions }}</strong>
       <p>${{ (totalDonationsCents / 100).toFixed(2) }} in tracked donations.</p>
     </article>
   </section>
@@ -70,7 +62,15 @@
           <h2>Commerce backlog</h2>
           <p>Focus on the active queue without hopping between screens.</p>
         </div>
-        <label class="filter-label">
+      </div>
+
+      <ot-owner-filter-bar
+        label="Search the backlog"
+        placeholder="Search by title or detail"
+        (query)="onSearch($event)"
+        (cleared)="clearFilters()"
+      >
+        <label class="filter-field">
           <span>Lane</span>
           <select
             [ngModel]="backlogFilter"
@@ -83,37 +83,37 @@
             <option value="catalog">Catalog</option>
           </select>
         </label>
-      </div>
+      </ot-owner-filter-bar>
 
       <div class="view-presets">
         <button
           type="button"
-          class="view-preset-btn"
-          [class.active]="activeViewPreset === 'all'"
+          class="chip"
+          [class.is-active]="activeViewPreset === 'all'"
           (click)="applyViewPreset('all')"
         >
           All work
         </button>
         <button
           type="button"
-          class="view-preset-btn"
-          [class.active]="activeViewPreset === 'approval'"
+          class="chip"
+          [class.is-active]="activeViewPreset === 'approval'"
           (click)="applyViewPreset('approval')"
         >
           Approval desk
         </button>
         <button
           type="button"
-          class="view-preset-btn"
-          [class.active]="activeViewPreset === 'fulfillment'"
+          class="chip"
+          [class.is-active]="activeViewPreset === 'fulfillment'"
           (click)="applyViewPreset('fulfillment')"
         >
           Fulfillment focus
         </button>
         <button
           type="button"
-          class="view-preset-btn"
-          [class.active]="activeViewPreset === 'catalog'"
+          class="chip"
+          [class.is-active]="activeViewPreset === 'catalog'"
           (click)="applyViewPreset('catalog')"
         >
           Catalog blockers
@@ -121,7 +121,7 @@
       </div>
 
       <div class="bulk-actions" *ngIf="fulfillmentBacklog.length > 0">
-        <label class="filter-label" *ngIf="pendingAppointments.length > 0">
+        <label class="filter-field" *ngIf="pendingAppointments.length > 0">
           <span>Bulk appointment action</span>
           <select [(ngModel)]="bulkAppointmentAction">
             <option value="approve">Approve</option>
@@ -129,7 +129,7 @@
           </select>
         </label>
         <button
-          class="bulk-action-btn secondary"
+          class="btn"
           *ngIf="pendingAppointments.length > 0"
           type="button"
           (click)="applyBulkAppointmentAction()"
@@ -138,7 +138,7 @@
           Apply to {{ selectedPendingAppointmentCount() }} selected
           appointment{{ selectedPendingAppointmentCount() === 1 ? '' : 's' }}
         </button>
-        <label class="filter-label">
+        <label class="filter-field">
           <span>Bulk fulfillment status</span>
           <select [(ngModel)]="bulkOrderStatus">
             <option value="processing">Processing</option>
@@ -148,7 +148,7 @@
           </select>
         </label>
         <button
-          class="bulk-action-btn"
+          class="btn btn-primary"
           type="button"
           (click)="applyBulkOrderStatus()"
           [disabled]="loading || selectedFulfillmentCount() === 0"
@@ -209,16 +209,17 @@
       </div>
 
       <ng-template #emptyBacklog>
-        <div class="empty-state">
-          <p>No backlog items match the selected lane.</p>
-        </div>
+        <ot-owner-state
+          kind="empty"
+          message="No backlog items match your search or lane."
+        />
       </ng-template>
     </article>
 
     <article class="panel triage-panel">
       <div class="panel-heading">
         <div>
-          <h2>Workspace triage</h2>
+          <h2>Work to do first</h2>
           <p>See where the next operator decision is likely to land.</p>
         </div>
       </div>
@@ -378,7 +379,7 @@
             </td>
             <td>
               <button
-                class="btn btn-cancel"
+                class="btn btn-sm btn-danger"
                 (click)="cancelSubscription(subscription)"
                 [disabled]="loading || subscription.status !== 'active'"
               >
@@ -394,4 +395,5 @@
       </div>
     </article>
   </section>
+  }
 </section>

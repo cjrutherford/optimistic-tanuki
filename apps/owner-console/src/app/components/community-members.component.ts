@@ -1,4 +1,4 @@
-import { Component, OnInit } from '@angular/core';
+import { Component, OnInit, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import {
   FormsModule,
@@ -17,10 +17,20 @@ import { TextInputComponent } from '@optimistic-tanuki/form-ui';
 import { ModalComponent } from '@optimistic-tanuki/common-ui';
 import { MessageService } from '@optimistic-tanuki/message-ui';
 import {
+  OwnerConfirmService,
+  OwnerPageHeaderComponent,
+  OwnerStateComponent,
+} from '@optimistic-tanuki/owner-page-ui';
+import {
   CommunityMemberDto,
   CommunityMemberRole,
   InviteToCommunityDto,
 } from '@optimistic-tanuki/ui-models';
+import { AuthService } from '../services/auth.service';
+import {
+  NOT_OWNER_NOTE,
+  isCommunityOwner,
+} from '../services/community-ownership';
 import {
   CommunityManagerRecord,
   CommunityMembershipAuditRecord,
@@ -42,6 +52,8 @@ type CommunityLifecycleAction = 'suspend' | 'reactivate';
     ButtonComponent,
     TextInputComponent,
     ModalComponent,
+    OwnerPageHeaderComponent,
+    OwnerStateComponent,
   ],
   templateUrl: './community-members.component.html',
   styles: [
@@ -65,6 +77,17 @@ type CommunityLifecycleAction = 'suspend' | 'reactivate';
           in srgb,
           var(--surface, #ffffff) 88%,
           var(--background, #f3f4f6)
+        );
+      }
+      .not-owner-note {
+        margin: 0 0 12px;
+        padding: 12px;
+        border: 1px solid var(--border-color);
+        border-radius: var(--personality-card-radius, 8px);
+        background: color-mix(
+          in srgb,
+          var(--warning, #b45309) 12%,
+          var(--surface, #ffffff)
         );
       }
       .member-actions {
@@ -177,6 +200,12 @@ export class CommunityMembersComponent implements OnInit {
   members: CommunityMemberDto[] = [];
   currentManager: CommunityManagerRecord | null = null;
   loading = false;
+  /** Only the community's owner may change it; everyone else gets a read-only page. */
+  canManage = false;
+  readonly notOwnerNote = NOT_OWNER_NOTE;
+  loadError: string | null = null;
+  private readonly confirm = inject(OwnerConfirmService);
+  private readonly auth = inject(AuthService);
   showAddMemberModal = false;
   inviteForm: FormGroup;
   inviting = false;
@@ -204,6 +233,18 @@ export class CommunityMembersComponent implements OnInit {
 
   loadMembers(): void {
     this.loading = true;
+    this.loadError = null;
+    this.communityService.getCommunity(this.communityId).subscribe({
+      next: (community) => {
+        this.canManage = isCommunityOwner(
+          community?.ownerId,
+          this.auth.getSessionUser()?.userId
+        );
+      },
+      error: () => {
+        this.canManage = false;
+      },
+    });
     this.communityService.getCommunityMembers(this.communityId).subscribe({
       next: (members) => {
         this.members = members;
@@ -211,6 +252,9 @@ export class CommunityMembersComponent implements OnInit {
       },
       error: (err) => {
         this.loading = false;
+        this.loadError =
+          err?.error?.message ||
+          'The member list could not be loaded. Try again.';
         this.messageService.addMessage({
           content: err.error?.message || 'Failed to load members.',
           type: 'error',
@@ -239,6 +283,7 @@ export class CommunityMembersComponent implements OnInit {
   }
 
   updateRole(member: CommunityMemberDto, role: string): void {
+    if (!this.canManage) return;
     this.communityService
       .updateMemberRole(
         this.communityId,
@@ -262,26 +307,31 @@ export class CommunityMembersComponent implements OnInit {
       });
   }
 
-  removeMember(member: CommunityMemberDto): void {
-    if (confirm(`Remove ${member.profileId} from community?`)) {
-      this.communityService
-        .removeMember(this.communityId, member.id)
-        .subscribe({
-          next: () => {
-            this.messageService.addMessage({
-              content: 'Member removed successfully.',
-              type: 'success',
-            });
-            this.loadMembers();
-          },
-          error: (err) => {
-            this.messageService.addMessage({
-              content: err.error?.message || 'Failed to remove member.',
-              type: 'error',
-            });
-          },
+  async removeMember(member: CommunityMemberDto): Promise<void> {
+    if (!this.canManage) return;
+    const { confirmed } = await this.confirm.confirm({
+      level: 'plain',
+      title: 'Remove member',
+      body: `Remove ${member.profileId} from this community? They lose access until they are invited again.`,
+      confirmLabel: 'Remove member',
+      destructive: true,
+    });
+    if (!confirmed) return;
+    this.communityService.removeMember(this.communityId, member.id).subscribe({
+      next: () => {
+        this.messageService.addMessage({
+          content: 'Member removed successfully.',
+          type: 'success',
         });
-    }
+        this.loadMembers();
+      },
+      error: (err) => {
+        this.messageService.addMessage({
+          content: err.error?.message || 'Failed to remove member.',
+          type: 'error',
+        });
+      },
+    });
   }
 
   getLifecycleState(
@@ -326,6 +376,7 @@ export class CommunityMembersComponent implements OnInit {
   suspendMember(
     member: Pick<CommunityMemberDto, 'id' | 'status' | 'profileId'>
   ): void {
+    if (!this.canManage) return;
     if (this.getLifecycleAction(member) !== 'suspend') {
       return;
     }
@@ -350,6 +401,7 @@ export class CommunityMembersComponent implements OnInit {
   reactivateMember(
     member: Pick<CommunityMemberDto, 'id' | 'status' | 'profileId'>
   ): void {
+    if (!this.canManage) return;
     if (this.getLifecycleAction(member) !== 'reactivate') {
       return;
     }
@@ -371,6 +423,64 @@ export class CommunityMembersComponent implements OnInit {
           });
         },
       });
+  }
+
+  isPending(member: Pick<CommunityMemberDto, 'status'>): boolean {
+    return this.getLifecycleState(member) === 'pending';
+  }
+
+  approveMember(member: Pick<CommunityMemberDto, 'id' | 'status'>): void {
+    if (!this.canManage) return;
+    if (!this.isPending(member)) {
+      return;
+    }
+    this.communityService.approveMember(member.id).subscribe({
+      next: () => {
+        this.messageService.addMessage({
+          content: 'Member approved successfully.',
+          type: 'success',
+        });
+        this.loadMembers();
+      },
+      error: (err) => {
+        this.messageService.addMessage({
+          content: err.error?.message || 'Failed to approve member.',
+          type: 'error',
+        });
+      },
+    });
+  }
+
+  async rejectMember(
+    member: Pick<CommunityMemberDto, 'id' | 'status' | 'profileId'>
+  ): Promise<void> {
+    if (!this.canManage) return;
+    if (!this.isPending(member)) {
+      return;
+    }
+    const { confirmed } = await this.confirm.confirm({
+      level: 'plain',
+      title: 'Reject member',
+      body: `Reject ${member.profileId}'s request to join this community?`,
+      confirmLabel: 'Reject member',
+      destructive: true,
+    });
+    if (!confirmed) return;
+    this.communityService.rejectMember(member.id).subscribe({
+      next: () => {
+        this.messageService.addMessage({
+          content: 'Member rejected.',
+          type: 'success',
+        });
+        this.loadMembers();
+      },
+      error: (err) => {
+        this.messageService.addMessage({
+          content: err.error?.message || 'Failed to reject member.',
+          type: 'error',
+        });
+      },
+    });
   }
 
   viewMembershipAudit(member: Pick<CommunityMemberDto, 'id'>): void {
@@ -397,6 +507,7 @@ export class CommunityMembersComponent implements OnInit {
   appointManager(
     member: Pick<CommunityMemberDto, 'userId' | 'profileId'>
   ): void {
+    if (!this.canManage) return;
     this.communityService
       .appointManager(this.communityId, {
         userId: member.userId,
@@ -421,6 +532,7 @@ export class CommunityMembersComponent implements OnInit {
   }
 
   revokeManager(): void {
+    if (!this.canManage) return;
     this.communityService.revokeManager(this.communityId).subscribe({
       next: () => {
         this.messageService.addMessage({
@@ -439,6 +551,7 @@ export class CommunityMembersComponent implements OnInit {
   }
 
   openAddMemberModal(): void {
+    if (!this.canManage) return;
     this.showAddMemberModal = true;
     this.inviteForm.reset();
   }
@@ -448,6 +561,7 @@ export class CommunityMembersComponent implements OnInit {
   }
 
   inviteMember(): void {
+    if (!this.canManage) return;
     if (this.inviteForm.invalid) {
       this.messageService.addMessage({
         content: 'Please enter a user ID to invite.',

@@ -1,9 +1,9 @@
+import { DirectoryAdminService } from '../services/directory-admin.service';
 import { CommonModule } from '@angular/common';
-import { HttpClient, HttpErrorResponse } from '@angular/common/http';
+import { HttpErrorResponse } from '@angular/common/http';
 import { Component, OnInit, inject } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { RouterModule } from '@angular/router';
-import { API_BASE_URL } from '@optimistic-tanuki/ui-models';
 import type {
   DirectoryOperatingControl,
   DirectoryOperatingControlKey,
@@ -14,8 +14,12 @@ import {
   ButtonComponent,
   CardComponent,
   IconComponent,
-  LoadingStateComponent,
 } from '@optimistic-tanuki/common-ui';
+import {
+  OwnerConfirmService,
+  OwnerPageHeaderComponent,
+  OwnerStateComponent,
+} from '@optimistic-tanuki/owner-page-ui';
 
 export const CONTROL_LABELS: Record<DirectoryOperatingControlKey, string> = {
   provider_acquisition: 'Provider acquisition',
@@ -39,14 +43,15 @@ export const CONTROL_LABELS: Record<DirectoryOperatingControlKey, string> = {
     ButtonComponent,
     CardComponent,
     IconComponent,
-    LoadingStateComponent,
+    OwnerPageHeaderComponent,
+    OwnerStateComponent,
   ],
   templateUrl: './directory-operations-page.component.html',
   styleUrls: ['./directory-operations-page.component.scss'],
 })
 export class DirectoryOperationsPageComponent implements OnInit {
-  private readonly http = inject(HttpClient);
-  private readonly api = inject(API_BASE_URL).replace(/\/$/, '');
+  private readonly admin = inject(DirectoryAdminService);
+  private readonly confirm = inject(OwnerConfirmService);
 
   metrics: DirectoryOpsMetrics | null = null;
   controls: DirectoryOperatingControl[] = [];
@@ -74,26 +79,22 @@ export class DirectoryOperationsPageComponent implements OnInit {
     const done = () => {
       if (--pending === 0) this.loading = false;
     };
-    this.http
-      .get<DirectoryOpsMetrics>(`${this.api}/directory/operations/metrics`)
-      .subscribe({
-        next: (m) => {
-          this.metrics = m;
-          done();
-        },
-        error: () => {
-          this.failed = true;
-          done();
-        },
-      });
+    this.admin.getOperationsMetrics<DirectoryOpsMetrics>().subscribe({
+      next: (m) => {
+        this.metrics = m;
+        done();
+      },
+      error: () => {
+        this.failed = true;
+        done();
+      },
+    });
     this.loadControls(done);
   }
 
   private loadControls(done?: () => void): void {
-    this.http
-      .get<{ controls: DirectoryOperatingControl[] }>(
-        `${this.api}/directory/operations/controls`
-      )
+    this.admin
+      .listOperatingControls<{ controls: DirectoryOperatingControl[] }>()
       .subscribe({
         next: (r) => {
           this.controls = r.controls ?? [];
@@ -110,7 +111,7 @@ export class DirectoryOperationsPageComponent implements OnInit {
     return CONTROL_LABELS[key as DirectoryOperatingControlKey] ?? key;
   }
 
-  pause(control: DirectoryOperatingControl): void {
+  async pause(control: DirectoryOperatingControl): Promise<void> {
     const reason = (this.reasons[control.key] ?? '').trim();
     if (!reason || reason.length > 500) {
       this.reasonErrors[control.key] = true;
@@ -120,10 +121,25 @@ export class DirectoryOperationsPageComponent implements OnInit {
       return;
     }
     this.reasonErrors[control.key] = false;
+    const { confirmed } = await this.confirm.confirm({
+      level: 'plain',
+      title: `Pause ${this.label(control.key).toLowerCase()}`,
+      body: 'Its background work stops until you resume it. The reason is recorded.',
+      confirmLabel: 'Pause',
+      destructive: true,
+    });
+    if (!confirmed) return;
     this.submit(control, true, reason);
   }
 
-  resume(control: DirectoryOperatingControl): void {
+  async resume(control: DirectoryOperatingControl): Promise<void> {
+    const { confirmed } = await this.confirm.confirm({
+      level: 'plain',
+      title: `Resume ${this.label(control.key).toLowerCase()}`,
+      body: 'Its background work starts again.',
+      confirmLabel: 'Resume',
+    });
+    if (!confirmed) return;
     this.submit(control, false, null);
   }
 
@@ -135,15 +151,12 @@ export class DirectoryOperationsPageComponent implements OnInit {
     if (this.busy) return;
     this.busy = control.key;
     this.message = '';
-    this.http
-      .post<DirectoryOperatingControl>(
-        `${this.api}/directory/operations/controls/${control.key}`,
-        {
-          paused,
-          ...(reason ? { reason } : {}),
-          expectedVersion: control.version,
-        }
-      )
+    this.admin
+      .setOperatingControl<DirectoryOperatingControl>(control.key, {
+        paused,
+        ...(reason ? { reason } : {}),
+        expectedVersion: control.version,
+      })
       .subscribe({
         next: (updated) => {
           this.busy = null;

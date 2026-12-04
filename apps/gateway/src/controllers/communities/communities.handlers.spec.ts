@@ -324,4 +324,45 @@ describe('Gateway CommunitiesController handlers', () => {
       });
     });
   });
+
+  describe('requester identity on community writes', () => {
+    it('sends the token user as removerId when removing a member', async () => {
+      sendResolves({ success: true });
+      await controller.removeMember('c-1', 'm-1', user);
+      expect(lastPattern()).toEqual({ cmd: CommunityCommands.REMOVE_MEMBER });
+      expect(lastPayload()).toEqual({
+        communityId: 'c-1',
+        memberId: 'm-1',
+        removerId: 'user-1',
+      });
+    });
+
+    it('sends the token user and route community when closing an election, ignoring any body requester', async () => {
+      sendResolves({ id: 'e-1' });
+      await controller.closeElection(
+        'c-1',
+        { electionId: 'e-1', requesterId: 'spoofed' } as never,
+        user
+      );
+      expect(lastPattern()).toEqual({
+        cmd: CommunityCommands.CLOSE_ELECTION,
+      });
+      expect(lastPayload()).toEqual({
+        electionId: 'e-1',
+        communityId: 'c-1',
+        requesterId: 'user-1',
+      });
+    });
+
+    it('relays a social refusal for a platform owner who does not own the community', async () => {
+      social.send.mockReturnValue(
+        throwError(
+          () => new Error('Only community admins can close an election')
+        )
+      );
+      await expect(
+        controller.closeElection('c-1', { electionId: 'e-1' }, user)
+      ).rejects.toThrow('Only community admins can close an election');
+    });
+  });
 });

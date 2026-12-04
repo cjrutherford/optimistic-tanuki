@@ -112,6 +112,10 @@ import { DirectoryExportsController } from '../controllers/directory/directory-e
 import { DirectoryPublicExportController } from '../controllers/directory/directory-public-export.controller';
 import { DirectoryOperationsController } from '../controllers/directory/directory-operations.controller';
 import { DirectoryTaxonomyController } from '../controllers/directory/directory-taxonomy.controller';
+import { DirectoryAdminController } from '../controllers/directory/directory-admin.controller';
+import { OwnerController } from '../controllers/owner/owner.controller';
+import { OwnerAttentionService } from '../controllers/owner/owner-attention.service';
+import { OwnerHealthService } from '../controllers/owner/owner-health.service';
 import { DirectoryRunsController } from '../controllers/directory/directory-runs.controller';
 import {
   DirectoryListingReportController,
@@ -143,6 +147,7 @@ import { EditionsController } from '../controllers/civic-briefing/editions.contr
 import { CivicCommunityController } from '../controllers/civic-briefing/community.controller';
 import { SourcesController } from '../controllers/civic-briefing/sources.controller';
 import { CivicOperationsController } from '../controllers/civic-briefing/operations.controller';
+import { SourceOpsController } from '../controllers/civic-briefing/source-ops.controller';
 import { NexusController } from '../controllers/nexus/nexus.controller';
 import { VaultController } from '../controllers/vault/vault.controller';
 import {
@@ -299,6 +304,16 @@ const controllerEntries: Array<ValueComposableEntry<any>> =
         id: 'directory-taxonomy',
         requiredServices: ['social', 'authentication', 'permissions'],
         value: DirectoryTaxonomyController,
+      },
+      {
+        id: 'directory-admin',
+        requiredServices: ['social', 'authentication', 'permissions'],
+        value: DirectoryAdminController,
+      },
+      {
+        id: 'owner',
+        requiredServices: ['authentication', 'permissions'],
+        value: OwnerController,
       },
       {
         id: 'directory-runs',
@@ -523,6 +538,11 @@ const controllerEntries: Array<ValueComposableEntry<any>> =
         value: SourcesController,
       },
       {
+        id: 'civic-briefing-source-ops',
+        requiredServices: ['civic-briefing'],
+        value: SourceOpsController,
+      },
+      {
         id: 'civic-community',
         requiredServices: ['civic-contributions'],
         value: CivicCommunityController,
@@ -609,6 +629,8 @@ const realtimeProviderEntries: Array<ValueComposableEntry<any>> =
     WorkspaceDiscoveryController,
   ],
   providers: [
+    OwnerAttentionService,
+    OwnerHealthService,
     // Sends the invitation email. Here rather than in project-planning, which
     // owns the invitation and knows nothing about which application it is for.
     ProjectInviteMailer,

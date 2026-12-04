@@ -1,10 +1,14 @@
+import { DirectoryAdminService } from '../services/directory-admin.service';
 import { CommonModule } from '@angular/common';
-import { HttpClient } from '@angular/common/http';
 import { Component, DestroyRef, inject } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, RouterLink } from '@angular/router';
-import { API_BASE_URL } from '@optimistic-tanuki/ui-models';
 import { CardComponent } from '@optimistic-tanuki/common-ui';
+import {
+  OwnerConfirmService,
+  OwnerPageHeaderComponent,
+  OwnerStateComponent,
+} from '@optimistic-tanuki/owner-page-ui';
 import { forkJoin } from 'rxjs';
 
 type LinkRequest = {
@@ -17,96 +21,26 @@ type Queue = { requests: LinkRequest[]; nextCursor: string | null };
 @Component({
   selector: 'app-directory-link-review-page',
   standalone: true,
-  imports: [CommonModule, RouterLink, CardComponent],
-  template: ` <section aria-labelledby="directory-link-title">
-    <a routerLink="/dashboard/community-ops">← Community operations</a>
-    <h2 id="directory-link-title">Business page link reviews</h2>
-    <p>
-      Compare the directory listing and the business page with independent
-      evidence. Approval makes the connection visible while both remain eligible
-      and public.
-    </p>
-    <label
-      ><input #adultOpt type="checkbox" /> Include adult-oriented listings in
-      comparisons</label
-    >
-    <p aria-live="polite">{{ message }}</p>
-    @if (!loading && !requests.length && !message) {
-    <p>No pending link requests for this town.</p>
-    } @for (request of requests; track request.requestId) {
-    <otui-card
-      ><div class="review-card">
-        @if (selected?.requestId === request.requestId && preview; as details) {
-        <h3>{{ details.listing.name }}</h3>
-        <p>Location type: {{ details.listing.category }}</p>
-        <p>Business page: {{ details.page.name }} ({{ details.page.slug }})</p>
-        <label
-          >Evidence URL
-          <input #evidence type="url" maxlength="2048" placeholder="https://…"
-        /></label>
-        <label
-          ><input #attested type="checkbox" /> I compared the listing, business
-          page and evidence.</label
-        >
-        <button
-          type="button"
-          [disabled]="submitting"
-          (click)="decide(request, 'approve', evidence.value, attested.checked)"
-        >
-          Approve link
-        </button>
-        <button
-          type="button"
-          [disabled]="submitting"
-          (click)="decide(request, 'reject', evidence.value, attested.checked)"
-        >
-          Reject link
-        </button>
-        } @else {
-        <button type="button" (click)="inspect(request, adultOpt.checked)">
-          Compare listing and business page
-        </button>
-        }
-      </div></otui-card
-    >
-    } @if (nextCursor) {<button
-      type="button"
-      [disabled]="loading"
-      (click)="loadNext()"
-    >
-      Show more requests</button
-    >}
-  </section>`,
-  styles: [
-    `
-      .review-card {
-        display: grid;
-        gap: 0.75rem;
-        padding: 1.25rem;
-      }
-      label {
-        display: block;
-      }
-      input[type='url'] {
-        display: block;
-        width: 100%;
-        max-width: 42rem;
-      }
-      button {
-        width: max-content;
-      }
-    `,
+  imports: [
+    CommonModule,
+    RouterLink,
+    CardComponent,
+    OwnerPageHeaderComponent,
+    OwnerStateComponent,
   ],
+  templateUrl: './directory-link-review-page.component.html',
+  styleUrls: ['./directory-link-review-page.component.scss'],
 })
 export class DirectoryLinkReviewPageComponent {
-  private readonly http = inject(HttpClient);
+  private readonly admin = inject(DirectoryAdminService);
   private readonly route = inject(ActivatedRoute);
-  private readonly api = inject(API_BASE_URL).replace(/\/$/, '');
   private readonly destroyRef = inject(DestroyRef);
+  private readonly confirm = inject(OwnerConfirmService);
   town = '';
   requests: LinkRequest[] = [];
   nextCursor: string | null = null;
   loading = false;
+  loadError = '';
   submitting = false;
   message = '';
   selected?: LinkRequest;
@@ -120,7 +54,7 @@ export class DirectoryLinkReviewPageComponent {
     this.route.paramMap
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe((params) => {
-        this.town = params.get('communityId') || '';
+        this.town = params.get('townId') ?? (params.get('communityId') || '');
         this.refresh();
       });
   }
@@ -130,6 +64,7 @@ export class DirectoryLinkReviewPageComponent {
     this.selected = undefined;
     this.preview = undefined;
     this.message = '';
+    this.loadError = '';
     this.load();
   }
   loadNext() {
@@ -141,18 +76,15 @@ export class DirectoryLinkReviewPageComponent {
         this.town
       )
     ) {
-      this.message = 'This town is unavailable.';
+      this.loadError = 'This town is unavailable.';
       return;
     }
     const town = this.town,
       generation = ++this.generation;
     this.loading = true;
-    this.http
-      .get<Queue>(
-        `${this.api}/directory/towns/${town}/business-link-requests${
-          cursor ? '?cursor=' + encodeURIComponent(cursor) : ''
-        }`
-      )
+    this.loadError = '';
+    this.admin
+      .listLinkRequests<Queue>(town, cursor)
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: (result) => {
@@ -166,7 +98,7 @@ export class DirectoryLinkReviewPageComponent {
         error: () => {
           if (generation !== this.generation) return;
           this.loading = false;
-          this.message = 'Requests are unavailable. Please try again.';
+          this.loadError = 'Requests are unavailable. Please try again.';
         },
       });
   }
@@ -178,13 +110,13 @@ export class DirectoryLinkReviewPageComponent {
     const town = this.town,
       chosen = request.requestId;
     forkJoin({
-      listing: this.http.get<{ name: string; category: string }>(
-        `${this.api}/directory/towns/${town}/local-evaluation-listings/${
-          request.listingId
-        }${this.inspectedAdult ? '?adult=1' : ''}`
+      listing: this.admin.getLinkListing<{ name: string; category: string }>(
+        town,
+        request.listingId,
+        this.inspectedAdult
       ),
-      page: this.http.get<{ name: string; slug: string }>(
-        `${this.api}/social/community/${request.businessCommunityId}`
+      page: this.admin.getCommunity<{ name: string; slug: string }>(
+        request.businessCommunityId
       ),
     })
       .pipe(takeUntilDestroyed(this.destroyRef))
@@ -208,12 +140,12 @@ export class DirectoryLinkReviewPageComponent {
         },
       });
   }
-  decide(
+  async decide(
     request: LinkRequest,
     decision: 'approve' | 'reject',
     evidenceUrl: string,
     attested: boolean
-  ) {
+  ): Promise<void> {
     if (
       !attested ||
       !evidenceUrl.trim() ||
@@ -225,22 +157,30 @@ export class DirectoryLinkReviewPageComponent {
         'Compare both records, provide an evidence URL and confirm your review.';
       return;
     }
+    const { confirmed } = await this.confirm.confirm({
+      level: 'plain',
+      title: decision === 'approve' ? 'Approve link' : 'Reject link',
+      body:
+        decision === 'approve'
+          ? 'Approving makes the connection between this listing and the business page visible while both remain eligible and public.'
+          : 'Rejecting declines the request to connect this listing and the business page.',
+      confirmLabel: decision === 'approve' ? 'Approve link' : 'Reject link',
+      destructive: decision === 'reject',
+    });
+    if (!confirmed) return;
     const town = this.town;
     this.submitting = true;
     this.message = 'Recording review…';
-    this.http
-      .post(
-        `${this.api}/directory/towns/${town}/local-evaluation-listings/${request.listingId}/business-link/reviews`,
-        {
-          requestId: request.requestId,
-          businessCommunityId: request.businessCommunityId,
-          ownerId: request.ownerId,
-          decision,
-          evidenceUrl: evidenceUrl.trim(),
-          attested: true,
-          adult: this.inspectedAdult,
-        }
-      )
+    this.admin
+      .reviewBusinessLink(town, request.listingId, {
+        requestId: request.requestId,
+        businessCommunityId: request.businessCommunityId,
+        ownerId: request.ownerId,
+        decision,
+        evidenceUrl: evidenceUrl.trim(),
+        attested: true,
+        adult: this.inspectedAdult,
+      })
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: () => {

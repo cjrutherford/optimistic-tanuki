@@ -13,6 +13,10 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { catchError, forkJoin, interval, of, startWith, switchMap } from 'rxjs';
 import { Chart, registerables } from 'chart.js';
 import {
+  OwnerPageHeaderComponent,
+  OwnerStateComponent,
+} from '@optimistic-tanuki/owner-page-ui';
+import {
   SecurityEvent,
   SecurityObservabilityService,
   SecurityMetrics,
@@ -23,18 +27,27 @@ Chart.register(...registerables);
 @Component({
   selector: 'app-security-observability',
   standalone: true,
-  imports: [CommonModule, DatePipe],
+  imports: [
+    CommonModule,
+    DatePipe,
+    OwnerPageHeaderComponent,
+    OwnerStateComponent,
+  ],
   template: `
     <section class="security-page">
-      <header>
-        <p>Operations / Security</p>
-        <h1>Public edge activity</h1>
-        <span>Updates every 5 seconds · raw events retained for 7 days</span>
-      </header>
+      <ot-owner-page-header
+        title="Security"
+        description="Traffic reaching the public site, including blocked and unsupported requests. Updates every 5 seconds; events are kept for 7 days."
+      />
 
-      <p class="error" *ngIf="error">{{ error }}</p>
-
-      <section class="metrics" *ngIf="!loading">
+      @if (error && !metrics) {
+      <ot-owner-state kind="error" [message]="error" (retry)="reload()" />
+      } @else if (loading) {
+      <ot-owner-state kind="loading" message="Loading security activity…" />
+      } @else { @if (error) {
+      <p class="page-message" role="alert">{{ error }}</p>
+      }
+      <section class="metrics">
         <article>
           <span>Unsupported URLs</span><strong>{{ unsupportedUrls }}</strong>
         </article>
@@ -54,7 +67,7 @@ Chart.register(...registerables);
         </article>
       </section>
 
-      <label class="range-control" *ngIf="!loading"
+      <label class="range-control"
         >Time range
         <select
           [value]="rangeMinutes"
@@ -69,7 +82,9 @@ Chart.register(...registerables);
       <section class="panel chart-panel" *ngIf="metrics">
         <div>
           <h2>Request activity</h2>
-          <p>Last 60 minutes · requests, denied traffic, and server errors</p>
+          <p>
+            Requests, denied traffic, and server errors over the selected range
+          </p>
         </div>
         <div class="chart-wrap">
           <canvas
@@ -99,11 +114,13 @@ Chart.register(...registerables);
         <div>
           <h2>Recent security events</h2>
           <p>
-            Client addresses are masked unless an enforcement operator
-            investigates a decision.
+            Client addresses are masked. Only an enforcement investigation
+            reveals the full address.
           </p>
         </div>
-        <p *ngIf="!loading && events.length === 0">No recent edge events.</p>
+        @if (!events.length) {
+        <ot-owner-state kind="empty" message="No recent edge events." />
+        }
         <div class="table-wrap" *ngIf="events.length">
           <table>
             <thead>
@@ -134,110 +151,113 @@ Chart.register(...registerables);
           </table>
         </div>
       </section>
+      }
     </section>
   `,
   styles: [
     `
       :host {
         display: block;
-        padding: 24px;
+        padding: 1.5rem;
         color: var(--foreground);
       }
       .security-page {
         display: grid;
-        gap: 24px;
+        gap: 1.25rem;
       }
-      header,
       .panel,
       article {
-        border: 1px solid var(--border-color);
-        border-radius: 20px;
+        border: 1px solid var(--border);
+        border-radius: var(--personality-card-radius, var(--border-radius-lg));
         background: var(--surface);
-        padding: 24px;
+        padding: 1.25rem;
       }
-      header p {
-        color: var(--accent);
-        font-weight: 800;
-        letter-spacing: 0.08em;
-        text-transform: uppercase;
-        margin: 0 0 8px;
-        font-size: 0.78rem;
-      }
-      h1,
       h2 {
         margin: 0;
+        font-family: var(--font-heading);
+        font-size: var(--type-h4, 1.25rem);
       }
-      header span,
       .panel p {
-        color: var(--muted);
+        color: var(--foreground-muted);
         display: block;
-        margin-top: 8px;
+        margin: 0.5rem 0 0;
+        font-size: var(--type-small, 0.875rem);
+      }
+      .page-message {
+        margin: 0;
+        padding: 0.75rem 1rem;
+        border: 1px solid var(--danger);
+        border-radius: var(--personality-card-radius, var(--border-radius-md));
+        color: var(--danger);
+        font-size: var(--type-small, 0.875rem);
       }
       .metrics {
         display: grid;
-        grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
-        gap: 16px;
+        grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr));
+        gap: 1rem;
       }
       article span {
-        color: var(--muted);
+        color: var(--foreground-muted);
+        font-size: var(--type-small, 0.875rem);
       }
       article strong {
         display: block;
-        font-size: 2.2rem;
-        margin-top: 8px;
+        font-size: var(--type-h2, 2rem);
+        margin-top: 0.5rem;
       }
       .table-wrap {
         overflow: auto;
-        margin-top: 16px;
+        margin-top: 1rem;
       }
       .chart-wrap {
         height: 280px;
-        margin-top: 16px;
+        margin-top: 1rem;
         position: relative;
       }
       .range-control {
         display: flex;
-        gap: 10px;
+        gap: 0.6rem;
         align-items: center;
         font-weight: 700;
+        font-size: var(--type-small, 0.875rem);
       }
       select {
-        border: 1px solid var(--border-color);
-        border-radius: 8px;
-        padding: 8px;
+        border: 1px solid var(--border);
+        border-radius: var(--personality-input-radius, var(--border-radius-md));
+        padding: 0.5rem;
         background: var(--surface);
+        color: var(--foreground);
       }
       .rankings {
         display: grid;
-        grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
-        gap: 16px;
+        grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr));
+        gap: 1rem;
       }
       .rankings article p {
         display: flex;
         justify-content: space-between;
-        gap: 12px;
+        gap: 0.75rem;
+        margin: 0.5rem 0 0;
+        font-size: var(--type-small, 0.875rem);
       }
       table {
         width: 100%;
         border-collapse: collapse;
         text-align: left;
+        font-size: var(--type-small, 0.875rem);
       }
       th,
       td {
-        border-top: 1px solid var(--border-color);
-        padding: 10px 8px;
+        border-top: 1px solid var(--border);
+        padding: 0.6rem 0.5rem;
         white-space: nowrap;
       }
       th {
-        font-size: 0.74rem;
-        text-transform: uppercase;
-        color: var(--muted);
+        color: var(--foreground-muted);
+        font-weight: 600;
       }
       code {
-        font-size: 0.82rem;
-      }
-      .error {
-        color: var(--danger);
+        font-family: var(--font-mono);
       }
     `,
   ],
@@ -278,19 +298,38 @@ export class SecurityObservabilityComponent
     interval(5000)
       .pipe(
         startWith(0),
-        switchMap(() => this.load()),
-        catchError(() => {
-          this.error = 'Security telemetry is temporarily unavailable.';
-          return of({ events: { events: [] }, metrics: null });
-        }),
+        switchMap(() => this.loadSafely()),
         takeUntilDestroyed(this.destroyRef)
       )
-      .subscribe(({ events: { events }, metrics }) => {
-        this.events = events;
-        this.metrics = metrics;
-        this.chartRendered = false;
-        this.loading = false;
-      });
+      .subscribe((result) => this.apply(result));
+  }
+
+  /** Try again after a failed load. */
+  reload(): void {
+    this.loading = true;
+    this.error = '';
+    this.loadSafely().subscribe((result) => this.apply(result));
+  }
+
+  private loadSafely() {
+    return this.load().pipe(catchError(() => of(null)));
+  }
+
+  private apply(
+    result: {
+      events: { events: SecurityEvent[] };
+      metrics: SecurityMetrics;
+    } | null
+  ): void {
+    this.loading = false;
+    if (!result) {
+      this.error = 'Security activity is temporarily unavailable.';
+      return;
+    }
+    this.error = '';
+    this.events = result.events.events;
+    this.metrics = result.metrics;
+    this.chartRendered = false;
   }
 
   ngAfterViewChecked(): void {
@@ -317,13 +356,7 @@ export class SecurityObservabilityComponent
 
   setRange(value: string): void {
     this.rangeMinutes = Number(value);
-    this.load()
-      .pipe(catchError(() => of({ events: { events: [] }, metrics: null })))
-      .subscribe(({ events: { events }, metrics }) => {
-        this.events = events;
-        this.metrics = metrics;
-        this.chartRendered = false;
-      });
+    this.loadSafely().subscribe((result) => this.apply(result));
   }
 
   private renderActivityChart(): void {

@@ -181,6 +181,21 @@ export class AppointmentsService {
     });
   }
 
+  /** Appointments waiting for approval: a true total. */
+  async countPending(): Promise<{ total: number; oldest: string | null }> {
+    const pending = () =>
+      this.appointmentRepository
+        .createQueryBuilder('appointment')
+        .where('LOWER(appointment.status) IN (:...waiting)', {
+          waiting: ['pending', 'requested', 'awaiting_approval'],
+        });
+    const total = await pending().getCount();
+    const first = total
+      ? await pending().orderBy('appointment.createdAt', 'ASC').getOne()
+      : null;
+    return { total, oldest: first?.createdAt?.toISOString() ?? null };
+  }
+
   async findUserAppointments(
     userId: string,
     ownerId?: string | null

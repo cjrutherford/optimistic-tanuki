@@ -1,10 +1,6 @@
 /* You can add global styles to this file, and also import other style files */
 @use 'personality' as p;
 
-/* AG Grid base styles */
-@import 'ag-grid-community/styles/ag-grid.css';
-@import 'ag-grid-community/styles/ag-theme-quartz.css';
-
 /* Dark mode overrides */
 [data-mode='dark'] {
   --background: #1a1a1a;
@@ -18,7 +14,7 @@
 /* Legacy variable mappings for backward compatibility */
 :root {
   --accent: var(--primary);
-  --owner-whitebox-surface-subtle: #0f172a;
+  --owner-whitebox-surface-subtle: var(--background);
   --bg-primary: var(--background);
   --text-primary: var(--foreground);
   --text-secondary: var(--muted);

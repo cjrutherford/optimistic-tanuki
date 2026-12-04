@@ -1,5 +1,6 @@
 export const LeadCommands = {
   FIND_ALL: 'lead.findAll',
+  COUNT: 'lead.count',
   FIND_ONE: 'lead.findOne',
   CREATE: 'lead.create',
   UPDATE: 'lead.update',

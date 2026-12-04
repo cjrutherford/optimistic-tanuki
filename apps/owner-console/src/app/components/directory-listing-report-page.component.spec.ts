@@ -7,6 +7,11 @@ import { RouterTestingModule } from '@angular/router/testing';
 import { ActivatedRoute, convertToParamMap } from '@angular/router';
 import { API_BASE_URL } from '@optimistic-tanuki/ui-models';
 import type { ListingReportReviewItem } from '@optimistic-tanuki/social-contracts';
+import { OwnerConfirmService } from '@optimistic-tanuki/owner-page-ui';
+import {
+  OwnerConfirmStub,
+  createOwnerConfirmStub,
+} from './owner-confirm.testing';
 import { DirectoryListingReportPageComponent } from './directory-listing-report-page.component';
 
 const BASE = 'http://localhost:3000/api/directory/towns/town-1';
@@ -35,6 +40,7 @@ describe('DirectoryListingReportPageComponent', () => {
   let fixture: ComponentFixture<DirectoryListingReportPageComponent>;
   let component: DirectoryListingReportPageComponent;
   let http: HttpTestingController;
+  let confirmStub: OwnerConfirmStub;
 
   const flushList = (reports: ListingReportReviewItem[]) =>
     http
@@ -44,6 +50,7 @@ describe('DirectoryListingReportPageComponent', () => {
       .flush({ reports });
 
   beforeEach(async () => {
+    confirmStub = createOwnerConfirmStub();
     await TestBed.configureTestingModule({
       imports: [
         DirectoryListingReportPageComponent,
@@ -52,6 +59,7 @@ describe('DirectoryListingReportPageComponent', () => {
       ],
       providers: [
         { provide: API_BASE_URL, useValue: 'http://localhost:3000/api' },
+        { provide: OwnerConfirmService, useValue: confirmStub },
         {
           provide: ActivatedRoute,
           useValue: {
@@ -89,7 +97,9 @@ describe('DirectoryListingReportPageComponent', () => {
   it('shows an empty state', () => {
     flushList([]);
     fixture.detectChanges();
-    expect(fixture.nativeElement.textContent).toContain('No reports');
+    expect(fixture.nativeElement.textContent).toContain(
+      'No reports match this filter'
+    );
   });
 
   it('marks a report under review and reloads', () => {
@@ -102,27 +112,60 @@ describe('DirectoryListingReportPageComponent', () => {
     expect(component.message).toBe('Report marked under review.');
   });
 
-  it('requires a note to decline', () => {
+  it('declines with the reason from a reason confirmation', async () => {
     flushList([report()]);
-    component.openDecline(report());
-    component.submitDecline(report());
-    http.expectNone(`${BASE}/listing-reports/r1/decline`);
-    expect(component.message).toContain('note');
-    component.setDeclineNote('  not a listing issue ');
-    component.submitDecline(report());
+    confirmStub.confirm.mockResolvedValue({
+      confirmed: true,
+      reason: '  not a listing issue ',
+    });
+    await component.decline(report());
+    expect(confirmStub.confirm).toHaveBeenCalledWith(
+      expect.objectContaining({ level: 'reason' })
+    );
     const req = http.expectOne(`${BASE}/listing-reports/r1/decline`);
     expect(req.request.body).toEqual({ note: 'not a listing issue' });
     req.flush({ recorded: true });
     flushList([]);
   });
 
-  it('suppresses with the mapped reason then resolves with the link', () => {
+  it('declines nothing when the reason confirmation is cancelled', async () => {
+    flushList([report()]);
+    confirmStub.confirm.mockResolvedValue({ confirmed: false });
+    await component.decline(report());
+    http.expectNone(`${BASE}/listing-reports/r1/decline`);
+  });
+
+  it('shows a failed load as an error state with retry, not an empty list', () => {
+    http
+      .expectOne(
+        (r) => r.method === 'GET' && r.url === `${BASE}/listing-reports`
+      )
+      .flush('', { status: 500, statusText: 'Server Error' });
+    fixture.detectChanges();
+    const el = fixture.nativeElement as HTMLElement;
+    expect(el.querySelector('ot-owner-state[data-kind="error"]')).toBeTruthy();
+    expect(el.querySelector('ot-owner-state[data-kind="empty"]')).toBeNull();
+    component.load();
+    flushList([]);
+  });
+
+  it('suppresses nothing when the plain confirmation is declined', async () => {
+    flushList([report()]);
+    confirmStub.confirm.mockResolvedValue({ confirmed: false });
+    await component.openSuppression(report());
+    expect(confirmStub.confirm).toHaveBeenCalledWith(
+      expect.objectContaining({ level: 'plain', destructive: true })
+    );
+    http.expectNone(`${BASE}/listing-suppressions`);
+  });
+
+  it('suppresses with the mapped reason then resolves with the link', async () => {
     flushList([report({ reasonCode: 'rights-request' })]);
     Object.defineProperty(globalThis, 'crypto', {
       configurable: true,
       value: { randomUUID: () => '11111111-1111-4111-8111-111111111111' },
     });
-    component.openSuppression(report({ reasonCode: 'rights-request' }));
+    await component.openSuppression(report({ reasonCode: 'rights-request' }));
     const sup = http.expectOne(`${BASE}/listing-suppressions`);
     expect(sup.request.body).toEqual({
       suppressionId: '11111111-1111-4111-8111-111111111111',
@@ -139,9 +182,9 @@ describe('DirectoryListingReportPageComponent', () => {
     flushList([]);
   });
 
-  it('does not resolve when suppression fails and shows a safe message', () => {
+  it('does not resolve when suppression fails and shows a safe message', async () => {
     flushList([report()]);
-    component.openSuppression(report());
+    await component.openSuppression(report());
     http
       .expectOne(`${BASE}/listing-suppressions`)
       .flush('stack', { status: 500, statusText: 'x' });

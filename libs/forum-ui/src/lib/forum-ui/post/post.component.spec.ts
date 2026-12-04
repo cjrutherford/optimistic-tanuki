@@ -54,4 +54,57 @@ describe('ForumPostComponent', () => {
     component.onEdit();
     expect(component.editClicked.emit).toHaveBeenCalledWith(mockPost);
   });
+
+  it('renders rich HTML content as markup, not raw tags', () => {
+    component.post = {
+      ...mockPost,
+      content: '<p>Hello <strong>bold</strong></p>',
+    };
+    fixture.detectChanges();
+    const body = fixture.nativeElement.querySelector('.post-body');
+    expect(body.querySelector('strong')?.textContent).toBe('bold');
+    expect(body.textContent).not.toContain('<strong>');
+    expect(body.classList).not.toContain('plain-text');
+  });
+
+  it('strips script content through the Angular sanitizer', () => {
+    component.post = {
+      ...mockPost,
+      content: '<p>ok</p><img src="x" onerror="alert(1)">',
+    };
+    fixture.detectChanges();
+    const body = fixture.nativeElement.querySelector('.post-body');
+    expect(body.innerHTML).not.toContain('onerror');
+  });
+
+  it('marks legacy plain text so newlines are preserved', () => {
+    component.post = { ...mockPost, content: 'line one\nline two' };
+    fixture.detectChanges();
+    const body = fixture.nativeElement.querySelector('.post-body');
+    expect(body.classList).toContain('plain-text');
+    expect(body.textContent).toContain('line one\nline two');
+  });
+
+  it('shows the resolved author name and avatar', () => {
+    component.author = { displayName: 'Ann Lee', avatarUrl: '/a.png' };
+    fixture.detectChanges();
+    const el: HTMLElement = fixture.nativeElement;
+    expect(el.querySelector('.display-name')?.textContent).toContain('Ann Lee');
+    expect(el.querySelector('.avatar-container img')?.getAttribute('src')).toBe(
+      '/a.png'
+    );
+  });
+
+  it('falls back to Unknown member with initials when no profile resolves', () => {
+    component.post = { ...mockPost, profileId: '' };
+    component.author = null;
+    fixture.detectChanges();
+    const el: HTMLElement = fixture.nativeElement;
+    expect(el.querySelector('.display-name')?.textContent).toContain(
+      'Unknown member'
+    );
+    expect(el.querySelector('.avatar-placeholder')?.textContent).toContain(
+      'UM'
+    );
+  });
 });

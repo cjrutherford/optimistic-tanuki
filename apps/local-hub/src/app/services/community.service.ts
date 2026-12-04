@@ -891,6 +891,18 @@ export class CommunityService {
    * Returns the created post mapped to a `CityPost` so the caller can
    * prepend it to the local feed signal without a round-trip.
    */
+  async updatePost(
+    id: string,
+    changes: { title?: string; content?: string }
+  ): Promise<{ id: string; title: string; content: string }> {
+    return firstValueFrom(
+      this.http.put<{ id: string; title: string; content: string }>(
+        `${this.apiBaseUrl}/social/post/update/${id}`,
+        changes
+      )
+    );
+  }
+
   async createPost(
     communityId: string,
     communitySlug: string,

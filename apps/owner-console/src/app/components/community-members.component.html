@@ -1,35 +1,53 @@
-<otui-card>
-  <div
-    style="display: flex; justify-content: space-between; align-items: center"
+<ot-owner-page-header
+  title="Community members"
+  description="Who belongs to this community and what they can do. Change roles, appoint a manager, suspend or remove members."
+>
+  <otui-button
+    *ngIf="canManage"
+    ot-actions
+    variant="primary"
+    (click)="openAddMemberModal()"
+    >Add member</otui-button
   >
-    <otui-heading level="2">Community Members</otui-heading>
-    <div style="display: flex; gap: 8px">
-      <otui-button variant="primary" (click)="openAddMemberModal()"
-        >Add Member</otui-button
-      >
-      <otui-button variant="secondary" (click)="back()"
-        >Back to Community</otui-button
-      >
-    </div>
-  </div>
+  <otui-button ot-actions variant="secondary" (click)="back()"
+    >Back to community</otui-button
+  >
+</ot-owner-page-header>
 
-  <div *ngIf="loading">Loading...</div>
+<otui-card>
+  <p
+    *ngIf="!loading && !loadError && !canManage"
+    class="not-owner-note"
+    data-testid="not-owner-note"
+  >
+    {{ notOwnerNote }}
+  </p>
+  <ot-owner-state *ngIf="loading" kind="loading" message="Loading members…" />
+  <ot-owner-state
+    *ngIf="!loading && loadError"
+    kind="error"
+    [message]="loadError"
+    (retry)="loadMembers()"
+  />
 
-  <div *ngIf="!loading" class="manager-banner">
+  <div *ngIf="!loading && !loadError" class="manager-banner">
     <p>
       <strong>Current manager:</strong>
       {{ currentManager?.profileId || 'No manager assigned' }}
     </p>
     <otui-button
-      *ngIf="currentManager"
+      *ngIf="currentManager && canManage"
       variant="secondary"
       (click)="revokeManager()"
     >
-      Revoke Manager
+      Revoke manager
     </otui-button>
   </div>
 
-  <table *ngIf="!loading && members.length > 0" class="members-table">
+  <table
+    *ngIf="!loading && !loadError && members.length > 0"
+    class="members-table"
+  >
     <thead>
       <tr>
         <th>User ID</th>
@@ -60,48 +78,72 @@
         <td>{{ member.joinedAt | date : 'short' }}</td>
         <td>
           <div class="member-actions">
-            <otui-button
-              *ngIf="member.role !== 'owner'"
-              variant="secondary"
-              (click)="updateRole(member, 'admin')"
-            >
-              Make Admin
-            </otui-button>
-            <otui-button
-              *ngIf="member.role !== 'owner' && !isCurrentManager(member)"
-              variant="secondary"
-              (click)="appointManager(member)"
-            >
-              Appoint Manager
-            </otui-button>
-            <otui-button
-              *ngIf="member.role !== 'member' && member.role !== 'owner'"
-              variant="secondary"
-              (click)="updateRole(member, 'member')"
-            >
-              Demote
-            </otui-button>
-            <otui-button
-              *ngIf="member.role !== 'owner'"
-              variant="danger"
-              (click)="removeMember(member)"
-            >
-              Remove
-            </otui-button>
-            <otui-button
-              *ngIf="getLifecycleAction(member) === 'suspend'"
-              variant="secondary"
-              (click)="suspendMember(member)"
-            >
-              Suspend
-            </otui-button>
-            <otui-button
-              *ngIf="getLifecycleAction(member) === 'reactivate'"
-              variant="secondary"
-              (click)="reactivateMember(member)"
-            >
-              Reactivate
-            </otui-button>
+            <ng-container *ngIf="canManage">
+              <otui-button
+                *ngIf="isPending(member)"
+                variant="primary"
+                (click)="approveMember(member)"
+              >
+                Approve
+              </otui-button>
+              <otui-button
+                *ngIf="isPending(member)"
+                variant="danger"
+                (click)="rejectMember(member)"
+              >
+                Reject
+              </otui-button>
+              <otui-button
+                *ngIf="member.role !== 'owner' && !isPending(member)"
+                variant="secondary"
+                (click)="updateRole(member, 'admin')"
+              >
+                Make Admin
+              </otui-button>
+              <otui-button
+                *ngIf="
+                  member.role !== 'owner' &&
+                  !isPending(member) &&
+                  !isCurrentManager(member)
+                "
+                variant="secondary"
+                (click)="appointManager(member)"
+              >
+                Appoint Manager
+              </otui-button>
+              <otui-button
+                *ngIf="
+                  member.role !== 'member' &&
+                  member.role !== 'owner' &&
+                  !isPending(member)
+                "
+                variant="secondary"
+                (click)="updateRole(member, 'member')"
+              >
+                Demote
+              </otui-button>
+              <otui-button
+                *ngIf="member.role !== 'owner'"
+                variant="danger"
+                (click)="removeMember(member)"
+              >
+                Remove
+              </otui-button>
+              <otui-button
+                *ngIf="getLifecycleAction(member) === 'suspend'"
+                variant="secondary"
+                (click)="suspendMember(member)"
+              >
+                Suspend
+              </otui-button>
+              <otui-button
+                *ngIf="getLifecycleAction(member) === 'reactivate'"
+                variant="secondary"
+                (click)="reactivateMember(member)"
+              >
+                Reactivate
+              </otui-button>
+            </ng-container>
             <otui-button
               variant="secondary"
               (click)="viewMembershipAudit(member)"
@@ -124,9 +166,11 @@
     </tbody>
   </table>
 
-  <div *ngIf="!loading && members.length === 0" class="empty-state">
-    <p>No members found in this community.</p>
-  </div>
+  <ot-owner-state
+    *ngIf="!loading && !loadError && members.length === 0"
+    kind="empty"
+    message="This community has no members yet. Use Add member to invite someone."
+  />
 </otui-card>
 
 <otui-modal

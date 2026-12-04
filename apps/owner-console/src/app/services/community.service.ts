@@ -127,6 +127,16 @@ export class CommunityService {
     );
   }
 
+  approveMember(memberId: string): Observable<CommunityMemberDto> {
+    return this.social.communityControllerApproveMember<CommunityMemberDto>(
+      memberId
+    );
+  }
+
+  rejectMember(memberId: string): Observable<void> {
+    return this.social.communityControllerRejectMember<void>(memberId);
+  }
+
   inviteMember(invite: InviteToCommunityDto): Observable<CommunityMemberDto> {
     return this.social.communitiesControllerInviteMember<CommunityMemberDto>(
       invite.communityId,

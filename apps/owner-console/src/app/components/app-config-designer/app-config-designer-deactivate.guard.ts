@@ -1,7 +1,7 @@
 import type { CanDeactivateFn } from '@angular/router';
 
 interface PendingChangesEditor {
-  canDeactivate(): boolean;
+  canDeactivate(): boolean | Promise<boolean>;
 }
 
 export const appConfigDesignerDeactivateGuard: CanDeactivateFn<

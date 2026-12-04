@@ -6,6 +6,11 @@ import { ColDef } from '@optimistic-tanuki/ag-grid-ui';
 
 import { AppointmentManagementComponent } from './appointment-management.component';
 import { StoreService } from '../services/store.service';
+import { OwnerConfirmService } from '@optimistic-tanuki/owner-page-ui';
+import {
+  OwnerConfirmStub,
+  createOwnerConfirmStub,
+} from './owner-confirm.testing';
 
 const appointment = (overrides: Partial<Appointment>): Appointment =>
   ({
@@ -41,8 +46,11 @@ describe('AppointmentManagementComponent', () => {
     }),
   ];
 
+  let confirmStub: OwnerConfirmStub;
+
   beforeEach(async () => {
     jest.clearAllMocks();
+    confirmStub = createOwnerConfirmStub();
     storeService.getAppointments.mockReturnValue(of(appointments));
 
     await TestBed.configureTestingModule({
@@ -50,6 +58,7 @@ describe('AppointmentManagementComponent', () => {
       providers: [
         provideRouter([]),
         { provide: StoreService, useValue: storeService },
+        { provide: OwnerConfirmService, useValue: confirmStub },
       ],
     }).compileComponents();
   });
@@ -96,10 +105,55 @@ describe('AppointmentManagementComponent', () => {
     );
     jest.spyOn(console, 'error').mockImplementation(() => undefined);
 
-    const component = create();
+    const fixture = TestBed.createComponent(AppointmentManagementComponent);
+    fixture.detectChanges();
+    const component = fixture.componentInstance;
 
-    expect(component.error).toBe('Failed to load appointments');
+    expect(component.loadError).toBe('Failed to load appointments: boom');
     expect(component.loading).toBe(false);
+    const el = fixture.nativeElement as HTMLElement;
+    expect(el.querySelector('ot-owner-state[kind="error"]')).toBeTruthy();
+    expect(el.querySelector('ot-owner-state[kind="empty"]')).toBeNull();
+    expect(el.querySelector('otui-ag-grid')).toBeNull();
+  });
+
+  it('retries a failed load from the error state', () => {
+    storeService.getAppointments.mockReturnValueOnce(
+      throwError(() => new Error('boom'))
+    );
+    jest.spyOn(console, 'error').mockImplementation(() => undefined);
+    const fixture = TestBed.createComponent(AppointmentManagementComponent);
+    fixture.detectChanges();
+
+    (
+      fixture.nativeElement.querySelector(
+        '.owner-state__button'
+      ) as HTMLButtonElement
+    ).click();
+    fixture.detectChanges();
+
+    expect(fixture.componentInstance.loadError).toBeNull();
+    expect(fixture.nativeElement.querySelector('otui-ag-grid')).toBeTruthy();
+  });
+
+  it('renders the page header and narrows rows by search text', () => {
+    const fixture = TestBed.createComponent(AppointmentManagementComponent);
+    fixture.detectChanges();
+    const component = fixture.componentInstance;
+    expect(
+      fixture.nativeElement.querySelector('ot-owner-page-header h1')
+        ?.textContent
+    ).toContain('Appointments');
+
+    component.onSearch('nobody');
+    expect(component.filteredAppointments).toHaveLength(0);
+    component.onSearch('discovery');
+    expect(component.filteredAppointments).toHaveLength(4);
+    component.statusFilter = 'approved';
+    component.filterAppointments();
+    expect(component.filteredAppointments).toHaveLength(1);
+    component.clearFilters();
+    expect(component.filteredAppointments).toHaveLength(4);
   });
 
   describe('approval', () => {
@@ -154,7 +208,7 @@ describe('AppointmentManagementComponent', () => {
       component.openApproveModal(appointments[0]);
       component.approveAppointment();
 
-      expect(component.error).toBe('Failed to approve appointment');
+      expect(component.error).toBe('Failed to approve appointment: nope');
       expect(component.showApproveModal).toBe(true);
     });
 
@@ -211,7 +265,7 @@ describe('AppointmentManagementComponent', () => {
       component.openDenyModal(appointments[0]);
       component.denyAppointment();
 
-      expect(component.error).toBe('Failed to deny appointment');
+      expect(component.error).toBe('Failed to deny appointment: nope');
     });
 
     it('does nothing when no appointment is selected', () => {
@@ -224,75 +278,71 @@ describe('AppointmentManagementComponent', () => {
   });
 
   describe('complete and cancel', () => {
-    it('requires confirmation before completing', () => {
-      const confirmSpy = jest.spyOn(window, 'confirm').mockReturnValue(false);
+    it('asks for a plain confirmation before completing and aborts when declined', async () => {
+      confirmStub.confirm.mockResolvedValue({ confirmed: false });
       const component = create();
 
-      component.completeAppointment(appointments[1]);
+      await component.completeAppointment(appointments[1]);
 
+      expect(confirmStub.confirm).toHaveBeenCalledWith(
+        expect.objectContaining({ level: 'plain' })
+      );
       expect(storeService.completeAppointment).not.toHaveBeenCalled();
-      confirmSpy.mockRestore();
     });
 
-    it('completes and reloads once confirmed', () => {
-      const confirmSpy = jest.spyOn(window, 'confirm').mockReturnValue(true);
+    it('completes and reloads once confirmed', async () => {
       storeService.completeAppointment.mockReturnValue(of({}));
       const component = create();
 
-      component.completeAppointment(appointments[1]);
+      await component.completeAppointment(appointments[1]);
 
       expect(storeService.completeAppointment).toHaveBeenCalledWith('appt-2');
       expect(storeService.getAppointments).toHaveBeenCalledTimes(2);
-      confirmSpy.mockRestore();
     });
 
-    it('reports a completion failure', () => {
-      const confirmSpy = jest.spyOn(window, 'confirm').mockReturnValue(true);
+    it('reports a completion failure', async () => {
       storeService.completeAppointment.mockReturnValue(
         throwError(() => new Error('nope'))
       );
       jest.spyOn(console, 'error').mockImplementation(() => undefined);
       const component = create();
 
-      component.completeAppointment(appointments[1]);
+      await component.completeAppointment(appointments[1]);
 
-      expect(component.error).toBe('Failed to complete appointment');
-      confirmSpy.mockRestore();
+      expect(component.error).toBe('Failed to complete appointment: nope');
     });
 
-    it('requires confirmation before cancelling', () => {
-      const confirmSpy = jest.spyOn(window, 'confirm').mockReturnValue(false);
+    it('asks for a destructive confirmation before cancelling and aborts when declined', async () => {
+      confirmStub.confirm.mockResolvedValue({ confirmed: false });
       const component = create();
 
-      component.cancelAppointment(appointments[0]);
+      await component.cancelAppointment(appointments[0]);
 
+      expect(confirmStub.confirm).toHaveBeenCalledWith(
+        expect.objectContaining({ level: 'plain', destructive: true })
+      );
       expect(storeService.cancelAppointment).not.toHaveBeenCalled();
-      confirmSpy.mockRestore();
     });
 
-    it('cancels and reloads once confirmed', () => {
-      const confirmSpy = jest.spyOn(window, 'confirm').mockReturnValue(true);
+    it('cancels and reloads once confirmed', async () => {
       storeService.cancelAppointment.mockReturnValue(of({}));
       const component = create();
 
-      component.cancelAppointment(appointments[0]);
+      await component.cancelAppointment(appointments[0]);
 
       expect(storeService.cancelAppointment).toHaveBeenCalledWith('appt-1');
-      confirmSpy.mockRestore();
     });
 
-    it('reports a cancellation failure', () => {
-      const confirmSpy = jest.spyOn(window, 'confirm').mockReturnValue(true);
+    it('reports a cancellation failure', async () => {
       storeService.cancelAppointment.mockReturnValue(
         throwError(() => new Error('nope'))
       );
       jest.spyOn(console, 'error').mockImplementation(() => undefined);
       const component = create();
 
-      component.cancelAppointment(appointments[0]);
+      await component.cancelAppointment(appointments[0]);
 
-      expect(component.error).toBe('Failed to cancel appointment');
-      confirmSpy.mockRestore();
+      expect(component.error).toBe('Failed to cancel appointment: nope');
     });
   });
 
@@ -328,7 +378,7 @@ describe('AppointmentManagementComponent', () => {
 
       component.generateInvoice(appointments[2]);
 
-      expect(component.error).toBe('Failed to generate invoice');
+      expect(component.error).toBe('Failed to generate invoice: nope');
       expect(component.showInvoiceModal).toBe(false);
     });
   });
@@ -416,7 +466,7 @@ describe('AppointmentManagementComponent', () => {
       expect(labels).toEqual(['Approve', 'Deny', 'Cancel']);
     });
 
-    it('wires the pending action buttons to the component handlers', () => {
+    it('wires the pending action buttons to the component handlers', async () => {
       const component = create();
       const actions = columnFor(component, 'Actions');
       const render = actions.cellRenderer as (p: unknown) => HTMLElement;
@@ -432,11 +482,10 @@ describe('AppointmentManagementComponent', () => {
       expect(component.showDenyModal).toBe(true);
       component.closeDenyModal();
 
-      const confirmSpy = jest.spyOn(window, 'confirm').mockReturnValue(true);
       storeService.cancelAppointment.mockReturnValue(of({}));
       buttons[2].click();
+      await Promise.resolve();
       expect(storeService.cancelAppointment).toHaveBeenCalledWith('appt-1');
-      confirmSpy.mockRestore();
     });
 
     it('offers complete and cancel actions for approved appointments', () => {

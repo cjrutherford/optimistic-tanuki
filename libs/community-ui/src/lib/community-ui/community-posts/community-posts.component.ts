@@ -13,6 +13,7 @@ import {
   PostData,
   PostDto,
   PostProfileStub,
+  PostSaveState,
   ReportDialogComponent,
 } from '@optimistic-tanuki/social-ui';
 import { ButtonComponent } from '@optimistic-tanuki/common-ui';
@@ -63,6 +64,7 @@ export class CommunityPostsComponent extends Variantable {
   community = signal<CommunityDto | null>(null);
   posts = signal<PostDto[]>([]);
   reportTargetPostId = signal<string | null>(null);
+  postSaveStates = signal<Record<string, PostSaveState>>({});
   profiles = signal<{ [key: string]: PostProfileStub }>({});
   loading = signal(true);
   error = signal<string | null>(null);
@@ -90,6 +92,44 @@ export class CommunityPostsComponent extends Variantable {
 
   reportPost(post: PostDto): void {
     this.reportTargetPostId.set(post.id);
+  }
+
+  getPostSaveState(id: string): PostSaveState {
+    return this.postSaveStates()[id] || { status: 'idle', requestId: 0 };
+  }
+
+  private setPostSaveState(id: string, state: PostSaveState): void {
+    this.postSaveStates.update((states) => ({ ...states, [id]: state }));
+  }
+
+  async updatePost(
+    id: string,
+    changes: { title?: string; content?: string }
+  ): Promise<PostDto | undefined> {
+    const previous = this.postSaveStates()[id];
+    if (previous?.status === 'pending') return undefined;
+    const requestId = (previous?.requestId ?? 0) + 1;
+    this.setPostSaveState(id, { status: 'pending', requestId });
+
+    try {
+      const updated = await this.communityService.updatePost(id, changes);
+      this.posts.update((posts) =>
+        posts.map((post) => (post.id === id ? { ...post, ...updated } : post))
+      );
+      this.setPostSaveState(id, { status: 'saved', requestId });
+      return updated;
+    } catch (err) {
+      console.error('Error updating post:', err);
+      // The list-level error() replaces the whole feed (and would destroy the
+      // open editor), so the failure is shown inside the post's own editor.
+      this.setPostSaveState(id, {
+        status: 'error',
+        requestId,
+        error:
+          'Your post could not be saved. Your draft is still here; try again.',
+      });
+      return undefined;
+    }
   }
 
   closeReportDialog(): void {

@@ -1,4 +1,4 @@
-import { Component, OnInit } from '@angular/core';
+import { Component, OnInit, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { StoreService } from '../services/store.service';
@@ -9,6 +9,13 @@ import {
 } from '@optimistic-tanuki/ui-models';
 import { AgGridUiComponent, ColDef } from '@optimistic-tanuki/ag-grid-ui';
 import { CommerceWorkspaceNavComponent } from './commerce-workspace-nav.component';
+import { describeHttpError } from '../services/describe-http-error';
+import {
+  OwnerConfirmService,
+  OwnerFilterBarComponent,
+  OwnerPageHeaderComponent,
+  OwnerStateComponent,
+} from '@optimistic-tanuki/owner-page-ui';
 
 @Component({
   selector: 'app-appointment-management',
@@ -18,6 +25,9 @@ import { CommerceWorkspaceNavComponent } from './commerce-workspace-nav.componen
     FormsModule,
     AgGridUiComponent,
     CommerceWorkspaceNavComponent,
+    OwnerFilterBarComponent,
+    OwnerPageHeaderComponent,
+    OwnerStateComponent,
   ],
   templateUrl: './appointment-management.component.html',
   styleUrls: ['./appointment-management.component.scss'],
@@ -26,7 +36,12 @@ export class AppointmentManagementComponent implements OnInit {
   appointments: Appointment[] = [];
   filteredAppointments: Appointment[] = [];
   loading = false;
+  /** A failed list load. Shown as an error with Retry, never as an empty list. */
+  loadError: string | null = null;
+  /** A failed action. */
   error: string | null = null;
+  searchText = '';
+  private readonly confirm = inject(OwnerConfirmService);
   statusFilter = 'all';
   selectedAppointment: Appointment | null = null;
   showApproveModal = false;
@@ -131,6 +146,7 @@ export class AppointmentManagementComponent implements OnInit {
   loadAppointments(): void {
     this.loading = true;
     this.error = null;
+    this.loadError = null;
 
     this.storeService.getAppointments().subscribe({
       next: (appointments) => {
@@ -139,21 +155,36 @@ export class AppointmentManagementComponent implements OnInit {
         this.loading = false;
       },
       error: (err) => {
-        this.error = 'Failed to load appointments';
+        this.loadError = describeHttpError(err, 'Failed to load appointments');
         this.loading = false;
-        console.error(err);
       },
     });
   }
 
   filterAppointments(): void {
-    if (this.statusFilter === 'all') {
-      this.filteredAppointments = this.appointments;
-    } else {
-      this.filteredAppointments = this.appointments.filter(
-        (a) => a.status === this.statusFilter
-      );
-    }
+    const query = this.searchText.toLowerCase();
+    this.filteredAppointments = this.appointments.filter(
+      (a) =>
+        (this.statusFilter === 'all' || a.status === this.statusFilter) &&
+        (!query ||
+          String(a.title ?? '')
+            .toLowerCase()
+            .includes(query) ||
+          String(a.userId ?? '')
+            .toLowerCase()
+            .includes(query))
+    );
+  }
+
+  onSearch(text: string): void {
+    this.searchText = text.trim();
+    this.filterAppointments();
+  }
+
+  clearFilters(): void {
+    this.searchText = '';
+    this.statusFilter = 'all';
+    this.filterAppointments();
   }
 
   onStatusFilterChange(): void {
@@ -193,9 +224,8 @@ export class AppointmentManagementComponent implements OnInit {
           this.loadAppointments();
         },
         error: (err) => {
-          this.error = 'Failed to approve appointment';
+          this.error = describeHttpError(err, 'Failed to approve appointment');
           this.loading = false;
-          console.error(err);
         },
       });
   }
@@ -226,15 +256,21 @@ export class AppointmentManagementComponent implements OnInit {
           this.loadAppointments();
         },
         error: (err) => {
-          this.error = 'Failed to deny appointment';
+          this.error = describeHttpError(err, 'Failed to deny appointment');
           this.loading = false;
-          console.error(err);
         },
       });
   }
 
-  completeAppointment(appointment: Appointment): void {
-    if (!confirm('Mark this appointment as completed?')) return;
+  /** Reversible bookkeeping, so a plain confirmation is enough. */
+  async completeAppointment(appointment: Appointment): Promise<void> {
+    const { confirmed } = await this.confirm.confirm({
+      level: 'plain',
+      title: 'Complete appointment',
+      body: `Mark "${appointment.title}" as completed? It can then be invoiced.`,
+      confirmLabel: 'Mark completed',
+    });
+    if (!confirmed) return;
 
     this.loading = true;
     this.error = null;
@@ -244,15 +280,25 @@ export class AppointmentManagementComponent implements OnInit {
         this.loadAppointments();
       },
       error: (err) => {
-        this.error = 'Failed to complete appointment';
+        this.error = describeHttpError(err, 'Failed to complete appointment');
         this.loading = false;
-        console.error(err);
       },
     });
   }
 
-  cancelAppointment(appointment: Appointment): void {
-    if (!confirm('Cancel this appointment?')) return;
+  /**
+   * Cancelling affects the customer. The cancel call carries no reason field,
+   * so this is a destructive plain confirmation rather than a reason one.
+   */
+  async cancelAppointment(appointment: Appointment): Promise<void> {
+    const { confirmed } = await this.confirm.confirm({
+      level: 'plain',
+      title: 'Cancel appointment',
+      body: `Cancel "${appointment.title}"? The customer's booking is cancelled and the time is released.`,
+      confirmLabel: 'Cancel appointment',
+      destructive: true,
+    });
+    if (!confirmed) return;
 
     this.loading = true;
     this.error = null;
@@ -262,9 +308,8 @@ export class AppointmentManagementComponent implements OnInit {
         this.loadAppointments();
       },
       error: (err) => {
-        this.error = 'Failed to cancel appointment';
+        this.error = describeHttpError(err, 'Failed to cancel appointment');
         this.loading = false;
-        console.error(err);
       },
     });
   }
@@ -280,9 +325,8 @@ export class AppointmentManagementComponent implements OnInit {
         this.loading = false;
       },
       error: (err) => {
-        this.error = 'Failed to generate invoice';
+        this.error = describeHttpError(err, 'Failed to generate invoice');
         this.loading = false;
-        console.error(err);
       },
     });
   }

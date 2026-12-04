@@ -3,6 +3,11 @@ import { of, throwError } from 'rxjs';
 import { ThemeManagementComponent } from './theme-management.component';
 import { AppConfigService } from '../services/app-config.service';
 import { ThemeService } from '@optimistic-tanuki/theme-lib';
+import { OwnerConfirmService } from '@optimistic-tanuki/owner-page-ui';
+import {
+  OwnerConfirmStub,
+  createOwnerConfirmStub,
+} from './owner-confirm.testing';
 
 describe('ThemeManagementComponent', () => {
   const appConfigService = {
@@ -17,10 +22,20 @@ describe('ThemeManagementComponent', () => {
     setPrimaryColor: jest.fn(),
     setTheme: jest.fn(),
     setPersonality: jest.fn().mockResolvedValue(undefined),
+    getTheme: jest.fn(() => 'dark'),
+    getPersonalityConfig: jest.fn(() => ({
+      personalityId: 'architect',
+      primaryColor: '#0f766e',
+      mode: 'dark' as const,
+      version: '1',
+    })),
   };
+
+  let confirmStub: OwnerConfirmStub;
 
   beforeEach(async () => {
     jest.clearAllMocks();
+    confirmStub = createOwnerConfirmStub({ confirmed: true });
     appConfigService.getConfigurations.mockReturnValue(
       of([
         {
@@ -193,6 +208,7 @@ describe('ThemeManagementComponent', () => {
       providers: [
         { provide: AppConfigService, useValue: appConfigService },
         { provide: ThemeService, useValue: themeService },
+        { provide: OwnerConfirmService, useValue: confirmStub },
       ],
     }).compileComponents();
   });
@@ -208,6 +224,19 @@ describe('ThemeManagementComponent', () => {
       'christopherrutherford-net'
     );
     expect(themeService.setPrimaryColor).toHaveBeenCalledWith('#831843');
+  });
+
+  it("puts the console's own theme back when the page is left", () => {
+    const fixture = TestBed.createComponent(ThemeManagementComponent);
+    fixture.detectChanges();
+    // Opening the page previews the selected app's theme on the console.
+    expect(themeService.setPersonality).toHaveBeenLastCalledWith('foundation');
+
+    fixture.destroy();
+
+    expect(themeService.setPrimaryColor).toHaveBeenLastCalledWith('#0f766e');
+    expect(themeService.setTheme).toHaveBeenLastCalledWith('dark');
+    expect(themeService.setPersonality).toHaveBeenLastCalledWith('architect');
   });
 
   it('persists the edited theme through the app configuration service', () => {
@@ -247,7 +276,7 @@ describe('ThemeManagementComponent', () => {
     );
   });
 
-  it('publishes the current theme configuration with release notes', () => {
+  it('publishes the current theme configuration with release notes', async () => {
     const fixture = TestBed.createComponent(ThemeManagementComponent);
     fixture.detectChanges();
     const component = fixture.componentInstance;
@@ -266,7 +295,7 @@ describe('ThemeManagementComponent', () => {
     component.releaseNotes = 'Dark theme published.';
     component.changeSummary = 'Control center palette.';
 
-    component.publishTheme();
+    await component.publishTheme();
 
     expect(appConfigService.publishConfiguration).toHaveBeenCalledWith(
       'cfg-2',
@@ -280,12 +309,12 @@ describe('ThemeManagementComponent', () => {
     expect(component.selectedConfiguration?.release?.publishedVersion).toBe(3);
   });
 
-  it('rolls back the theme to a selected published revision', () => {
+  it('rolls back the theme to a selected published revision', async () => {
     const fixture = TestBed.createComponent(ThemeManagementComponent);
     fixture.detectChanges();
     const component = fixture.componentInstance;
 
-    component.rollbackTheme(2);
+    await component.rollbackTheme(2);
 
     expect(appConfigService.rollbackConfiguration).toHaveBeenCalledWith(
       'cfg-2',
@@ -301,7 +330,7 @@ describe('ThemeManagementComponent', () => {
 
   it.each(['save', 'publish', 'rollback'] as const)(
     'preserves revision 0 for %s mutations',
-    (action) => {
+    async (action) => {
       const fixture = TestBed.createComponent(ThemeManagementComponent);
       fixture.detectChanges();
       const component = fixture.componentInstance;
@@ -318,13 +347,13 @@ describe('ThemeManagementComponent', () => {
         );
       } else if (action === 'publish') {
         component.releaseNotes = 'Launch ready';
-        component.publishTheme();
+        await component.publishTheme();
         expect(appConfigService.publishConfiguration).toHaveBeenCalledWith(
           'cfg-2',
           expect.objectContaining({ expectedRevision: 0 })
         );
       } else {
-        component.rollbackTheme(2);
+        await component.rollbackTheme(2);
         expect(appConfigService.rollbackConfiguration).toHaveBeenCalledWith(
           'cfg-2',
           expect.objectContaining({ expectedRevision: 0 })
@@ -339,7 +368,7 @@ describe('ThemeManagementComponent', () => {
     ['rollback', 1.5],
   ] as const)(
     'blocks %s when the loaded revision is invalid',
-    (action, revision) => {
+    async (action, revision) => {
       const fixture = TestBed.createComponent(ThemeManagementComponent);
       fixture.detectChanges();
       const component = fixture.componentInstance;
@@ -352,9 +381,9 @@ describe('ThemeManagementComponent', () => {
         component.saveTheme();
       } else if (action === 'publish') {
         component.releaseNotes = 'Launch ready';
-        component.publishTheme();
+        await component.publishTheme();
       } else {
-        component.rollbackTheme(2);
+        await component.rollbackTheme(2);
       }
 
       expect(appConfigService.updateConfiguration).not.toHaveBeenCalled();
@@ -407,5 +436,33 @@ describe('ThemeManagementComponent', () => {
     expect(appConfigService.getConfiguration).toHaveBeenCalledWith('cfg-2');
     expect(component.selectedConfiguration?.revision).toBe(8);
     expect(component.themeDraft.primaryColor).toBe('#2563eb');
+  });
+
+  it('does not publish or roll back when the confirmation is declined', async () => {
+    confirmStub.confirm.mockResolvedValue({ confirmed: false });
+    const fixture = TestBed.createComponent(ThemeManagementComponent);
+    fixture.detectChanges();
+    const component = fixture.componentInstance;
+    component.releaseNotes = 'Launch ready';
+
+    await component.publishTheme();
+    await component.rollbackTheme(2);
+
+    expect(confirmStub.confirm).toHaveBeenCalledTimes(2);
+    expect(appConfigService.publishConfiguration).not.toHaveBeenCalled();
+    expect(appConfigService.rollbackConfiguration).not.toHaveBeenCalled();
+  });
+
+  it('shows an error with Retry, not the empty state, when configurations fail to load', () => {
+    appConfigService.getConfigurations.mockReturnValue(
+      throwError(() => new Error('down'))
+    );
+    const fixture = TestBed.createComponent(ThemeManagementComponent);
+    fixture.detectChanges();
+
+    const text = fixture.nativeElement.textContent;
+    expect(text).toContain('could not be loaded');
+    expect(text).toContain('Retry');
+    expect(text).not.toContain('No app configurations exist yet');
   });
 });

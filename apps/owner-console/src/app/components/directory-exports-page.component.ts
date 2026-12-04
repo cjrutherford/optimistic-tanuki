@@ -1,13 +1,9 @@
+import { DirectoryAdminService } from '../services/directory-admin.service';
 import { CommonModule } from '@angular/common';
-import {
-  HttpClient,
-  HttpErrorResponse,
-  HttpResponse,
-} from '@angular/common/http';
+import { HttpErrorResponse, HttpResponse } from '@angular/common/http';
 import { Component, OnDestroy, OnInit, inject } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { RouterModule } from '@angular/router';
-import { API_BASE_URL } from '@optimistic-tanuki/ui-models';
 import type {
   DirectoryExportJob,
   DirectoryExportStatus,
@@ -16,10 +12,13 @@ import {
   BadgeComponent,
   ButtonComponent,
   CardComponent,
-  EmptyStateComponent,
   IconComponent,
-  LoadingStateComponent,
 } from '@optimistic-tanuki/common-ui';
+import {
+  OwnerConfirmService,
+  OwnerPageHeaderComponent,
+  OwnerStateComponent,
+} from '@optimistic-tanuki/owner-page-ui';
 import { TextInputComponent } from '@optimistic-tanuki/form-ui';
 
 export const POLL_MS = 3000;
@@ -50,22 +49,23 @@ const ERROR_TEXT: Record<string, string> = {
     BadgeComponent,
     ButtonComponent,
     CardComponent,
-    EmptyStateComponent,
     IconComponent,
-    LoadingStateComponent,
+    OwnerPageHeaderComponent,
+    OwnerStateComponent,
     TextInputComponent,
   ],
   templateUrl: './directory-exports-page.component.html',
   styleUrls: ['./directory-exports-page.component.scss'],
 })
 export class DirectoryExportsPageComponent implements OnInit, OnDestroy {
-  private readonly http = inject(HttpClient);
-  private readonly api = inject(API_BASE_URL).replace(/\/$/, '');
+  private readonly admin = inject(DirectoryAdminService);
+  private readonly confirm = inject(OwnerConfirmService);
 
   releaseId = DEFAULT_RELEASE_ID;
   communityId = '';
   jobs: DirectoryExportJob[] = [];
   loading = false;
+  loadError = '';
   submitting = false;
   message = '';
   downloading: string | null = null;
@@ -92,19 +92,18 @@ export class DirectoryExportsPageComponent implements OnInit, OnDestroy {
 
   private load(initial = false): void {
     if (initial) this.loading = true;
-    this.http
-      .get<{ items: DirectoryExportJob[]; total: number }>(
-        `${this.api}/directory/exports?limit=50`
-      )
+    this.admin
+      .listExports<{ items: DirectoryExportJob[]; total: number }>(50)
       .subscribe({
         next: (result) => {
           this.loading = false;
+          this.loadError = '';
           this.jobs = result.items ?? [];
           this.schedule();
         },
         error: () => {
           this.loading = false;
-          this.message = 'Exports are unavailable. Retrying.';
+          this.loadError = 'Exports are unavailable.';
           this.schedule(true);
         },
       });
@@ -112,6 +111,7 @@ export class DirectoryExportsPageComponent implements OnInit, OnDestroy {
 
   refresh(): void {
     this.message = '';
+    this.loadError = '';
     this.load(this.jobs.length === 0);
   }
 
@@ -121,7 +121,7 @@ export class DirectoryExportsPageComponent implements OnInit, OnDestroy {
     this.timer = setTimeout(() => this.load(), POLL_MS);
   }
 
-  submit(): void {
+  async submit(): Promise<void> {
     if (this.submitting) return;
     const releaseId = this.releaseId.trim();
     const communityId = this.communityId.trim();
@@ -130,6 +130,15 @@ export class DirectoryExportsPageComponent implements OnInit, OnDestroy {
         'A release id is required: letters, digits, dot, dash or underscore.';
       return;
     }
+    const { confirmed } = await this.confirm.confirm({
+      level: 'plain',
+      title: 'Request export',
+      body: `Prepare an export of release ${releaseId}${
+        communityId ? ' for the community you entered' : ''
+      }. Only the rows and fields the source licences allow are included. The file is prepared in the background.`,
+      confirmLabel: 'Request export',
+    });
+    if (!confirmed || this.submitting) return;
     this.submitting = true;
     this.message = '';
     // A changed request is a different request, so it gets its own id.
@@ -137,8 +146,8 @@ export class DirectoryExportsPageComponent implements OnInit, OnDestroy {
     if (key !== this.requestKey) this.requestId = null;
     this.requestKey = key;
     this.requestId ??= crypto.randomUUID();
-    this.http
-      .post<DirectoryExportJob>(`${this.api}/directory/exports`, {
+    this.admin
+      .requestExport<DirectoryExportJob>({
         id: this.requestId,
         releaseId,
         ...(communityId ? { communityId } : {}),
@@ -164,25 +173,27 @@ export class DirectoryExportsPageComponent implements OnInit, OnDestroy {
       });
   }
 
-  retry(job: DirectoryExportJob): void {
-    this.http
-      .post<DirectoryExportJob>(
-        `${this.api}/directory/exports/${job.id}/retry`,
-        {}
-      )
-      .subscribe({
-        next: () => {
-          this.message = 'Export queued again.';
-          this.load();
-        },
-        error: (error: HttpErrorResponse) => {
-          this.message =
-            error?.status === 409
-              ? 'Only a failed export can be retried.'
-              : 'The export could not be retried. Try again.';
-          this.load();
-        },
-      });
+  async retry(job: DirectoryExportJob): Promise<void> {
+    const { confirmed } = await this.confirm.confirm({
+      level: 'plain',
+      title: 'Retry export',
+      body: 'The failed export is queued again and prepared in the background.',
+      confirmLabel: 'Retry export',
+    });
+    if (!confirmed) return;
+    this.admin.retryExport<DirectoryExportJob>(job.id).subscribe({
+      next: () => {
+        this.message = 'Export queued again.';
+        this.load();
+      },
+      error: (error: HttpErrorResponse) => {
+        this.message =
+          error?.status === 409
+            ? 'Only a failed export can be retried.'
+            : 'The export could not be retried. Try again.';
+        this.load();
+      },
+    });
   }
 
   canDownload(job: DirectoryExportJob): boolean {
@@ -192,34 +203,29 @@ export class DirectoryExportsPageComponent implements OnInit, OnDestroy {
   download(job: DirectoryExportJob): void {
     if (!this.canDownload(job) || this.downloading) return;
     this.downloading = job.id;
-    this.http
-      .get(`${this.api}/directory/exports/${job.id}/artifact`, {
-        responseType: 'blob',
-        observe: 'response',
-      })
-      .subscribe({
-        next: (response: HttpResponse<Blob>) => {
-          this.downloading = null;
-          if (!response.body) {
-            this.message = 'The export file was empty. Try again.';
-            return;
-          }
-          this.save(response.body, this.filename(response, job));
-          this.message = `Downloaded. SHA-256 ${
-            response.headers.get('x-content-sha256') ?? job.sha256 ?? 'unknown'
-          }`;
-        },
-        error: (error: HttpErrorResponse) => {
-          this.downloading = null;
-          this.message =
-            error?.status === 410
-              ? 'This export has expired or was withdrawn (or revoked for rights reasons) and can no longer be downloaded.'
-              : error?.status === 409
-              ? 'This export is not ready yet.'
-              : 'The download failed. Try again.';
-          this.load();
-        },
-      });
+    this.admin.downloadExport(job.id).subscribe({
+      next: (response: HttpResponse<Blob>) => {
+        this.downloading = null;
+        if (!response.body) {
+          this.message = 'The export file was empty. Try again.';
+          return;
+        }
+        this.save(response.body, this.filename(response, job));
+        this.message = `Downloaded. SHA-256 ${
+          response.headers.get('x-content-sha256') ?? job.sha256 ?? 'unknown'
+        }`;
+      },
+      error: (error: HttpErrorResponse) => {
+        this.downloading = null;
+        this.message =
+          error?.status === 410
+            ? 'This export has expired or was withdrawn (or revoked for rights reasons) and can no longer be downloaded.'
+            : error?.status === 409
+            ? 'This export is not ready yet.'
+            : 'The download failed. Try again.';
+        this.load();
+      },
+    });
   }
 
   private filename(response: HttpResponse<Blob>, job: DirectoryExportJob) {

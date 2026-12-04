@@ -9,3 +9,4 @@ export * from './lib/social-ui/authoring/social-authoring-shell.component';
 export * from './lib/social-ui/published-social-composition';
 export * from './lib/models';
 export * from './lib/services/social-component-persistence.service';
+export * from './lib/social-ui/rich-text-field/rich-text-field.component';

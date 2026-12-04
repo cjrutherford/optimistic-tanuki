@@ -228,6 +228,17 @@
 .thread-header {
   padding: var(--spacing-lg);
 
+  .thread-body {
+    color: var(--foreground);
+    font-size: var(--type-body, 1rem);
+    line-height: var(--line-height, 1.5);
+    overflow-wrap: anywhere;
+
+    &.plain-text {
+      white-space: pre-line;
+    }
+  }
+
   h2 {
     margin: 0 0 var(--spacing-sm) 0;
     color: var(--foreground);

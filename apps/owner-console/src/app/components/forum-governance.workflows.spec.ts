@@ -2,6 +2,11 @@ import { TestBed } from '@angular/core/testing';
 import { ActivatedRoute } from '@angular/router';
 import { RouterTestingModule } from '@angular/router/testing';
 import { of, throwError } from 'rxjs';
+import { OwnerConfirmService } from '@optimistic-tanuki/owner-page-ui';
+import {
+  OwnerConfirmStub,
+  createOwnerConfirmStub,
+} from './owner-confirm.testing';
 import {
   ThreadDto,
   TopicDto,
@@ -92,7 +97,10 @@ describe('ForumGovernanceComponent workflows', () => {
 
   let queryParams: Record<string, string>;
 
+  let confirmStub: OwnerConfirmStub;
+
   beforeEach(async () => {
+    confirmStub = createOwnerConfirmStub({ confirmed: true });
     jest.clearAllMocks();
     queryParams = {};
 
@@ -122,6 +130,7 @@ describe('ForumGovernanceComponent workflows', () => {
           },
         },
         { provide: ForumService, useValue: forumService },
+        { provide: OwnerConfirmService, useValue: confirmStub },
       ],
     }).compileComponents();
   });
@@ -169,10 +178,10 @@ describe('ForumGovernanceComponent workflows', () => {
 
   describe('load failures', () => {
     it.each([
-      ['getTopics', 'Failed to load forum topics'],
-      ['getThreads', 'Failed to load forum threads'],
-      ['getPosts', 'Failed to load forum posts'],
-      ['getReports', 'Failed to load forum reports'],
+      ['getTopics', 'Failed to load forum topics: boom'],
+      ['getThreads', 'Failed to load forum threads: boom'],
+      ['getPosts', 'Failed to load forum posts: boom'],
+      ['getReports', 'Failed to load forum reports: boom'],
     ])('reports a %s failure', (method, message) => {
       jest.spyOn(console, 'error').mockImplementation(() => undefined);
       (forumService as Record<string, jest.Mock>)[method].mockReturnValue(
@@ -312,7 +321,7 @@ describe('ForumGovernanceComponent workflows', () => {
 
       component.saveReport(component.reports[0]);
 
-      expect(component.error).toBe('Failed to update forum report');
+      expect(component.error).toBe('Failed to update forum report: boom');
     });
   });
 
@@ -337,21 +346,21 @@ describe('ForumGovernanceComponent workflows', () => {
   });
 
   describe('direct content moderation', () => {
-    it('ignores a missing thread or post', () => {
+    it('ignores a missing thread or post', async () => {
       const component = create();
 
-      component.applyThreadModeration(undefined, 'hidden');
-      component.applyPostModeration(undefined, 'hidden');
+      await component.applyThreadModeration(undefined, 'hidden');
+      await component.applyPostModeration(undefined, 'hidden');
 
       expect(forumService.moderateThread).not.toHaveBeenCalled();
       expect(forumService.moderatePost).not.toHaveBeenCalled();
     });
 
-    it('hides a thread without a linked report', () => {
+    it('hides a thread without a linked report', async () => {
       const component = create();
       const thread = component.threads[0];
 
-      component.applyThreadModeration(thread, 'hidden');
+      await component.applyThreadModeration(thread, 'hidden');
 
       expect(forumService.moderateThread).toHaveBeenCalledWith('thread-1', {
         moderationStatus: 'hidden',
@@ -361,11 +370,11 @@ describe('ForumGovernanceComponent workflows', () => {
       expect(forumService.updateReport).not.toHaveBeenCalled();
     });
 
-    it('actions the linked report after hiding a thread', () => {
+    it('actions the linked report after hiding a thread', async () => {
       const component = create();
 
       component.updateReportDraft('report-2', 'adminNotes', 'Spam removed');
-      component.applyThreadModeration(
+      await component.applyThreadModeration(
         component.threads[0],
         'hidden',
         component.reports[1]
@@ -381,23 +390,23 @@ describe('ForumGovernanceComponent workflows', () => {
       });
     });
 
-    it('reports a thread moderation failure', () => {
+    it('reports a thread moderation failure', async () => {
       jest.spyOn(console, 'error').mockImplementation(() => undefined);
       forumService.moderateThread.mockReturnValue(
         throwError(() => new Error('boom'))
       );
       const component = create();
 
-      component.applyThreadModeration(component.threads[0], 'hidden');
+      await component.applyThreadModeration(component.threads[0], 'hidden');
 
-      expect(component.error).toBe('Failed to moderate forum thread');
+      expect(component.error).toBe('Failed to moderate forum thread: boom');
     });
 
-    it('hides a post and actions the linked report', () => {
+    it('hides a post and actions the linked report', async () => {
       const component = create();
 
       component.updateReportDraft('report-1', 'adminNotes', 'Removed');
-      component.applyPostModeration(
+      await component.applyPostModeration(
         component.posts[0],
         'hidden',
         component.reports[0]
@@ -413,24 +422,27 @@ describe('ForumGovernanceComponent workflows', () => {
       });
     });
 
-    it('reports a post moderation failure', () => {
+    it('reports a post moderation failure', async () => {
       jest.spyOn(console, 'error').mockImplementation(() => undefined);
       forumService.moderatePost.mockReturnValue(
         throwError(() => new Error('boom'))
       );
       const component = create();
 
-      component.applyPostModeration(component.posts[0], 'hidden');
+      await component.applyPostModeration(component.posts[0], 'hidden');
 
-      expect(component.error).toBe('Failed to moderate forum post');
+      expect(component.error).toBe('Failed to moderate forum post: boom');
     });
   });
 
   describe('moderation driven from a report', () => {
-    it('moderates the reported thread and actions the report', () => {
+    it('moderates the reported thread and actions the report', async () => {
       const component = create();
 
-      component.applyReportContentModeration(component.reports[1], 'hidden');
+      await component.applyReportContentModeration(
+        component.reports[1],
+        'hidden'
+      );
 
       expect(forumService.moderateThread).toHaveBeenCalledWith('thread-1', {
         moderationStatus: 'hidden',
@@ -445,10 +457,10 @@ describe('ForumGovernanceComponent workflows', () => {
       });
     });
 
-    it('still actions the report when the reported thread is not loaded', () => {
+    it('still actions the report when the reported thread is not loaded', async () => {
       const component = create();
 
-      component.applyReportContentModeration(
+      await component.applyReportContentModeration(
         { ...component.reports[1], contentId: 'thread-missing' },
         'hidden'
       );
@@ -460,22 +472,28 @@ describe('ForumGovernanceComponent workflows', () => {
       expect(forumService.updateReport).toHaveBeenCalled();
     });
 
-    it('reports a thread moderation failure from the report path', () => {
+    it('reports a thread moderation failure from the report path', async () => {
       jest.spyOn(console, 'error').mockImplementation(() => undefined);
       forumService.moderateThread.mockReturnValue(
         throwError(() => new Error('boom'))
       );
       const component = create();
 
-      component.applyReportContentModeration(component.reports[1], 'hidden');
+      await component.applyReportContentModeration(
+        component.reports[1],
+        'hidden'
+      );
 
-      expect(component.error).toBe('Failed to moderate forum thread');
+      expect(component.error).toBe('Failed to moderate forum thread: boom');
     });
 
-    it('moderates the reported post and actions the report', () => {
+    it('moderates the reported post and actions the report', async () => {
       const component = create();
 
-      component.applyReportContentModeration(component.reports[0], 'hidden');
+      await component.applyReportContentModeration(
+        component.reports[0],
+        'hidden'
+      );
 
       expect(forumService.moderatePost).toHaveBeenCalledWith('post-1', {
         moderationStatus: 'hidden',
@@ -488,10 +506,10 @@ describe('ForumGovernanceComponent workflows', () => {
       });
     });
 
-    it('still actions the report when the reported post is not loaded', () => {
+    it('still actions the report when the reported post is not loaded', async () => {
       const component = create();
 
-      component.applyReportContentModeration(
+      await component.applyReportContentModeration(
         { ...component.reports[0], contentId: 'post-missing' },
         'hidden'
       );
@@ -499,28 +517,105 @@ describe('ForumGovernanceComponent workflows', () => {
       expect(forumService.updateReport).toHaveBeenCalled();
     });
 
-    it('reports a post moderation failure from the report path', () => {
+    it('reports a post moderation failure from the report path', async () => {
       jest.spyOn(console, 'error').mockImplementation(() => undefined);
       forumService.moderatePost.mockReturnValue(
         throwError(() => new Error('boom'))
       );
       const component = create();
 
-      component.applyReportContentModeration(component.reports[0], 'hidden');
+      await component.applyReportContentModeration(
+        component.reports[0],
+        'hidden'
+      );
 
-      expect(component.error).toBe('Failed to moderate forum post');
+      expect(component.error).toBe('Failed to moderate forum post: boom');
     });
 
-    it('reports a failure to finalise the report after moderation', () => {
+    it('reports a failure to finalise the report after moderation', async () => {
       jest.spyOn(console, 'error').mockImplementation(() => undefined);
       forumService.updateReport.mockReturnValue(
         throwError(() => new Error('boom'))
       );
       const component = create();
 
-      component.applyReportContentModeration(component.reports[0], 'hidden');
+      await component.applyReportContentModeration(
+        component.reports[0],
+        'hidden'
+      );
 
-      expect(component.error).toBe('Failed to update forum report');
+      expect(component.error).toBe('Failed to update forum report: boom');
+    });
+  });
+
+  describe('confirmation ladder', () => {
+    it('asks for a reason before hiding a thread and sends nothing when declined', async () => {
+      confirmStub.confirm.mockResolvedValue({ confirmed: false });
+      const component = create();
+
+      await component.applyThreadModeration(component.threads[0], 'hidden');
+
+      expect(confirmStub.confirm).toHaveBeenCalledWith(
+        expect.objectContaining({ level: 'reason', destructive: true })
+      );
+      expect(forumService.moderateThread).not.toHaveBeenCalled();
+    });
+
+    it('does not hide a post or a reported item when declined', async () => {
+      confirmStub.confirm.mockResolvedValue({ confirmed: false });
+      const component = create();
+
+      await component.applyPostModeration(component.posts[0], 'hidden');
+      await component.applyReportContentModeration(
+        component.reports[0],
+        'hidden'
+      );
+
+      expect(forumService.moderatePost).not.toHaveBeenCalled();
+      expect(forumService.updateReport).not.toHaveBeenCalled();
+    });
+
+    it('keeps the typed reason as the note when no note was written', async () => {
+      confirmStub.confirm.mockResolvedValue({
+        confirmed: true,
+        reason: 'Harassment',
+      });
+      const component = create();
+
+      await component.applyThreadModeration(component.threads[0], 'hidden');
+
+      expect(forumService.moderateThread).toHaveBeenCalledWith('thread-1', {
+        moderationStatus: 'hidden',
+        adminNotes: 'Harassment',
+      });
+    });
+
+    it('restores with a plain confirmation', async () => {
+      const component = create();
+
+      await component.applyThreadModeration(component.threads[0], 'visible');
+
+      expect(confirmStub.confirm).toHaveBeenCalledWith(
+        expect.objectContaining({ level: 'plain' })
+      );
+      expect(forumService.moderateThread).toHaveBeenCalled();
+    });
+  });
+
+  describe('load failure states', () => {
+    it('shows an error with Retry for a failed list instead of an empty one', () => {
+      jest.spyOn(console, 'error').mockImplementation(() => undefined);
+      forumService.getTopics.mockReturnValue(
+        throwError(() => new Error('boom'))
+      );
+      const fixture = TestBed.createComponent(ForumGovernanceComponent);
+      fixture.detectChanges();
+      const text = fixture.nativeElement.textContent;
+
+      expect(text).toContain('Topics could not be loaded.');
+      expect(text).not.toContain('No topics yet.');
+      expect(text).toContain('Retry');
+      expect(text).not.toContain('Topics0');
     });
   });
 });

@@ -10,31 +10,45 @@ import {
   Subscription,
 } from 'rxjs';
 import {
+  OwnerPageHeaderComponent,
+  OwnerStateComponent,
+} from '@optimistic-tanuki/owner-page-ui';
+import {
   PerformanceAlert,
   PerformanceObservabilityService,
   PerformanceSummary,
   RuntimeSummary,
 } from '../services/performance-observability.service';
 
+interface PerformanceRow {
+  summary: PerformanceSummary;
+  metric: string;
+  measurement: PerformanceSummary['metrics'][string];
+}
+
 @Component({
   selector: 'app-performance-observability',
   standalone: true,
-  imports: [CommonModule, DatePipe],
+  imports: [
+    CommonModule,
+    DatePipe,
+    OwnerPageHeaderComponent,
+    OwnerStateComponent,
+  ],
   template: `
     <section class="performance-page">
-      <header class="page-header">
-        <div>
-          <p class="eyebrow">Operations / Performance</p>
-          <h1>Application performance</h1>
-          <p>
-            Aggregated browser and route telemetry across the Angular portfolio.
-          </p>
-        </div>
-        <span class="refresh">Refreshes every 30 seconds</span>
-      </header>
+      <ot-owner-page-header
+        title="Performance"
+        description="How fast each app loads for visitors, from anonymous browser and server measurements. Refreshes every 30 seconds."
+      />
 
-      <p class="error" *ngIf="error">{{ error }}</p>
-
+      @if (error && !loaded) {
+      <ot-owner-state kind="error" [message]="error" (retry)="reload()" />
+      } @else if (!loaded) {
+      <ot-owner-state kind="loading" message="Loading performance data…" />
+      } @else { @if (error) {
+      <p class="page-message" role="alert">{{ error }}</p>
+      }
       <section class="metrics" aria-label="Performance overview">
         <article>
           <span>Apps reporting</span><strong>{{ appCount }}</strong>
@@ -53,8 +67,7 @@ import {
       <section class="panel">
         <h2>Route measurements</h2>
         <p class="muted">
-          Percentiles are calculated from aggregated samples; no user
-          identifiers are retained.
+          Timings are summarised from many visits. No visitor is identified.
         </p>
         <div class="table-wrap">
           <table>
@@ -79,20 +92,22 @@ import {
                 <td>{{ format(row.measurement.p95, row.metric) }}</td>
                 <td>{{ row.measurement.samples }}</td>
               </tr>
-              <tr *ngIf="!rows.length">
-                <td colspan="7" class="empty">
-                  No performance samples have arrived yet.
-                </td>
-              </tr>
             </tbody>
           </table>
         </div>
+        @if (!rows.length) {
+        <ot-owner-state
+          kind="empty"
+          message="No performance samples have arrived yet."
+        />
+        }
       </section>
 
       <section class="panel">
         <h2>Runtime resources</h2>
         <p class="muted">
-          Latest OTEL process observations from each SSR application.
+          Latest CPU, memory and garbage-collection readings from each
+          server-rendered app.
         </p>
         <div class="table-wrap">
           <table>
@@ -115,14 +130,15 @@ import {
                 <td>{{ runtime.gcPauseCount ?? '—' }}</td>
                 <td>{{ runtime.observedAt | date : 'medium' }}</td>
               </tr>
-              <tr *ngIf="!runtimeSnapshots.length">
-                <td colspan="6" class="empty">
-                  No OTEL runtime observations have arrived yet.
-                </td>
-              </tr>
             </tbody>
           </table>
         </div>
+        @if (!runtimeSnapshots.length) {
+        <ot-owner-state
+          kind="empty"
+          message="No server readings have arrived yet."
+        />
+        }
       </section>
 
       <section class="panel">
@@ -130,7 +146,8 @@ import {
           <div>
             <h2>Alerts</h2>
             <p class="muted">
-              SLO breaches require sustained bad windows before notification.
+              An alert is raised only when a timing stays over its limit for a
+              sustained period.
             </p>
           </div>
         </div>
@@ -161,62 +178,72 @@ import {
             </div>
             <small>{{ alert.createdAt | date : 'medium' }}</small>
           </article>
-          <p *ngIf="!alerts.length" class="empty">No alerts recorded.</p>
         </div>
+        @if (!alerts.length) {
+        <ot-owner-state kind="empty" message="No alerts recorded." />
+        }
       </section>
+      }
     </section>
   `,
   styles: [
     `
       :host {
         display: block;
-        padding: 2rem;
+        padding: 1.5rem;
         color: var(--foreground);
       }
-      .page-header,
+      .performance-page {
+        display: grid;
+        gap: 1.25rem;
+      }
       .panel-heading {
         display: flex;
         justify-content: space-between;
         gap: 1rem;
         align-items: flex-start;
       }
-      .eyebrow,
-      .muted,
-      .refresh {
-        color: var(--muted);
-      }
-      h1 {
-        margin: 0.25rem 0;
+      .muted {
+        color: var(--foreground-muted);
+        font-size: var(--type-small, 0.875rem);
       }
       h2 {
         margin: 0 0 0.4rem;
+        font-family: var(--font-heading);
+        font-size: var(--type-h4, 1.25rem);
+      }
+      .page-message {
+        margin: 0;
+        padding: 0.75rem 1rem;
+        border: 1px solid var(--danger);
+        border-radius: var(--personality-card-radius, var(--border-radius-md));
+        color: var(--danger);
+        font-size: var(--type-small, 0.875rem);
       }
       .metrics {
         display: grid;
         grid-template-columns: repeat(4, minmax(0, 1fr));
         gap: 1rem;
-        margin: 1.5rem 0;
       }
       .metrics article,
       .panel,
       .alert {
-        border: 1px solid rgba(148, 163, 184, 0.2);
-        background: rgba(15, 23, 42, 0.65);
-        border-radius: 0.8rem;
+        border: 1px solid var(--border);
+        background: var(--surface);
+        border-radius: var(--personality-card-radius, var(--border-radius-lg));
         padding: 1rem;
       }
       .metrics span {
         display: block;
-        color: var(--muted);
-        font-size: 0.85rem;
+        color: var(--foreground-muted);
+        font-size: var(--type-small, 0.875rem);
       }
       .metrics strong {
         display: block;
-        font-size: 1.8rem;
+        font-size: var(--type-h2, 1.8rem);
         margin-top: 0.3rem;
       }
       .panel {
-        margin-top: 1rem;
         overflow: hidden;
       }
       .table-wrap {
@@ -225,22 +252,18 @@ import {
       table {
         width: 100%;
         border-collapse: collapse;
+        font-size: var(--type-small, 0.875rem);
       }
       th,
       td {
         text-align: left;
         padding: 0.7rem;
-        border-bottom: 1px solid rgba(148, 163, 184, 0.13);
+        border-bottom: 1px solid var(--border);
         white-space: nowrap;
       }
       th {
-        color: var(--muted);
-        font-size: 0.8rem;
-        text-transform: uppercase;
-      }
-      .empty {
-        color: var(--muted);
-        padding: 1rem 0;
+        color: var(--foreground-muted);
+        font-weight: 600;
       }
       .alert-list {
         display: grid;
@@ -251,17 +274,18 @@ import {
         display: grid;
         grid-template-columns: 1fr auto;
         gap: 0.5rem;
+        font-size: var(--type-small, 0.875rem);
       }
       .alert.critical {
         border-color: var(--danger);
       }
       .alert p {
         margin: 0.35rem 0 0;
-        color: var(--muted);
+        color: var(--foreground-muted);
       }
       .alert small {
         grid-column: 1/-1;
-        color: var(--muted);
+        color: var(--foreground-muted);
       }
       .alert-actions {
         display: flex;
@@ -270,15 +294,12 @@ import {
         color: var(--warning);
       }
       button {
-        border: 1px solid var(--border-color);
-        border-radius: 0.4rem;
+        border: 1px solid var(--border);
+        border-radius: var(--personality-input-radius, var(--border-radius-md));
         background: transparent;
         color: inherit;
         padding: 0.35rem 0.6rem;
         cursor: pointer;
-      }
-      .error {
-        color: var(--danger);
       }
       @media (max-width: 700px) {
         :host {
@@ -286,9 +307,6 @@ import {
         }
         .metrics {
           grid-template-columns: repeat(2, minmax(0, 1fr));
-        }
-        .page-header {
-          display: block;
         }
       }
     `,
@@ -301,30 +319,48 @@ export class PerformanceObservabilityComponent implements OnInit, OnDestroy {
   alerts: PerformanceAlert[] = [];
   runtimeSnapshots: RuntimeSummary[] = [];
   error = '';
+  loaded = false;
 
   ngOnInit(): void {
     this.subscription = interval(30_000)
       .pipe(
         startWith(0),
-        switchMap(() =>
-          forkJoin({
-            summary: this.service.summary(),
-            alerts: this.service.alerts(),
-            runtime: this.service.runtime(),
-          }).pipe(
-            catchError(() => {
-              this.error = 'Performance telemetry is temporarily unavailable.';
-              return of({ summary: [], alerts: [], runtime: [] });
-            })
-          )
-        )
+        switchMap(() => this.fetch())
       )
-      .subscribe(({ summary, alerts, runtime }) => {
-        this.summaries = summary;
-        this.alerts = alerts;
-        this.runtimeSnapshots = runtime;
-        this.error = '';
-      });
+      .subscribe((result) => this.apply(result));
+  }
+
+  /** Try again after a failed load. */
+  reload(): void {
+    this.error = '';
+    this.fetch().subscribe((result) => this.apply(result));
+  }
+
+  private fetch() {
+    return forkJoin({
+      summary: this.service.summary(),
+      alerts: this.service.alerts(),
+      runtime: this.service.runtime(),
+    }).pipe(catchError(() => of(null)));
+  }
+
+  private apply(
+    result: {
+      summary: PerformanceSummary[];
+      alerts: PerformanceAlert[];
+      runtime: RuntimeSummary[];
+    } | null
+  ): void {
+    if (!result) {
+      this.error = 'Performance data is temporarily unavailable.';
+      return;
+    }
+    this.summaries = result.summary;
+    this.rows = this.buildRows();
+    this.alerts = result.alerts;
+    this.runtimeSnapshots = result.runtime;
+    this.loaded = true;
+    this.error = '';
   }
 
   ngOnDestroy(): void {
@@ -332,10 +368,13 @@ export class PerformanceObservabilityComponent implements OnInit, OnDestroy {
   }
 
   acknowledge(alert: PerformanceAlert): void {
-    this.service.acknowledge(alert.id).subscribe((updated) => {
-      this.alerts = this.alerts.map((item) =>
-        item.id === updated.id ? updated : item
-      );
+    this.service.acknowledge(alert.id).subscribe({
+      next: (updated) => {
+        this.alerts = this.alerts.map((item) =>
+          item.id === updated.id ? updated : item
+        );
+      },
+      error: () => (this.error = 'The alert could not be acknowledged.'),
     });
   }
 
@@ -355,7 +394,14 @@ export class PerformanceObservabilityComponent implements OnInit, OnDestroy {
       (alert) => alert.severity === 'critical' && alert.state === 'active'
     ).length;
   }
-  get rows() {
+  /**
+   * Built once per load, not per change-detection pass: a getter that returns
+   * fresh objects makes *ngFor rebuild every row on every pass and, after
+   * another polling page, locks the renderer up.
+   */
+  rows: PerformanceRow[] = [];
+
+  private buildRows(): PerformanceRow[] {
     return this.summaries.flatMap((summary) =>
       Object.entries(summary.metrics).map(([metric, measurement]) => ({
         summary,

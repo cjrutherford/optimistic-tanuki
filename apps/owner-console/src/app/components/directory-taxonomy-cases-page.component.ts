@@ -1,8 +1,8 @@
+import { DirectoryAdminService } from '../services/directory-admin.service';
 import { CommonModule } from '@angular/common';
-import { HttpClient, HttpErrorResponse } from '@angular/common/http';
+import { HttpErrorResponse } from '@angular/common/http';
 import { Component, OnInit, inject } from '@angular/core';
 import { RouterModule } from '@angular/router';
-import { API_BASE_URL } from '@optimistic-tanuki/ui-models';
 import {
   DIRECTORY_TAXONOMY_CATEGORIES,
   DIRECTORY_TAXONOMY_PLACE_TYPES,
@@ -19,10 +19,13 @@ import {
   DecisionHistoryComponent,
   type DecisionHistoryEntry,
   type DecisionUndoRequest,
-  EmptyStateComponent,
   IconComponent,
-  LoadingStateComponent,
 } from '@optimistic-tanuki/common-ui';
+import {
+  OwnerConfirmService,
+  OwnerPageHeaderComponent,
+  OwnerStateComponent,
+} from '@optimistic-tanuki/owner-page-ui';
 import { TextInputComponent } from '@optimistic-tanuki/form-ui';
 
 export const TAXONOMY_STALE_MESSAGE = 'This case changed since you opened it';
@@ -43,22 +46,23 @@ type StatusFilter = TaxonomyCaseStatus | 'all';
     ButtonComponent,
     CardComponent,
     DecisionHistoryComponent,
-    EmptyStateComponent,
     IconComponent,
-    LoadingStateComponent,
+    OwnerPageHeaderComponent,
+    OwnerStateComponent,
     TextInputComponent,
   ],
   templateUrl: './directory-taxonomy-cases-page.component.html',
   styleUrls: ['./directory-taxonomy-cases-page.component.scss'],
 })
 export class DirectoryTaxonomyCasesPageComponent implements OnInit {
-  private readonly http = inject(HttpClient);
-  private readonly api = inject(API_BASE_URL).replace(/\/$/, '');
+  private readonly admin = inject(DirectoryAdminService);
+  private readonly confirm = inject(OwnerConfirmService);
 
   status: StatusFilter = 'open';
   cases: TaxonomyCaseSummary[] = [];
   details: Record<string, TaxonomyCaseDetail> = {};
   loading = false;
+  loadError = '';
   undoing = false;
   raising = false;
   message = '';
@@ -107,10 +111,11 @@ export class DirectoryTaxonomyCasesPageComponent implements OnInit {
 
   private load(): void {
     this.loading = true;
+    this.loadError = '';
     const filter = this.status === 'all' ? '' : `status=${this.status}&`;
-    this.http
-      .get<{ cases: TaxonomyCaseSummary[] }>(
-        `${this.api}/directory/taxonomy/cases?${filter}limit=${this.limit}&offset=${this.offset}`
+    this.admin
+      .listTaxonomyCases<{ cases: TaxonomyCaseSummary[] }>(
+        `${filter}limit=${this.limit}&offset=${this.offset}`
       )
       .subscribe({
         next: (result) => {
@@ -122,7 +127,8 @@ export class DirectoryTaxonomyCasesPageComponent implements OnInit {
         },
         error: () => {
           this.loading = false;
-          this.message = 'The taxonomy queue is unavailable. Please try again.';
+          this.loadError =
+            'The taxonomy queue is unavailable. Please try again.';
         },
       });
   }
@@ -168,8 +174,8 @@ export class DirectoryTaxonomyCasesPageComponent implements OnInit {
     this.raising = true;
     this.message = '';
     this.raiseId ??= crypto.randomUUID();
-    this.http
-      .post<TaxonomyRaiseCaseResult>(`${this.api}/directory/taxonomy/cases`, {
+    this.admin
+      .raiseTaxonomyCase<TaxonomyRaiseCaseResult>({
         caseId: this.raiseId,
         townId: townId.trim(),
         listingId: listingId.trim(),
@@ -206,27 +212,25 @@ export class DirectoryTaxonomyCasesPageComponent implements OnInit {
   }
 
   private loadDetail(id: string): void {
-    this.http
-      .get<TaxonomyCaseDetail>(`${this.api}/directory/taxonomy/cases/${id}`)
-      .subscribe({
-        next: (detail) => {
-          this.details = { ...this.details, [id]: detail };
-          this.cases = this.cases.map((c) =>
-            c.id === id
-              ? {
-                  ...c,
-                  status: detail.status,
-                  versionToken: detail.versionToken,
-                  assignedCategoryId: detail.assignedCategoryId,
-                  assignedPlaceTypeId: detail.assignedPlaceTypeId,
-                }
-              : c
-          );
-        },
-        error: () => {
-          this.message = 'The case detail is unavailable. Try again.';
-        },
-      });
+    this.admin.getTaxonomyCase<TaxonomyCaseDetail>(id).subscribe({
+      next: (detail) => {
+        this.details = { ...this.details, [id]: detail };
+        this.cases = this.cases.map((c) =>
+          c.id === id
+            ? {
+                ...c,
+                status: detail.status,
+                versionToken: detail.versionToken,
+                assignedCategoryId: detail.assignedCategoryId,
+                assignedPlaceTypeId: detail.assignedPlaceTypeId,
+              }
+            : c
+        );
+      },
+      error: () => {
+        this.message = 'The case detail is unavailable. Try again.';
+      },
+    });
   }
 
   /** The case moved under the operator: say so and show its current state. */
@@ -256,21 +260,30 @@ export class DirectoryTaxonomyCasesPageComponent implements OnInit {
   }
 
   /** Dismiss: the listing keeps what the mapping or its stored category gives it. A reason is required. */
-  dismiss(c: TaxonomyCaseSummary, reason: string): void {
+  async dismiss(c: TaxonomyCaseSummary, reason: string): Promise<void> {
     const why = reason.trim();
     if (!why) {
       this.message = 'A reason is required to dismiss a case.';
       return;
     }
+    const { confirmed } = await this.confirm.confirm({
+      level: 'plain',
+      title: 'Dismiss case',
+      body: 'The listing keeps the category its mapping or stored value gives it. The decision is added to the case history and can be undone from there.',
+      confirmLabel: 'Dismiss',
+      destructive: true,
+    });
+    if (!confirmed) return;
     const key = `${c.id}:dismiss`;
     const decisionId = this.decisionIds.get(key) ?? crypto.randomUUID();
     this.decisionIds.set(key, decisionId);
     this.message = '';
-    this.http
-      .post<{ recorded: boolean; status: string }>(
-        `${this.api}/directory/taxonomy/cases/${c.id}/dismiss`,
-        { decisionId, reason: why, expectedVersionToken: c.versionToken }
-      )
+    this.admin
+      .dismissTaxonomyCase<{ recorded: boolean; status: string }>(c.id, {
+        decisionId,
+        reason: why,
+        expectedVersionToken: c.versionToken,
+      })
       .subscribe({
         next: () => {
           this.decisionIds.delete(key);
@@ -291,13 +304,13 @@ export class DirectoryTaxonomyCasesPageComponent implements OnInit {
       });
   }
 
-  decide(
+  async decide(
     c: TaxonomyCaseSummary,
     action: TaxonomyDecisionAction,
     reason: string,
     categoryId = '',
     placeTypeId = ''
-  ): void {
+  ): Promise<void> {
     const why = reason.trim();
     if (!why) {
       this.message = 'A reason is required for every taxonomy decision.';
@@ -316,15 +329,29 @@ export class DirectoryTaxonomyCasesPageComponent implements OnInit {
       body['categoryId'] = categoryId;
       if (placeTypeId) body['placeTypeId'] = placeTypeId;
     }
+    const label = action.replace(/^./, (ch) => ch.toUpperCase());
+    const { confirmed } = await this.confirm.confirm({
+      level: 'plain',
+      title: `${label} case`,
+      body:
+        action === 'assign'
+          ? `Assign ${this.categoryLabel(
+              categoryId
+            )} to this listing. The assignment outranks the mapping and stays when the business is rescanned. It can be undone from the case history.`
+          : `Record "${action}" for this case. The decision is added to the case history and can be undone from there.`,
+      confirmLabel: label,
+      destructive: action === 'reject',
+    });
+    if (!confirmed) return;
     const key = `${c.id}:${action}:${categoryId}:${placeTypeId}`;
     const decisionId = this.decisionIds.get(key) ?? crypto.randomUUID();
     this.decisionIds.set(key, decisionId);
     this.message = '';
-    this.http
-      .post<{ recorded: boolean; status: string }>(
-        `${this.api}/directory/taxonomy/cases/${c.id}/decisions`,
-        { ...body, decisionId }
-      )
+    this.admin
+      .decideTaxonomyCase<{ recorded: boolean; status: string }>(c.id, {
+        ...body,
+        decisionId,
+      })
       .subscribe({
         next: () => {
           this.decisionIds.delete(key);
@@ -365,16 +392,13 @@ export class DirectoryTaxonomyCasesPageComponent implements OnInit {
     if (this.undoing) return;
     this.undoing = true;
     this.message = '';
-    this.http
-      .post<{ recorded: boolean; status: string }>(
-        `${this.api}/directory/taxonomy/cases/${c.id}/undo`,
-        {
-          decisionId: crypto.randomUUID(),
-          undoOf: request.entry.id,
-          expectedVersionToken: c.versionToken,
-          reason: request.reason,
-        }
-      )
+    this.admin
+      .undoTaxonomyCaseDecision<{ recorded: boolean; status: string }>(c.id, {
+        decisionId: crypto.randomUUID(),
+        undoOf: request.entry.id,
+        expectedVersionToken: c.versionToken,
+        reason: request.reason,
+      })
       .subscribe({
         next: () => {
           this.undoing = false;

@@ -19,6 +19,10 @@ import {
   OperatorQueueService,
 } from '../services/operator-queue.service';
 import { CommerceWorkspaceNavComponent } from './commerce-workspace-nav.component';
+import {
+  OwnerPageHeaderComponent,
+  OwnerStateComponent,
+} from '@optimistic-tanuki/owner-page-ui';
 
 type CatalogMode = 'manual' | 'store';
 const REQUIRED_PERMISSION = 'business-site.catalog.update';
@@ -33,28 +37,30 @@ const REQUIRED_SCOPE = 'business-site';
     RouterLink,
     OperatorQueuePanelComponent,
     CommerceWorkspaceNavComponent,
+    OwnerPageHeaderComponent,
+    OwnerStateComponent,
   ],
   template: `
     <section class="catalog-page">
-      <header class="hero">
-        <p class="hero-kicker">Commerce Governance</p>
-        <h1>Business-site catalog source</h1>
-        <p>
-          Control whether the public business site uses manual offers or the
-          store service catalog, and validate the service products before
-          switching modes.
-        </p>
-      </header>
+      <ot-owner-page-header
+        title="Catalog"
+        description="Choose whether the public business site shows manual offers or your store's service products, and check those products are ready before you switch."
+      ></ot-owner-page-header>
 
       <app-operator-queue-panel
         [items]="queueItems()"
-        heading="Experience Queue"
-        description="Experience readiness work prioritized from the shared operator queue."
-        emptyStateCopy="No experience queue items are currently prioritized."
+        heading="Catalog work queue"
+        description="Catalog work that is ready for you to start."
+        emptyStateCopy="No catalog work is waiting."
       ></app-operator-queue-panel>
 
       <app-commerce-workspace-nav></app-commerce-workspace-nav>
 
+      @if (loadError()) {
+      <ot-owner-state kind="error" [message]="loadError()" (retry)="reload()" />
+      } @else if (loading() && !loadedOnce()) {
+      <ot-owner-state kind="loading" message="Loading the catalog settings…" />
+      } @else {
       <section class="panel">
         <div class="panel-heading">
           <h2>Catalog mode</h2>
@@ -182,7 +188,7 @@ const REQUIRED_SCOPE = 'business-site';
 
         <div class="actions">
           <button
-            class="btn btn-secondary"
+            class="btn"
             type="button"
             (click)="reload()"
             [disabled]="loading()"
@@ -251,13 +257,15 @@ const REQUIRED_SCOPE = 'business-site';
           }
         </div>
       </section>
+      }
     </section>
   `,
   styles: [
     `
       :host {
         display: block;
-        padding: 24px;
+        padding: var(--space-lg, 24px);
+        color: var(--foreground, #111827);
       }
 
       .catalog-page {
@@ -265,44 +273,12 @@ const REQUIRED_SCOPE = 'business-site';
         gap: 24px;
       }
 
-      .hero,
       .panel {
-        border: 1px solid var(--border-color);
-        border-radius: 24px;
-        background: radial-gradient(
-            circle at top left,
-            color-mix(in srgb, var(--accent) 10%, transparent),
-            transparent 28%
-          ),
-          linear-gradient(
-            180deg,
-            color-mix(in srgb, var(--surface) 96%, var(--background)),
-            color-mix(in srgb, var(--surface) 90%, var(--background))
-          );
+        border: 1px solid var(--border-color, #d6d6d6);
+        border-radius: var(--personality-card-radius, 16px);
+        background: var(--surface, #ffffff);
         padding: 24px;
-        color: var(--foreground);
-      }
-
-      .hero-kicker {
-        margin: 0 0 8px;
-        color: color-mix(in srgb, var(--accent) 82%, var(--foreground));
-        font-size: 0.82rem;
-        font-weight: 700;
-        text-transform: uppercase;
-        letter-spacing: 0.08em;
-      }
-
-      .hero h1,
-      .panel-heading h2,
-      .service-header h3 {
-        margin: 0;
-      }
-
-      .hero p,
-      .panel-heading p,
-      .service-header p {
-        margin: 12px 0 0;
-        line-height: 1.6;
+        color: var(--foreground, #111827);
       }
 
       .panel-heading {
@@ -313,27 +289,21 @@ const REQUIRED_SCOPE = 'business-site';
         margin-bottom: 16px;
       }
 
+      .panel-heading h2,
+      .service-header h3 {
+        margin: 0;
+      }
+
+      .panel-heading p,
+      .service-header p {
+        margin: 8px 0 0;
+        line-height: var(--line-height, 1.6);
+      }
+
       .manage-products-link {
-        display: inline-flex;
-        align-items: center;
-        justify-content: center;
-        min-height: 42px;
-        padding: 0 16px;
-        border-radius: 999px;
-        border: 1px solid
-          color-mix(
-            in srgb,
-            var(--accent, #2563eb) 24%,
-            var(--border-color, #d6d6d6)
-          );
-        background: color-mix(
-          in srgb,
-          var(--surface, #ffffff) 92%,
-          var(--background, #f3f4f6)
-        );
-        color: var(--foreground, #111827);
+        color: var(--accent, #2563eb);
+        font-weight: 600;
         text-decoration: none;
-        font-weight: 700;
       }
 
       .mode-grid,
@@ -346,11 +316,13 @@ const REQUIRED_SCOPE = 'business-site';
       .mode-card,
       .summary-card,
       .issues-card,
-      .service-card {
+      .service-card,
+      .storefront-toggle,
+      .catalog-select {
         display: grid;
         gap: 10px;
-        padding: 18px;
-        border-radius: 18px;
+        padding: 16px;
+        border-radius: var(--personality-card-radius, 12px);
         border: 1px solid var(--border-color, #d6d6d6);
         background: color-mix(
           in srgb,
@@ -364,13 +336,7 @@ const REQUIRED_SCOPE = 'business-site';
       }
 
       .mode-card.is-selected {
-        border-color: color-mix(
-          in srgb,
-          var(--accent, #2563eb) 48%,
-          transparent
-        );
-        box-shadow: 0 0 0 1px
-          color-mix(in srgb, var(--accent, #2563eb) 20%, transparent);
+        border-color: var(--accent, #2563eb);
       }
 
       .mode-card input {
@@ -382,59 +348,40 @@ const REQUIRED_SCOPE = 'business-site';
         align-items: center;
         justify-content: space-between;
         gap: 16px;
-        margin: 18px 0;
-        padding: 18px;
-        border-radius: 18px;
-        border: 1px solid var(--border-color, #d6d6d6);
-        background: color-mix(
-          in srgb,
-          var(--surface, #ffffff) 92%,
-          var(--background, #f3f4f6)
-        );
+        margin: 16px 0;
       }
 
       .catalog-select {
-        display: grid;
-        gap: 10px;
-        margin: 18px 0;
-        padding: 18px;
-        border-radius: 18px;
-        border: 1px solid var(--border-color, #d6d6d6);
+        margin: 16px 0;
       }
 
-      .catalog-select span {
-        display: grid;
-        gap: 6px;
-      }
-      .catalog-select small {
-        color: color-mix(in srgb, var(--foreground, #111827) 68%, transparent);
-      }
-      .catalog-select select {
-        min-height: 42px;
-        border-radius: 10px;
-        padding: 0 12px;
-      }
-
+      .catalog-select span,
       .storefront-toggle span {
         display: grid;
         gap: 6px;
       }
 
-      .storefront-toggle small {
+      .catalog-select small,
+      .storefront-toggle small,
+      .summary-label,
+      .service-meta {
         color: color-mix(in srgb, var(--foreground, #111827) 68%, transparent);
-        line-height: 1.5;
+        font-size: var(--type-small, 0.85rem);
+      }
+
+      .catalog-select select {
+        min-height: 42px;
+        border-radius: var(--personality-input-radius, 8px);
+        padding: 0 12px;
       }
 
       .summary-label {
-        font-size: 0.8rem;
         text-transform: uppercase;
-        letter-spacing: 0.06em;
-        color: color-mix(in srgb, var(--foreground, #111827) 68%, transparent);
+        letter-spacing: var(--personality-label-letter-spacing, 0.06em);
       }
 
       .summary-card strong {
-        font-size: 1.8rem;
-        color: var(--foreground, #111827);
+        font-size: var(--type-h3, 1.6rem);
       }
 
       .issues-card ul {
@@ -449,11 +396,13 @@ const REQUIRED_SCOPE = 'business-site';
       }
 
       .btn {
-        border: none;
-        border-radius: 999px;
-        padding: 10px 18px;
-        font-weight: 700;
+        border: 1px solid var(--border-color, #d6d6d6);
+        border-radius: var(--personality-input-radius, 8px);
+        padding: 8px 16px;
+        font-weight: 600;
         cursor: pointer;
+        background: var(--surface, #ffffff);
+        color: var(--foreground, #111827);
       }
 
       .btn:disabled {
@@ -463,20 +412,8 @@ const REQUIRED_SCOPE = 'business-site';
 
       .btn-primary {
         background: var(--accent, #2563eb);
+        border-color: var(--accent, #2563eb);
         color: var(--on-primary, var(--primary-foreground, #ffffff));
-      }
-
-      .btn-secondary {
-        background: color-mix(
-          in srgb,
-          var(--accent, #2563eb) 12%,
-          var(--surface, #ffffff)
-        );
-        color: color-mix(
-          in srgb,
-          var(--accent, #2563eb) 82%,
-          var(--foreground, #111827)
-        );
       }
 
       .status-msg {
@@ -514,14 +451,12 @@ const REQUIRED_SCOPE = 'business-site';
         display: flex;
         flex-wrap: wrap;
         gap: 12px;
-        color: color-mix(in srgb, var(--foreground, #111827) 68%, transparent);
-        font-size: 0.92rem;
       }
 
       .status-badge {
         width: fit-content;
         height: fit-content;
-        border-radius: 999px;
+        border-radius: 9999px;
         padding: 4px 10px;
         background: color-mix(
           in srgb,
@@ -533,7 +468,7 @@ const REQUIRED_SCOPE = 'business-site';
           var(--success, #15803d) 82%,
           var(--foreground, #111827)
         );
-        font-size: 0.78rem;
+        font-size: var(--type-small, 0.78rem);
         font-weight: 700;
         text-transform: uppercase;
       }
@@ -567,6 +502,9 @@ export class BusinessSiteCatalogManagementComponent implements OnInit {
   readonly accessMessage = signal('');
   readonly successMessage = signal('');
   readonly errorMessage = signal('');
+  /** A failed load. Shown as an error with Retry, never as an empty catalog. */
+  readonly loadError = signal('');
+  readonly loadedOnce = signal(false);
   readonly queueItems = signal<OperatorQueueItem[]>([]);
   readonly serviceProducts = signal<BusinessStoreProduct[]>([]);
   readonly storeCatalogs = signal<StoreCatalog[]>([]);
@@ -632,6 +570,7 @@ export class BusinessSiteCatalogManagementComponent implements OnInit {
     this.loading.set(true);
     this.successMessage.set('');
     this.errorMessage.set('');
+    this.loadError.set('');
 
     this.businessSiteAdminService.getSiteConfig(this.workspaceSlug).subscribe({
       next: (siteConfigResponse) => {
@@ -650,10 +589,11 @@ export class BusinessSiteCatalogManagementComponent implements OnInit {
                 (product) => product.type === 'service' && product.active
               ) as BusinessStoreProduct[]
             );
+            this.loadedOnce.set(true);
             this.loading.set(false);
           },
           error: (error) => {
-            this.errorMessage.set(
+            this.loadError.set(
               error?.error?.message ||
                 error?.message ||
                 'Failed to load store service products.'
@@ -672,7 +612,7 @@ export class BusinessSiteCatalogManagementComponent implements OnInit {
         }
       },
       error: (error) => {
-        this.errorMessage.set(
+        this.loadError.set(
           error?.error?.message ||
             error?.message ||
             'Failed to load business-site catalog settings.'

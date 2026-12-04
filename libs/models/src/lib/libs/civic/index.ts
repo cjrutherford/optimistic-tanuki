@@ -14,4 +14,5 @@ export * from './edition-contract';
 export * from './community-contract';
 export * from './community.dto';
 export * from './pipeline-health';
+export * from './source-ops';
 export * from './pipeline-dashboard';

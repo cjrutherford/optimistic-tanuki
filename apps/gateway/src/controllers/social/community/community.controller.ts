@@ -15,6 +15,7 @@ import {
   Req,
   UseGuards,
   Logger,
+  ForbiddenException,
 } from '@nestjs/common';
 import { ClientProxy } from '@nestjs/microservices';
 import { firstValueFrom } from 'rxjs';
@@ -170,7 +171,11 @@ export class CommunityController {
         await firstValueFrom(
           this.socialClient.send(
             { cmd: 'SET_COMMUNITY_CHAT_ROOM' },
-            { communityId: community.id, chatRoomId: chatRoom.id }
+            {
+              communityId: community.id,
+              chatRoomId: chatRoom.id,
+              requesterId: user.userId,
+            }
           )
         );
         community.chatRoomId = chatRoom.id;
@@ -776,10 +781,18 @@ export class CommunityController {
   })
   async removeMember(
     @Param('memberId') memberId: string,
-    @Body() body: { profileId?: string; communityId?: string },
     @User() user: UserDetails,
     @AppScope() appScope: string
   ): Promise<void> {
+    // Identify the member from social, never from the body: the posting role
+    // is revoked for whoever and wherever this says, after social has
+    // authorised the removal for that member's own community.
+    const target = (await firstValueFrom(
+      this.socialClient.send(
+        { cmd: CommunityCommands.FIND_MEMBER },
+        { id: memberId }
+      )
+    )) as { profileId?: string; communityId?: string } | null;
     await firstValueFrom(
       this.socialClient.send(
         { cmd: CommunityCommands.REMOVE_MEMBER },
@@ -788,10 +801,10 @@ export class CommunityController {
     );
     this.invalidateSocialContent();
 
-    if (body.profileId && body.communityId) {
+    if (target?.profileId && target?.communityId) {
       await this.unassignCommunityPostingRole(
-        body.profileId,
-        body.communityId,
+        target.profileId,
+        target.communityId,
         appScope
       );
     }
@@ -941,6 +954,7 @@ export class CommunityController {
     @User() user: UserDetails,
     @AppScope() appScope: string
   ): Promise<void> {
+    await this.assertCommunityOwner(communityId, user.userId);
     const members = (await firstValueFrom(
       this.socialClient.send(
         { cmd: CommunityCommands.GET_MEMBERS },
@@ -989,6 +1003,7 @@ export class CommunityController {
             communityId,
             userId: appointedMember.userId,
             profileId: appointedMember.profileId,
+            requesterId: user.userId,
           }
         )
       );
@@ -1041,6 +1056,7 @@ export class CommunityController {
     @User() user: UserDetails,
     @AppScope() appScope: string
   ): Promise<void> {
+    await this.assertCommunityOwner(communityId, user.userId);
     const communityManagerRole = await firstValueFrom(
       this.permissionsClient.send(
         { cmd: RoleCommands.GetByName },
@@ -1072,7 +1088,7 @@ export class CommunityController {
       await firstValueFrom(
         this.socialClient.send(
           { cmd: CommunityCommands.REVOKE_MANAGER },
-          { communityId }
+          { communityId, requesterId: user.userId }
         )
       );
     } catch (error) {
@@ -1150,8 +1166,16 @@ export class CommunityController {
   })
   async ensureChatRoom(
     @Param('id') communityId: string,
-    @Body() body: { ownerId: string; name?: string }
+    @Body() body: { ownerId: string; name?: string },
+    @User() user: UserDetails
   ): Promise<{ id: string }> {
+    // The chat room is created here before social is asked to store it, so
+    // check first: a refusal must leave no chat room behind.
+    await this.assertCommunityOwner(
+      communityId,
+      user.userId,
+      'Only the community owner can manage its chat room'
+    );
     const community = await firstValueFrom(
       this.socialClient.send(
         { cmd: CommunityCommands.FIND },
@@ -1189,11 +1213,28 @@ export class CommunityController {
     await firstValueFrom(
       this.socialClient.send(
         { cmd: 'SET_COMMUNITY_CHAT_ROOM' },
-        { communityId, chatRoomId: chatRoom.id }
+        { communityId, chatRoomId: chatRoom.id, requesterId: user.userId }
       )
     );
 
     return { id: chatRoom.id };
+  }
+
+  /** Only the community's owner may change its manager, whatever global permissions the caller holds. */
+  private async assertCommunityOwner(
+    communityId: string,
+    userId: string,
+    message = 'Only the community owner can change its manager'
+  ): Promise<void> {
+    const community = (await firstValueFrom(
+      this.socialClient.send(
+        { cmd: CommunityCommands.FIND },
+        { id: communityId }
+      )
+    )) as { ownerId?: string } | null;
+    if (!community || !userId || community.ownerId !== userId) {
+      throw new ForbiddenException(message);
+    }
   }
 
   private async getCommunityWorkspaceScopeId(

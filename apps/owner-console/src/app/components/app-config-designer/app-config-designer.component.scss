@@ -33,59 +33,11 @@
     color-mix(in srgb, var(--foreground, var(--foreground)) 10%, transparent);
 }
 
-.designer-header {
+.header-actions {
   display: flex;
-  justify-content: space-between;
-  align-items: flex-start;
-  gap: 1rem;
-  padding: 1.5rem;
-  border-bottom: 1px solid var(--editor-border);
-  background: radial-gradient(
-      circle at top right,
-      color-mix(in srgb, var(--primary, var(--primary)) 16%, transparent) 0%,
-      transparent 42%
-    ),
-    linear-gradient(
-      180deg,
-      color-mix(
-          in srgb,
-          var(--surface, var(--background)) 96%,
-          var(--background, var(--background))
-        )
-        0%,
-      var(--editor-surface-strong) 100%
-    );
-
-  h1 {
-    margin: 0;
-    font-size: 1.75rem;
-    font-weight: 500;
-    color: var(--foreground, var(--foreground));
-  }
-
-  .designer-header-copy {
-    display: grid;
-    gap: 0.35rem;
-  }
-
-  .workspace-kicker {
-    margin: 0;
-    text-transform: uppercase;
-    letter-spacing: 0.16em;
-    font-size: 0.72rem;
-    font-weight: 700;
-    color: var(
-      --primary-text,
-      var(--primary, var(--primary-text, var(--primary)))
-    );
-  }
-
-  .header-actions {
-    display: flex;
-    align-items: center;
-    flex-wrap: wrap;
-    gap: 0.75rem;
-  }
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.75rem;
 }
 
 .designer-status {

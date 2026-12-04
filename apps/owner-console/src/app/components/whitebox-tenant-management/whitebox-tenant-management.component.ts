@@ -9,12 +9,22 @@ import {
   WhiteboxVertical,
   WhiteboxHardwareTier,
 } from '@optimistic-tanuki/whitebox-brand-config';
+import {
+  OwnerPageHeaderComponent,
+  OwnerStateComponent,
+} from '@optimistic-tanuki/owner-page-ui';
 import { BusinessSiteAdminService } from '../../services/business-site-admin.service';
 
 @Component({
   selector: 'app-whitebox-tenant-management',
   standalone: true,
-  imports: [CommonModule, FormsModule, RouterLink],
+  imports: [
+    CommonModule,
+    FormsModule,
+    RouterLink,
+    OwnerPageHeaderComponent,
+    OwnerStateComponent,
+  ],
   templateUrl: './whitebox-tenant-management.component.html',
   styleUrl: './whitebox-tenant-management.component.scss',
 })
@@ -25,6 +35,7 @@ export class WhiteboxTenantManagementComponent implements OnInit {
   readonly selectedVertical = signal<string>('all');
   readonly selectedTenant = signal<WhiteboxBrandProfile | null>(null);
   readonly statusMessage = signal<string | null>(null);
+  readonly statusIsError = signal<boolean>(false);
   readonly isSaving = signal<boolean>(false);
 
   readonly allTenants = computed(() => this.brandConfig.availableProfiles());
@@ -58,6 +69,7 @@ export class WhiteboxTenantManagementComponent implements OnInit {
   selectTenant(tenant: WhiteboxBrandProfile): void {
     this.selectedTenant.set(JSON.parse(JSON.stringify(tenant)));
     this.statusMessage.set(null);
+    this.statusIsError.set(false);
   }
 
   addService(): void {
@@ -91,6 +103,7 @@ export class WhiteboxTenantManagementComponent implements OnInit {
 
     this.isSaving.set(true);
     this.statusMessage.set(null);
+    this.statusIsError.set(false);
 
     // Update in shared brand config service
     this.brandConfig.updateProfile(tenant);
@@ -132,10 +145,10 @@ export class WhiteboxTenantManagementComponent implements OnInit {
           );
         },
         error: () => {
-          // Graceful fallback for offline / test environments
           this.isSaving.set(false);
+          this.statusIsError.set(true);
           this.statusMessage.set(
-            `Configuration updated locally for ${tenant.businessName}.`
+            `${tenant.businessName} could not be saved to the live site. Your changes are kept in this window only.`
           );
         },
       });
@@ -143,6 +156,7 @@ export class WhiteboxTenantManagementComponent implements OnInit {
 
   activateTenantBrand(tenant: WhiteboxBrandProfile): void {
     this.brandConfig.setBrandProfile(tenant.id);
+    this.statusIsError.set(false);
     this.statusMessage.set(
       `Switched active platform brand to ${tenant.businessName}.`
     );

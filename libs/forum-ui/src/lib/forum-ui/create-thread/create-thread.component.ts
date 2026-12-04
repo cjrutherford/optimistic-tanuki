@@ -11,8 +11,8 @@ import { CardComponent, ButtonComponent } from '@optimistic-tanuki/common-ui';
 import {
   TextInputComponent,
   SelectComponent,
-  TextAreaComponent,
 } from '@optimistic-tanuki/form-ui';
+import { RichTextFieldComponent } from '@optimistic-tanuki/social-ui';
 import { CreateThreadDto, TopicDto } from '../models';
 
 @Component({
@@ -24,7 +24,7 @@ import { CreateThreadDto, TopicDto } from '../models';
     CardComponent,
     ButtonComponent,
     TextInputComponent,
-    TextAreaComponent,
+    RichTextFieldComponent,
     SelectComponent,
   ],
   templateUrl: './create-thread.component.html',

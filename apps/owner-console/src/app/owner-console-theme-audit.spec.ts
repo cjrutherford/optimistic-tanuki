@@ -2,7 +2,8 @@ import { TestBed } from '@angular/core/testing';
 import { BehaviorSubject, of } from 'rxjs';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { Router } from '@angular/router';
+import { provideRouter } from '@angular/router';
+import { OwnerAccessService } from './services/owner-access.service';
 import { DashboardComponent } from './components/dashboard.component';
 import { OperatorOverviewComponent } from './components/operator-overview.component';
 import { ThemeManagementComponent } from './components/theme-management.component';
@@ -13,6 +14,7 @@ import { AppScopesService } from './services/app-scopes.service';
 import { AppConfigService } from './services/app-config.service';
 import { CommunityService } from './services/community.service';
 import { StoreService } from './services/store.service';
+import { AttentionService } from './services/attention.service';
 import { OperatorQueueService } from './services/operator-queue.service';
 import { ThemeColors } from '@optimistic-tanuki/theme-lib';
 
@@ -89,6 +91,18 @@ describe('owner-console theme audit regressions', () => {
       imports: [DashboardComponent],
       providers: [
         {
+          provide: AttentionService,
+          useValue: {
+            report: () => null,
+            state: () => 'idle',
+            health: () => null,
+            healthLoad: () => 'idle',
+            load: jest.fn(),
+            loadHealth: jest.fn(),
+            badgesFor: () => ({}),
+          },
+        },
+        {
           provide: ThemeService,
           useValue: {
             theme: themeSubject,
@@ -110,12 +124,21 @@ describe('owner-console theme audit regressions', () => {
             logout: jest.fn(),
           },
         },
+        provideRouter([]),
         {
-          provide: Router,
+          provide: OwnerAccessService,
           useValue: {
-            url: '/dashboard/overview',
-            events: of(),
-            navigate: jest.fn().mockResolvedValue(true),
+            load: () =>
+              of({ status: 'owner', all: true, permissions: new Set() }),
+            can: () => true,
+            reset: jest.fn(),
+          },
+        },
+        {
+          provide: CommunityService,
+          useValue: {
+            getCities: () => of([]),
+            getCommunities: () => of([]),
           },
         },
       ],
@@ -157,6 +180,13 @@ describe('owner-console theme audit regressions', () => {
             setPrimaryColor: jest.fn(),
             setTheme: jest.fn(),
             setPersonality: jest.fn().mockResolvedValue(undefined),
+            getTheme: jest.fn(() => 'light'),
+            getPersonalityConfig: jest.fn(() => ({
+              personalityId: CONTROL_CENTER_PERSONALITY.id,
+              primaryColor: '#2dd4bf',
+              mode: 'light' as const,
+              version: '1',
+            })),
           },
         },
       ],
@@ -181,6 +211,7 @@ describe('owner-console theme audit regressions', () => {
     await TestBed.configureTestingModule({
       imports: [OperatorOverviewComponent],
       providers: [
+        provideRouter([]),
         { provide: UsersService, useValue: { getProfiles: jest.fn() } },
         { provide: AppScopesService, useValue: { getAppScopes: jest.fn() } },
         {
@@ -200,6 +231,18 @@ describe('owner-console theme audit regressions', () => {
             getProducts: jest.fn(),
             getOrders: jest.fn(),
             getAppointments: jest.fn(),
+          },
+        },
+        {
+          provide: AttentionService,
+          useValue: {
+            report: () => null,
+            state: () => 'idle',
+            health: () => null,
+            healthLoad: () => 'idle',
+            load: jest.fn(),
+            loadHealth: jest.fn(),
+            badgesFor: () => ({}),
           },
         },
         {
