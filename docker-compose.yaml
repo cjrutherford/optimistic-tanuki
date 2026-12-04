@@ -611,9 +611,10 @@ services:
       PIPELINE_TICK_MS: ${PIPELINE_TICK_MS:-600000}
       # Every fetched document is virus-scanned before it is stored (D22).
       CLAMAV_HOST: ${CLAMAV_HOST:-clamav}
-      # Agenda packets are large PDFs: give clamd time to scan them.
-      CLAMAV_SOCKET_TIMEOUT_MS: ${CIVIC_CLAMAV_SOCKET_TIMEOUT_MS:-30000}
-      CLAMAV_SCAN_DEADLINE_MS: ${CIVIC_CLAMAV_SCAN_DEADLINE_MS:-120000}
+      # Agenda packets run to 400 MiB: clamd sits silent for a minute or more
+      # scanning one, so the idle timeout must outlast the scan itself.
+      CLAMAV_SOCKET_TIMEOUT_MS: ${CIVIC_CLAMAV_SOCKET_TIMEOUT_MS:-180000}
+      CLAMAV_SCAN_DEADLINE_MS: ${CIVIC_CLAMAV_SCAN_DEADLINE_MS:-300000}
       # Pipeline alerts (P5.2): new failed runs and failing or quiet sources.
       DAYLIGHT_ALERT_EMAIL: ${DAYLIGHT_ALERT_EMAIL:-}
       # Daily digest of what worked, what failed and what to improve; goes to
@@ -944,6 +945,14 @@ services:
     image: clamav/clamav:stable
     ports:
       - '${CLAMAV_PORT:-3310}:3310'
+    environment:
+      # Daylight scans council packets up to 400 MiB (DOCUMENT_MAX_BYTES);
+      # clamd's 100M default would fail every larger scan closed. A PDF
+      # inflates as it is scanned (350 MiB read, 1.6 GiB scanned), hence the
+      # higher scan size. Uploads keep their own 25 MiB limit in the services.
+      CLAMD_CONF_StreamMaxLength: 400M
+      CLAMD_CONF_MaxFileSize: 400M
+      CLAMD_CONF_MaxScanSize: 2000M
     volumes:
       - clamav-db:/var/lib/clamav
     healthcheck:

@@ -5,6 +5,15 @@ import type { HttpRequestInit, HttpResponse } from './types.js';
 
 export const DEFAULT_MAX_RESPONSE_BYTES = 2 * 1024 * 1024;
 
+/**
+ * The largest public document Daylight downloads and virus-scans. Council
+ * packets with every attachment, site plan and scanned exhibit bound in run
+ * to hundreds of megabytes: a 2,841-page building-committee packet is 350 MB.
+ * clamd must accept a stream this size (CLAMD_CONF_StreamMaxLength and
+ * MaxFileSize on the clamav service), or every such scan fails closed.
+ */
+export const DOCUMENT_MAX_BYTES = 400 * 1024 * 1024;
+
 export interface OutboundPolicyOptions {
   allowOrigins?: readonly string[];
   resolveHostname?: (hostname: string) => Promise<readonly string[]>;

@@ -51,11 +51,12 @@ spec:
               value: 'clamav'
             - name: CLAMAV_PORT
               value: '3310'
-            # Agenda packets are large PDFs: give clamd time to scan them.
+            # Agenda packets run to 400 MiB: clamd sits silent for a minute
+            # or more scanning one, so the idle timeout must outlast the scan.
             - name: CLAMAV_SOCKET_TIMEOUT_MS
-              value: '30000'
+              value: '180000'
             - name: CLAMAV_SCAN_DEADLINE_MS
-              value: '120000'
+              value: '300000'
             # Model calls go through prompt-proxy, whose OLLAMA_HOST is the
             # model host (prompt-proxy-config). The models are chosen in
             # civic-briefing-config; empty means the code's defaults.
@@ -78,7 +79,8 @@ spec:
               memory: '512Mi'
               cpu: '250m'
             limits:
-              memory: '2Gi'
+              # Room for a 400 MiB packet held while it is scanned and parsed.
+              memory: '3Gi'
               cpu: '1000m'
           livenessProbe:
             tcpSocket:
