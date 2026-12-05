@@ -10,6 +10,8 @@
 
 .landing-page {
   --landing-gap: clamp(1.25rem, 4vw, 3rem);
+  // Primary-tinted text that keeps readable contrast in light and dark.
+  --landing-ink: color-mix(in srgb, var(--primary) 60%, var(--foreground));
   position: relative;
   color: var(--foreground);
   background: var(--background);
@@ -18,7 +20,7 @@
   @include p.page-atmosphere;
 
   a {
-    color: var(--primary);
+    color: var(--landing-ink);
     @include p.keyboard-focus-ring(var(--primary), 3px);
   }
 
@@ -86,7 +88,7 @@ section {
 .eyebrow {
   @include p.label-type;
   @include p.small-text(0.8rem);
-  color: var(--accent);
+  color: var(--landing-ink);
   text-transform: uppercase;
   letter-spacing: var(--personality-label-letter-spacing, 0.12em);
 }
@@ -126,7 +128,7 @@ section {
   width: min(100%, 30rem);
   aspect-ratio: 1;
   filter: drop-shadow(
-    0 1.25rem 2.5rem color-mix(in srgb, var(--accent) 22%, transparent)
+    0 1.25rem 2.5rem color-mix(in srgb, var(--primary) 22%, transparent)
   );
 
   &::before {
@@ -149,7 +151,7 @@ section {
   overflow: visible;
 
   .connection {
-    stroke: color-mix(in srgb, var(--accent) 80%, var(--foreground));
+    stroke: color-mix(in srgb, var(--primary) 55%, var(--foreground));
     stroke-width: 2;
     stroke-linecap: round;
     opacity: 0.45;
@@ -163,7 +165,7 @@ section {
   }
 
   .node {
-    fill: var(--accent);
+    fill: color-mix(in srgb, var(--primary) 70%, var(--foreground));
     transform-box: fill-box;
     transform-origin: center;
     animation: node-breathe 4s ease-in-out infinite;
@@ -249,7 +251,7 @@ section {
     margin-top: 2rem;
 
     &::before {
-      background: color-mix(in srgb, var(--accent) 16%, transparent);
+      background: color-mix(in srgb, var(--primary) 16%, transparent);
     }
   }
 
@@ -276,7 +278,7 @@ section {
 
 .moment {
   padding: 0.5rem 0 0.5rem 1.25rem;
-  border-left: 3px solid color-mix(in srgb, var(--accent) 50%, transparent);
+  border-left: 3px solid color-mix(in srgb, var(--primary) 50%, transparent);
 
   h3 {
     @include p.heading('h3', 1.25rem, inherit, inherit, 1.2);
@@ -344,7 +346,7 @@ section {
       width: 0.7rem;
       aspect-ratio: 1;
       border-radius: 50%;
-      background: var(--accent);
+      background: var(--primary);
     }
   }
 }

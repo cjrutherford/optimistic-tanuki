@@ -100,6 +100,11 @@ export class LandingComponent implements OnInit {
     input.focus({ preventScroll: true });
   }
 
+  findBusinesses(): void {
+    this.mode.set('town');
+    this.focusTownSearch();
+  }
+
   browseClassifieds(): void {
     this.mode.set('classifieds');
     this.focusTownSearch();

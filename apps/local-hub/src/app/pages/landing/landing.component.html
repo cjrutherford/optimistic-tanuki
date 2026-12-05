@@ -147,10 +147,24 @@
           life. Browse freely; join a town to post, and sign in to message a
           seller.
         </p>
+        <button
+          type="button"
+          class="btn btn-primary door-action"
+          (click)="browseClassifieds()"
+        >
+          Browse classifieds
+        </button>
       </article>
       <article class="door">
         <h3>Find local businesses</h3>
         <p>See who's nearby and what they do, in one place.</p>
+        <button
+          type="button"
+          class="btn btn-outline door-action"
+          (click)="findBusinesses()"
+        >
+          Pick your town
+        </button>
       </article>
       <article class="door">
         <p class="door-tag">Preview · a few towns for now</p>

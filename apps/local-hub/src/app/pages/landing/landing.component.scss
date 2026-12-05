@@ -2,6 +2,8 @@
 
 :host {
   display: block;
+  // Primary-tinted text that keeps readable contrast in light and dark.
+  --landing-ink: color-mix(in srgb, var(--primary) 60%, var(--foreground));
   color: var(--foreground);
 }
 
@@ -98,7 +100,7 @@
   font-weight: 700;
   text-transform: uppercase;
   letter-spacing: var(--personality-label-letter-spacing, 0.12em);
-  color: var(--primary);
+  color: var(--landing-ink);
   margin: 0 0 12px;
   @include p.label-type;
   @include p.small-text(0.8rem);
@@ -166,7 +168,7 @@
   width: 28px;
   height: 28px;
   border: 3px solid var(--border);
-  border-top-color: var(--primary);
+  border-top-color: var(--landing-ink);
   border-radius: 50%;
   animation: spin 0.9s linear infinite;
 }
@@ -288,7 +290,7 @@
     align-items: center;
     min-height: 44px;
     padding: 0 4px;
-    color: var(--primary);
+    color: var(--landing-ink);
     @include p.keyboard-focus-ring;
     @include p.small-text(0.9rem);
   }
@@ -304,22 +306,27 @@
   min-height: 44px;
   margin-top: 8px;
   font-weight: 600;
-  color: var(--primary);
+  color: var(--landing-ink);
   @include p.keyboard-focus-ring;
 }
 
 .picker-missing a,
 .fine-print a {
-  color: var(--primary);
+  color: var(--landing-ink);
 }
 
 // ------------------------------------------------------------------ doors
+.door-action {
+  margin-top: 16px;
+}
+
 .doors {
   padding: 64px 0;
 }
 
 .door-grid {
   display: grid;
+  align-items: start;
   grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr) minmax(0, 1fr);
   gap: 20px;
 }
@@ -364,7 +371,7 @@
     align-items: center;
     min-height: 44px;
     font-weight: 600;
-    color: var(--primary);
+    color: var(--landing-ink);
     @include p.keyboard-focus-ring;
   }
 }
@@ -465,7 +472,7 @@
     display: inline-flex;
     align-items: center;
     min-height: 44px;
-    color: var(--primary);
+    color: var(--landing-ink);
     @include p.keyboard-focus-ring;
   }
 }

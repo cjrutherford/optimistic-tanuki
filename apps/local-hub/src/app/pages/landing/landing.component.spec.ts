@@ -198,6 +198,27 @@ describe('LandingComponent', () => {
     expect(document.activeElement).toBe(q('#town-search'));
   });
 
+  it('sends the classifieds and businesses doors to the town picker', async () => {
+    load([community('1', 'Tifton')]);
+    await renderComponent();
+    document.body.appendChild(root());
+
+    const doorButtons =
+      root().querySelectorAll<HTMLButtonElement>('.door-action');
+    expect(doorButtons).toHaveLength(2);
+
+    doorButtons[0].click();
+    fixture.detectChanges();
+    expect(component.mode()).toBe('classifieds');
+    expect(document.activeElement).toBe(q('#town-search'));
+
+    doorButtons[1].click();
+    fixture.detectChanges();
+    expect(component.mode()).toBe('town');
+    expect(hrefs('.town-main')).toEqual(['/city/tifton-ga']);
+    root().remove();
+  });
+
   it('focuses the town search from the primary hero button', async () => {
     load([community('1', 'Tifton')]);
     await renderComponent();
