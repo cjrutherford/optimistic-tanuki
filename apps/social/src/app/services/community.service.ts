@@ -1003,7 +1003,9 @@ export class CommunityService {
       existingInvite.status = CommunityMembershipStatus.APPROVED;
       await this.inviteRepo.save(existingInvite);
       status = CommunityMembershipStatus.APPROVED;
-    } else if (community.joinPolicy === 'public') {
+    } else if (community.joinPolicy === 'public' && !community.isPrivate) {
+      // A private community never auto-approves, whatever its join policy
+      // says: approval is what keeps its posts with its members.
       status = CommunityMembershipStatus.APPROVED;
     } else {
       status = CommunityMembershipStatus.PENDING;

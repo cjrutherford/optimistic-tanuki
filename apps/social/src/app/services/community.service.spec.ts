@@ -283,6 +283,26 @@ describe('CommunityService', () => {
       expect(result.status).toBe(CommunityMembershipStatus.PENDING);
     });
 
+    it('holds a join to a private community for approval even when its join policy is public', async () => {
+      communityRepo.findOne.mockResolvedValue({
+        id: 'community-1',
+        name: 'Private Community',
+        joinPolicy: 'public',
+        isPrivate: true,
+        chatRoomId: 'chat-room-123',
+        memberCount: 1,
+      } as any);
+      memberRepo.findOne.mockResolvedValue(null);
+      inviteRepo.findOne.mockResolvedValue(null);
+      memberRepo.create.mockImplementation((m) => m as any);
+      memberRepo.save.mockImplementation((m) => Promise.resolve(m as any));
+
+      const result = await service.join(joinDto, 'user-2', 'profile-2');
+
+      expect(result.status).toBe(CommunityMembershipStatus.PENDING);
+      expect(communityRepo.save).not.toHaveBeenCalled();
+    });
+
     it('should return the existing membership if user is already a member', async () => {
       communityRepo.findOne.mockResolvedValue({ id: 'community-1' } as any);
       const existingMember = {

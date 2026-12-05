@@ -9,3 +9,4 @@ export * from './lib/hai-types/hai-expansions';
 export * from './lib/hai-dock/hai-dock.component';
 export * from './lib/hai-dock/hai-dock-item.component';
 export * from './lib/hai-dock/hai-dock-shortcut.store';
+export * from './lib/hai-sister-app/hai-sister-app.component';
