@@ -301,3 +301,26 @@ Each slice ends verified and committed on a feature branch. Nothing is pushed un
 
 - The Towne Square default personality: `classic`, or keep `soft-touch`.
 - Whether to take the business Pro-tier claims in the create-business modal as a separate follow-up now, since they fall outside the landing pages.
+
+## Validation log (Slice 4)
+
+- Unit: client-interface landing 12/12, local-hub landing 14/14, social
+  `community.service` private-join test (fails without the fix).
+- Lint passes for both apps. The personality audit reports no new literals, and
+  the baseline is re-locked for the two improved files.
+- Screenshots at 375 and 1280, light and dark. The measured text contrast passes
+  AA everywhere; the lowest is 4.78 for Towne Square dark links.
+  `--accent` does not resolve in either app, so the landing styles use
+  `--primary` mixed with `--foreground` (`--landing-ink`).
+- E2E: the public-pages suites passed before the final visual fixes. They must
+  be re-run before the push.
+
+### Still deferred
+
+- A classified posted without `communityId` skips the membership check.
+- Contacting a seller is gated only on login.
+- The business Pro-tier claims in `city.component.html` are to be retracted or
+  deferred, since business features are downplayed for now.
+- The app-shell title is also an `h1`, so each landing page has two.
+- The local-hub landing SCSS is about 10 kB, over the 8 kB component budget. The
+  build only warns.
