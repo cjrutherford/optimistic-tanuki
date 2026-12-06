@@ -748,6 +748,39 @@ func (c *Catalog) initServices() {
 			},
 		},
 		{
+			ID:       "statocyst",
+			Name:     "Statocyst Service",
+			Category: CategoryService,
+			Compose: ComposeMetadata{
+				BuildContext:  ".",
+				Dockerfile:    "./apps/statocyst/Dockerfile",
+				ContainerPort: 3030,
+				ExternalPort:  3030,
+				DependsOn:     []string{"postgres"},
+				EnvDefaults: map[string]string{
+					"NODE_ENV": "production",
+					"PORT":     "3030",
+				},
+			},
+			K8s: K8sMetadata{
+				Replicas:     1,
+				InternalPort: 3030,
+				ServiceType:  "ClusterIP",
+				Resources: ResourceLimits{
+					Requests: MemoryCPU{Memory: "128Mi", CPU: "100m"},
+					Limits:   MemoryCPU{Memory: "512Mi", CPU: "500m"},
+				},
+				Probes: ProbesConfig{
+					Liveness:  ProbeConfig{Port: 3030, Initial: 30, Period: 10},
+					Readiness: ProbeConfig{Port: 3030, Initial: 10, Period: 5},
+				},
+			},
+			Image: ImageMetadata{Name: "cjrutherford/optimistic_tanuki_statocyst", Tag: "latest"},
+			Dependencies: []Dependency{
+				{ServiceID: "postgres", Required: true, Database: domain.InfraPostgres},
+			},
+		},
+		{
 			ID:       "payments",
 			Name:     "Payments Service",
 			Category: CategoryService,

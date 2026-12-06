@@ -255,6 +255,17 @@
       }
     },
     {
+      "appId": "statocyst",
+      "name": "Statocyst",
+      "domain": "localhost",
+      "uiBaseUrl": "http://localhost:3300",
+      "apiBaseUrl": "http://localhost:3300",
+      "appType": "client",
+      "visibility": "internal",
+      "description": "Account identity and library sync for Optimistic Tanuki client apps.",
+      "sortOrder": 85
+    },
+    {
       "appId": "ui-playground",
       "name": "UI Playground",
       "domain": "localhost",
