@@ -85,9 +85,9 @@
   max-width: 1200px;
   margin: 0 auto;
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr);
   gap: 48px;
-  align-items: start;
+  align-items: center;
 }
 
 .hero-copy {
@@ -132,22 +132,63 @@
 
 .hero-visual {
   min-width: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px 0;
 }
 
-// ----------------------------------------------------------------- picker
-.picker {
-  background: var(--surface);
-  color: var(--foreground);
-  border: 1px solid var(--border);
+.hero-tile {
+  position: relative;
+  flex: none;
+  width: 38%;
+  aspect-ratio: 3 / 4;
+  overflow: hidden;
+  border: 4px solid var(--background);
   border-radius: var(--personality-card-radius, 12px);
-  box-shadow: var(--shadow-sm, none);
-  padding: 24px;
-  min-width: 0;
+  box-shadow: var(--shadow-md, none);
+  background: linear-gradient(
+    150deg,
+    color-mix(in srgb, var(--primary) 55%, var(--surface)),
+    color-mix(in srgb, var(--secondary) 45%, var(--surface))
+  );
+
+  img {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+
+  &:nth-child(1) {
+    transform: rotate(-4deg);
+  }
+
+  &:nth-child(2) {
+    margin: 0 -9%;
+    z-index: 1;
+    transform: translateY(-14px);
+  }
+
+  &:nth-child(3) {
+    transform: rotate(4deg);
+  }
 }
 
-.picker-title {
-  margin: 0 0 16px;
-  @include p.heading('h3', 1.35rem, var(--font-heading), 700, 1.25);
+// ----------------------------------------------------------------- towns
+.towns {
+  padding: 56px 0 48px;
+  background: var(--background);
+}
+
+.towns .section-title {
+  margin-bottom: 8px;
+}
+
+.towns-lead {
+  margin: 0 0 24px;
+  @include p.body-text(1.6);
 }
 
 .picker-status {
@@ -179,12 +220,24 @@
   }
 }
 
+.picker-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 16px;
+}
+
+.picker-search {
+  flex: 1 1 260px;
+  max-width: 480px;
+  min-width: 0;
+}
+
 .picker-modes {
   display: inline-flex;
   border: 1px solid var(--border);
   border-radius: var(--personality-input-radius, 10px);
   overflow: hidden;
-  margin-bottom: 16px;
 }
 
 .mode {
@@ -228,47 +281,108 @@
 }
 
 .picker-count {
-  margin: 8px 0 12px;
+  margin: 12px 0 20px;
   color: color-mix(in srgb, var(--foreground) 75%, transparent);
   @include p.small-text(0.85rem);
 }
 
-.town-list {
+.town-grid {
   list-style: none;
   margin: 0;
   padding: 0;
-  border-top: 1px solid var(--border);
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 20px;
+
+  li {
+    display: flex;
+    min-width: 0;
+  }
 }
 
 .town {
-  padding: 12px 0;
-  border-bottom: 1px solid var(--border);
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  overflow: hidden;
+  background: var(--surface);
+  color: var(--foreground);
+  border: 1px solid var(--border);
+  border-radius: var(--personality-card-radius, 12px);
+  box-shadow: var(--shadow-sm, none);
+
+  &:hover {
+    border-color: var(--landing-ink);
+  }
+
+  &:focus-within {
+    border-color: var(--landing-ink);
+  }
+}
+
+.town-media {
+  position: relative;
+  aspect-ratio: 16 / 9;
+  overflow: hidden;
+  background: linear-gradient(
+    135deg,
+    color-mix(in srgb, var(--primary) 30%, var(--surface)),
+    color-mix(in srgb, var(--secondary) 30%, var(--surface))
+  );
+}
+
+.town-fallback {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--landing-ink);
+  font-family: var(--font-heading);
+  font-size: var(--type-display, 3rem);
+  font-weight: 800;
+}
+
+.town-image {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.town-body {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  padding: 16px 16px 8px;
 }
 
 .town-main {
   display: flex;
-  align-items: center;
-  gap: 12px;
-  min-height: 44px;
+  flex-direction: column;
+  min-width: 0;
   color: var(--foreground);
   text-decoration: none;
   @include p.keyboard-focus-ring;
+
+  // Stretched link: the whole card opens the main target.
+  &::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+  }
 
   &:hover .town-name {
     text-decoration: underline;
   }
 }
 
-.town-image {
-  width: 44px;
-  height: 44px;
-  flex: none;
-  object-fit: cover;
-  border-radius: var(--border-radius-sm, 6px);
-}
-
 .town-name {
   font-family: var(--font-heading);
+  font-size: var(--type-h4, 1.25rem);
   font-weight: 700;
   min-width: 0;
   overflow-wrap: anywhere;
@@ -279,17 +393,30 @@
   @include p.small-text(0.85rem);
 }
 
+.town-badge {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  padding: 2px 10px;
+  border: 1px solid var(--border);
+  border-radius: 9999px;
+  background: var(--surface);
+  color: var(--landing-ink);
+  font-weight: 700;
+  @include p.small-text(0.8rem);
+}
+
 .town-links {
+  position: relative;
+  z-index: 1;
   display: flex;
   flex-wrap: wrap;
-  gap: 4px 8px;
-  margin-top: 2px;
+  gap: 0 12px;
 
   a {
     display: inline-flex;
     align-items: center;
     min-height: 44px;
-    padding: 0 4px;
     color: var(--landing-ink);
     @include p.keyboard-focus-ring;
     @include p.small-text(0.9rem);
@@ -297,14 +424,14 @@
 }
 
 .picker-missing {
-  margin: 16px 0 0;
+  margin: 20px 0 0;
 }
 
 .picker-map {
   display: inline-flex;
   align-items: center;
   min-height: 44px;
-  margin-top: 8px;
+  margin-top: 16px;
   font-weight: 600;
   color: var(--landing-ink);
   @include p.keyboard-focus-ring;
@@ -488,6 +615,14 @@
   .door-grid {
     grid-template-columns: minmax(0, 1fr);
   }
+
+  .hero-visual {
+    max-width: 420px;
+  }
+
+  .town-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
 }
 
 @media (max-width: 480px) {
@@ -499,8 +634,16 @@
     padding: 0 16px;
   }
 
-  .picker {
-    padding: 16px;
+  .hero-visual {
+    display: none;
+  }
+
+  .towns {
+    padding: 40px 0 32px;
+  }
+
+  .town-grid {
+    grid-template-columns: minmax(0, 1fr);
   }
 }
 

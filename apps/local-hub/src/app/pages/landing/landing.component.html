@@ -27,50 +27,49 @@
       </div>
     </div>
 
-    <div class="hero-visual">
-      <div class="picker" role="region" aria-labelledby="picker-heading">
-        <h2 id="picker-heading" class="picker-title">Find your town</h2>
+    <div class="hero-visual" aria-hidden="true">
+      @for (tile of heroTiles(); track $index) {
+      <div class="hero-tile">
+        @if (tile) {
+        <img
+          [src]="tile"
+          alt=""
+          loading="lazy"
+          (error)="hideBrokenImage($event)"
+        />
+        }
+      </div>
+      }
+    </div>
+  </div>
+</section>
 
-        @if (loading()) {
-        <div class="picker-status" role="status">
-          <div class="loading-spinner" aria-hidden="true"></div>
-          <p>Loading towns…</p>
-        </div>
-        } @else if (loadError()) {
-        <div class="picker-status error-state" role="status">
-          <p>Localities could not be loaded. Please try again later.</p>
-        </div>
-        } @else if (cities().length === 0) {
-        <div class="picker-status" role="status">
-          <p>No localities available yet.</p>
-        </div>
-        <p class="picker-missing">
-          Don't see your town? <a routerLink="/contact">Tell us.</a>
-        </p>
-        } @else {
-        <div
-          class="picker-modes"
-          role="group"
-          aria-label="Where should a town open?"
-        >
-          <button
-            type="button"
-            class="mode"
-            [attr.aria-pressed]="mode() === 'town'"
-            (click)="setMode('town')"
-          >
-            Town page
-          </button>
-          <button
-            type="button"
-            class="mode"
-            [attr.aria-pressed]="mode() === 'classifieds'"
-            (click)="setMode('classifieds')"
-          >
-            Classifieds
-          </button>
-        </div>
+<section class="towns" aria-labelledby="towns-heading">
+  <div class="section-container">
+    <h2 id="towns-heading" class="section-title">Towns on Towne Square</h2>
+    <p class="towns-lead">
+      Pick a town to see its classifieds, businesses and conversation.
+    </p>
 
+    @if (loading()) {
+    <div class="picker-status" role="status">
+      <div class="loading-spinner" aria-hidden="true"></div>
+      <p>Loading towns…</p>
+    </div>
+    } @else if (loadError()) {
+    <div class="picker-status error-state" role="status">
+      <p>Localities could not be loaded. Please try again later.</p>
+    </div>
+    } @else if (cities().length === 0) {
+    <div class="picker-status" role="status">
+      <p>No localities available yet.</p>
+    </div>
+    <p class="picker-missing">
+      Don't see your town? <a routerLink="/contact">Tell us.</a>
+    </p>
+    } @else {
+    <div class="picker-tools">
+      <div class="picker-search">
         <label class="picker-label" for="town-search">
           Search towns and neighborhoods
         </label>
@@ -84,27 +83,61 @@
           (input)="onQueryInput($event)"
           aria-describedby="town-count"
         />
-        <p id="town-count" class="picker-count" aria-live="polite">
-          {{ resultSummary() }}
-        </p>
+      </div>
+      <div
+        class="picker-modes"
+        role="group"
+        aria-label="Where should a town open?"
+      >
+        <button
+          type="button"
+          class="mode"
+          [attr.aria-pressed]="mode() === 'town'"
+          (click)="setMode('town')"
+        >
+          Town page
+        </button>
+        <button
+          type="button"
+          class="mode"
+          [attr.aria-pressed]="mode() === 'classifieds'"
+          (click)="setMode('classifieds')"
+        >
+          Classifieds
+        </button>
+      </div>
+    </div>
+    <p id="town-count" class="picker-count" aria-live="polite">
+      {{ resultSummary() }}
+    </p>
 
-        @if (visibleCities().length) {
-        <ul class="town-list">
-          @for (city of visibleCities(); track city.id) {
-          <li class="town">
+    @if (visibleCities().length) {
+    <ul class="town-grid">
+      @for (city of visibleCities(); track city.id) {
+      <li>
+        <article class="town">
+          <div class="town-media">
+            <span class="town-fallback" aria-hidden="true">{{
+              city.name.charAt(0)
+            }}</span>
+            @if (city.imageUrl) {
+            <img
+              class="town-image"
+              [src]="city.imageUrl"
+              alt=""
+              loading="lazy"
+              (error)="hideBrokenImage($event)"
+            />
+            }
+          </div>
+          <div class="town-body">
             <a class="town-main" [routerLink]="townLink(city)">
-              @if (city.imageUrl) {
-              <img
-                class="town-image"
-                [src]="city.imageUrl"
-                alt=""
-                loading="lazy"
-                (error)="hideBrokenImage($event)"
-              />
-              }
               <span class="town-name">{{ city.name }}</span>
               <span class="town-area">{{ city.adminArea }}</span>
             </a>
+            @if (city.localitySlug) {
+            <span class="town-badge">Daylight</span>
+            }
             <div class="town-links">
               <a [routerLink]="['/city', city.slug, 'classifieds']">
                 Classifieds<span class="sr-only"> in {{ city.name }}</span>
@@ -120,19 +153,19 @@
               </a>
               }
             </div>
-          </li>
-          }
-        </ul>
-        } @else {
-        <p class="picker-missing">
-          Don't see your town? <a routerLink="/contact">Tell us.</a>
-        </p>
-        }
+          </div>
+        </article>
+      </li>
+      }
+    </ul>
+    } @else {
+    <p class="picker-missing">
+      Don't see your town? <a routerLink="/contact">Tell us.</a>
+    </p>
+    }
 
-        <a class="picker-map" routerLink="/cities">See every town on the map</a>
-        }
-      </div>
-    </div>
+    <a class="picker-map" routerLink="/cities">See every town on the map</a>
+    }
   </div>
 </section>
 

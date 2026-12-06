@@ -120,14 +120,14 @@ describe('LandingComponent', () => {
     expect(hero.querySelector('a[href="/register"]')).toBeNull();
   });
 
-  it('lists towns with quick links and Daylight only when linked', async () => {
+  it('lists town cards with quick links and Daylight only when linked', async () => {
     load([
       community('1', 'Tifton', { localitySlug: 'tifton-ga' }),
       community('2', 'Other'),
     ]);
     await renderComponent();
 
-    const rows = root().querySelectorAll('.town');
+    const rows = root().querySelectorAll('article.town');
     expect(rows).toHaveLength(2);
     const [other, tifton] = Array.from(rows);
     expect(
@@ -141,9 +141,54 @@ describe('LandingComponent', () => {
       '/city/tifton-ga/briefing',
     ]);
     expect(other.querySelector('a[href$="/briefing"]')).toBeNull();
+    expect(other.querySelector('.town-badge')).toBeNull();
+    expect(tifton.querySelector('.town-badge')?.textContent).toContain(
+      'Daylight'
+    );
     expect(q('a[href="/cities"]').textContent).toContain(
       'See every town on the map'
     );
+  });
+
+  it('shows a photo for towns with an image and a fallback tile otherwise', async () => {
+    load([
+      community('1', 'Adel', { imageUrl: 'http://img.test/adel.jpg' }),
+      community('2', 'Nashville'),
+    ]);
+    await renderComponent();
+
+    const [adel, nashville] = Array.from(
+      root().querySelectorAll('article.town')
+    );
+    const img = adel.querySelector<HTMLImageElement>('img.town-image');
+    expect(img?.getAttribute('src')).toBe('http://img.test/adel.jpg');
+    expect(img?.getAttribute('alt')).toBe('');
+    expect(nashville.querySelector('img')).toBeNull();
+    expect(q('.town-fallback', nashville).textContent).toContain('N');
+    expect(q('.town-fallback', nashville).getAttribute('aria-hidden')).toBe(
+      'true'
+    );
+    expect(q('.hero-visual').getAttribute('aria-hidden')).toBe('true');
+    expect(root().querySelectorAll('.hero-visual img')).toHaveLength(1);
+  });
+
+  it('shows themed hero tiles when no town has a photo', async () => {
+    load([community('1', 'Adel')]);
+    await renderComponent();
+
+    expect(root().querySelectorAll('.hero-tile')).toHaveLength(3);
+    expect(root().querySelectorAll('.hero-visual img')).toHaveLength(0);
+  });
+
+  it('places the town section directly after the hero', async () => {
+    load([community('1', 'Adel')]);
+    await renderComponent();
+
+    const towns = q('section.towns');
+    expect(towns.previousElementSibling?.classList).toContain('hero');
+    expect(q('#towns-heading').textContent).toContain('Towns on Towne Square');
+    expect(towns.getAttribute('aria-labelledby')).toBe('towns-heading');
+    expect(root().querySelector('.hero #town-search')).toBeNull();
   });
 
   it('shows at most six towns and filters by name or admin area', async () => {
@@ -158,15 +203,15 @@ describe('LandingComponent', () => {
     ]);
     await renderComponent();
 
-    expect(root().querySelectorAll('.town')).toHaveLength(6);
+    expect(root().querySelectorAll('article.town')).toHaveLength(6);
     expect(q('.picker-count').textContent).toContain('Showing 6 of 7');
 
     typeQuery('golf');
-    expect(root().querySelectorAll('.town')).toHaveLength(1);
+    expect(root().querySelectorAll('article.town')).toHaveLength(1);
     typeQuery('fl');
     expect(q('.town-name').textContent).toContain('Golf');
     typeQuery('zzz');
-    expect(root().querySelectorAll('.town')).toHaveLength(0);
+    expect(root().querySelectorAll('article.town')).toHaveLength(0);
     expect(q('.picker-count').textContent).toContain('No towns match');
     expect(hrefs('.picker-missing a')).toEqual(['/contact']);
   });

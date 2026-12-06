@@ -58,6 +58,15 @@ export class LandingComponent implements OnInit {
       : `${total} ${noun} found.`;
   });
 
+  /** Up to three town photos for the hero mosaic; empty slots become tiles. */
+  heroTiles = computed<string[]>(() => {
+    const photos = this.cities()
+      .map((city) => city.imageUrl)
+      .filter((url): url is string => !!url)
+      .slice(0, 3);
+    return photos.length ? photos : ['', '', ''];
+  });
+
   daylightCities = computed(() =>
     this.cities().filter((city) => !!city.localitySlug)
   );
@@ -93,8 +102,9 @@ export class LandingComponent implements OnInit {
   focusTownSearch(): void {
     const input = this.searchInput()?.nativeElement;
     if (!input) return;
-    input.scrollIntoView?.({
-      block: 'center',
+    const section = document.getElementById('towns-heading');
+    (section ?? input).scrollIntoView?.({
+      block: 'start',
       behavior: this.prefersReducedMotion() ? 'auto' : 'smooth',
     });
     input.focus({ preventScroll: true });
