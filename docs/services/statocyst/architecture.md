@@ -27,15 +27,15 @@ All routes require a bearer token, the `x-ot-appscope: statocyst` header and the
 listed permission. Optional header `x-statocyst-device` carries the caller's
 registered device key.
 
-| Method | Path                                              | Permission                  | Purpose                                                                     |
-| ------ | ------------------------------------------------- | --------------------------- | --------------------------------------------------------------------------- |
-| GET    | `/api/statocyst/session`                          | `statocyst.session.read`    | Get or create the account; touches the device named by `x-statocyst-device` |
-| POST   | `/api/statocyst/devices`                          | `statocyst.device.register` | Register or refresh a device (upsert by device key)                         |
-| GET    | `/api/statocyst/devices`                          | `statocyst.device.read`     | List the account's devices                                                  |
-| DELETE | `/api/statocyst/devices/:id`                      | `statocyst.device.revoke`   | Revoke a device                                                             |
-| GET    | `/api/statocyst/libraries?since=`                 | `statocyst.library.read`    | Libraries changed since a cursor, tombstones included                       |
-| PUT    | `/api/statocyst/libraries/:serverId`              | `statocyst.library.write`   | Create or update a library, guarded by `baseVersion`                        |
-| DELETE | `/api/statocyst/libraries/:serverId?baseVersion=` | `statocyst.library.write`   | Tombstone a library, guarded by `baseVersion`                               |
+| Method | Path                                              | Permission                  | Purpose                                                                                                                         |
+| ------ | ------------------------------------------------- | --------------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
+| GET    | `/api/statocyst/session`                          | none (auth + scope only)    | Get or create the account, and grant `statocyst_user` if missing (idempotent); touches the device named by `x-statocyst-device` |
+| POST   | `/api/statocyst/devices`                          | `statocyst.device.register` | Register or refresh a device (upsert by device key)                                                                             |
+| GET    | `/api/statocyst/devices`                          | `statocyst.device.read`     | List the account's devices                                                                                                      |
+| DELETE | `/api/statocyst/devices/:id`                      | `statocyst.device.revoke`   | Revoke a device                                                                                                                 |
+| GET    | `/api/statocyst/libraries?since=`                 | `statocyst.library.read`    | Libraries changed since a cursor, tombstones included                                                                           |
+| PUT    | `/api/statocyst/libraries/:serverId`              | `statocyst.library.write`   | Create or update a library, guarded by `baseVersion`                                                                            |
+| DELETE | `/api/statocyst/libraries/:serverId?baseVersion=` | `statocyst.library.write`   | Tombstone a library, guarded by `baseVersion`                                                                                   |
 
 Write routes are throttled (`THROTTLE_STATOCYST_WRITE_LIMIT`, default 60 per
 minute; see `apps/gateway/src/app/throttler-config.ts`).

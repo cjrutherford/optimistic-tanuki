@@ -10,6 +10,7 @@ import {
   HttpException,
   Inject,
   InternalServerErrorException,
+  Logger,
   NotFoundException,
   Param,
   ParseUUIDPipe,
@@ -22,7 +23,12 @@ import { ClientProxy } from '@nestjs/microservices';
 import { ApiHeader, ApiOperation, ApiQuery, ApiTags } from '@nestjs/swagger';
 import { Throttle } from '@nestjs/throttler';
 import { catchError, firstValueFrom, throwError } from 'rxjs';
-import { ServiceTokens, StatocystCommands } from '@optimistic-tanuki/constants';
+import {
+  RoleCommands,
+  ServiceTokens,
+  STATOCYST_APP_SCOPE,
+  StatocystCommands,
+} from '@optimistic-tanuki/constants';
 import {
   RegisterDeviceDto,
   StatocystActor,
@@ -61,8 +67,65 @@ const DeviceHeaderDoc = () =>
 export class StatocystController {
   constructor(
     @Inject(ServiceTokens.STATOCYST_SERVICE)
-    private readonly statocyst: ClientProxy
+    private readonly statocyst: ClientProxy,
+    @Inject(ServiceTokens.PERMISSIONS_SERVICE)
+    private readonly permissionsClient: ClientProxy
   ) {}
+
+  private readonly logger = new Logger(StatocystController.name);
+
+  /**
+   * Grants `statocyst_user` in the statocyst scope. Idempotent: an existing
+   * assignment is success. Runs after the account is created, so a failure
+   * leaves only an account the next /session call will retry the grant for.
+   */
+  private async ensureUserRole(profileId: string | null): Promise<void> {
+    if (!profileId) {
+      return;
+    }
+    try {
+      const role = await firstValueFrom(
+        this.permissionsClient.send(
+          { cmd: RoleCommands.GetByName },
+          { name: 'statocyst_user', appScope: STATOCYST_APP_SCOPE }
+        )
+      );
+      if (!role) {
+        throw new Error('role statocyst_user is not seeded');
+      }
+      const existing = await firstValueFrom(
+        this.permissionsClient.send(
+          { cmd: RoleCommands.GetUserRoles },
+          { profileId, appScope: STATOCYST_APP_SCOPE }
+        )
+      );
+      const assigned = Array.isArray(existing)
+        ? existing.some(
+            (a: { role?: { id?: string } }) => a.role?.id === role.id
+          )
+        : false;
+      if (assigned) {
+        return;
+      }
+      await firstValueFrom(
+        this.permissionsClient.send(
+          { cmd: RoleCommands.Assign },
+          {
+            roleId: role.id,
+            profileId,
+            appScopeId: role.appScope?.id,
+          }
+        )
+      );
+    } catch (error) {
+      this.logger.error(
+        `Failed to grant statocyst_user to profile ${profileId}: ${error}`
+      );
+      throw new InternalServerErrorException(
+        'Could not grant statocyst access'
+      );
+    }
+  }
 
   /** The caller as the service sees them, taken only from the verified token. */
   private actor(user: UserDetails): StatocystActor {
@@ -120,18 +183,21 @@ export class StatocystController {
     );
   }
 
+  // No @RequirePermissions: this is where the role is first granted, so it
+  // must be reachable before the caller holds any statocyst permission.
   @Get('session')
-  @RequirePermissions('statocyst.session.read')
   @ApiOperation({ summary: 'Get or create the caller account' })
   @DeviceHeaderDoc()
   async session(
     @User() user: UserDetails,
     @Headers(DEVICE_HEADER) deviceKey?: string
   ): Promise<StatocystSessionDto> {
-    return await this.send(StatocystCommands.GET_OR_CREATE_ACCOUNT, {
-      actor: this.actor(user),
-      deviceKey,
-    });
+    const session = await this.send<StatocystSessionDto>(
+      StatocystCommands.GET_OR_CREATE_ACCOUNT,
+      { actor: this.actor(user), deviceKey }
+    );
+    await this.ensureUserRole(user.profileId ?? null);
+    return session;
   }
 
   @Post('devices')
