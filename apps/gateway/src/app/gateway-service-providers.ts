@@ -109,6 +109,11 @@ const gatewayServiceProviderDefinitions: GatewayServiceProviderDefinition[] = [
     configKey: 'finance',
   },
   {
+    token: ServiceTokens.STATOCYST_SERVICE,
+    serviceId: 'statocyst',
+    configKey: 'statocyst',
+  },
+  {
     token: ServiceTokens.WELLNESS_SERVICE,
     serviceId: 'wellness',
     configKey: 'wellness',

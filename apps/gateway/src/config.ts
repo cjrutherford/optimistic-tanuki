@@ -243,6 +243,7 @@ export type TcpServiceConfig = {
     | 'store'
     | 'forum'
     | 'finance'
+    | 'statocyst'
     | 'wellness'
     | 'classifieds'
     | 'payments'
@@ -322,6 +323,7 @@ export type Config = {
     workspace: TcpServiceConfig;
     forum: TcpServiceConfig;
     finance: TcpServiceConfig;
+    statocyst: TcpServiceConfig;
     wellness: TcpServiceConfig;
     classifieds: TcpServiceConfig;
     payments: TcpServiceConfig;

@@ -84,6 +84,7 @@ import { PermissionsProxyService } from '../auth/permissions-proxy.service';
 import { AppConfigController } from '../controllers/app-config/app-config.controller';
 import { ForumController } from '../controllers/forum/forum.controller';
 import { FinanceController } from '../controllers/finance/finance.controller';
+import { StatocystController } from '../controllers/statocyst/statocyst.controller';
 import { BillingController } from '../controllers/billing/billing.controller';
 import { OAuthController } from '../controllers/oauth/oauth.controller';
 import {
@@ -415,6 +416,11 @@ const controllerEntries: Array<ValueComposableEntry<any>> =
         id: 'finance',
         requiredServices: ['finance'],
         value: FinanceController,
+      },
+      {
+        id: 'statocyst',
+        requiredServices: ['statocyst'],
+        value: StatocystController,
       },
       {
         id: 'billing',
