@@ -100,3 +100,7 @@ scoped profile.
 - Gateway wiring: service token `STATOCYST_SERVICE`, config key `services.statocyst`.
 - Regenerate the client after route changes: `pnpm run get-openapi`, then
   `nx run statocyst-data-access:generate`.
+
+## Sign-on
+
+OAuth/OIDC is not part of this service yet. See [oauth-checklist.md](./oauth-checklist.md) for provider setup and the plan for Optimistic Tanuki as the Statocyst identity provider.
