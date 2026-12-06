@@ -231,10 +231,26 @@ run_target() {
     return "$status"
   fi
 
+  # Nx loads a local .env into tasks, whose POSTGRES_HOST names the in-compose
+  # `db` host; point direct-database fixtures at the published port instead.
+  local -a fixture_env=(
+    E2E_POSTGRES_HOST=127.0.0.1
+    E2E_POSTGRES_PORT="${E2E_DB_PORT:-5439}"
+  )
+  # CI hands authentication-e2e its account-export database fixture; mirror it
+  # so the export specs run here instead of failing on a missing fixture.
+  if [ "$target" = "authentication-e2e" ]; then
+    fixture_env+=(
+      ACCOUNT_EXPORT_E2E_DB_MARKER=auth-profile-forum-export-fixture-v1
+      ACCOUNT_EXPORT_E2E_DB_HOST=127.0.0.1
+      E2E_DB_PORT="${E2E_DB_PORT:-5439}"
+    )
+  fi
+
   # `--project` is both a valid Playwright option and an Nx global option.  Keep
   # all optional E2E arguments after Nx's argument separator so they always
   # reach the Playwright executor.
-  if run_with_interrupts env BASE_URL="$base_url" pnpm exec nx run "$target:e2e" --configuration=ci -- "${E2E_NX_ARGS_ARRAY[@]}"; then
+  if run_with_interrupts env "${fixture_env[@]}" BASE_URL="$base_url" pnpm exec nx run "$target:e2e" --configuration=ci -- "${E2E_NX_ARGS_ARRAY[@]}"; then
     echo "PASS $target"
   else
     if [ "$INTERRUPTED" = true ]; then
