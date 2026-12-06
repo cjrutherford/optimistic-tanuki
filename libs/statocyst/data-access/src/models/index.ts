@@ -87,3 +87,24 @@ export interface StatocystConflict {
   message: string;
   current: StatocystLibrary | null;
 }
+
+export interface StatocystAdminAccountList {
+  items: StatocystAccount[];
+  page: number;
+  pageSize: number;
+  total: number;
+}
+
+export interface StatocystAdminLibrarySummary {
+  serverId: string;
+  name: string;
+  urls: StatocystLibraryUrl[];
+  version: number;
+  deletedAt: string | null;
+}
+
+export interface StatocystAdminAccountDetail {
+  account: StatocystAccount;
+  devices: StatocystDevice[];
+  libraries: StatocystAdminLibrarySummary[];
+}

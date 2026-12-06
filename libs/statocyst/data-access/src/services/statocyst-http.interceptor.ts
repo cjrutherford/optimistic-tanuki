@@ -20,7 +20,11 @@ export const statocystHttpInterceptor: HttpInterceptorFn = (
   req: HttpRequest<unknown>,
   next: HttpHandlerFn
 ) => {
-  if (!GATEWAY_PREFIXES.some((prefix) => req.url.startsWith(prefix))) {
+  // Admin routes belong to the owner console and use its own scope.
+  if (
+    req.url.startsWith('/api/statocyst/admin') ||
+    !GATEWAY_PREFIXES.some((prefix) => req.url.startsWith(prefix))
+  ) {
     return next(req);
   }
   return next(

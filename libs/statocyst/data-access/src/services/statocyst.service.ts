@@ -4,6 +4,8 @@ import { firstValueFrom } from 'rxjs';
 import { OptomisitcTanukiAPIService } from '../generated/statocyst';
 import {
   RegisterStatocystDevice,
+  StatocystAdminAccountDetail,
+  StatocystAdminAccountList,
   StatocystConflict,
   StatocystDevice,
   StatocystLibrary,
@@ -104,6 +106,33 @@ export class StatocystService {
           this.headers(deviceKey)
         )
       )
+    );
+  }
+
+  /** Owner console only: needs the owner-console app scope (not this lib's interceptor). */
+  adminListAccounts(
+    search?: string,
+    page?: number
+  ): Promise<StatocystAdminAccountList> {
+    return firstValueFrom(
+      this.api.statocystAdminControllerListAccounts<StatocystAdminAccountList>({
+        ...(search ? { search } : {}),
+        ...(page ? { page: String(page) } : {}),
+      })
+    );
+  }
+
+  adminGetAccount(id: string): Promise<StatocystAdminAccountDetail> {
+    return firstValueFrom(
+      this.api.statocystAdminControllerGetAccount<StatocystAdminAccountDetail>(
+        id
+      )
+    );
+  }
+
+  adminRevokeDevice(id: string): Promise<StatocystDevice> {
+    return firstValueFrom(
+      this.api.statocystAdminControllerRevokeDevice<StatocystDevice>(id)
     );
   }
 }

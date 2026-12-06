@@ -88,6 +88,11 @@ export type StatocystControllerDeleteLibraryParams = {
   baseVersion: string;
 };
 
+export type StatocystAdminControllerListAccountsParams = {
+  search?: string;
+  page?: string;
+};
+
 interface HttpClientOptions {
   readonly headers?: HttpHeaders | Record<string, string | string[]>;
   readonly context?: HttpContext;
@@ -514,6 +519,131 @@ export class OptomisitcTanukiAPIService {
       ...(options as Omit<NonNullable<typeof options>, 'observe'>),
       observe: 'body',
       params: filteredParams,
+    });
+  }
+
+  /**
+   * @summary Search Statocyst accounts (owner only)
+   */
+  statocystAdminControllerListAccounts<TData = void>(
+    params?: StatocystAdminControllerListAccountsParams,
+    options?: HttpClientBodyOptions
+  ): Observable<TData>;
+  statocystAdminControllerListAccounts<TData = void>(
+    params?: StatocystAdminControllerListAccountsParams,
+    options?: HttpClientEventOptions
+  ): Observable<HttpEvent<TData>>;
+  statocystAdminControllerListAccounts<TData = void>(
+    params?: StatocystAdminControllerListAccountsParams,
+    options?: HttpClientResponseOptions
+  ): Observable<AngularHttpResponse<TData>>;
+  statocystAdminControllerListAccounts<TData = void>(
+    params?: StatocystAdminControllerListAccountsParams,
+    options?: HttpClientObserveOptions
+  ): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
+    const filteredParams = filterParams(
+      { ...params, ...options?.params },
+      new Set<string>([])
+    );
+
+    if (options?.observe === 'events') {
+      return this.http.get<TData>(`/api/statocyst/admin/accounts`, {
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'events',
+        params: filteredParams,
+      });
+    }
+
+    if (options?.observe === 'response') {
+      return this.http.get<TData>(`/api/statocyst/admin/accounts`, {
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'response',
+        params: filteredParams,
+      });
+    }
+
+    return this.http.get<TData>(`/api/statocyst/admin/accounts`, {
+      ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+      observe: 'body',
+      params: filteredParams,
+    });
+  }
+
+  /**
+   * @summary Account, devices and library summaries
+   */
+  statocystAdminControllerGetAccount<TData = void>(
+    id: string,
+    options?: HttpClientBodyOptions
+  ): Observable<TData>;
+  statocystAdminControllerGetAccount<TData = void>(
+    id: string,
+    options?: HttpClientEventOptions
+  ): Observable<HttpEvent<TData>>;
+  statocystAdminControllerGetAccount<TData = void>(
+    id: string,
+    options?: HttpClientResponseOptions
+  ): Observable<AngularHttpResponse<TData>>;
+  statocystAdminControllerGetAccount<TData = void>(
+    id: string,
+    options?: HttpClientObserveOptions
+  ): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
+    if (options?.observe === 'events') {
+      return this.http.get<TData>(`/api/statocyst/admin/accounts/${id}`, {
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'events',
+      });
+    }
+
+    if (options?.observe === 'response') {
+      return this.http.get<TData>(`/api/statocyst/admin/accounts/${id}`, {
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'response',
+      });
+    }
+
+    return this.http.get<TData>(`/api/statocyst/admin/accounts/${id}`, {
+      ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+      observe: 'body',
+    });
+  }
+
+  /**
+   * @summary Revoke any account device
+   */
+  statocystAdminControllerRevokeDevice<TData = void>(
+    id: string,
+    options?: HttpClientBodyOptions
+  ): Observable<TData>;
+  statocystAdminControllerRevokeDevice<TData = void>(
+    id: string,
+    options?: HttpClientEventOptions
+  ): Observable<HttpEvent<TData>>;
+  statocystAdminControllerRevokeDevice<TData = void>(
+    id: string,
+    options?: HttpClientResponseOptions
+  ): Observable<AngularHttpResponse<TData>>;
+  statocystAdminControllerRevokeDevice<TData = void>(
+    id: string,
+    options?: HttpClientObserveOptions
+  ): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
+    if (options?.observe === 'events') {
+      return this.http.delete<TData>(`/api/statocyst/admin/devices/${id}`, {
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'events',
+      });
+    }
+
+    if (options?.observe === 'response') {
+      return this.http.delete<TData>(`/api/statocyst/admin/devices/${id}`, {
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'response',
+      });
+    }
+
+    return this.http.delete<TData>(`/api/statocyst/admin/devices/${id}`, {
+      ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+      observe: 'body',
     });
   }
 }

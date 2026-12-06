@@ -42,6 +42,7 @@ describe('statocystHttpInterceptor', () => {
 
   it('leaves other URLs untouched', () => {
     http.get('/api/finance/tenant').subscribe();
+    http.get('/api/statocyst/admin/accounts').subscribe();
     http.get('https://example.com/api/statocyst/session').subscribe();
     for (const req of ctl.match(() => true)) {
       expect(req.request.headers.has('x-ot-appscope')).toBe(false);

@@ -73,4 +73,22 @@ describe('StatocystService', () => {
       version: 2,
     });
   });
+
+  it('calls the admin routes', async () => {
+    const list = service.adminListAccounts('ann', 2);
+    http
+      .expectOne('/api/statocyst/admin/accounts?search=ann&page=2')
+      .flush({ items: [], page: 2, pageSize: 25, total: 0 });
+    await list;
+    const detail = service.adminGetAccount('a1');
+    http
+      .expectOne('/api/statocyst/admin/accounts/a1')
+      .flush({ account: {}, devices: [], libraries: [] });
+    await detail;
+    const revoke = service.adminRevokeDevice('d1');
+    const req = http.expectOne('/api/statocyst/admin/devices/d1');
+    expect(req.request.method).toBe('DELETE');
+    req.flush({});
+    await revoke;
+  });
 });
