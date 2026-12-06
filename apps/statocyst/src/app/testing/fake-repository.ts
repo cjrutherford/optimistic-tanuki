@@ -20,8 +20,9 @@ export class FakeRepository<T extends Row> {
     private readonly unique: (a: T, b: T) => boolean = () => false
   ) {}
 
-  private matches(row: T, where: Where<T> | undefined): boolean {
+  private matches(row: T, where: Where<T> | Where<T>[] | undefined): boolean {
     if (!where) return true;
+    if (Array.isArray(where)) return where.some((w) => this.matches(row, w));
     return Object.entries(where).every(([key, expected]) => {
       const actual = (row as Record<string, unknown>)[key];
       if (
@@ -29,8 +30,17 @@ export class FakeRepository<T extends Row> {
         typeof expected === 'object' &&
         '_type' in (expected as object)
       ) {
-        const op = expected as { _type: string; _value: Date };
-        return op._type === 'moreThan' && (actual as Date) > op._value;
+        const op = expected as { _type: string; _value: Date | string };
+        if (op._type === 'ilike') {
+          const needle = String(op._value)
+            .replace(/^%|%$/g, '')
+            .replace(/\\([%_\\])/g, '$1')
+            .toLowerCase();
+          return String(actual).toLowerCase().includes(needle);
+        }
+        return (
+          op._type === 'moreThan' && (actual as Date) > (op._value as Date)
+        );
       }
       return actual === expected;
     });
@@ -80,7 +90,7 @@ export class FakeRepository<T extends Row> {
   }
 
   async find(opts?: {
-    where?: Where<T>;
+    where?: Where<T> | Where<T>[];
     order?: Record<string, 'ASC' | 'DESC'>;
   }): Promise<T[]> {
     return this.ordered(
@@ -89,8 +99,22 @@ export class FakeRepository<T extends Row> {
     ).map((r) => ({ ...r }));
   }
 
+  async findAndCount(opts?: {
+    where?: Where<T> | Where<T>[];
+    order?: Record<string, 'ASC' | 'DESC'>;
+    skip?: number;
+    take?: number;
+  }): Promise<[T[], number]> {
+    const all = await this.find(opts);
+    const skip = opts?.skip ?? 0;
+    return [
+      all.slice(skip, opts?.take ? skip + opts.take : undefined),
+      all.length,
+    ];
+  }
+
   async findOne(opts?: {
-    where?: Where<T>;
+    where?: Where<T> | Where<T>[];
     order?: Record<string, 'ASC' | 'DESC'>;
   }): Promise<T | null> {
     return (await this.find(opts))[0] ?? null;

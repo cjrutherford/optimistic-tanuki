@@ -11,6 +11,7 @@ import {
 } from '../entities';
 import { AppController } from './app.controller';
 import loadDatabase from './loadDatabase';
+import { AdminService } from './services/admin.service';
 import { AccountService } from './services/account.service';
 import { DeviceService } from './services/device.service';
 import { LibraryService } from './services/library.service';
@@ -31,6 +32,7 @@ import { LibraryService } from './services/library.service';
     AccountService,
     DeviceService,
     LibraryService,
+    AdminService,
     {
       provide: getRepositoryToken(StatocystAccount),
       useFactory: (ds: DataSource) => ds.getRepository(StatocystAccount),

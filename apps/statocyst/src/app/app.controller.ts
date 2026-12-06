@@ -2,6 +2,11 @@ import { Controller } from '@nestjs/common';
 import { MessagePattern, Payload } from '@nestjs/microservices';
 import { StatocystCommands } from '@optimistic-tanuki/constants';
 import {
+  StatocystAdminAccountDetailDto,
+  StatocystAdminAccountListDto,
+  StatocystAdminAccountPayload,
+  StatocystAdminListAccountsPayload,
+  StatocystAdminRevokeDevicePayload,
   StatocystDeleteLibraryPayload,
   StatocystDeviceDto,
   StatocystLibraryDto,
@@ -14,6 +19,7 @@ import {
   StatocystSessionPayload,
   StatocystUpsertLibraryPayload,
 } from '@optimistic-tanuki/statocyst-contracts';
+import { AdminService } from './services/admin.service';
 import { AccountService } from './services/account.service';
 import { DeviceService } from './services/device.service';
 import { LibraryService } from './services/library.service';
@@ -24,7 +30,8 @@ export class AppController {
   constructor(
     private readonly accounts: AccountService,
     private readonly devices: DeviceService,
-    private readonly libraries: LibraryService
+    private readonly libraries: LibraryService,
+    private readonly admin: AdminService
   ) {}
 
   @MessagePattern({ cmd: StatocystCommands.GET_OR_CREATE_ACCOUNT })
@@ -111,5 +118,26 @@ export class AppController {
         device?.id ?? null
       )
     );
+  }
+
+  @MessagePattern({ cmd: StatocystCommands.ADMIN_LIST_ACCOUNTS })
+  async adminListAccounts(
+    @Payload() payload: StatocystAdminListAccountsPayload
+  ): Promise<StatocystAdminAccountListDto> {
+    return await this.admin.listAccounts(payload?.search, payload?.page);
+  }
+
+  @MessagePattern({ cmd: StatocystCommands.ADMIN_GET_ACCOUNT })
+  async adminGetAccount(
+    @Payload() payload: StatocystAdminAccountPayload
+  ): Promise<StatocystAdminAccountDetailDto> {
+    return await this.admin.getAccount(payload?.accountId);
+  }
+
+  @MessagePattern({ cmd: StatocystCommands.ADMIN_REVOKE_DEVICE })
+  async adminRevokeDevice(
+    @Payload() payload: StatocystAdminRevokeDevicePayload
+  ): Promise<StatocystDeviceDto> {
+    return await this.admin.revokeDevice(payload?.deviceId);
   }
 }

@@ -214,3 +214,36 @@ export interface StatocystDeleteLibraryPayload {
   baseVersion: number;
   deviceKey?: string;
 }
+
+/** Owner-console views. Library summaries never carry the settings blob. */
+export interface StatocystAdminAccountListDto {
+  items: StatocystAccountDto[];
+  page: number;
+  pageSize: number;
+  total: number;
+}
+
+export interface StatocystAdminLibrarySummaryDto {
+  serverId: string;
+  name: string;
+  urls: LibraryUrlDto[];
+  version: number;
+  deletedAt: string | null;
+}
+
+export interface StatocystAdminAccountDetailDto {
+  account: StatocystAccountDto;
+  devices: StatocystDeviceDto[];
+  libraries: StatocystAdminLibrarySummaryDto[];
+}
+
+export interface StatocystAdminListAccountsPayload {
+  search?: string;
+  page?: number;
+}
+export interface StatocystAdminAccountPayload {
+  accountId: string;
+}
+export interface StatocystAdminRevokeDevicePayload {
+  deviceId: string;
+}
