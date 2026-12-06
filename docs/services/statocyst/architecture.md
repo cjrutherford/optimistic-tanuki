@@ -1,0 +1,102 @@
+# Statocyst Architecture
+
+`statocyst` is a Nest TCP microservice that gives each Open Tanuki user a
+Statocyst account, tracks the devices that account signs in from, and syncs a
+list of media-server libraries (Jellyfin) between those devices. It is the
+bare-minimum identity and sync layer; clients stay the source of truth for
+anything secret.
+
+OAuth/OIDC for Statocyst is tracked in a separate checklist and is not part of
+this service.
+
+## Runtime Model
+
+- Nest microservice over TCP, port `3030` (`apps/statocyst`)
+- Own Postgres database `ot_statocyst` (TypeORM, migrations run on start)
+- Reached only through the gateway at `/api/statocyst`; the gateway builds the
+  actor (user id, email, name, profile id) from the verified token and the
+  service never trusts a client-supplied account id
+- Contracts: DTOs and validators in `libs/statocyst/contracts`; commands and
+  limits in `libs/constants` (`StatocystCommands`, `STATOCYST_SETTINGS_MAX_BYTES`)
+- Browser/Angular client: `libs/statocyst/data-access` (orval-generated client
+  plus `StatocystService`)
+
+## API
+
+All routes require a bearer token, the `x-ot-appscope: statocyst` header and the
+listed permission. Optional header `x-statocyst-device` carries the caller's
+registered device key.
+
+| Method | Path                                              | Permission                  | Purpose                                                                     |
+| ------ | ------------------------------------------------- | --------------------------- | --------------------------------------------------------------------------- |
+| GET    | `/api/statocyst/session`                          | `statocyst.session.read`    | Get or create the account; touches the device named by `x-statocyst-device` |
+| POST   | `/api/statocyst/devices`                          | `statocyst.device.register` | Register or refresh a device (upsert by device key)                         |
+| GET    | `/api/statocyst/devices`                          | `statocyst.device.read`     | List the account's devices                                                  |
+| DELETE | `/api/statocyst/devices/:id`                      | `statocyst.device.revoke`   | Revoke a device                                                             |
+| GET    | `/api/statocyst/libraries?since=`                 | `statocyst.library.read`    | Libraries changed since a cursor, tombstones included                       |
+| PUT    | `/api/statocyst/libraries/:serverId`              | `statocyst.library.write`   | Create or update a library, guarded by `baseVersion`                        |
+| DELETE | `/api/statocyst/libraries/:serverId?baseVersion=` | `statocyst.library.write`   | Tombstone a library, guarded by `baseVersion`                               |
+
+Write routes are throttled (`THROTTLE_STATOCYST_WRITE_LIMIT`, default 60 per
+minute; see `apps/gateway/src/app/throttler-config.ts`).
+
+### Sync semantics
+
+- `GET /libraries` returns `{ items, cursor }`. Pass `cursor` back as `since` to
+  receive only later changes. Deleted libraries come back as tombstones
+  (`deletedAt` set) so other devices learn of the delete.
+- Writes use optimistic concurrency. `baseVersion` is the version the caller
+  last saw: `0` or omitted to create, otherwise it must equal the stored
+  version. A mismatch returns `409` with `{ statusCode, message, current }`, where
+  `current` is the server copy to merge before retrying.
+- Deleting an already-deleted library is a no-op; re-adding a deleted library
+  revives it and needs the tombstone's version.
+- A revoked device cannot re-register or write.
+
+## Data Model
+
+- `statocyst_account`: one row per Open Tanuki user (`userId` unique), with
+  email, display name, profile id and `lastSeenAt`.
+- `statocyst_device`: `(accountId, deviceKey)` unique; name, platform
+  (`android`, `ios`, `desktop`, `web`), app version, `revokedAt`.
+- `statocyst_library`: `serverId`, kind (`jellyfin`), name, ordered `urls`
+  (each `lan`, `public` or `relay`), optional `relayHost` and `userName`, a
+  `settings` JSON object (at most 16 KB), `version`, `updatedAt` (the sync
+  cursor, strictly increasing per row) and `deletedAt`. A partial unique index
+  allows one live row per `(accountId, serverId)`.
+
+Every query is scoped by the account id resolved from the caller; there is no
+operation that accepts another account's id.
+
+## No Secrets Rule
+
+Statocyst stores locations and preferences only. It must never hold credentials.
+Library bodies are rejected with `400` if any key (at any depth) is a known
+secret name such as a password, token, API key or access token, if a URL embeds
+credentials or is not http(s), or if `settings` exceeds 16 KB. The same checks
+run in the gateway DTO validation and again in the service. Jellyfin access
+tokens stay on the device.
+
+## Permissions
+
+App scope `statocyst`, role `statocyst_user`, permissions `statocyst.session.read`,
+`statocyst.device.register`, `statocyst.device.read`, `statocyst.device.revoke`,
+`statocyst.library.read`, `statocyst.library.write`. They are seeded by a
+standalone script, not by `scripts/seed-permissions.sh`:
+
+```bash
+POSTGRES_HOST=127.0.0.1 POSTGRES_PORT=5432 pnpm run permissions:statocyst:seed
+pnpm run permissions:statocyst:validate
+```
+
+The seed is idempotent and expects the permissions schema to exist. It does not
+assign the role to anyone: add a `role_assignment` for the user's `statocyst`
+scoped profile.
+
+## Operations
+
+- Migrations: `nx run statocyst:typeorm:migration:generate|run|revert|show`
+  (generate only through the Nx target, never by hand).
+- Gateway wiring: service token `STATOCYST_SERVICE`, config key `services.statocyst`.
+- Regenerate the client after route changes: `pnpm run get-openapi`, then
+  `nx run statocyst-data-access:generate`.
