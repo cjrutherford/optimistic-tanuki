@@ -870,8 +870,6 @@ services:
       context: .
       dockerfile: ./apps/statocyst/Dockerfile
     image: cjrutherford/optimistic_tanuki_statocyst:${PRODUCTION_IMAGE_TAG:-latest}
-    ports:
-      - '${STATOCYST_PORT:-3030}:3030'
     environment:
       <<: *service_db_env
     depends_on:
