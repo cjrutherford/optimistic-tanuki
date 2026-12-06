@@ -165,9 +165,9 @@
     {
       "appId": "statocyst",
       "name": "Statocyst",
-      "domain": "localhost",
-      "uiBaseUrl": "http://localhost:3300",
-      "apiBaseUrl": "http://localhost:3300",
+      "domain": "statocyst.app",
+      "uiBaseUrl": "https://play.statocyst.app",
+      "apiBaseUrl": "https://optimistic-tanuki.com/api",
       "appType": "client",
       "visibility": "internal",
       "description": "Account identity and library sync for Optimistic Tanuki client apps.",
