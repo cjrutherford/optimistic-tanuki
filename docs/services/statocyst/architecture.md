@@ -104,3 +104,15 @@ scoped profile.
 ## Sign-on
 
 OAuth/OIDC is not part of this service yet. See [oauth-checklist.md](./oauth-checklist.md) for provider setup and the plan for Optimistic Tanuki as the Statocyst identity provider.
+
+## Owner admin routes
+
+Owner-only, under `/api/statocyst/admin`. They require `x-ot-appscope: owner-console` and an owner role (`owner`, `owner_console_owner`, `global_admin`, `system_admin`); no statocyst permission is involved. Library summaries never include `settings`.
+
+| Method | Path                                          | Purpose                                                 |
+| ------ | --------------------------------------------- | ------------------------------------------------------- |
+| GET    | `/api/statocyst/admin/accounts?search=&page=` | Search by email (or exact account/user id), 25 per page |
+| GET    | `/api/statocyst/admin/accounts/:id`           | Account, devices, library summaries                     |
+| DELETE | `/api/statocyst/admin/devices/:id`            | Revoke a device                                         |
+
+The service is reachable only through the gateway: compose publishes no port for it and the k8s Service is headless/cluster-internal. The Statocyst session is a rolling cookie session (`x-ot-app-id: statocyst`, 7-day idle window).
