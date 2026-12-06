@@ -312,8 +312,12 @@ Each slice ends verified and committed on a feature branch. Nothing is pushed un
   AA everywhere; the lowest is 4.78 for Towne Square dark links.
   `--accent` does not resolve in either app, so the landing styles use
   `--primary` mixed with `--foreground` (`--landing-ink`).
-- E2E: the public-pages suites passed before the final visual fixes. They must
-  be re-run before the push.
+- E2E: all 22 suites pass locally on the final commits; local-hub ran 61 tests
+  and client-interface ran 178. Two gaps in `scripts/run-ci-e2e-locally.sh`
+  made local runs differ from CI, and both are fixed. It now passes
+  authentication-e2e the same account-export database settings CI gives it.
+  It also points direct-database fixtures at the published port, because Nx
+  loads `.env`, whose `POSTGRES_HOST=db` doesn't resolve from the host.
 
 ### Still deferred
 
