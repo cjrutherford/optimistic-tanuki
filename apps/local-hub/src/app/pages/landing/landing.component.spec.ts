@@ -3,21 +3,29 @@ import { readFileSync } from 'fs';
 import { join } from 'path';
 import { LandingComponent } from './landing.component';
 import { RouterTestingModule } from '@angular/router/testing';
-import { Router } from '@angular/router';
 import { HttpClientTestingModule } from '@angular/common/http/testing';
 import { CommunityService } from '../../services/community.service';
-import { PaymentService } from '../../services/payment.service';
 import { API_BASE_URL } from '@optimistic-tanuki/ui-models';
 
-const donationGoalMock = {
-  monthlyGoal: 5000,
-  currentAmount: 1200,
-  donorCount: 14,
-};
-
-const paymentServiceMock = {
-  getDonationGoal: jest.fn().mockResolvedValue(donationGoalMock),
-};
+function community(
+  id: string,
+  name: string,
+  extra: Record<string, unknown> = {}
+) {
+  return {
+    id,
+    name,
+    slug: `${name.toLowerCase()}-ga`,
+    description: '',
+    localityType: 'city',
+    countryCode: 'US',
+    adminArea: 'GA',
+    city: name,
+    memberCount: 0,
+    createdAt: '2024-01-01',
+    ...extra,
+  };
+}
 
 describe('LandingComponent', () => {
   let component: LandingComponent;
@@ -31,14 +39,39 @@ describe('LandingComponent', () => {
     fixture.detectChanges();
   }
 
+  function root(): HTMLElement {
+    return fixture.nativeElement as HTMLElement;
+  }
+
+  function load(items: ReturnType<typeof community>[]): void {
+    jest
+      .spyOn(communityService, 'getCommunities')
+      .mockResolvedValue(items as never);
+  }
+
+  function q(selector: string, scope: ParentNode = root()): HTMLElement {
+    const el = scope.querySelector<HTMLElement>(selector);
+    if (!el) throw new Error(`missing ${selector}`);
+    return el;
+  }
+
+  function hrefs(selector: string): string[] {
+    return Array.from(root().querySelectorAll<HTMLAnchorElement>(selector)).map(
+      (a) => a.getAttribute('href') ?? ''
+    );
+  }
+
+  function typeQuery(value: string): void {
+    const input = q('#town-search') as HTMLInputElement;
+    input.value = value;
+    input.dispatchEvent(new Event('input'));
+    fixture.detectChanges();
+  }
+
   beforeEach(async () => {
     await TestBed.configureTestingModule({
       imports: [LandingComponent, RouterTestingModule, HttpClientTestingModule],
-      providers: [
-        CommunityService,
-        { provide: PaymentService, useValue: paymentServiceMock },
-        { provide: API_BASE_URL, useValue: '' },
-      ],
+      providers: [CommunityService, { provide: API_BASE_URL, useValue: '' }],
     }).compileComponents();
 
     communityService = TestBed.inject(CommunityService);
@@ -50,83 +83,14 @@ describe('LandingComponent', () => {
     jest.restoreAllMocks();
   });
 
-  it('shows an empty locality set only after a successful empty response', async () => {
-    jest.spyOn(communityService, 'getCommunities').mockResolvedValue([]);
-
+  it('shows an empty locality set with a contact link only after a successful empty response', async () => {
+    load([]);
     await renderComponent();
 
-    expect(component).toBeTruthy();
-    expect(fixture.nativeElement.textContent).toContain(
-      'No localities available yet.'
-    );
-    expect(fixture.nativeElement.textContent).not.toContain(
-      'Localities could not be loaded'
-    );
-  });
-
-  it('offers Daylight only for linked places and opens their briefing', async () => {
-    jest.spyOn(communityService, 'getCommunities').mockResolvedValue([
-      {
-        id: 'linked',
-        name: 'Tifton',
-        slug: 'tifton-ga',
-        description: '',
-        localityType: 'city',
-        countryCode: 'US',
-        adminArea: 'GA',
-        city: 'Tifton',
-        memberCount: 0,
-        createdAt: '2024-01-01',
-        localitySlug: 'tifton-ga',
-      },
-      {
-        id: 'other',
-        name: 'Other',
-        slug: 'other-ga',
-        description: '',
-        localityType: 'city',
-        countryCode: 'US',
-        adminArea: 'GA',
-        city: 'Other',
-        memberCount: 0,
-        createdAt: '2024-01-01',
-      },
-    ]);
-    const navigate = jest.spyOn(TestBed.inject(Router), 'navigate');
-
-    await renderComponent();
-    const section = fixture.nativeElement.querySelector(
-      '[aria-labelledby="daylight-heading"]'
-    );
-    expect(section.textContent).toContain('Tifton, GA');
-    expect(section.textContent).not.toContain('Other, GA');
-    section.querySelector('button').click();
-    expect(navigate).toHaveBeenCalledWith(['/city', 'tifton-ga', 'briefing']);
-  });
-
-  it('keeps locality browsing available when the donation endpoint fails', async () => {
-    paymentServiceMock.getDonationGoal.mockRejectedValueOnce(
-      new Error('payments unavailable')
-    );
-    jest.spyOn(communityService, 'getCommunities').mockResolvedValue([
-      {
-        id: 'locality-1',
-        name: 'Savannah, GA',
-        slug: 'savannah-ga',
-        description: 'Local community',
-        localityType: 'city',
-        countryCode: 'US',
-        adminArea: 'GA',
-        city: 'Savannah',
-        memberCount: 10,
-        createdAt: '2024-01-01T00:00:00.000Z',
-      },
-    ]);
-
-    await renderComponent();
-
-    expect(component.cities().map((city) => city.name)).toEqual(['Savannah']);
-    expect(component.loading()).toBe(false);
+    expect(root().textContent).toContain('No localities available yet.');
+    expect(root().textContent).not.toContain('Localities could not be loaded');
+    expect(root().querySelector('.error-state')).toBeNull();
+    expect(hrefs('.picker-missing a')).toEqual(['/contact']);
   });
 
   it('distinguishes an unavailable locality API from an empty supported set', async () => {
@@ -134,207 +98,263 @@ describe('LandingComponent', () => {
       .spyOn(communityService, 'getCommunities')
       .mockRejectedValue(new Error('offline'));
     jest.spyOn(console, 'error').mockImplementation(() => undefined);
-
     await renderComponent();
 
-    const text = fixture.nativeElement.textContent;
-    expect(text).toContain('Localities could not be loaded');
-    expect(text).not.toContain('No localities available yet.');
+    expect(root().textContent).toContain('Localities could not be loaded');
+    expect(root().textContent).not.toContain('No localities available yet.');
+    expect(root().querySelector('.error-state')).not.toBeNull();
   });
 
-  it('loads API cities in alphabetical order', async () => {
-    jest.spyOn(communityService, 'getCommunities').mockResolvedValue([
-      {
-        id: '2',
-        name: 'Savannah, GA',
-        slug: 'savannah-ga',
-        description: 'Savannah community',
-        localityType: 'city',
-        countryCode: 'US',
-        adminArea: 'GA',
-        city: 'Savannah',
-        memberCount: 10,
-        createdAt: '2024-01-01T00:00:00.000Z',
-        lat: 32.08,
-        lng: -81.09,
-        population: 147088,
-        imageUrl: 'https://example.com/savannah.jpg',
-        timezone: 'America/New_York',
-      },
-      {
-        id: '1',
-        name: 'Atlanta, GA',
-        slug: 'atlanta-ga',
-        description: 'Atlanta community',
-        localityType: 'city',
-        countryCode: 'US',
-        adminArea: 'GA',
-        city: 'Atlanta',
-        memberCount: 10,
-        createdAt: '2024-01-01T00:00:00.000Z',
-        lat: 33.74,
-        lng: -84.38,
-        population: 496441,
-        imageUrl: 'https://example.com/atlanta.jpg',
-        timezone: 'America/New_York',
-      },
-      {
-        id: '3',
-        name: 'Starland Makers',
-        slug: 'starland-makers',
-        description: 'Neighborhood group',
-        localityType: 'neighborhood',
-        countryCode: 'US',
-        adminArea: 'GA',
-        city: 'Savannah',
-        memberCount: 8,
-        createdAt: '2024-01-01T00:00:00.000Z',
-        imageUrl: 'https://example.com/starland.jpg',
-      },
-      {
-        id: '4',
-        name: 'Augusta, GA',
-        slug: 'augusta-ga',
-        description: 'Augusta community',
-        localityType: 'city',
-        countryCode: 'US',
-        adminArea: 'GA',
-        city: 'Augusta',
-        memberCount: 10,
-        createdAt: '2024-01-01T00:00:00.000Z',
-        lat: 33.44,
-        lng: -81.96,
-        population: 197166,
-        imageUrl: 'https://example.com/augusta.jpg',
-        timezone: 'America/New_York',
-      },
-    ]);
-
+  it('renders the hero copy, one h1 and no account CTA in the hero', async () => {
+    load([community('1', 'Tifton')]);
     await renderComponent();
 
-    expect(component.cities().map((city) => city.name)).toEqual([
-      'Atlanta',
-      'Augusta',
-      'Savannah',
-    ]);
+    expect(root().querySelectorAll('h1')).toHaveLength(1);
+    expect(q('h1.hero-title').textContent).toContain(
+      'A place for the places you call home.'
+    );
+    const hero = q('.hero-copy');
+    expect(hero.textContent).toContain('Early access');
+    expect(hero.textContent).toContain('Find your town');
+    expect(hero.textContent).toContain('Browse local classifieds');
+    expect(hero.querySelector('a[href="/register"]')).toBeNull();
   });
 
-  it('advances the city carousel one page at a time', async () => {
-    Object.defineProperty(window, 'innerWidth', {
-      configurable: true,
-      value: 1024,
-      writable: true,
-    });
-
-    jest.spyOn(communityService, 'getCommunities').mockResolvedValue([
-      {
-        id: '1',
-        name: 'Atlanta, GA',
-        slug: 'atlanta-ga',
-        description: 'Atlanta community',
-        localityType: 'city',
-        countryCode: 'US',
-        adminArea: 'GA',
-        city: 'Atlanta',
-        memberCount: 10,
-        createdAt: '2024-01-01T00:00:00.000Z',
-        imageUrl: 'https://example.com/atlanta.jpg',
-      },
-      {
-        id: '2',
-        name: 'Savannah, GA',
-        slug: 'savannah-ga',
-        description: 'Savannah community',
-        localityType: 'city',
-        countryCode: 'US',
-        adminArea: 'GA',
-        city: 'Savannah',
-        memberCount: 10,
-        createdAt: '2024-01-01T00:00:00.000Z',
-        imageUrl: 'https://example.com/savannah.jpg',
-      },
-      {
-        id: '3',
-        name: 'Augusta, GA',
-        slug: 'augusta-ga',
-        description: 'Augusta community',
-        localityType: 'city',
-        countryCode: 'US',
-        adminArea: 'GA',
-        city: 'Augusta',
-        memberCount: 10,
-        createdAt: '2024-01-01T00:00:00.000Z',
-        imageUrl: 'https://example.com/augusta.jpg',
-      },
+  it('lists town cards with quick links and Daylight only when linked', async () => {
+    load([
+      community('1', 'Tifton', { localitySlug: 'tifton-ga' }),
+      community('2', 'Other'),
     ]);
-
     await renderComponent();
 
-    expect(component.visibleCities.map((city) => city.name)).toEqual([
-      'Atlanta',
-      'Augusta',
+    const rows = root().querySelectorAll('article.town');
+    expect(rows).toHaveLength(2);
+    const [other, tifton] = Array.from(rows);
+    expect(
+      Array.from(tifton.querySelectorAll('a')).map((a) =>
+        a.getAttribute('href')
+      )
+    ).toEqual([
+      '/city/tifton-ga',
+      '/city/tifton-ga/classifieds',
+      '/city/tifton-ga/businesses',
+      '/city/tifton-ga/briefing',
     ]);
-
-    component.scrollCities('next');
-
-    expect(component.visibleCities.map((city) => city.name)).toEqual([
-      'Augusta',
-      'Savannah',
-    ]);
-    expect(component.canScrollCitiesForward).toBe(false);
-    expect(component.canScrollCitiesBackward).toBe(true);
-  });
-
-  it('renders a how-it-works band for the public landing page', async () => {
-    jest.spyOn(communityService, 'getCommunities').mockResolvedValue([]);
-
-    await renderComponent();
-
-    const compiled = fixture.nativeElement as HTMLElement;
-    expect(compiled.textContent).toContain('How Towne Square works');
-  });
-
-  it('labels carousel controls as a semantic control group', async () => {
-    jest.spyOn(communityService, 'getCommunities').mockResolvedValue([
-      {
-        id: 'city-1',
-        name: 'Savannah',
-        slug: 'savannah-ga',
-        description: 'Coastal city',
-        localityType: 'city',
-        countryCode: 'US',
-        adminArea: 'GA',
-        city: 'Savannah',
-        memberCount: 10,
-        createdAt: '2024-01-01T00:00:00.000Z',
-        lat: 32.08,
-        lng: -81.09,
-        population: 147088,
-        imageUrl: '',
-        timezone: 'America/New_York',
-      },
-    ]);
-
-    await renderComponent();
-
-    const controls = fixture.nativeElement.querySelector(
-      '.carousel-controls'
-    ) as HTMLElement | null;
-
-    expect(controls?.getAttribute('role')).toBe('group');
-    expect(controls?.getAttribute('aria-label')).toBe(
-      'Featured locality carousel controls'
+    expect(other.querySelector('a[href$="/briefing"]')).toBeNull();
+    expect(other.querySelector('.town-badge')).toBeNull();
+    expect(tifton.querySelector('.town-badge')?.textContent).toContain(
+      'Daylight'
+    );
+    expect(q('a[href="/cities"]').textContent).toContain(
+      'See every town on the map'
     );
   });
 
-  it('uses semantic hero and foreground tokens for public landing contrast', () => {
+  it('shows a photo for towns with an image and a fallback tile otherwise', async () => {
+    load([
+      community('1', 'Adel', { imageUrl: 'http://img.test/adel.jpg' }),
+      community('2', 'Nashville'),
+    ]);
+    await renderComponent();
+
+    const [adel, nashville] = Array.from(
+      root().querySelectorAll('article.town')
+    );
+    const img = adel.querySelector<HTMLImageElement>('img.town-image');
+    expect(img?.getAttribute('src')).toBe('http://img.test/adel.jpg');
+    expect(img?.getAttribute('alt')).toBe('');
+    expect(nashville.querySelector('img')).toBeNull();
+    expect(q('.town-fallback', nashville).textContent).toContain('N');
+    expect(q('.town-fallback', nashville).getAttribute('aria-hidden')).toBe(
+      'true'
+    );
+    expect(q('.hero-visual').getAttribute('aria-hidden')).toBe('true');
+    expect(root().querySelectorAll('.hero-visual img')).toHaveLength(1);
+  });
+
+  it('shows themed hero tiles when no town has a photo', async () => {
+    load([community('1', 'Adel')]);
+    await renderComponent();
+
+    expect(root().querySelectorAll('.hero-tile')).toHaveLength(3);
+    expect(root().querySelectorAll('.hero-visual img')).toHaveLength(0);
+  });
+
+  it('places the town section directly after the hero', async () => {
+    load([community('1', 'Adel')]);
+    await renderComponent();
+
+    const towns = q('section.towns');
+    expect(towns.previousElementSibling?.classList).toContain('hero');
+    expect(q('#towns-heading').textContent).toContain('Towns on Towne Square');
+    expect(towns.getAttribute('aria-labelledby')).toBe('towns-heading');
+    expect(root().querySelector('.hero #town-search')).toBeNull();
+  });
+
+  it('shows at most six towns and filters by name or admin area', async () => {
+    load([
+      community('1', 'Alpha'),
+      community('2', 'Bravo'),
+      community('3', 'Charlie'),
+      community('4', 'Delta'),
+      community('5', 'Echo'),
+      community('6', 'Foxtrot'),
+      community('7', 'Golf', { adminArea: 'FL' }),
+    ]);
+    await renderComponent();
+
+    expect(root().querySelectorAll('article.town')).toHaveLength(6);
+    expect(q('.picker-count').textContent).toContain('Showing 6 of 7');
+
+    typeQuery('golf');
+    expect(root().querySelectorAll('article.town')).toHaveLength(1);
+    typeQuery('fl');
+    expect(q('.town-name').textContent).toContain('Golf');
+    typeQuery('zzz');
+    expect(root().querySelectorAll('article.town')).toHaveLength(0);
+    expect(q('.picker-count').textContent).toContain('No towns match');
+    expect(hrefs('.picker-missing a')).toEqual(['/contact']);
+  });
+
+  it('labels the search and announces the count politely', async () => {
+    load([community('1', 'Tifton')]);
+    await renderComponent();
+
+    expect(q('label[for="town-search"]').textContent).toContain(
+      'Search towns and neighborhoods'
+    );
+    expect(q('.picker-count').getAttribute('aria-live')).toBe('polite');
+  });
+
+  it('switches main town links to classifieds mode from the hero button', async () => {
+    load([community('1', 'Tifton')]);
+    await renderComponent();
+
+    expect(hrefs('.town-main')).toEqual(['/city/tifton-ga']);
+
+    const buttons = root().querySelectorAll<HTMLButtonElement>(
+      '.hero-actions button'
+    );
+    buttons[1].click();
+    fixture.detectChanges();
+
+    expect(component.mode()).toBe('classifieds');
+    expect(hrefs('.town-main')).toEqual(['/city/tifton-ga/classifieds']);
+    expect(document.activeElement).toBe(q('#town-search'));
+  });
+
+  it('sends the classifieds and businesses doors to the town picker', async () => {
+    load([community('1', 'Tifton')]);
+    await renderComponent();
+    document.body.appendChild(root());
+
+    const doorButtons =
+      root().querySelectorAll<HTMLButtonElement>('.door-action');
+    expect(doorButtons).toHaveLength(2);
+
+    doorButtons[0].click();
+    fixture.detectChanges();
+    expect(component.mode()).toBe('classifieds');
+    expect(document.activeElement).toBe(q('#town-search'));
+
+    doorButtons[1].click();
+    fixture.detectChanges();
+    expect(component.mode()).toBe('town');
+    expect(hrefs('.town-main')).toEqual(['/city/tifton-ga']);
+    root().remove();
+  });
+
+  it('focuses the town search from the primary hero button', async () => {
+    load([community('1', 'Tifton')]);
+    await renderComponent();
+    document.body.appendChild(root());
+
+    q('.hero-actions button').click();
+
+    expect(document.activeElement).toBe(q('#town-search'));
+    root().remove();
+  });
+
+  it('links Daylight briefings only for linked towns', async () => {
+    load([
+      community('1', 'Tifton', { localitySlug: 'tifton-ga' }),
+      community('2', 'Other'),
+    ]);
+    await renderComponent();
+
+    expect(hrefs('.door-links a')).toEqual(['/city/tifton-ga/briefing']);
+    expect(q('.door-links').textContent).not.toContain('Other');
+  });
+
+  it('hides the Daylight town list when no town is linked', async () => {
+    load([community('2', 'Other')]);
+    await renderComponent();
+
+    expect(root().querySelector('.door-links')).toBeNull();
+    expect(root().textContent).toContain(
+      "Daylight is independent and isn't affiliated with any government."
+    );
+  });
+
+  it('renders the doors, connected copy, sister app and closing CTAs', async () => {
+    load([]);
+    await renderComponent();
+
+    const headings = Array.from(root().querySelectorAll('h2')).map((h) =>
+      h.textContent.trim()
+    );
+    expect(headings).toEqual(
+      expect.arrayContaining([
+        'Start with what you need',
+        'A more connected local life',
+        'Good communities start with showing up.',
+      ])
+    );
+    expect(root().textContent).toContain('Buy, sell, give away');
+    expect(root().textContent).toContain('Find local businesses');
+    expect(root().textContent).toContain('Preview · a few towns for now');
+    expect(root().textContent).toContain('Live near. Visit often.');
+
+    const sister = q('hai-sister-app');
+    expect(sister.textContent).toContain(
+      'Your world is bigger than your neighborhood'
+    );
+    expect(sister.textContent).toContain('Visit Optimistic Tanuki');
+
+    const closing = q('.closing');
+    expect(q('a[href="/cities"]', closing).textContent).toContain(
+      'Find your Towne Square'
+    );
+    expect(q('a[href="/register"]', closing).textContent).toContain(
+      'Create an account'
+    );
+  });
+
+  it('keeps removed marketing blocks out of the page', async () => {
+    load([]);
+    await renderComponent();
+
+    for (const selector of [
+      '.carousel-controls',
+      '.hero-trust-strip',
+      '.hero-badge',
+      '.feature-card',
+      '.steps',
+    ]) {
+      expect(root().querySelector(selector)).toBeNull();
+    }
+    expect(root().textContent).not.toMatch(/HAI/);
+  });
+
+  it('draws colour from theme tokens, not literals', () => {
     const styles = readFileSync(
       join(__dirname, 'landing.component.scss'),
       'utf8'
     );
 
-    expect(styles).toContain('--hero-foreground');
-    expect(styles).toContain('var(--on-primary)');
-    expect(styles).not.toMatch(/color:\s*white\s*;/);
+    expect(styles).toContain('var(--on-primary');
+    expect(styles).not.toMatch(/color:\s*(white|#fff)\s*;/i);
+    expect(styles).not.toMatch(/rgba?\(/);
+    expect(styles).not.toMatch(/#[0-9a-f]{3,8}\b/i);
   });
 });

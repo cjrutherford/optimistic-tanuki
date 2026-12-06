@@ -157,6 +157,7 @@ describe('personality distinctiveness', () => {
       [
         'architect',
         'bold',
+        'classic',
         'control-center',
         'electric',
         'elegant',

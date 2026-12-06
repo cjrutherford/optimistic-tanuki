@@ -33,8 +33,8 @@ test.describe('Public page responsive and map accessibility contracts', () => {
 
       const bounds = await page.evaluate(() => {
         const selectors = [
-          '.visual-card',
-          '.feature-card',
+          '.town',
+          '.door',
           '.goal-card',
           '.business-card-demo',
           '.city-card',

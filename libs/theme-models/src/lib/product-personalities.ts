@@ -65,10 +65,10 @@ export const PRODUCT_THEME_DEFAULTS: Record<string, ProductThemeDefaults> = {
     primaryColor: DEFAULT_PRIMARY_COLOR,
   },
 
-  // Towne Square - local-first community + commerce wants the warm,
-  // organic, gentle "soft-touch" aesthetic.
+  // Towne Square - place-first, practical and grounded; classic reads
+  // established and structured beside Optimistic Tanuki's warmer soft-touch.
   'local-hub': {
-    personalityId: 'soft-touch',
+    personalityId: 'classic',
     mode: 'light',
     primaryColor: DEFAULT_PRIMARY_COLOR,
   },
@@ -290,15 +290,15 @@ export const PRODUCT_DESCRIPTORS: ProductDescriptor[] = [
   {
     project: 'client-interface',
     name: 'Optimistic Tanuki',
-    tagline: 'Community-owned social networking for defined groups.',
+    tagline: 'You are the social network: people and interests, on your terms.',
     personalityId: 'soft-touch',
     category: 'social',
   },
   {
     project: 'local-hub',
     name: 'Towne Square',
-    tagline: 'Local coordination, classifieds, donations, and civic life.',
-    personalityId: 'soft-touch',
+    tagline: 'A place for the places you call home.',
+    personalityId: 'classic',
     category: 'community',
   },
   {

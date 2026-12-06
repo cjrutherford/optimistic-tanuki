@@ -1,40 +1,86 @@
-import { Component, HostListener, inject, OnInit, signal } from '@angular/core';
+import {
+  Component,
+  computed,
+  ElementRef,
+  inject,
+  OnInit,
+  signal,
+  viewChild,
+} from '@angular/core';
 import { CommonModule } from '@angular/common';
-import { Router } from '@angular/router';
+import { RouterLink } from '@angular/router';
+import { HaiSisterAppComponent } from '@optimistic-tanuki/hai-ui';
 import { CommunityService, City } from '../../services/community.service';
+
+export type PickerMode = 'town' | 'classifieds';
+
+const MAX_TOWNS = 6;
 
 @Component({
   selector: 'app-landing',
   standalone: true,
-  imports: [CommonModule],
+  imports: [CommonModule, RouterLink, HaiSisterAppComponent],
   templateUrl: './landing.component.html',
   styleUrls: ['./landing.component.scss'],
 })
 export class LandingComponent implements OnInit {
-  private router = inject(Router);
   private communityService = inject(CommunityService);
+
+  readonly searchInput =
+    viewChild<ElementRef<HTMLInputElement>>('townSearchInput');
 
   cities = signal<City[]>([]);
   loading = signal(true);
   loadError = signal(false);
 
-  currentCityIndex = signal(0);
-  visibleCityCount = signal(2);
+  query = signal('');
+  mode = signal<PickerMode>('town');
+
+  /** Towns matching the query, in the order they were loaded. */
+  matchingCities = computed(() => {
+    const term = this.query().trim().toLowerCase();
+    const all = this.cities();
+    if (!term) return all;
+    return all.filter((city) =>
+      `${city.name} ${city.adminArea}`.toLowerCase().includes(term)
+    );
+  });
+
+  visibleCities = computed(() => this.matchingCities().slice(0, MAX_TOWNS));
+
+  resultSummary = computed(() => {
+    const shown = this.visibleCities().length;
+    const total = this.matchingCities().length;
+    if (total === 0) return 'No towns match your search.';
+    const noun = total === 1 ? 'town' : 'towns';
+    return shown < total
+      ? `Showing ${shown} of ${total} ${noun}.`
+      : `${total} ${noun} found.`;
+  });
+
+  /** Up to three town photos for the hero mosaic; empty slots become tiles. */
+  heroTiles = computed<string[]>(() => {
+    const photos = this.cities()
+      .map((city) => city.imageUrl)
+      .filter((url): url is string => !!url)
+      .slice(0, 3);
+    return photos.length ? photos : ['', '', ''];
+  });
+
+  daylightCities = computed(() =>
+    this.cities().filter((city) => !!city.localitySlug)
+  );
 
   async ngOnInit(): Promise<void> {
-    this.updateVisibleCityCount();
     this.loadError.set(false);
 
     try {
       // Fetch communities once and derive cities from that list to avoid a
       // redundant second HTTP request (getCities() calls getCommunities() internally).
       const communitiesData = await this.communityService.getCommunities();
-
-      const citiesData =
-        this.communityService.getCitiesFromCommunities(communitiesData);
-
-      this.cities.set(citiesData);
-      this.clampCityIndex();
+      this.cities.set(
+        this.communityService.getCitiesFromCommunities(communitiesData)
+      );
     } catch (error) {
       this.loadError.set(true);
       console.error('Failed to load landing data:', error);
@@ -43,93 +89,49 @@ export class LandingComponent implements OnInit {
     }
   }
 
-  @HostListener('window:resize')
-  onWindowResize(): void {
-    this.updateVisibleCityCount();
+  onQueryInput(event: Event): void {
+    this.query.set((event.target as HTMLInputElement).value);
   }
 
-  get visibleCities(): City[] {
-    const cities = this.cities();
-    const visibleCityCount = this.visibleCityCount();
-
-    if (cities.length <= visibleCityCount) {
-      return cities;
-    }
-
-    const start = this.currentCityIndex();
-    return cities.slice(start, start + visibleCityCount);
+  townLink(city: City): string[] {
+    return this.mode() === 'classifieds'
+      ? ['/city', city.slug, 'classifieds']
+      : ['/city', city.slug];
   }
 
-  get daylightCities(): City[] {
-    return this.cities().filter((city) => !!city.localitySlug);
+  focusTownSearch(): void {
+    const input = this.searchInput()?.nativeElement;
+    if (!input) return;
+    const section = document.getElementById('towns-heading');
+    (section ?? input).scrollIntoView?.({
+      block: 'start',
+      behavior: this.prefersReducedMotion() ? 'auto' : 'smooth',
+    });
+    input.focus({ preventScroll: true });
   }
 
-  get canScrollCitiesBackward(): boolean {
-    return this.currentCityIndex() > 0;
+  findBusinesses(): void {
+    this.mode.set('town');
+    this.focusTownSearch();
   }
 
-  get canScrollCitiesForward(): boolean {
-    return this.currentCityIndex() < this.getMaxCityIndex();
+  browseClassifieds(): void {
+    this.mode.set('classifieds');
+    this.focusTownSearch();
   }
 
-  scrollCities(direction: 'previous' | 'next'): void {
-    const delta = direction === 'next' ? 1 : -1;
-    const nextIndex = this.currentCityIndex() + delta;
-
-    this.currentCityIndex.set(
-      Math.min(Math.max(nextIndex, 0), this.getMaxCityIndex())
-    );
+  setMode(mode: PickerMode): void {
+    this.mode.set(mode);
   }
 
-  navigateToCommunities(): void {
-    this.router.navigate(['/communities']);
+  hideBrokenImage(event: Event): void {
+    (event.target as HTMLElement).hidden = true;
   }
 
-  navigateToCities(): void {
-    this.router.navigate(['/cities']);
-  }
-
-  navigateToLogin(): void {
-    this.router.navigate(['/login']);
-  }
-
-  navigateToRegister(): void {
-    this.router.navigate(['/register']);
-  }
-
-  navigateToCity(slug: string): void {
-    this.router.navigate(['/city', slug]);
-  }
-
-  navigateToBriefing(slug: string): void {
-    this.router.navigate(['/city', slug, 'briefing']);
-  }
-
-  private updateVisibleCityCount(): void {
-    if (typeof window === 'undefined') {
-      this.visibleCityCount.set(2);
-      this.clampCityIndex();
-      return;
-    }
-
-    if (window.innerWidth < 640) {
-      this.visibleCityCount.set(1);
-    } else if (window.innerWidth < 1200) {
-      this.visibleCityCount.set(2);
-    } else {
-      this.visibleCityCount.set(3);
-    }
-
-    this.clampCityIndex();
-  }
-
-  private getMaxCityIndex(): number {
-    return Math.max(this.cities().length - this.visibleCityCount(), 0);
-  }
-
-  private clampCityIndex(): void {
-    this.currentCityIndex.set(
-      Math.min(this.currentCityIndex(), this.getMaxCityIndex())
+  private prefersReducedMotion(): boolean {
+    return (
+      typeof window !== 'undefined' &&
+      !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
     );
   }
 }

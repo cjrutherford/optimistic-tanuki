@@ -1,18 +1,15 @@
 import { CommonModule } from '@angular/common';
 import { Component, inject, OnInit } from '@angular/core';
-import { Router } from '@angular/router';
+import { Router, RouterLink } from '@angular/router';
 
-import {
-  CardComponent,
-  ButtonComponent,
-  IconComponent,
-} from '@optimistic-tanuki/common-ui';
+import { ButtonComponent } from '@optimistic-tanuki/common-ui';
+import { HaiSisterAppComponent } from '@optimistic-tanuki/hai-ui';
 import { AuthStateService } from '../state/auth-state.service';
 
 @Component({
   selector: 'app-landing',
   standalone: true,
-  imports: [CommonModule, CardComponent, ButtonComponent, IconComponent],
+  imports: [CommonModule, RouterLink, ButtonComponent, HaiSisterAppComponent],
   templateUrl: './landing.component.html',
   styleUrls: ['./landing.component.scss'],
 })
@@ -42,10 +39,13 @@ export class LandingComponent implements OnInit {
     this.router.navigate(['/register']);
   }
 
-  scrollToHowItWorks(): void {
-    const featuresSection = document.getElementById('how-it-works');
-    if (featuresSection) {
-      featuresSection.scrollIntoView({ behavior: 'smooth' });
-    }
+  scrollToWhatItsLike(): void {
+    const section = document.getElementById('what-its-like');
+    if (!section) return;
+    const reduceMotion =
+      typeof window !== 'undefined' &&
+      typeof window.matchMedia === 'function' &&
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    section.scrollIntoView({ behavior: reduceMotion ? 'auto' : 'smooth' });
   }
 }

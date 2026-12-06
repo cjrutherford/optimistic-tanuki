@@ -1,0 +1,19 @@
+<section class="hai-sister-app" [attr.aria-labelledby]="headingId">
+  <div class="art">
+    <ng-content select="[haiSisterArt]"></ng-content>
+  </div>
+  <div class="copy">
+    <h2 class="heading" [id]="headingId">{{ heading() }}</h2>
+    <p class="body">{{ body() }}</p>
+    <a
+      class="cta"
+      [href]="href()"
+      rel="noopener"
+      data-testid="hai-sister-app-cta"
+      >{{ ctaLabel() }}</a
+    >
+    @if (note()) {
+    <p class="note">{{ note() }}</p>
+    }
+  </div>
+</section>

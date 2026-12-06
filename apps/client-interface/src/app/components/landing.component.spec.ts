@@ -1,5 +1,7 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { Router } from '@angular/router';
+import { Router, provideRouter } from '@angular/router';
+import { provideHttpClient } from '@angular/common/http';
+import { provideHttpClientTesting } from '@angular/common/http/testing';
 import { LandingComponent } from './landing.component';
 import { AuthStateService } from '../state/auth-state.service';
 
@@ -10,6 +12,7 @@ describe('LandingComponent', () => {
     restoreSession: jest.fn().mockResolvedValue(false),
   };
   const router = { navigate: jest.fn() };
+  let navigateSpy: jest.SpyInstance;
 
   beforeEach(async () => {
     jest.clearAllMocks();
@@ -17,10 +20,16 @@ describe('LandingComponent', () => {
       imports: [LandingComponent],
       providers: [
         { provide: AuthStateService, useValue: authStateService },
-        { provide: Router, useValue: router },
+        provideRouter([]),
+        provideHttpClient(),
+        provideHttpClientTesting(),
       ],
     }).compileComponents();
 
+    navigateSpy = jest
+      .spyOn(TestBed.inject(Router), 'navigate')
+      .mockResolvedValue(true);
+    router.navigate = navigateSpy as unknown as jest.Mock;
     fixture = TestBed.createComponent(LandingComponent);
     component = fixture.componentInstance;
     fixture.detectChanges();
@@ -47,13 +56,37 @@ describe('LandingComponent', () => {
     expect(router.navigate).toHaveBeenCalledWith(['/feed']);
   });
 
-  it('uses the current user-centered landing message', () => {
-    expect(fixture.nativeElement.textContent).toContain(
-      'Optimistic Tanuki | Early access'
+  it('leads with the hero message', () => {
+    const el: HTMLElement = fixture.nativeElement;
+    expect(el.querySelectorAll('h1').length).toBe(1);
+    expect(el.querySelector('section.hero-section h1')?.textContent).toContain(
+      'You are the social network.'
     );
-    expect(fixture.nativeElement.textContent).toContain(
-      'Follow people and interests, share posts'
+    expect(el.textContent).toContain('Early access');
+  });
+
+  it('links the forum, privacy and sign-in routes', () => {
+    const el: HTMLElement = fixture.nativeElement;
+    const hrefs = Array.from(el.querySelectorAll('a')).map((a) =>
+      a.getAttribute('href')
     );
+    expect(hrefs).toEqual(
+      expect.arrayContaining(['/forum', '/privacy', '/login'])
+    );
+  });
+
+  it('has the what-its-like section and the sister app', () => {
+    const el: HTMLElement = fixture.nativeElement;
+    expect(el.querySelector('#what-its-like h2')?.textContent).toContain(
+      'More than a feed'
+    );
+    expect(el.querySelector('hai-sister-app')).not.toBeNull();
+  });
+
+  it('has no removed feature-inventory sections', () => {
+    const el: HTMLElement = fixture.nativeElement;
+    expect(el.querySelector('#how-it-works')).toBeNull();
+    expect(el.textContent).not.toContain('Neighborhoods');
   });
 
   it('navigates to the login page', () => {
@@ -66,25 +99,25 @@ describe('LandingComponent', () => {
     expect(router.navigate).toHaveBeenCalledWith(['/register']);
   });
 
-  it('scrolls to the how-it-works section when it is present', () => {
+  it('scrolls to the what-its-like section when it is present', () => {
     const scrollIntoView = jest.fn();
     const getElementById = jest
       .spyOn(document, 'getElementById')
       .mockReturnValue({ scrollIntoView } as unknown as HTMLElement);
 
-    component.scrollToHowItWorks();
+    component.scrollToWhatItsLike();
 
-    expect(getElementById).toHaveBeenCalledWith('how-it-works');
+    expect(getElementById).toHaveBeenCalledWith('what-its-like');
     expect(scrollIntoView).toHaveBeenCalledWith({ behavior: 'smooth' });
     getElementById.mockRestore();
   });
 
-  it('does nothing when the how-it-works section is missing', () => {
+  it('does nothing when the what-its-like section is missing', () => {
     const getElementById = jest
       .spyOn(document, 'getElementById')
       .mockReturnValue(null);
 
-    expect(() => component.scrollToHowItWorks()).not.toThrow();
+    expect(() => component.scrollToWhatItsLike()).not.toThrow();
     getElementById.mockRestore();
   });
 

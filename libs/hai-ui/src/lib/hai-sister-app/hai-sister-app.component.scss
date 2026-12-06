@@ -1,0 +1,86 @@
+:host {
+  display: block;
+}
+
+.hai-sister-app {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 1.5rem;
+  align-items: center;
+  padding: 1.5rem;
+  border: var(--personality-border-width, 1px)
+    var(--personality-border-style, solid) var(--border);
+  border-radius: var(--personality-card-radius, 1rem);
+  background: var(--background-elevated, var(--surface, var(--background)));
+  color: var(--foreground);
+}
+
+.art:empty {
+  display: none;
+}
+
+.art {
+  max-width: 10rem;
+}
+
+.heading {
+  margin: 0 0 0.5rem;
+  color: var(--foreground);
+  font-family: var(--font-heading, inherit);
+  font-size: var(--type-h3, 1.5rem);
+  line-height: var(--heading-line-height, 1.15);
+  letter-spacing: var(--heading-tracking, normal);
+}
+
+.body {
+  margin: 0 0 1rem;
+  font-size: var(--type-body, 1rem);
+  line-height: var(--line-height, 1.5);
+}
+
+.cta {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  padding: 0.5rem 1.25rem;
+  border-radius: var(--personality-input-radius, 0.5rem);
+  background: var(--primary);
+  color: var(--on-primary, var(--background));
+  font-family: var(--font-body, inherit);
+  font-size: var(--type-body, 1rem);
+  font-weight: 600;
+  text-decoration: none;
+  transition: filter 0.15s ease;
+
+  &:hover {
+    filter: brightness(1.08);
+  }
+
+  &:focus-visible {
+    outline: 3px solid var(--foreground);
+    outline-offset: 2px;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    transition: none;
+  }
+}
+
+.note {
+  margin: 0.75rem 0 0;
+  font-size: var(--type-small, 0.875rem);
+  line-height: var(--line-height, 1.4);
+  color: color-mix(in srgb, var(--foreground) 70%, var(--background));
+}
+
+@media (max-width: 40rem) {
+  .hai-sister-app {
+    grid-template-columns: 1fr;
+    padding: 1.25rem;
+  }
+
+  .cta {
+    display: flex;
+  }
+}
