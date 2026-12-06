@@ -284,3 +284,31 @@ export const enforceTrustedBrowserOrigins = (
 
   next();
 };
+
+/**
+ * Express `trust proxy` value from `TRUST_PROXY`, or undefined (the default:
+ * trust nothing, `req.ip` is the socket peer). Accepts a hop count (`1`) or a
+ * comma-separated list of proxy IPs/CIDRs (`203.0.113.7,10.0.0.0/8`), so a
+ * single known upstream proxy can be trusted without trusting arbitrary
+ * clients. Bare `true` is refused because it trusts every hop.
+ */
+export const parseTrustProxy = (
+  value = process.env['TRUST_PROXY']
+): number | string[] | undefined => {
+  const trimmed = value?.trim();
+  if (!trimmed || trimmed === 'false') {
+    return undefined;
+  }
+  if (/^\d+$/.test(trimmed)) {
+    const hops = Number(trimmed);
+    return hops > 0 ? hops : undefined;
+  }
+  if (trimmed === 'true') {
+    return undefined;
+  }
+  const entries = trimmed
+    .split(',')
+    .map((entry) => entry.trim())
+    .filter(Boolean);
+  return entries.length > 0 ? entries : undefined;
+};

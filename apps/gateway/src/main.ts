@@ -20,6 +20,7 @@ import {
   getTrustedOrigins,
   isAllowedOrigin,
   parseConfiguredOrigins,
+  parseTrustProxy,
 } from './bootstrap/security';
 import { loadConfiguredRegistry } from './controllers/registry/registry.config';
 import { assertOAuthStateEnvironment } from './controllers/oauth/oauth-state.store';
@@ -59,6 +60,10 @@ async function bootstrap() {
   const trustedOrigins = getTrustedOrigins({ configuredOrigins, registry });
 
   app.getHttpAdapter().getInstance().disable('x-powered-by');
+  const trustProxy = parseTrustProxy();
+  if (trustProxy !== undefined) {
+    app.getHttpAdapter().getInstance().set('trust proxy', trustProxy);
+  }
   app.use(applyGatewaySecurityHeaders);
   app.use(applyDirectoryNoStore);
   app.use((request, response, next) =>
