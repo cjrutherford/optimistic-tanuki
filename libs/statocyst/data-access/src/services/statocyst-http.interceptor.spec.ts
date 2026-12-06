@@ -8,6 +8,7 @@ import {
   provideHttpClientTesting,
 } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
+import { STATOCYST_APP_SCOPE } from '@optimistic-tanuki/constants';
 import {
   provideStatocystDataAccess,
   statocystHttpInterceptor,
@@ -33,7 +34,9 @@ describe('statocystHttpInterceptor', () => {
     (url) => {
       http.get(url).subscribe();
       const req = ctl.expectOne(url);
-      expect(req.request.headers.get('x-ot-appscope')).toBe('statocyst');
+      expect(req.request.headers.get('x-ot-appscope')).toBe(
+        STATOCYST_APP_SCOPE
+      );
       expect(req.request.headers.get('x-ot-app-id')).toBe('statocyst');
       expect(req.request.headers.get('X-ot-session-mode')).toBe('cookie');
       expect(req.request.withCredentials).toBe(true);

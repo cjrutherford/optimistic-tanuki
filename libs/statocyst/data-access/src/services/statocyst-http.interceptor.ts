@@ -5,7 +5,9 @@ import {
 } from '@angular/common/http';
 import { makeEnvironmentProviders } from '@angular/core';
 import { provideHttpClient, withInterceptors } from '@angular/common/http';
-import { STATOCYST_APP_SCOPE } from '@optimistic-tanuki/constants';
+
+/** Mirrors STATOCYST_APP_SCOPE; constants pulls node-only code into web bundles. */
+const STATOCYST_APP_SCOPE = 'statocyst';
 
 /** Gateway routes this app talks to: its own API and the login/session API. */
 const GATEWAY_PREFIXES = ['/api/statocyst', '/api/authentication'];
