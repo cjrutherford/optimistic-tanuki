@@ -24,6 +24,7 @@ const migrationDirectories = [
   'apps/profile/migrations',
   'apps/project-planning/migrations',
   'apps/social/migrations',
+  'apps/statocyst/src/migrations',
   'apps/store/migrations',
   'apps/system-configurator-api/src/migrations',
   'apps/telos-docs-service/migrations',

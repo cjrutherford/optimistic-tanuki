@@ -103,6 +103,13 @@ export const OWNER_NAV: readonly OwnerNavGroup[] = [
         keywords: ['app scopes', 'scopes'],
       },
       {
+        label: 'Statocyst',
+        path: '/dashboard/statocyst',
+        icon: '⇄',
+        requiredPermission: 'users.read',
+        keywords: ['sync', 'devices', 'libraries', 'jellyfin', 'accounts'],
+      },
+      {
         label: 'Access checker',
         path: '/dashboard/permissions-inspector',
         icon: '⌕',

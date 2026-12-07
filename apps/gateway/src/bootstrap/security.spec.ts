@@ -7,6 +7,7 @@ import {
   getTrustedOrigins,
   isAllowedOrigin,
   isProxiedRequest,
+  parseTrustProxy,
   shouldRejectBrowserMutation,
 } from './security';
 
@@ -366,5 +367,26 @@ describe('gateway security helpers', () => {
       message: 'Cross-site browser mutations are not allowed.',
     });
     expect(next).not.toHaveBeenCalled();
+  });
+});
+
+describe('parseTrustProxy', () => {
+  it('trusts nothing by default', () => {
+    expect(parseTrustProxy(undefined)).toBeUndefined();
+    expect(parseTrustProxy('')).toBeUndefined();
+    expect(parseTrustProxy('false')).toBeUndefined();
+    expect(parseTrustProxy('0')).toBeUndefined();
+  });
+
+  it('refuses a blanket true', () => {
+    expect(parseTrustProxy('true')).toBeUndefined();
+  });
+
+  it('accepts a hop count or a list of proxy addresses', () => {
+    expect(parseTrustProxy('1')).toBe(1);
+    expect(parseTrustProxy(' 203.0.113.7 , 10.0.0.0/8 ')).toEqual([
+      '203.0.113.7',
+      '10.0.0.0/8',
+    ]);
   });
 });

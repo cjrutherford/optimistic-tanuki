@@ -146,6 +146,13 @@ export const PORTFOLIO_ENTRIES: PortfolioEntry[] = [
     tone: 'internal',
   },
   {
+    id: 'statocyst',
+    summary: 'Account and library sync behind the Statocyst music player.',
+    proof:
+      'Links Statocyst installs to one account through the platform gateway.',
+    tone: 'internal',
+  },
+  {
     id: 'ui-playground',
     summary: 'An internal playground for shared components and documentation.',
     proof: 'Supports consistent interface work across the application suite.',

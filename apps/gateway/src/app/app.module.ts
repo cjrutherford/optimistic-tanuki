@@ -84,6 +84,8 @@ import { PermissionsProxyService } from '../auth/permissions-proxy.service';
 import { AppConfigController } from '../controllers/app-config/app-config.controller';
 import { ForumController } from '../controllers/forum/forum.controller';
 import { FinanceController } from '../controllers/finance/finance.controller';
+import { StatocystController } from '../controllers/statocyst/statocyst.controller';
+import { StatocystAdminController } from '../controllers/statocyst/statocyst-admin.controller';
 import { BillingController } from '../controllers/billing/billing.controller';
 import { OAuthController } from '../controllers/oauth/oauth.controller';
 import { OAuthServerController } from '../controllers/oauth-server/oauth-server.controller';
@@ -421,6 +423,16 @@ const controllerEntries: Array<ValueComposableEntry<any>> =
         id: 'finance',
         requiredServices: ['finance'],
         value: FinanceController,
+      },
+      {
+        id: 'statocyst',
+        requiredServices: ['statocyst'],
+        value: StatocystController,
+      },
+      {
+        id: 'statocyst-admin',
+        requiredServices: ['statocyst'],
+        value: StatocystAdminController,
       },
       {
         id: 'billing',

@@ -1034,6 +1034,8 @@ services:
         condition: service_started
       finance:
         condition: service_started
+      statocyst:
+        condition: service_started
       leads-app:
         condition: service_started
       lead-tracker:
@@ -1472,6 +1474,39 @@ services:
       - PORT=3016
       - SERVICE_COMPLIANCE_AUDIT_HOST=${SERVICE_COMPLIANCE_AUDIT_HOST:-compliance-audit}
       - SERVICE_COMPLIANCE_AUDIT_PORT=${SERVICE_COMPLIANCE_AUDIT_PORT:-3025}
+    depends_on:
+      postgres:
+        condition: service_healthy
+      db-setup:
+        condition: service_completed_successfully
+
+  statocyst:
+    container_name: ot_statocyst
+    user: '${LOCAL_UID:-1000}:${LOCAL_GID:-1000}'
+    build:
+      context: .
+      dockerfile: ./docker/dev/node-runtime.Dockerfile
+    volumes:
+      - ./dist/apps:/usr/src/app/dist/apps
+      - /usr/src/app/node_modules
+    command:
+      [
+        'dumb-init',
+        './node_modules/.bin/nodemon',
+        '--watch',
+        '/usr/src/app/dist/apps/statocyst',
+        '--ext',
+        'js,json',
+        '--exec',
+        'node --inspect=0.0.0.0:9257',
+        '-L',
+        'dist/apps/statocyst/main.js',
+      ]
+    ports:
+      - '9257:9257'
+    environment:
+      - NODE_ENV=development
+      - PORT=3030
     depends_on:
       postgres:
         condition: service_healthy

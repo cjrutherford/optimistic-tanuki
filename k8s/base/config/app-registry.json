@@ -161,6 +161,17 @@
       "visibility": "public",
       "description": "Learn TypeScript, Go, C++ and Rust by changing code that runs.",
       "sortOrder": 23
+    },
+    {
+      "appId": "statocyst",
+      "name": "Statocyst",
+      "domain": "statocyst.app",
+      "uiBaseUrl": "https://play.statocyst.app",
+      "apiBaseUrl": "https://optimistic-tanuki.com/api",
+      "appType": "client",
+      "visibility": "internal",
+      "description": "Account identity and library sync for Optimistic Tanuki client apps.",
+      "sortOrder": 85
     }
   ]
 }

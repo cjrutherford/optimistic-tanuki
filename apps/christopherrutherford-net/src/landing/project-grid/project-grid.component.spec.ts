@@ -40,7 +40,7 @@ describe('ProjectGridComponent', () => {
       card.querySelector('h3')?.textContent?.trim()
     );
 
-    expect(cards).toHaveLength(18);
+    expect(cards).toHaveLength(19);
     expect(names).toContain('Opportunity Compass');
     expect(names).toContain('UI Playground');
     expect(names.sort()).toEqual(
@@ -106,7 +106,7 @@ describe('ProjectGridComponent', () => {
       card.textContent?.includes('Towne Square')
     );
 
-    expect(cards).toHaveLength(19);
+    expect(cards).toHaveLength(20);
     expect(cards.map((card) => card.textContent).join(' ')).not.toContain(
       'HAI company site'
     );
@@ -135,10 +135,10 @@ describe('ProjectGridComponent', () => {
       element.querySelectorAll<HTMLAnchorElement>('.portfolio-actions a')
     );
 
-    expect(links).toHaveLength(19);
+    expect(links).toHaveLength(20);
     expect(
       links.filter((link) => link.textContent?.includes('View source'))
-    ).toHaveLength(18);
+    ).toHaveLength(19);
     expect(
       links
         .filter((link) => link.textContent?.includes('View source'))

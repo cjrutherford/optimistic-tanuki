@@ -39,6 +39,11 @@ export {
 export { TasksCommands, TimersCommands, NotesCommands } from './lib/libs/tasks';
 export { ServiceTokens } from './lib/libs/service.tokens';
 export {
+  StatocystCommands,
+  STATOCYST_APP_SCOPE,
+  STATOCYST_SETTINGS_MAX_BYTES,
+} from './lib/libs/statocyst';
+export {
   GatewayComposition,
   GATEWAY_SERVICE_IDS,
   ComposableEntry,

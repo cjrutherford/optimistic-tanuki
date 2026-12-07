@@ -80,6 +80,11 @@ services:
     transport: TCP
     host: finance
     port: 3016
+  statocyst:
+    name: statocyst
+    transport: TCP
+    host: statocyst
+    port: 3030
   wellness:
     name: wellness
     transport: TCP

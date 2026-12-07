@@ -1,0 +1,97 @@
+<section class="statocyst-page" aria-label="Statocyst accounts">
+  <ot-owner-page-header
+    title="Statocyst"
+    description="Accounts that sync libraries across devices. Search by email, open an account to see its devices, and revoke a lost one."
+  ></ot-owner-page-header>
+
+  <ot-owner-filter-bar
+    label="Search accounts"
+    placeholder="Email, account id or user id"
+    (query)="onSearch($event)"
+    (cleared)="onSearch('')"
+  ></ot-owner-filter-bar>
+
+  <ot-owner-data-table
+    [columns]="columns"
+    [rows]="rows()"
+    [error]="loadError()"
+    emptyMessage="No accounts match."
+    (rowClick)="open($event)"
+    (retry)="load()"
+  ></ot-owner-data-table>
+
+  <nav class="pager" aria-label="Pages" *ngIf="total() > pageSize()">
+    <button
+      type="button"
+      (click)="goToPage(page() - 1)"
+      [disabled]="page() <= 1"
+    >
+      Previous
+    </button>
+    <span>Page {{ page() }} of {{ lastPage }}</span>
+    <button
+      type="button"
+      (click)="goToPage(page() + 1)"
+      [disabled]="page() >= lastPage"
+    >
+      Next
+    </button>
+  </nav>
+
+  <p class="error" role="alert" *ngIf="detailError()">{{ detailError() }}</p>
+  <p class="message" role="status" *ngIf="message()">{{ message() }}</p>
+
+  <section class="detail" *ngIf="detail() as d" aria-label="Account detail">
+    <h2>{{ d.account.email }}</h2>
+    <dl>
+      <div>
+        <dt>Account id</dt>
+        <dd>{{ d.account.id }}</dd>
+      </div>
+      <div>
+        <dt>User id</dt>
+        <dd>{{ d.account.userId }}</dd>
+      </div>
+      <div>
+        <dt>Created</dt>
+        <dd>{{ d.account.createdAt }}</dd>
+      </div>
+      <div>
+        <dt>Last seen</dt>
+        <dd>{{ d.account.lastSeenAt }}</dd>
+      </div>
+    </dl>
+
+    <h3>Devices</h3>
+    <p *ngIf="d.devices.length === 0">No devices registered.</p>
+    <ul class="devices">
+      <li *ngFor="let device of d.devices">
+        <span
+          >{{ device.name }} · {{ device.platform }} · {{ device.appVersion }} ·
+          last seen {{ device.lastSeenAt }}</span
+        >
+        <span *ngIf="device.revokedAt; else active" class="revoked"
+          >Revoked {{ device.revokedAt }}</span
+        >
+        <ng-template #active>
+          <button type="button" (click)="revoke(device.id, device.name)">
+            Revoke
+          </button>
+        </ng-template>
+      </li>
+    </ul>
+
+    <h3>Libraries</h3>
+    <p *ngIf="d.libraries.length === 0">No libraries.</p>
+    <ul class="libraries">
+      <li *ngFor="let lib of d.libraries">
+        <strong>{{ lib.name }}</strong> ({{ lib.serverId }}) · version
+        {{ lib.version }}
+        <span *ngIf="lib.deletedAt">· deleted {{ lib.deletedAt }}</span>
+        <ul>
+          <li *ngFor="let u of lib.urls">{{ u.type }}: {{ u.url }}</li>
+        </ul>
+      </li>
+    </ul>
+  </section>
+</section>

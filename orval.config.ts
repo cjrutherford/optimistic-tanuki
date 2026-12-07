@@ -165,6 +165,19 @@ export default defineConfig({
       clean: true,
     },
   },
+  statocyst: {
+    input: {
+      target: 'dist/openapi.json',
+      filters: {
+        tags: ['statocyst'],
+      },
+    },
+    output: {
+      target: 'libs/statocyst/data-access/src/generated/statocyst.ts',
+      client: 'angular',
+      clean: true,
+    },
+  },
   civic: {
     input: {
       target: 'dist/openapi.json',

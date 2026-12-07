@@ -69,9 +69,9 @@ describe('SystemsLabComponent', () => {
     );
 
     expect(section?.textContent).toContain('Web apps in the registry');
-    expect(section?.textContent).toContain('Browse 18 registered web apps');
-    expect(cards).toHaveLength(18);
-    expect(links).toHaveLength(18);
+    expect(section?.textContent).toContain('Browse 19 registered web apps');
+    expect(cards).toHaveLength(19);
+    expect(links).toHaveLength(19);
     expect(
       cards.map((card) => card.getAttribute('data-app-id')).sort()
     ).toEqual(APP_CATALOG.map((app) => app.id).sort());
@@ -96,7 +96,7 @@ describe('SystemsLabComponent', () => {
     expect(section?.textContent).not.toMatch(/whitebox|matrix|\bslice\b|—/i);
     expect(
       links.filter((link) => link.href.includes('/tree/main/apps/'))
-    ).toHaveLength(18);
+    ).toHaveLength(19);
     expect(links.find((link) => link.href.includes('/tools/'))).toBeUndefined();
     expect(
       cards.find((card) => card.getAttribute('data-app-id') === 'owner-console')
@@ -107,6 +107,6 @@ describe('SystemsLabComponent', () => {
         ?.textContent
     ).toContain('component and docs playground');
     expect(APP_CATALOG_GROUPS.publicApps).toHaveLength(14);
-    expect(APP_CATALOG_GROUPS.internalTools).toHaveLength(4);
+    expect(APP_CATALOG_GROUPS.internalTools).toHaveLength(5);
   });
 });

@@ -75,7 +75,7 @@ ESSENTIAL_API_SERVICES=(
     admin-api profile social workspace permissions app-configurator system-configurator-api
 )
 FEATURE_SERVICES=(
-    finance payments store assets project-planning chat-collector prompt-proxy
+    finance statocyst payments store assets project-planning chat-collector prompt-proxy
     telos-docs-service blogging forum wellness classifieds learning-runner
     learning-runner-relay learning-service
 )

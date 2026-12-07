@@ -532,6 +532,8 @@ services:
         condition: service_started
       finance:
         condition: service_started
+      statocyst:
+        condition: service_started
       compliance-audit:
         condition: service_started
       civic:
@@ -859,6 +861,21 @@ services:
       <<: *service_db_env
       SERVICE_COMPLIANCE_AUDIT_HOST: ${SERVICE_COMPLIANCE_AUDIT_HOST:-compliance-audit}
       SERVICE_COMPLIANCE_AUDIT_PORT: ${SERVICE_COMPLIANCE_AUDIT_PORT:-3025}
+    depends_on:
+      postgres:
+        condition: service_healthy
+      db-setup:
+        condition: service_completed_successfully
+
+  statocyst:
+    restart: unless-stopped
+    container_name: ot_statocyst
+    build:
+      context: .
+      dockerfile: ./apps/statocyst/Dockerfile
+    image: cjrutherford/optimistic_tanuki_statocyst:${PRODUCTION_IMAGE_TAG:-latest}
+    environment:
+      <<: *service_db_env
     depends_on:
       postgres:
         condition: service_healthy

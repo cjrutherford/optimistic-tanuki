@@ -252,19 +252,19 @@ test.describe('Christopher Rutherford Net E2E Tests', () => {
       await expect(body).toBeVisible();
     });
 
-    test('renders the 18 registered web apps and their Systems Lab index entries', async ({
+    test('renders the 19 registered web apps and their Systems Lab index entries', async ({
       page,
     }) => {
       await page.setViewportSize({ width: 1280, height: 1080 });
       await page.goto('/', { waitUntil: 'domcontentloaded' });
 
       await expect(page.locator('.projectGrid [role="listitem"]')).toHaveCount(
-        18
+        19
       );
       await page.locator('details#systems-lab > summary').click();
-      await expect(page.locator('#systems-lab .catalog-card')).toHaveCount(18);
+      await expect(page.locator('#systems-lab .catalog-card')).toHaveCount(19);
       await expect(page.locator('#systems-lab .catalog-card a')).toHaveCount(
-        18
+        19
       );
       await expect(
         page.getByRole('heading', { name: 'Web apps in the registry' })
@@ -292,7 +292,7 @@ test.describe('Christopher Rutherford Net E2E Tests', () => {
       await expect(projectGrid).not.toContainText('Open app');
       await expect(projectGrid.locator('a[href*="localhost"]')).toHaveCount(0);
       await expect(projectGrid.locator('img[src*="localhost"]')).toHaveCount(0);
-      await expect(page.locator('.portfolio-card')).toHaveCount(18);
+      await expect(page.locator('.portfolio-card')).toHaveCount(19);
     });
 
     test('centers the final card on desktop and tablet rows', async ({
@@ -351,7 +351,7 @@ test.describe('Christopher Rutherford Net E2E Tests', () => {
       await expect(summary).toBeFocused();
       await page.keyboard.press('Enter');
       await expect(internalTools).toHaveAttribute('open', '');
-      await expect(internalTools.locator('a')).toHaveCount(4);
+      await expect(internalTools.locator('a')).toHaveCount(5);
       await expect(internalTools.locator('a').first()).toBeVisible();
     });
 
@@ -361,7 +361,7 @@ test.describe('Christopher Rutherford Net E2E Tests', () => {
       await page.setViewportSize({ width: 375, height: 812 });
       await page.goto('/', { waitUntil: 'domcontentloaded' });
       await expect(page.locator('.projectGrid [role="listitem"]')).toHaveCount(
-        18
+        19
       );
       await page.locator('details#platform > summary').click();
 

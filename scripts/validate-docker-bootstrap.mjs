@@ -181,6 +181,7 @@ const phasedStartupServices = [
   'app-configurator',
   'system-configurator-api',
   'finance',
+  'statocyst',
   'payments',
   'store',
   'assets',

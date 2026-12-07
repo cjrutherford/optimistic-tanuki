@@ -18,7 +18,7 @@ describe('rolling session transport policy', () => {
     await expect(verifySessionToken(jwt, own + 'bad')).rejects.toThrow();
   });
   it('gives both scoped issuance and refresh cookies a seven-day rolling window', () => {
-    for (const appId of ['client-interface', 'local-hub']) {
+    for (const appId of ['client-interface', 'local-hub', 'statocyst']) {
       expect(sessionCookieOptions(appId).maxAge).toBe(7 * 86400000);
       expect(issuedSessionCookieOptions(jwt.sign({ appId }))).toEqual(
         sessionCookieOptions(appId)

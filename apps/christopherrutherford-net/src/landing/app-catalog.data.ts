@@ -171,6 +171,16 @@ export const APP_CATALOG: AppCatalogEntry[] = [
     category: 'Application platform',
   },
   {
+    id: 'statocyst',
+    root: 'apps/statocyst',
+    name: 'Statocyst',
+    registryId: 'statocyst',
+    group: 'internalTools',
+    tagline:
+      'Account identity and library sync for the Statocyst music player.',
+    category: 'Platform services',
+  },
+  {
     id: 'ui-playground',
     root: 'apps/ui-playground',
     name: 'UI Playground',

@@ -98,6 +98,13 @@ export const appRoutes: Route[] = [
           ).then((m) => m.DirectorySuspendedBindingsPageComponent),
       },
       {
+        path: 'statocyst',
+        loadComponent: () =>
+          import('./components/statocyst-admin-page.component').then(
+            (m) => m.StatocystAdminPageComponent
+          ),
+      },
+      {
         path: 'directory-jobs',
         loadComponent: () =>
           import('./components/directory-jobs-page.component').then(

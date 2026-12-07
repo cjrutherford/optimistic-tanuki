@@ -33,6 +33,7 @@ export const GATEWAY_SERVICE_IDS = [
   'app-configurator',
   'forum',
   'finance',
+  'statocyst',
   'wellness',
   'classifieds',
   'payments',

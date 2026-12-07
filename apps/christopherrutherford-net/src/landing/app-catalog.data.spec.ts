@@ -14,7 +14,7 @@ describe('the Systems Lab application catalog', () => {
       .filter((id) => id !== 'christopherrutherford-net')
       .sort();
 
-    expect(APP_CATALOG).toHaveLength(18);
+    expect(APP_CATALOG).toHaveLength(19);
     expect(new Set(displayedIds).size).toBe(displayedIds.length);
     expect(displayedIds).toEqual(expectedIds);
     expect(APP_CATALOG.map((app) => app.id)).not.toContain(
@@ -24,7 +24,7 @@ describe('the Systems Lab application catalog', () => {
 
   it('groups registered public apps and internal web tools separately', () => {
     expect(APP_CATALOG_GROUPS.publicApps).toHaveLength(14);
-    expect(APP_CATALOG_GROUPS.internalTools).toHaveLength(4);
+    expect(APP_CATALOG_GROUPS.internalTools).toHaveLength(5);
     expect(
       APP_CATALOG_GROUPS.publicApps.every((app) => app.group === 'publicApps')
     ).toBe(true);
@@ -34,6 +34,7 @@ describe('the Systems Lab application catalog', () => {
       'business-configurator',
       'configurable-client',
       'owner-console',
+      'statocyst',
       'ui-playground',
     ]);
   });
