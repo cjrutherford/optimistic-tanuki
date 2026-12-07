@@ -314,6 +314,63 @@ export class AppService {
     }
   }
 
+  /**
+   * First step of the hosted OAuth sign-in (`/api/oauth/login`). Applies the
+   * same gates as `login` (deletion fence, lockout, verified email, password,
+   * guardian access) without issuing an OT session. When the account has MFA
+   * the caller must follow up with `oauthMfaStep`.
+   */
+  async oauthPasswordStep(
+    email: string,
+    password: string
+  ): Promise<{ userId: string; mfaRequired: boolean }> {
+    const user = await this.userRepo.findOne({
+      where: { email: this.normalizeEmail(email) },
+      relations: ['keyData'],
+    });
+    if (!user || !user.password) throw new RpcException('Invalid credentials');
+    await this.accountDeletionFence.assertActiveAccount(user.id);
+    this.assertNotLocked(user);
+    if (!user.emailVerifiedAt && this.autoVerifyEmailsEnabled()) {
+      user.emailVerifiedAt = new Date();
+      await this.userRepo.save(user);
+    }
+    if (!user.emailVerifiedAt) {
+      throw new RpcException('EMAIL_VERIFICATION_REQUIRED');
+    }
+    const valid = await this.saltedHashService.validateHash(
+      password,
+      user.password,
+      user.keyData?.salt
+    );
+    if (!valid) {
+      await this.registerFailedLogin(user);
+      throw new RpcException('Invalid credentials');
+    }
+    await this.guardianPermissionService.assertAccountAccess(user.id);
+    if (!user.totpSecret) await this.clearFailedLogins(user);
+    return { userId: user.id, mfaRequired: !!user.totpSecret };
+  }
+
+  /** Second step of the hosted OAuth sign-in: the TOTP code, with lockout accounting. */
+  async oauthMfaStep(
+    userId: string,
+    token: string
+  ): Promise<{ userId: string }> {
+    const user = await this.userRepo.findOne({ where: { id: userId } });
+    if (!user) throw new RpcException('Invalid credentials');
+    await this.accountDeletionFence.assertActiveAccount(user.id);
+    this.assertNotLocked(user);
+    try {
+      this.mfaService.assertLoginToken(user.totpSecret, token ?? '');
+    } catch {
+      await this.registerFailedLogin(user);
+      throw new RpcException('Invalid MFA token');
+    }
+    await this.clearFailedLogins(user);
+    return { userId: user.id };
+  }
+
   async registerUser(
     email: string,
     fn: string,

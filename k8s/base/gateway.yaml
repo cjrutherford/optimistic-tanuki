@@ -120,6 +120,12 @@ spec:
                   name: optimistic-tanuki-secrets
                   key: OAUTH_STATE_SECRET
                   optional: false
+            - name: OT_OAUTH_STATOCYST_EXTRA_REDIRECTS
+              valueFrom:
+                secretKeyRef:
+                  name: optimistic-tanuki-secrets
+                  key: OT_OAUTH_STATOCYST_EXTRA_REDIRECTS
+                  optional: true
             - name: LEMON_SQUEEZY_WEBHOOK_SECRET
               valueFrom:
                 secretKeyRef:

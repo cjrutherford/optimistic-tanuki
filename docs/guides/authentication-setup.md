@@ -86,6 +86,30 @@ SMTP_FROM=Optimistic Tanuki <no-reply@example.com>
 
 `OAUTH_STATE_SECRET` is mandatory whenever the gateway starts. It authenticates the browser-bound OAuth state; rotating it invalidates OAuth attempts that are in progress but does not invalidate ordinary application sessions. `AUTH_AUTO_VERIFY_EMAILS=true` is for the checked-in development stack only and must remain `false` in shared and production environments.
 
+## Statocyst OAuth server (authorization code + PKCE)
+
+The gateway exposes an OAuth2 authorization server for the single public client `statocyst` (no client secret, PKCE `S256` required). Access tokens are EdDSA (Ed25519) JWTs; refresh tokens are opaque, rotate on every use, and reuse of a rotated token revokes the whole family. Existing HS256 session tokens are unaffected.
+
+| Endpoint                      | Purpose                                                                 |
+| ----------------------------- | ----------------------------------------------------------------------- |
+| `GET /api/oauth/authorize`    | Validates `client_id`/`redirect_uri`, sends users to login              |
+| `GET/POST /api/oauth/login`   | Hosted email + password (+ TOTP) page, CSRF-protected, throttled        |
+| `POST /api/oauth/token`       | `authorization_code`, `refresh_token`, `device_code` and pairing grants |
+| `POST /api/oauth/device/code` | RFC 8628 device authorization request (returns `user_code`)             |
+| `GET/POST /api/oauth/device`  | Sign in, enter the user code, then Approve or Deny (CSRF-protected)     |
+| `POST /api/oauth/revoke`      | Revokes a refresh token (and its family)                                |
+| `GET /api/oauth/jwks.json`    | Public Ed25519 key set (kid is the RFC 7638 thumbprint)                 |
+
+The device flow (`urn:ietf:params:oauth:grant-type:device_code`) returns an access token only, never a refresh token, and delivers the decision once. The pairing grant (`urn:statocyst:params:oauth:grant-type:pairing`) takes `refresh_token`, `connector_id` (at most 128 characters) and `channel_binding` (base64url of exactly 32 bytes), rotates the refresh token with reuse detection, and returns `{pairing_assertion, refresh_token}`; the assertion is an EdDSA JWT (`typ` `statocyst-pair+jwt`, `aud` `statocyst-pair`, `cnf.tls-exporter`, 120 second lifetime).
+
+Signing key: set `OT_OAUTH_ED25519_PRIVATE_KEY` to a PKCS8 PEM on the authentication service.
+
+```bash
+openssl genpkey -algorithm ed25519
+```
+
+In `NODE_ENV=production`, when it is unset the authentication service still starts, logs an error, serves an empty JWKS and answers every Statocyst `/token` grant with `temporarily_unavailable`, so a missing key never takes down sign-in for the other OT apps. A key that is set but invalid still stops startup. In development and tests an ephemeral key is generated with a warning (tokens do not survive a restart). For single-line env files, literal `\n` sequences are accepted. In Kubernetes the key lives in the `optimistic-tanuki-secrets` secret. Optional: `OT_OAUTH_ISSUER` overrides the `iss` claim; `OT_OAUTH_STATOCYST_EXTRA_REDIRECTS` (comma separated, set on both authentication and gateway) adds redirect URIs and CORS origins. Social login on the hosted page is a documented follow-up.
+
 For each provider, set all three values together. Leaving a provider's client ID or secret blank disables that provider.
 
 ```dotenv

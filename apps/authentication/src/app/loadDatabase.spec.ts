@@ -35,7 +35,7 @@ describe('loadDatabase', () => {
     expect(dbConfig.database).toBe('testdb');
     expect(dbConfig.entities).toBeInstanceOf(Array);
     expect(dbConfig.migrationsRun).toBe(false);
-    expect(dbConfig.migrations).toHaveLength(15);
+    expect(dbConfig.migrations).toHaveLength(17);
     expect(
       (dbConfig.migrations as Function[]).map((migration) => migration.name)
     ).toContain('AccountExportJobs1792435947180');

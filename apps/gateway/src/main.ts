@@ -21,6 +21,10 @@ import {
   isAllowedOrigin,
   parseConfiguredOrigins,
 } from './bootstrap/security';
+import {
+  isStatocystCorsHandled,
+  statocystOAuthCors,
+} from './bootstrap/statocyst-oauth-cors';
 import { loadConfiguredRegistry } from './controllers/registry/registry.config';
 import { assertOAuthStateEnvironment } from './controllers/oauth/oauth-state.store';
 import { MicroserviceExceptionFilter } from './filters/microservice-exception.filter';
@@ -61,11 +65,17 @@ async function bootstrap() {
   app.getHttpAdapter().getInstance().disable('x-powered-by');
   app.use(applyGatewaySecurityHeaders);
   app.use(applyDirectoryNoStore);
+  app.use(statocystOAuthCors());
   app.use((request, response, next) =>
-    enforceTrustedBrowserOrigins(request, response, next, trustedOrigins)
+    isStatocystCorsHandled(request)
+      ? next()
+      : enforceTrustedBrowserOrigins(request, response, next, trustedOrigins)
   );
-  app.enableCors({
-    origin: (origin, callback) => {
+  const corsOptions = {
+    origin: (
+      origin: string | undefined,
+      callback: (error: Error | null, allow?: boolean) => void
+    ) => {
       if (
         process.env['NODE_ENV'] !== 'production' &&
         process.env['DEV_ALLOW_ALL_BROWSER_ORIGINS'] === 'true'
@@ -92,6 +102,14 @@ async function bootstrap() {
       'Authorization,Content-Type,X-Requested-With,X-ot-appscope,X-ot-app-id,X-ot-session-mode,X-ot-deletion-receipt',
     preflightContinue: false,
     optionsSuccessStatus: 204,
+  };
+  app.enableCors((request, callback) => {
+    if (isStatocystCorsHandled(request as never)) {
+      // statocystOAuthCors already set the headers for the public OAuth paths.
+      callback(null, { origin: false });
+      return;
+    }
+    callback(null, corsOptions);
   });
 
   app.use(

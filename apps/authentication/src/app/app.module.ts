@@ -99,6 +99,14 @@ import { AccountExportJobEntity } from '../account-export-jobs/entities/account-
 import { AccountDeletionPublicController } from '../account-deletion/account-deletion-public.controller';
 import { AccountDeletionReceiptService } from '../account-deletion/account-deletion-receipt.service';
 import { AuthenticationAccountExportOwnerService } from '../account-export-owner/account-export-owner.service';
+import { OAuthAuthorizationCodeEntity } from '../oauth-server/entities/oauth-authorization-code.entity';
+import { OAuthDeviceCodeEntity } from '../oauth-server/entities/oauth-device-code.entity';
+import { OAuthRefreshTokenEntity } from '../oauth-server/entities/oauth-refresh-token.entity';
+import { OAuthServerController } from '../oauth-server/oauth-server.controller';
+import {
+  OAUTH_SIGNING_KEY,
+  OAuthServerService,
+} from '../oauth-server/oauth-server.service';
 import { ClientProxyFactory, Transport } from '@nestjs/microservices';
 import { ServiceTokens } from '@optimistic-tanuki/constants';
 import {
@@ -151,6 +159,7 @@ import {
     AccountDeletionController,
     AccountDeletionPublicController,
     AccountDeletionOwnerController,
+    OAuthServerController,
   ],
   providers: [
     {
@@ -495,6 +504,28 @@ import {
         ds.getRepository(GuardianPolicyNoticeEntity),
       inject: ['AUTHENTICATION_CONNECTION'],
     },
+    {
+      provide: getRepositoryToken(OAuthAuthorizationCodeEntity),
+      useFactory: (ds: DataSource) =>
+        ds.getRepository(OAuthAuthorizationCodeEntity),
+      inject: ['AUTHENTICATION_CONNECTION'],
+    },
+    {
+      provide: getRepositoryToken(OAuthRefreshTokenEntity),
+      useFactory: (ds: DataSource) => ds.getRepository(OAuthRefreshTokenEntity),
+      inject: ['AUTHENTICATION_CONNECTION'],
+    },
+    {
+      provide: getRepositoryToken(OAuthDeviceCodeEntity),
+      useFactory: (ds: DataSource) => ds.getRepository(OAuthDeviceCodeEntity),
+      inject: ['AUTHENTICATION_CONNECTION'],
+    },
+    {
+      // Null in production when OT_OAUTH_ED25519_PRIVATE_KEY is unset: Statocyst OAuth is disabled, the rest of auth runs.
+      provide: OAUTH_SIGNING_KEY,
+      useFactory: () => OAuthServerService.createSigningKey(),
+    },
+    OAuthServerService,
     {
       provide: getRepositoryToken(OAuthProviderEntity),
       useFactory: (ds: DataSource) => ds.getRepository(OAuthProviderEntity),

@@ -219,3 +219,4 @@ export * from './lib/libs/vault';
 export * from './lib/libs/nexus';
 export * from './lib/libs/civic';
 export * from './lib/libs/civic-briefing';
+export * from './lib/libs/statocyst-oauth';

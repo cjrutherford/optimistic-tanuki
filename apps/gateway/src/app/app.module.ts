@@ -86,6 +86,7 @@ import { ForumController } from '../controllers/forum/forum.controller';
 import { FinanceController } from '../controllers/finance/finance.controller';
 import { BillingController } from '../controllers/billing/billing.controller';
 import { OAuthController } from '../controllers/oauth/oauth.controller';
+import { OAuthServerController } from '../controllers/oauth-server/oauth-server.controller';
 import {
   LocalOAuthStateStore,
   OAUTH_STATE_STORE,
@@ -410,6 +411,11 @@ const controllerEntries: Array<ValueComposableEntry<any>> =
         id: 'oauth',
         requiredServices: ['authentication', 'profile'],
         value: OAuthController,
+      },
+      {
+        id: 'oauth-server',
+        requiredServices: ['authentication'],
+        value: OAuthServerController,
       },
       {
         id: 'finance',

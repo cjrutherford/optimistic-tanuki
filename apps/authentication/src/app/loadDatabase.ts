@@ -5,6 +5,9 @@ import { AccountDeletionWriteFenceEntity } from '@optimistic-tanuki/storage';
 import { ConfigService } from '@nestjs/config';
 import { KeyDatum } from '../key-data/entities/key-datum.entity';
 import { UserEntity } from '../user/entities/user.entity';
+import { OAuthAuthorizationCodeEntity } from '../oauth-server/entities/oauth-authorization-code.entity';
+import { OAuthDeviceCodeEntity } from '../oauth-server/entities/oauth-device-code.entity';
+import { OAuthRefreshTokenEntity } from '../oauth-server/entities/oauth-refresh-token.entity';
 import { TokenEntity } from '../tokens/entities/token.entity';
 import { OAuthProviderEntity } from '../oauth-providers/entities/oauth-provider.entity';
 import { AuthActionTokenEntity } from '../email-auth/entities/auth-action-token.entity';
@@ -13,6 +16,8 @@ import { GuardianPolicyNoticeEntity } from '../guardian-permissions/entities/gua
 import { AccountExportJobEntity } from '../account-export-jobs/entities/account-export-job.entity';
 import { AccountExportJobs1792435947180 } from '../../migrations/1792435947180-AccountExportJobs';
 import { PostgresConnectionOptions } from 'typeorm/driver/postgres/PostgresConnectionOptions';
+import { StatocystOAuthServer1796594322804 } from '../../migrations/1796594322804-StatocystOAuthServer';
+import { StatocystOAuthDeviceCode1796605767680 } from '../../migrations/1796605767680-StatocystOAuthDeviceCode';
 import { Initial1729455565251 } from '../../migrations/1729455565251-initial';
 import { Second1730238679999 } from '../../migrations/1730238679999-second';
 import { CreateOAuthProviderTable1740000000000 } from '../../migrations/1740000000000-create-oauth-provider-table';
@@ -42,6 +47,9 @@ const loadDatabase = (config: ConfigService) => {
     AccountExportJobEntity,
     AccountDeletionOperationEntity,
     AccountDeletionWriteFenceEntity,
+    OAuthAuthorizationCodeEntity,
+    OAuthRefreshTokenEntity,
+    OAuthDeviceCodeEntity,
   ];
   console.log(
     `Using database configuration: host=${database.host}, port=${database.port}, username=${database.username}, database=${database.database}`
@@ -70,6 +78,8 @@ const loadDatabase = (config: ConfigService) => {
       AccountExportJobs1792435947180,
       AccountDeletionControl1792886267140,
       RollingSessionActivity1793105343107,
+      StatocystOAuthServer1796594322804,
+      StatocystOAuthDeviceCode1796605767680,
     ],
     migrationsRun: process.env.OT_RUN_MIGRATIONS_ON_START === 'true',
   };
