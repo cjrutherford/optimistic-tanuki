@@ -219,6 +219,11 @@ describe('OAuthServerController /login', () => {
     });
     expect(res.headers['Content-Security-Policy']).not.toContain('form-action');
     expect(res.headers['Cache-Control']).toBe('no-store');
+    // `no-referrer` makes Chrome send `Origin: null` on the form's POST, which
+    // the gateway's cross-site mutation guard rejects with a 403.
+    expect(res.headers['Referrer-Policy']).toBe('same-origin');
+    expect(res.body).toContain('<meta name="referrer" content="same-origin">');
+    expect(res.body).not.toContain('no-referrer');
   });
   it('escapes request values rendered into the page', async () => {
     const { controller } = setup();
