@@ -51,7 +51,8 @@ export type OAuthTokenError =
   | 'authorization_pending'
   | 'slow_down'
   | 'access_denied'
-  | 'expired_token';
+  | 'expired_token'
+  | 'temporarily_unavailable';
 
 export type OAuthFailure = { ok: false; error: OAuthTokenError };
 
@@ -153,7 +154,8 @@ export class OAuthServerService {
     @Inject(getRepositoryToken(UserEntity))
     private readonly users: Repository<UserEntity>,
     private readonly fence: AccountDeletionFenceService,
-    @Inject(OAUTH_SIGNING_KEY) private readonly key: OAuthSigningKey
+    @Inject(OAUTH_SIGNING_KEY)
+    private readonly signingKey: OAuthSigningKey | null
   ) {
     this.redirectUris = statocystRedirectUris(
       this.config.get<string>('OT_OAUTH_STATOCYST_EXTRA_REDIRECTS') ??
@@ -161,7 +163,14 @@ export class OAuthServerService {
     );
   }
 
-  static createSigningKey(): OAuthSigningKey {
+  /** The signing key; only called on paths that `token()` gates on its presence. */
+  private get key(): OAuthSigningKey {
+    if (!this.signingKey)
+      throw new Error('Statocyst OAuth signing key is not configured');
+    return this.signingKey;
+  }
+
+  static createSigningKey(): OAuthSigningKey | null {
     return loadOAuthSigningKey();
   }
 
@@ -174,7 +183,7 @@ export class OAuthServerService {
   }
 
   jwks() {
-    return { keys: [this.key.jwk] };
+    return { keys: this.signingKey ? [this.signingKey.jwk] : [] };
   }
 
   /**
@@ -249,6 +258,8 @@ export class OAuthServerService {
   async token(
     body: Record<string, unknown>
   ): Promise<{ ok: true; body: OAuthTokenBody } | OAuthFailure> {
+    if (!this.signingKey)
+      return { ok: false, error: 'temporarily_unavailable' };
     const grantType = text(body['grant_type']);
     if (!grantType) return { ok: false, error: 'invalid_request' };
     if (

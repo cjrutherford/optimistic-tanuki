@@ -69,7 +69,10 @@ const verifier = randomBytes(48).toString('base64url');
 const challenge = (v: string) =>
   createHash('sha256').update(v).digest('base64url');
 
-function setup(env: Record<string, string> = {}) {
+function setup(
+  env: Record<string, string> = {},
+  opts: { noKey?: boolean } = {}
+) {
   const codes = new FakeRepo();
   const refresh = new FakeRepo();
   const devices = new FakeRepo();
@@ -80,7 +83,10 @@ function setup(env: Record<string, string> = {}) {
     emailVerifiedAt: new Date(),
   };
   users.rows.push(user);
-  const key = loadOAuthSigningKey({ NODE_ENV: 'test' } as any, () => undefined);
+  const key = loadOAuthSigningKey(
+    { NODE_ENV: 'test' } as any,
+    () => undefined
+  )!;
   const config = { get: (k: string) => env[k] } as unknown as ConfigService;
   const fence = { assertActiveAccount: jest.fn().mockResolvedValue(undefined) };
   const service = new OAuthServerService(
@@ -90,7 +96,7 @@ function setup(env: Record<string, string> = {}) {
     devices as any,
     users as any,
     fence as any,
-    key
+    opts.noKey ? null : key
   );
   return { service, codes, refresh, devices, user, key, fence };
 }
@@ -817,14 +823,22 @@ describe('pairing assertion grant', () => {
 });
 
 describe('loadOAuthSigningKey', () => {
-  it('fails in production without a key', () => {
-    expect(() =>
-      loadOAuthSigningKey({ NODE_ENV: 'production' } as any)
-    ).toThrow(/OT_OAUTH_ED25519_PRIVATE_KEY/);
+  it('returns null and logs an error in production without a key', () => {
+    const error = jest.fn();
+    expect(
+      loadOAuthSigningKey(
+        { NODE_ENV: 'production' } as any,
+        () => undefined,
+        error
+      )
+    ).toBeNull();
+    expect(error).toHaveBeenCalledWith(
+      expect.stringMatching(/OT_OAUTH_ED25519_PRIVATE_KEY/)
+    );
   });
   it('generates an ephemeral key with a warning outside production', () => {
     const warn = jest.fn();
-    const key = loadOAuthSigningKey({ NODE_ENV: 'development' } as any, warn);
+    const key = loadOAuthSigningKey({ NODE_ENV: 'development' } as any, warn)!;
     expect(warn).toHaveBeenCalledWith(expect.stringContaining('ephemeral'));
     expect(key.jwk.crv).toBe('Ed25519');
   });
@@ -832,10 +846,12 @@ describe('loadOAuthSigningKey', () => {
     const pem = generateKeyPairSync('ed25519')
       .privateKey.export({ type: 'pkcs8', format: 'pem' })
       .toString();
-    const a = loadOAuthSigningKey({ OT_OAUTH_ED25519_PRIVATE_KEY: pem } as any);
+    const a = loadOAuthSigningKey({
+      OT_OAUTH_ED25519_PRIVATE_KEY: pem,
+    } as any)!;
     const b = loadOAuthSigningKey({
       OT_OAUTH_ED25519_PRIVATE_KEY: pem.trim().replace(/\n/g, '\\n'),
-    } as any);
+    } as any)!;
     expect(a.kid).toBe(b.kid);
     expect(a.jwk.x).toBe(b.jwk.x);
   });
@@ -849,5 +865,25 @@ describe('loadOAuthSigningKey', () => {
     expect(() =>
       loadOAuthSigningKey({ OT_OAUTH_ED25519_PRIVATE_KEY: rsa } as any)
     ).toThrow(/Ed25519/);
+  });
+});
+
+describe('OAuthServerService without a signing key', () => {
+  it('serves an empty JWKS and refuses every grant with temporarily_unavailable', async () => {
+    const { service } = setup({}, { noKey: true });
+    expect(service.jwks()).toEqual({ keys: [] });
+    for (const grant_type of [
+      'authorization_code',
+      'refresh_token',
+      'urn:ietf:params:oauth:grant-type:device_code',
+      'urn:statocyst:params:oauth:grant-type:pairing',
+    ]) {
+      expect(
+        await service.token({ grant_type, client_id: 'statocyst' })
+      ).toEqual({
+        ok: false,
+        error: 'temporarily_unavailable',
+      });
+    }
   });
 });

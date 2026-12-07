@@ -108,7 +108,7 @@ Signing key: set `OT_OAUTH_ED25519_PRIVATE_KEY` to a PKCS8 PEM on the authentica
 openssl genpkey -algorithm ed25519
 ```
 
-In `NODE_ENV=production` the authentication service refuses to start when it is unset. In development and tests an ephemeral key is generated with a warning (tokens do not survive a restart). For single-line env files, literal `\n` sequences are accepted. In Kubernetes the key lives in the `optimistic-tanuki-secrets` secret. Optional: `OT_OAUTH_ISSUER` overrides the `iss` claim; `OT_OAUTH_STATOCYST_EXTRA_REDIRECTS` (comma separated, set on both authentication and gateway) adds redirect URIs and CORS origins. Social login on the hosted page is a documented follow-up.
+In `NODE_ENV=production`, when it is unset the authentication service still starts, logs an error, serves an empty JWKS and answers every Statocyst `/token` grant with `temporarily_unavailable`, so a missing key never takes down sign-in for the other OT apps. A key that is set but invalid still stops startup. In development and tests an ephemeral key is generated with a warning (tokens do not survive a restart). For single-line env files, literal `\n` sequences are accepted. In Kubernetes the key lives in the `optimistic-tanuki-secrets` secret. Optional: `OT_OAUTH_ISSUER` overrides the `iss` claim; `OT_OAUTH_STATOCYST_EXTRA_REDIRECTS` (comma separated, set on both authentication and gateway) adds redirect URIs and CORS origins. Social login on the hosted page is a documented follow-up.
 
 For each provider, set all three values together. Leaving a provider's client ID or secret blank disables that provider.
 

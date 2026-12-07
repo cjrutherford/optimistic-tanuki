@@ -44,13 +44,17 @@ const describe = (key: KeyObject) => {
 /**
  * Loads the Ed25519 signing key from `OT_OAUTH_ED25519_PRIVATE_KEY` (PKCS8
  * PEM; literal `\n` sequences are accepted for single-line env files).
- * Production refuses to start without it. Elsewhere an ephemeral key is
- * generated and a warning is logged, so tokens do not survive a restart.
+ * In production a missing key does NOT stop the service (that would take
+ * down sign-in for every OT app): it returns null, logs an error, and the
+ * Statocyst OAuth endpoints answer `temporarily_unavailable` until it is set.
+ * Elsewhere an ephemeral key is generated and a warning is logged, so tokens
+ * do not survive a restart. A key that is set but invalid still throws.
  */
 export function loadOAuthSigningKey(
   env: NodeJS.ProcessEnv = process.env,
-  warn: (message: string) => void = (m) => console.warn(m)
-): OAuthSigningKey {
+  warn: (message: string) => void = (m) => console.warn(m),
+  error: (message: string) => void = (m) => console.error(m)
+): OAuthSigningKey | null {
   const raw = env[OAUTH_KEY_ENV]?.trim();
   let privateKey: KeyObject;
   if (raw) {
@@ -66,9 +70,10 @@ export function loadOAuthSigningKey(
       throw new Error(`${OAUTH_KEY_ENV} must be an Ed25519 key`);
     }
   } else if (env['NODE_ENV'] === 'production') {
-    throw new Error(
-      `${OAUTH_KEY_ENV} must be set in production (generate with: openssl genpkey -algorithm ed25519)`
+    error(
+      `${OAUTH_KEY_ENV} is not set: Statocyst OAuth is disabled (generate with: openssl genpkey -algorithm ed25519)`
     );
+    return null;
   } else {
     warn(
       `${OAUTH_KEY_ENV} is not set; using an ephemeral Ed25519 key. Issued OAuth tokens will not survive a restart.`

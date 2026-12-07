@@ -521,7 +521,7 @@ import {
       inject: ['AUTHENTICATION_CONNECTION'],
     },
     {
-      // Throws at startup in production when OT_OAUTH_ED25519_PRIVATE_KEY is unset.
+      // Null in production when OT_OAUTH_ED25519_PRIVATE_KEY is unset: Statocyst OAuth is disabled, the rest of auth runs.
       provide: OAUTH_SIGNING_KEY,
       useFactory: () => OAuthServerService.createSigningKey(),
     },
