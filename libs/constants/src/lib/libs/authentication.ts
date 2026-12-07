@@ -72,6 +72,14 @@ const AuthCommands = {
   ScheduleGuardianPolicyNotice: 'ScheduleGuardianPolicyNotice',
   RetryGuardianPolicyNoticeFailures: 'RetryGuardianPolicyNoticeFailures',
   GetGuardianPolicyNoticeStatus: 'GetGuardianPolicyNoticeStatus',
+  // Statocyst OAuth server (hosted sign-in, authorization codes, tokens)
+  OAuthServerPasswordStep: 'OAuthServerPasswordStep',
+  OAuthServerMfaStep: 'OAuthServerMfaStep',
+  OAuthServerValidateAuthorize: 'OAuthServerValidateAuthorize',
+  OAuthServerIssueCode: 'OAuthServerIssueCode',
+  OAuthServerToken: 'OAuthServerToken',
+  OAuthServerRevoke: 'OAuthServerRevoke',
+  OAuthServerJwks: 'OAuthServerJwks',
 };
 
 export default AuthCommands;

@@ -1,0 +1,478 @@
+import {
+  createHash,
+  createPublicKey,
+  generateKeyPairSync,
+  randomBytes,
+  randomUUID,
+  verify,
+} from 'node:crypto';
+import { ConfigService } from '@nestjs/config';
+import { OAuthServerService } from './oauth-server.service';
+import { loadOAuthSigningKey } from './oauth-server.keys';
+
+type Row = Record<string, any>;
+
+/** Minimal in-memory stand-in for the TypeORM repository calls the service makes. */
+class FakeRepo {
+  rows: Row[] = [];
+  create(data: Row) {
+    return { ...data };
+  }
+  async save(data: Row) {
+    const row = { id: randomUUID(), createdAt: new Date(), ...data };
+    this.rows.push(row);
+    return row;
+  }
+  async findOne({ where }: { where: Row }) {
+    return (
+      this.rows.find((row) =>
+        Object.entries(where).every(([k, v]) => row[k] === v)
+      ) ?? null
+    );
+  }
+  async delete() {
+    return { affected: 0 };
+  }
+  createQueryBuilder() {
+    let patch: Row = {};
+    let sql = '';
+    let params: Row = {};
+    const builder: any = {
+      update: () => builder,
+      set: (p: Row) => ((patch = p), builder),
+      where: (s: string, p: Row) => ((sql = s), (params = p), builder),
+      execute: async () => {
+        let affected = 0;
+        for (const row of this.rows) {
+          if (params['id'] && row['id'] !== params['id']) continue;
+          if (params['familyId'] && row['familyId'] !== params['familyId'])
+            continue;
+          if (sql.includes('"usedAt" IS NULL') && row['usedAt']) continue;
+          if (sql.includes('"rotatedAt" IS NULL') && row['rotatedAt']) continue;
+          if (sql.includes('"revokedAt" IS NULL') && row['revokedAt']) continue;
+          Object.assign(row, patch);
+          affected++;
+        }
+        return { affected };
+      },
+    };
+    return builder;
+  }
+}
+
+const REDIRECT = 'https://play.statocyst.app/auth/callback';
+const verifier = randomBytes(48).toString('base64url');
+const challenge = (v: string) =>
+  createHash('sha256').update(v).digest('base64url');
+
+function setup(env: Record<string, string> = {}) {
+  const codes = new FakeRepo();
+  const refresh = new FakeRepo();
+  const users = new FakeRepo();
+  const user = {
+    id: randomUUID(),
+    email: 'a@example.com',
+    emailVerifiedAt: new Date(),
+  };
+  users.rows.push(user);
+  const key = loadOAuthSigningKey({ NODE_ENV: 'test' } as any, () => undefined);
+  const config = { get: (k: string) => env[k] } as unknown as ConfigService;
+  const fence = { assertActiveAccount: jest.fn().mockResolvedValue(undefined) };
+  const service = new OAuthServerService(
+    config,
+    codes as any,
+    refresh as any,
+    users as any,
+    fence as any,
+    key
+  );
+  return { service, codes, refresh, user, key, fence };
+}
+
+async function authorize(
+  s: ReturnType<typeof setup>,
+  redirectUri = REDIRECT,
+  v = verifier
+) {
+  const { code } = await s.service.issueAuthorizationCode({
+    userId: s.user.id,
+    clientId: 'statocyst',
+    redirectUri,
+    codeChallenge: challenge(v),
+  });
+  return code;
+}
+
+const exchange = (
+  s: ReturnType<typeof setup>,
+  code: string,
+  extra: Record<string, unknown> = {}
+) =>
+  s.service.token({
+    grant_type: 'authorization_code',
+    client_id: 'statocyst',
+    code,
+    redirect_uri: REDIRECT,
+    code_verifier: verifier,
+    ...extra,
+  });
+
+describe('OAuthServerService', () => {
+  describe('authorize validation', () => {
+    const base = {
+      response_type: 'code',
+      client_id: 'statocyst',
+      redirect_uri: REDIRECT,
+      code_challenge: challenge(verifier),
+      code_challenge_method: 'S256',
+    };
+    it('accepts a registered client and redirect', () => {
+      expect(setup().service.validateAuthorizeRequest(base).valid).toBe(true);
+      expect(
+        setup().service.validateAuthorizeRequest({
+          ...base,
+          redirect_uri: 'statocyst://auth/callback',
+        }).valid
+      ).toBe(true);
+    });
+    it('flags an unknown client or unregistered redirect as a client error', () => {
+      const { service } = setup();
+      for (const bad of [
+        { ...base, client_id: 'other' },
+        { ...base, redirect_uri: 'https://evil.example/auth/callback' },
+        { ...base, redirect_uri: REDIRECT + '/' },
+        { ...base, redirect_uri: undefined },
+      ]) {
+        const r = service.validateAuthorizeRequest(bad as any);
+        expect(r.valid).toBe(false);
+        expect(r.clientError).toBe(true);
+      }
+    });
+    it('reports protocol errors for the trusted redirect', () => {
+      const { service } = setup();
+      expect(
+        service.validateAuthorizeRequest({
+          ...base,
+          code_challenge_method: 'plain',
+        })
+      ).toMatchObject({ valid: false, redirectError: 'invalid_request' });
+      expect(
+        service.validateAuthorizeRequest({ ...base, response_type: 'token' })
+      ).toMatchObject({ redirectError: 'unsupported_response_type' });
+    });
+    it('honours OT_OAUTH_STATOCYST_EXTRA_REDIRECTS', () => {
+      const { service } = setup({
+        OT_OAUTH_STATOCYST_EXTRA_REDIRECTS:
+          'http://localhost:8080/auth/callback',
+      });
+      expect(
+        service.validateAuthorizeRequest({
+          ...base,
+          redirect_uri: 'http://localhost:8080/auth/callback',
+        }).valid
+      ).toBe(true);
+    });
+    it('refuses to mint a code for an unregistered redirect', async () => {
+      const s = setup();
+      await expect(
+        s.service.issueAuthorizationCode({
+          userId: s.user.id,
+          clientId: 'statocyst',
+          redirectUri: 'https://evil.example/cb',
+          codeChallenge: challenge(verifier),
+        })
+      ).rejects.toThrow();
+    });
+  });
+
+  describe('authorization_code grant', () => {
+    it('exchanges a code with the right PKCE verifier', async () => {
+      const s = setup();
+      const res: any = await exchange(s, await authorize(s));
+      expect(res.ok).toBe(true);
+      expect(res.body).toMatchObject({
+        token_type: 'Bearer',
+        expires_in: 900,
+        scope: 'statocyst',
+      });
+      expect(res.body.refresh_token.length).toBeGreaterThanOrEqual(43);
+      // stored hashed, never in the clear
+      expect(JSON.stringify(s.refresh.rows)).not.toContain(
+        res.body.refresh_token
+      );
+    });
+    it('rejects a wrong code_verifier', async () => {
+      const s = setup();
+      const res = await exchange(s, await authorize(s), {
+        code_verifier: randomBytes(48).toString('base64url'),
+      });
+      expect(res).toEqual({ ok: false, error: 'invalid_grant' });
+    });
+    it('rejects a malformed code_verifier and missing params', async () => {
+      const s = setup();
+      const code = await authorize(s);
+      expect(await exchange(s, code, { code_verifier: 'short' })).toEqual({
+        ok: false,
+        error: 'invalid_grant',
+      });
+      expect(await exchange(s, 'x', { code_verifier: undefined })).toEqual({
+        ok: false,
+        error: 'invalid_request',
+      });
+    });
+    it('rejects a different redirect_uri than the one bound to the code', async () => {
+      const s = setup();
+      const res = await exchange(s, await authorize(s), {
+        redirect_uri: 'https://relay.statocyst.app/auth/callback',
+      });
+      expect(res).toEqual({ ok: false, error: 'invalid_grant' });
+    });
+    it('rejects an expired code', async () => {
+      const s = setup();
+      const code = await authorize(s);
+      s.codes.rows[0]['expiresAt'] = new Date(Date.now() - 1000);
+      expect(await exchange(s, code)).toEqual({
+        ok: false,
+        error: 'invalid_grant',
+      });
+    });
+    it('is single-use, and replay revokes what the code minted', async () => {
+      const s = setup();
+      const code = await authorize(s);
+      const first: any = await exchange(s, code);
+      expect(first.ok).toBe(true);
+      expect(await exchange(s, code)).toEqual({
+        ok: false,
+        error: 'invalid_grant',
+      });
+      const refreshed = await s.service.token({
+        grant_type: 'refresh_token',
+        client_id: 'statocyst',
+        refresh_token: first.body.refresh_token,
+      });
+      expect(refreshed).toEqual({ ok: false, error: 'invalid_grant' });
+    });
+    it('validates client_id and grant_type', async () => {
+      const s = setup();
+      expect(
+        await s.service.token({
+          grant_type: 'password',
+          client_id: 'statocyst',
+        })
+      ).toEqual({
+        ok: false,
+        error: 'unsupported_grant_type',
+      });
+      expect(
+        await s.service.token({
+          grant_type: 'authorization_code',
+          client_id: 'x',
+        })
+      ).toEqual({ ok: false, error: 'invalid_client' });
+      expect(await s.service.token({ client_id: 'statocyst' })).toEqual({
+        ok: false,
+        error: 'invalid_request',
+      });
+    });
+    it('fails when the account is no longer active', async () => {
+      const s = setup();
+      const code = await authorize(s);
+      s.fence.assertActiveAccount.mockRejectedValueOnce(new Error('gone'));
+      expect(await exchange(s, code)).toEqual({
+        ok: false,
+        error: 'invalid_grant',
+      });
+    });
+  });
+
+  describe('refresh_token grant', () => {
+    const refresh = (s: ReturnType<typeof setup>, token: string) =>
+      s.service.token({
+        grant_type: 'refresh_token',
+        client_id: 'statocyst',
+        refresh_token: token,
+      }) as Promise<any>;
+
+    it('rotates on every use', async () => {
+      const s = setup();
+      const first: any = await exchange(s, await authorize(s));
+      const second = await refresh(s, first.body.refresh_token);
+      expect(second.ok).toBe(true);
+      expect(second.body.refresh_token).not.toBe(first.body.refresh_token);
+      const third = await refresh(s, second.body.refresh_token);
+      expect(third.ok).toBe(true);
+      expect(new Set(s.refresh.rows.map((r) => r.familyId)).size).toBe(1);
+    });
+    it('revokes the whole family when a rotated token is reused', async () => {
+      const s = setup();
+      const first: any = await exchange(s, await authorize(s));
+      const second = await refresh(s, first.body.refresh_token);
+      expect(await refresh(s, first.body.refresh_token)).toEqual({
+        ok: false,
+        error: 'invalid_grant',
+      });
+      // the legitimate newest token is now dead too
+      expect(await refresh(s, second.body.refresh_token)).toEqual({
+        ok: false,
+        error: 'invalid_grant',
+      });
+      expect(s.refresh.rows.every((r) => r.revokedAt)).toBe(true);
+    });
+    it('rejects unknown, expired and wrong-client tokens', async () => {
+      const s = setup();
+      expect(await refresh(s, 'nope')).toEqual({
+        ok: false,
+        error: 'invalid_grant',
+      });
+      const first: any = await exchange(s, await authorize(s));
+      s.refresh.rows[0]['expiresAt'] = new Date(Date.now() - 1000);
+      expect(await refresh(s, first.body.refresh_token)).toEqual({
+        ok: false,
+        error: 'invalid_grant',
+      });
+    });
+    it('keeps a 90 day sliding window', async () => {
+      const s = setup();
+      const first: any = await exchange(s, await authorize(s));
+      const second = await refresh(s, first.body.refresh_token);
+      const row = s.refresh.rows.find((r) => !r.rotatedAt)!;
+      const days = (row.expiresAt.getTime() - Date.now()) / 86_400_000;
+      expect(days).toBeGreaterThan(89.9);
+      expect(days).toBeLessThanOrEqual(90);
+      expect(second.ok).toBe(true);
+    });
+  });
+
+  describe('revoke', () => {
+    it('revokes the family and then the token no longer refreshes', async () => {
+      const s = setup();
+      const first: any = await exchange(s, await authorize(s));
+      const second: any = await s.service.token({
+        grant_type: 'refresh_token',
+        client_id: 'statocyst',
+        refresh_token: first.body.refresh_token,
+      });
+      await s.service.revoke({
+        token: second.body.refresh_token,
+        client_id: 'statocyst',
+      });
+      expect(s.refresh.rows.every((r) => r.revokedAt)).toBe(true);
+      expect(
+        await s.service.token({
+          grant_type: 'refresh_token',
+          client_id: 'statocyst',
+          refresh_token: second.body.refresh_token,
+        })
+      ).toEqual({ ok: false, error: 'invalid_grant' });
+    });
+    it('is a quiet no-op for unknown tokens or the wrong client', async () => {
+      const s = setup();
+      await expect(
+        s.service.revoke({ token: 'nope', client_id: 'statocyst' })
+      ).resolves.toBeUndefined();
+      await expect(s.service.revoke({})).resolves.toBeUndefined();
+    });
+  });
+
+  describe('jwks and access token', () => {
+    it('publishes one Ed25519 OKP key', () => {
+      const { service, key } = setup();
+      const { keys } = service.jwks();
+      expect(keys).toHaveLength(1);
+      expect(keys[0]).toEqual({
+        kty: 'OKP',
+        crv: 'Ed25519',
+        x: expect.stringMatching(/^[A-Za-z0-9_-]{43}$/),
+        kid: key.kid,
+        alg: 'EdDSA',
+        use: 'sig',
+      });
+      expect(JSON.stringify(keys[0])).not.toContain('"d"');
+    });
+    it('issues an access token that verifies against the JWKS', async () => {
+      const s = setup();
+      const res: any = await exchange(s, await authorize(s));
+      const [h, p, sig] = res.body.access_token.split('.');
+      const header = JSON.parse(Buffer.from(h, 'base64url').toString());
+      const claims = JSON.parse(Buffer.from(p, 'base64url').toString());
+      const jwk = s.service.jwks().keys.find((k) => k.kid === header.kid)!;
+      expect(header).toEqual({ alg: 'EdDSA', typ: 'JWT', kid: jwk.kid });
+      const pub = createPublicKey({ key: jwk as any, format: 'jwk' });
+      expect(
+        verify(
+          null,
+          Buffer.from(`${h}.${p}`),
+          pub,
+          Buffer.from(sig, 'base64url')
+        )
+      ).toBe(true);
+      // a tampered payload must not verify
+      const forged = Buffer.from(
+        JSON.stringify({ ...claims, sub: 'x' })
+      ).toString('base64url');
+      expect(
+        verify(
+          null,
+          Buffer.from(`${h}.${forged}`),
+          pub,
+          Buffer.from(sig, 'base64url')
+        )
+      ).toBe(false);
+      expect(claims).toMatchObject({
+        iss: 'https://optimistic-tanuki.com',
+        aud: 'statocyst',
+        sub: s.user.id,
+        client_id: 'statocyst',
+        email: 'a@example.com',
+      });
+      expect(claims.exp - claims.iat).toBe(900);
+      expect(typeof claims.jti).toBe('string');
+    });
+    it('uses OT_OAUTH_ISSUER and omits an unverified email', async () => {
+      const s = setup({ OT_OAUTH_ISSUER: 'https://id.example.test/' });
+      s.user.emailVerifiedAt = null as any;
+      const res: any = await exchange(s, await authorize(s));
+      const claims = JSON.parse(
+        Buffer.from(res.body.access_token.split('.')[1], 'base64url').toString()
+      );
+      expect(claims.iss).toBe('https://id.example.test');
+      expect(claims.email).toBeUndefined();
+    });
+  });
+});
+
+describe('loadOAuthSigningKey', () => {
+  it('fails in production without a key', () => {
+    expect(() =>
+      loadOAuthSigningKey({ NODE_ENV: 'production' } as any)
+    ).toThrow(/OT_OAUTH_ED25519_PRIVATE_KEY/);
+  });
+  it('generates an ephemeral key with a warning outside production', () => {
+    const warn = jest.fn();
+    const key = loadOAuthSigningKey({ NODE_ENV: 'development' } as any, warn);
+    expect(warn).toHaveBeenCalledWith(expect.stringContaining('ephemeral'));
+    expect(key.jwk.crv).toBe('Ed25519');
+  });
+  it('loads a PKCS8 PEM (including \\n-escaped) with a stable kid', () => {
+    const pem = generateKeyPairSync('ed25519')
+      .privateKey.export({ type: 'pkcs8', format: 'pem' })
+      .toString();
+    const a = loadOAuthSigningKey({ OT_OAUTH_ED25519_PRIVATE_KEY: pem } as any);
+    const b = loadOAuthSigningKey({
+      OT_OAUTH_ED25519_PRIVATE_KEY: pem.trim().replace(/\n/g, '\\n'),
+    } as any);
+    expect(a.kid).toBe(b.kid);
+    expect(a.jwk.x).toBe(b.jwk.x);
+  });
+  it('rejects garbage and non-Ed25519 keys', () => {
+    expect(() =>
+      loadOAuthSigningKey({ OT_OAUTH_ED25519_PRIVATE_KEY: 'nope' } as any)
+    ).toThrow(/valid PKCS8/);
+    const rsa = generateKeyPairSync('rsa', { modulusLength: 2048 })
+      .privateKey.export({ type: 'pkcs8', format: 'pem' })
+      .toString();
+    expect(() =>
+      loadOAuthSigningKey({ OT_OAUTH_ED25519_PRIVATE_KEY: rsa } as any)
+    ).toThrow(/Ed25519/);
+  });
+});

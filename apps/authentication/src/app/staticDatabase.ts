@@ -7,6 +7,8 @@ import * as yaml from 'js-yaml';
 import { KeyDatum } from '../key-data/entities/key-datum.entity';
 import { TokenEntity } from '../tokens/entities/token.entity';
 import { UserEntity } from '../user/entities/user.entity';
+import { OAuthAuthorizationCodeEntity } from '../oauth-server/entities/oauth-authorization-code.entity';
+import { OAuthRefreshTokenEntity } from '../oauth-server/entities/oauth-refresh-token.entity';
 import { OAuthProviderEntity } from '../oauth-providers/entities/oauth-provider.entity';
 import { AuthActionTokenEntity } from '../email-auth/entities/auth-action-token.entity';
 import { GuardianPermissionEntity } from '../guardian-permissions/entities/guardian-permission.entity';
@@ -65,6 +67,8 @@ const entities = [
   AccountExportJobEntity,
   AccountDeletionOperationEntity,
   AccountDeletionWriteFenceEntity,
+  OAuthAuthorizationCodeEntity,
+  OAuthRefreshTokenEntity,
 ];
 
 console.log(
