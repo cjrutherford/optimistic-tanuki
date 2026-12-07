@@ -52,6 +52,16 @@ describe('statocystOAuthCors', () => {
     expect(r.next).toHaveBeenCalled();
     expect(isStatocystCorsHandled(r.req)).toBe(true);
   });
+  it('opens device/code but not the browser approval page', () => {
+    const open = run(
+      'POST',
+      '/api/oauth/device/code',
+      'https://play.statocyst.app'
+    );
+    expect(isStatocystCorsHandled(open.req)).toBe(true);
+    const page = run('POST', '/api/oauth/device', 'https://play.statocyst.app');
+    expect(isStatocystCorsHandled(page.req)).toBe(false);
+  });
   it('does nothing for other origins or other paths', () => {
     for (const r of [
       run('POST', '/api/oauth/token', 'https://evil.example'),

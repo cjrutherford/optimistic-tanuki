@@ -90,13 +90,17 @@ SMTP_FROM=Optimistic Tanuki <no-reply@example.com>
 
 The gateway exposes an OAuth2 authorization server for the single public client `statocyst` (no client secret, PKCE `S256` required). Access tokens are EdDSA (Ed25519) JWTs; refresh tokens are opaque, rotate on every use, and reuse of a rotated token revokes the whole family. Existing HS256 session tokens are unaffected.
 
-| Endpoint                    | Purpose                                                          |
-| --------------------------- | ---------------------------------------------------------------- |
-| `GET /api/oauth/authorize`  | Validates `client_id`/`redirect_uri`, sends users to login       |
-| `GET/POST /api/oauth/login` | Hosted email + password (+ TOTP) page, CSRF-protected, throttled |
-| `POST /api/oauth/token`     | `authorization_code` and `refresh_token` grants                  |
-| `POST /api/oauth/revoke`    | Revokes a refresh token (and its family)                         |
-| `GET /api/oauth/jwks.json`  | Public Ed25519 key set (kid is the RFC 7638 thumbprint)          |
+| Endpoint                      | Purpose                                                                 |
+| ----------------------------- | ----------------------------------------------------------------------- |
+| `GET /api/oauth/authorize`    | Validates `client_id`/`redirect_uri`, sends users to login              |
+| `GET/POST /api/oauth/login`   | Hosted email + password (+ TOTP) page, CSRF-protected, throttled        |
+| `POST /api/oauth/token`       | `authorization_code`, `refresh_token`, `device_code` and pairing grants |
+| `POST /api/oauth/device/code` | RFC 8628 device authorization request (returns `user_code`)             |
+| `GET/POST /api/oauth/device`  | Sign in, enter the user code, then Approve or Deny (CSRF-protected)     |
+| `POST /api/oauth/revoke`      | Revokes a refresh token (and its family)                                |
+| `GET /api/oauth/jwks.json`    | Public Ed25519 key set (kid is the RFC 7638 thumbprint)                 |
+
+The device flow (`urn:ietf:params:oauth:grant-type:device_code`) returns an access token only, never a refresh token, and delivers the decision once. The pairing grant (`urn:statocyst:params:oauth:grant-type:pairing`) takes `refresh_token`, `connector_id` (at most 128 characters) and `channel_binding` (base64url of exactly 32 bytes), rotates the refresh token with reuse detection, and returns `{pairing_assertion, refresh_token}`; the assertion is an EdDSA JWT (`typ` `statocyst-pair+jwt`, `aud` `statocyst-pair`, `cnf.tls-exporter`, 120 second lifetime).
 
 Signing key: set `OT_OAUTH_ED25519_PRIVATE_KEY` to a PKCS8 PEM on the authentication service.
 

@@ -363,6 +363,251 @@ describe('OAuthServerController /login', () => {
   });
 });
 
+describe('OAuthServerController device authorization', () => {
+  const csrf = 'csrf-token';
+  const session = (c: any) => ({
+    ot_oauth_sid: c.signer.sign('session', 'user-1', 60_000),
+  });
+  const handler = (cmd: string, p: any) => {
+    if (cmd === AuthCommands.OAuthServerDeviceLookup) {
+      return p.user_code === 'ABCD-EFGH'
+        ? { found: true, clientName: "<b>Bob's</b> box" }
+        : { found: false };
+    }
+    if (cmd === AuthCommands.OAuthServerDeviceDecide) {
+      return { ok: p.user_code === 'ABCD-EFGH' };
+    }
+    if (cmd === AuthCommands.OAuthServerDeviceCode) {
+      return p.client_id === 'statocyst'
+        ? { ok: true, body: { device_code: 'd', user_code: 'ABCD-EFGH' } }
+        : { ok: false, error: 'invalid_client' };
+    }
+    return undefined;
+  };
+
+  it('POST device/code passes only client_id and client_name and sets no-store', async () => {
+    const c = setup(handler);
+    const res = fakeRes();
+    const out = await c.controller.deviceCode(
+      { client_id: 'statocyst', client_name: 'Box', junk: 1 },
+      res
+    );
+    expect(out).toMatchObject({ user_code: 'ABCD-EFGH' });
+    expect(res.headers['Cache-Control']).toBe('no-store');
+    expect(
+      c.sent.find((x) => x.cmd === AuthCommands.OAuthServerDeviceCode)?.payload
+    ).toEqual({ client_id: 'statocyst', client_name: 'Box' });
+    const bad = fakeRes();
+    expect(await c.controller.deviceCode({ client_id: 'x' }, bad)).toEqual({
+      error: 'invalid_client',
+    });
+    expect(bad.statusCode).toBe(400);
+  });
+
+  it('sends a signed-out visitor through the login page and back', async () => {
+    const c = setup(handler);
+    const res = fakeRes();
+    await c.controller.deviceForm({ user_code: 'ABCD-EFGH' }, req(), res);
+    expect(res.statusCode).toBe(302);
+    const loc = location(res);
+    expect(loc.pathname).toBe('/api/oauth/login');
+    expect(loc.searchParams.get('return')).toBe(
+      '/api/oauth/device?user_code=ABCD-EFGH'
+    );
+  });
+
+  it('login with a return renders without authorize params and returns to the device page', async () => {
+    const ret = '/api/oauth/device?user_code=ABCD-EFGH';
+    const c = setup();
+    const form = fakeRes();
+    await c.controller.loginForm({ return: ret }, req(), form);
+    expect(form.statusCode).toBe(200);
+    expect(form.body).toContain('approve a device');
+    const res = fakeRes();
+    await c.controller.loginSubmit(
+      { return: ret },
+      { csrf, step: 'password', email: 'a@b.c', password: 'pw' },
+      req({ cookies: { ot_oauth_csrf: csrf } }),
+      res
+    );
+    expect(res.statusCode).toBe(303);
+    expect(res.headers['Location']).toBe(ret);
+    expect(res.cookies['ot_oauth_sid']).toBeDefined();
+  });
+
+  it('refuses an open-redirect return value', async () => {
+    for (const ret of [
+      'https://evil.example/',
+      '//evil.example',
+      '/api/oauth/device/../../x',
+      '/api/oauth/authorize?x=1',
+    ]) {
+      const c = setup();
+      const res = fakeRes();
+      await c.controller.loginSubmit(
+        { return: ret },
+        { csrf, email: 'a@b.c', password: 'pw' },
+        req({ cookies: { ot_oauth_csrf: csrf } }),
+        res
+      );
+      // Falls back to authorize validation, which fails without client params.
+      expect(res.statusCode).toBe(400);
+      expect(res.cookies['ot_oauth_sid']).toBeUndefined();
+    }
+  });
+
+  it('shows the confirm page with an escaped client name and CSRF token', async () => {
+    const c = setup(handler);
+    const res = fakeRes();
+    await c.controller.deviceForm(
+      { user_code: 'ABCD-EFGH' },
+      req({ cookies: session(c) }),
+      res
+    );
+    expect(res.statusCode).toBe(200);
+    expect(res.body).toContain('Approve Jellyfin server');
+    expect(res.body).toContain('&lt;b&gt;Bob&#39;s&lt;/b&gt; box');
+    expect(res.body).not.toContain('<b>Bob');
+    expect(res.body).toContain(
+      `name="csrf" value="${res.cookies['ot_oauth_csrf'].value}"`
+    );
+    expect(res.body).toContain('value="approve"');
+    expect(res.body).toContain('value="deny"');
+    expect(res.headers['Content-Security-Policy']).toContain(
+      "default-src 'none'"
+    );
+  });
+
+  it('shows the code-entry form with no code, and a 404 for an unknown code', async () => {
+    const c = setup(handler);
+    const entry = fakeRes();
+    await c.controller.deviceForm({}, req({ cookies: session(c) }), entry);
+    expect(entry.body).toContain('name="user_code"');
+    const miss = fakeRes();
+    await c.controller.deviceForm(
+      { user_code: 'ZZZZ-ZZZZ' },
+      req({ cookies: session(c) }),
+      miss
+    );
+    expect(miss.statusCode).toBe(404);
+    expect(miss.body).toContain('not recognised');
+  });
+
+  const submit = (c: ReturnType<typeof setup>, body: any, cookies?: any) => {
+    const res = fakeRes();
+    return c.controller
+      .deviceSubmit(
+        body,
+        req({ cookies: cookies ?? { ...session(c), ot_oauth_csrf: csrf } }),
+        res
+      )
+      .then(() => res);
+  };
+  const decides = (c: ReturnType<typeof setup>) =>
+    c.sent.filter((x) => x.cmd === AuthCommands.OAuthServerDeviceDecide);
+
+  it('code entry moves to the confirm page without deciding anything', async () => {
+    const c = setup(handler);
+    const res = await submit(c, { csrf, user_code: 'ABCD-EFGH' });
+    expect(res.statusCode).toBe(200);
+    expect(res.body).toContain('Approve');
+    expect(decides(c)).toHaveLength(0);
+  });
+
+  it('approve and deny call the auth service as the signed-in user', async () => {
+    for (const decision of ['approve', 'deny']) {
+      const c = setup(handler);
+      const res = await submit(c, { csrf, user_code: 'ABCD-EFGH', decision });
+      expect(res.statusCode).toBe(200);
+      expect(res.body).toContain(
+        decision === 'approve' ? 'Approved' : 'Denied'
+      );
+      expect(decides(c)[0].payload).toEqual({
+        user_code: 'ABCD-EFGH',
+        userId: 'user-1',
+        approve: decision === 'approve',
+      });
+    }
+  });
+
+  it('reports a stale or already-used code', async () => {
+    const c = setup(handler);
+    const res = await submit(c, {
+      csrf,
+      user_code: 'ZZZZ-ZZZZ',
+      decision: 'approve',
+    });
+    expect(res.statusCode).toBe(400);
+  });
+
+  it('rejects POSTs without a matching CSRF token and never decides', async () => {
+    const c = setup(handler);
+    for (const [body, cookies] of [
+      [{ user_code: 'ABCD-EFGH', decision: 'approve' }, undefined],
+      [
+        { csrf: 'other', user_code: 'ABCD-EFGH', decision: 'approve' },
+        undefined,
+      ],
+      [{ csrf, user_code: 'ABCD-EFGH', decision: 'approve' }, session(c)],
+    ] as const) {
+      const res = await submit(c, body, cookies);
+      expect(res.statusCode).toBe(403);
+    }
+    expect(decides(c)).toHaveLength(0);
+  });
+
+  it('POST without a session redirects to login and never decides', async () => {
+    const c = setup(handler);
+    const res = await submit(
+      c,
+      { csrf, user_code: 'ABCD-EFGH', decision: 'approve' },
+      { ot_oauth_csrf: csrf }
+    );
+    expect(res.statusCode).toBe(302);
+    expect(location(res).pathname).toBe('/api/oauth/login');
+    expect(decides(c)).toHaveLength(0);
+  });
+
+  it('is rate limited', () => {
+    for (const fn of [
+      OAuthServerController.prototype.deviceSubmit,
+      OAuthServerController.prototype.deviceCode,
+    ]) {
+      expect(Reflect.getMetadata('THROTTLER:LIMITlong', fn)).toBeGreaterThan(0);
+    }
+    expect(
+      Reflect.getMetadata(
+        'THROTTLER:LIMITlong',
+        OAuthServerController.prototype.deviceSubmit
+      )
+    ).toBe(10);
+  });
+
+  it('device_code and pairing grants pass through /token', async () => {
+    const c = setup((cmd, p) =>
+      cmd === AuthCommands.OAuthServerToken
+        ? p.grant_type.includes('device_code')
+          ? { ok: false, error: 'authorization_pending' }
+          : { ok: true, body: { pairing_assertion: 'x', refresh_token: 'r' } }
+        : undefined
+    );
+    const pending = fakeRes();
+    expect(
+      await c.controller.token(
+        { grant_type: 'urn:ietf:params:oauth:grant-type:device_code' },
+        pending
+      )
+    ).toEqual({ error: 'authorization_pending' });
+    expect(pending.statusCode).toBe(400);
+    expect(
+      await c.controller.token(
+        { grant_type: 'urn:statocyst:params:oauth:grant-type:pairing' },
+        fakeRes()
+      )
+    ).toEqual({ pairing_assertion: 'x', refresh_token: 'r' });
+  });
+});
+
 describe('OAuthServerController token endpoints', () => {
   it('returns 200 JSON with no-store on success', async () => {
     const { controller } = setup();

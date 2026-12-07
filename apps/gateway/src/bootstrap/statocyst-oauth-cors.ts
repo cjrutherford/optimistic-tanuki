@@ -1,7 +1,8 @@
 import type { NextFunction, Request, Response } from 'express';
 import { statocystWebOrigins } from '@optimistic-tanuki/constants';
 
-const PUBLIC_OAUTH_PATH = /^\/api\/oauth\/(token|revoke|jwks\.json)\/?$/;
+const PUBLIC_OAUTH_PATH =
+  /^\/api\/oauth\/(token|revoke|jwks\.json|device\/code)\/?$/;
 
 /** Set on requests this middleware has already given CORS treatment. */
 export const STATOCYST_CORS_HANDLED = Symbol.for('ot.statocyst.cors.handled');

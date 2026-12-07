@@ -35,10 +35,13 @@ export const loginPage = (opts: {
   csrf: string;
   error?: string;
   email?: string;
+  subject?: string;
 }): string =>
   shell(
     'Sign in to Optimistic Tanuki',
-    `<h1>Sign in</h1><p>Continue to Statocyst with your Optimistic Tanuki account.</p>` +
+    `<h1>Sign in</h1><p>Sign in with your Optimistic Tanuki account to ${escapeHtml(
+      opts.subject ?? 'continue to Statocyst'
+    )}.</p>` +
       (opts.error
         ? `<div class="err" role="alert">${escapeHtml(opts.error)}</div>`
         : '') +
@@ -81,4 +84,55 @@ export const errorPage = (message: string): string =>
     `<h1>Cannot continue</h1><div class="err" role="alert">${escapeHtml(
       message
     )}</div>`
+  );
+
+const errorBox = (error?: string): string =>
+  error ? `<div class="err" role="alert">${escapeHtml(error)}</div>` : '';
+
+export const deviceEntryPage = (opts: {
+  action: string;
+  csrf: string;
+  error?: string;
+}): string =>
+  shell(
+    'Enter your device code',
+    `<h1>Enter your code</h1><p>Type the code shown on your device.</p>` +
+      errorBox(opts.error) +
+      `<form method="post" action="${escapeHtml(opts.action)}">` +
+      `<input type="hidden" name="csrf" value="${escapeHtml(opts.csrf)}">` +
+      `<label for="user_code">Code</label>` +
+      `<input id="user_code" name="user_code" autocomplete="off" autocapitalize="characters" maxlength="9" required placeholder="ABCD-EFGH">` +
+      `<button type="submit">Continue</button></form>`
+  );
+
+export const deviceConfirmPage = (opts: {
+  action: string;
+  csrf: string;
+  userCode: string;
+  clientName: string;
+}): string =>
+  shell(
+    'Approve device',
+    `<h1>Approve Jellyfin server &#39;${escapeHtml(
+      opts.clientName
+    )}&#39;?</h1>` +
+      `<p>Only approve if you started this on your own device and the code is ` +
+      `<strong>${escapeHtml(
+        opts.userCode
+      )}</strong>. Approving links it to your account.</p>` +
+      `<form method="post" action="${escapeHtml(opts.action)}">` +
+      `<input type="hidden" name="csrf" value="${escapeHtml(opts.csrf)}">` +
+      `<input type="hidden" name="user_code" value="${escapeHtml(
+        opts.userCode
+      )}">` +
+      `<button type="submit" name="decision" value="approve">Approve</button>` +
+      `<button type="submit" name="decision" value="deny">Deny</button></form>`
+  );
+
+export const deviceResultPage = (opts: { approved: boolean }): string =>
+  shell(
+    opts.approved ? 'Device approved' : 'Device denied',
+    opts.approved
+      ? `<h1>Approved</h1><p>You can return to your device now.</p>`
+      : `<h1>Denied</h1><p>The device was not linked to your account.</p>`
   );

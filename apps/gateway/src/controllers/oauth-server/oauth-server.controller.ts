@@ -16,7 +16,14 @@ import { AuthCommands, ServiceTokens } from '@optimistic-tanuki/constants';
 import { randomBytes, timingSafeEqual } from 'node:crypto';
 import type { Request, Response } from 'express';
 import { firstValueFrom } from 'rxjs';
-import { errorPage, loginPage, mfaPage } from './oauth-server-pages';
+import {
+  deviceConfirmPage,
+  deviceEntryPage,
+  deviceResultPage,
+  errorPage,
+  loginPage,
+  mfaPage,
+} from './oauth-server-pages';
 import { OAuthServerSigner } from './oauth-server-signer';
 
 const BASE = '/api/oauth';
@@ -48,6 +55,11 @@ const LOGIN_THROTTLE = {
 const TOKEN_THROTTLE = {
   long: { limit: limit('THROTTLE_OAUTH_TOKEN_LIMIT', 60), ttl: TTL },
 };
+
+// After sign-in the login page may only return to the device approval page.
+const RETURN_PATTERN = /^\/api\/oauth\/device(\?[A-Za-z0-9=&%_-]{0,64})?$/;
+const safeReturn = (value: unknown): string | null =>
+  typeof value === 'string' && RETURN_PATTERN.test(value) ? value : null;
 
 const PAGE_CSP =
   "default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; frame-ancestors 'none'";
@@ -235,14 +247,23 @@ export class OAuthServerController {
     @Res() res: Response
   ): Promise<void> {
     const params = pick(rawQuery);
-    const check = await this.validate(params);
-    if (!check.valid) return this.rejectAuthorize(res, params, check);
+    const returnTo = safeReturn(rawQuery?.['return']);
+    if (!returnTo) {
+      const check = await this.validate(params);
+      if (!check.valid) return this.rejectAuthorize(res, params, check);
+    }
     const csrf = randomBytes(24).toString('base64url');
     res.cookie(CSRF_COOKIE, csrf, this.cookieOptions(req, CSRF_TTL_MS));
     this.page(
       res,
       200,
-      loginPage({ action: `${BASE}/login?${query(params)}`, csrf })
+      loginPage({
+        action: returnTo
+          ? `${BASE}/login?return=${encodeURIComponent(returnTo)}`
+          : `${BASE}/login?${query(params)}`,
+        csrf,
+        subject: returnTo ? 'approve a device' : 'continue to Statocyst',
+      })
     );
   }
 
@@ -255,10 +276,15 @@ export class OAuthServerController {
     @Res() res: Response
   ): Promise<void> {
     const params = pick(rawQuery);
-    const check = await this.validate(params);
-    if (!check.valid) return this.rejectAuthorize(res, params, check);
+    const returnTo = safeReturn(rawQuery?.['return']);
+    if (!returnTo) {
+      const check = await this.validate(params);
+      if (!check.valid) return this.rejectAuthorize(res, params, check);
+    }
 
-    const action = `${BASE}/login?${query(params)}`;
+    const action = returnTo
+      ? `${BASE}/login?return=${encodeURIComponent(returnTo)}`
+      : `${BASE}/login?${query(params)}`;
     if (!equal(req.cookies?.[CSRF_COOKIE], body?.['csrf'])) {
       return this.page(
         res,
@@ -280,7 +306,7 @@ export class OAuthServerController {
       );
       res.clearCookie(CSRF_COOKIE, { path: BASE });
       // authorize issues the code and redirects to the client's redirect_uri.
-      this.redirect(res, 303, `${BASE}/authorize?${query(params)}`);
+      this.redirect(res, 303, returnTo ?? `${BASE}/authorize?${query(params)}`);
     };
 
     if (body?.['step'] === 'mfa') {
@@ -356,6 +382,135 @@ export class OAuthServerController {
         401
       );
     }
+  }
+
+  @Post('device/code')
+  @HttpCode(200)
+  @Throttle(TOKEN_THROTTLE)
+  async deviceCode(
+    @Body() body: Record<string, unknown>,
+    @Res({ passthrough: true }) res: Response
+  ) {
+    res.set({ 'Cache-Control': 'no-store', Pragma: 'no-cache' });
+    const result = await this.rpc<
+      { ok: true; body: unknown } | { ok: false; error: string }
+    >(AuthCommands.OAuthServerDeviceCode, {
+      client_id: body?.['client_id'],
+      client_name: body?.['client_name'],
+    });
+    if (result.ok) return result.body;
+    res.status(400);
+    return { error: (result as { error: string }).error };
+  }
+
+  private deviceUserCode(source: unknown): string {
+    const value = (source as Record<string, unknown> | undefined)?.[
+      'user_code'
+    ];
+    return typeof value === 'string' ? value.slice(0, 32) : '';
+  }
+
+  private deviceLoginRedirect(res: Response, userCode: string): void {
+    const target = `${BASE}/device${
+      userCode ? `?user_code=${encodeURIComponent(userCode)}` : ''
+    }`;
+    this.redirect(
+      res,
+      302,
+      `${BASE}/login?return=${encodeURIComponent(target)}`
+    );
+  }
+
+  private deviceSession(req: Request): string | null {
+    return this.signer.verify('session', req.cookies?.[SESSION_COOKIE]);
+  }
+
+  private async renderDevicePage(
+    req: Request,
+    res: Response,
+    userCode: string,
+    error?: string,
+    status = 200
+  ): Promise<void> {
+    const csrf = randomBytes(24).toString('base64url');
+    res.cookie(CSRF_COOKIE, csrf, this.cookieOptions(req, CSRF_TTL_MS));
+    if (userCode) {
+      const found = await this.rpc<{ found: boolean; clientName?: string }>(
+        AuthCommands.OAuthServerDeviceLookup,
+        { user_code: userCode }
+      );
+      if (found.found) {
+        return this.page(
+          res,
+          status,
+          deviceConfirmPage({
+            action: `${BASE}/device`,
+            csrf,
+            userCode,
+            clientName: found.clientName ?? '',
+          })
+        );
+      }
+      error = 'That code was not recognised or has expired.';
+      status = 404;
+    }
+    this.page(
+      res,
+      status,
+      deviceEntryPage({ action: `${BASE}/device`, csrf, error })
+    );
+  }
+
+  @Get('device')
+  async deviceForm(
+    @Query() rawQuery: Record<string, unknown>,
+    @Req() req: Request,
+    @Res() res: Response
+  ): Promise<void> {
+    const userCode = this.deviceUserCode(rawQuery);
+    if (!this.deviceSession(req)) {
+      return this.deviceLoginRedirect(res, userCode);
+    }
+    await this.renderDevicePage(req, res, userCode);
+  }
+
+  @Post('device')
+  @Throttle(LOGIN_THROTTLE)
+  async deviceSubmit(
+    @Body() body: Record<string, unknown>,
+    @Req() req: Request,
+    @Res() res: Response
+  ): Promise<void> {
+    const userId = this.deviceSession(req);
+    const userCode = this.deviceUserCode(body);
+    if (!userId) return this.deviceLoginRedirect(res, userCode);
+    if (!equal(req.cookies?.[CSRF_COOKIE], body?.['csrf'])) {
+      return this.page(
+        res,
+        403,
+        errorPage('Your form expired. Go back and try again.')
+      );
+    }
+    const decision = body?.['decision'];
+    if (decision !== 'approve' && decision !== 'deny') {
+      // Code-entry step: show the confirmation for the typed code.
+      return this.renderDevicePage(req, res, userCode);
+    }
+    const result = await this.rpc<{ ok: boolean }>(
+      AuthCommands.OAuthServerDeviceDecide,
+      { user_code: userCode, userId, approve: decision === 'approve' }
+    );
+    res.clearCookie(CSRF_COOKIE, { path: BASE });
+    if (!result.ok) {
+      return this.page(
+        res,
+        400,
+        errorPage(
+          'That code was not recognised, has expired, or was already used.'
+        )
+      );
+    }
+    this.page(res, 200, deviceResultPage({ approved: decision === 'approve' }));
   }
 
   @Post('token')
