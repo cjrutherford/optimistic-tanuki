@@ -146,7 +146,11 @@ export class OAuthServerController {
         'Content-Type': 'text/html; charset=utf-8',
         'Content-Security-Policy': PAGE_CSP,
         'Cache-Control': 'no-store',
-        'Referrer-Policy': 'no-referrer',
+        // `same-origin`, not `no-referrer`: under `no-referrer` Chrome sends
+        // `Origin: null` on the form's own POST, which the gateway's
+        // cross-site mutation guard rejects (403). `same-origin` still keeps
+        // the authorize query string from leaking to any other origin.
+        'Referrer-Policy': 'same-origin',
       })
       .send(html);
   }
