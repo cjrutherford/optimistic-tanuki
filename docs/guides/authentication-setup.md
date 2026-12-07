@@ -86,6 +86,26 @@ SMTP_FROM=Optimistic Tanuki <no-reply@example.com>
 
 `OAUTH_STATE_SECRET` is mandatory whenever the gateway starts. It authenticates the browser-bound OAuth state; rotating it invalidates OAuth attempts that are in progress but does not invalidate ordinary application sessions. `AUTH_AUTO_VERIFY_EMAILS=true` is for the checked-in development stack only and must remain `false` in shared and production environments.
 
+## Statocyst OAuth server (authorization code + PKCE)
+
+The gateway exposes an OAuth2 authorization server for the single public client `statocyst` (no client secret, PKCE `S256` required). Access tokens are EdDSA (Ed25519) JWTs; refresh tokens are opaque, rotate on every use, and reuse of a rotated token revokes the whole family. Existing HS256 session tokens are unaffected.
+
+| Endpoint                    | Purpose                                                          |
+| --------------------------- | ---------------------------------------------------------------- |
+| `GET /api/oauth/authorize`  | Validates `client_id`/`redirect_uri`, sends users to login       |
+| `GET/POST /api/oauth/login` | Hosted email + password (+ TOTP) page, CSRF-protected, throttled |
+| `POST /api/oauth/token`     | `authorization_code` and `refresh_token` grants                  |
+| `POST /api/oauth/revoke`    | Revokes a refresh token (and its family)                         |
+| `GET /api/oauth/jwks.json`  | Public Ed25519 key set (kid is the RFC 7638 thumbprint)          |
+
+Signing key: set `OT_OAUTH_ED25519_PRIVATE_KEY` to a PKCS8 PEM on the authentication service.
+
+```bash
+openssl genpkey -algorithm ed25519
+```
+
+In `NODE_ENV=production` the authentication service refuses to start when it is unset. In development and tests an ephemeral key is generated with a warning (tokens do not survive a restart). For single-line env files, literal `\n` sequences are accepted. In Kubernetes the key lives in the `optimistic-tanuki-secrets` secret. Optional: `OT_OAUTH_ISSUER` overrides the `iss` claim; `OT_OAUTH_STATOCYST_EXTRA_REDIRECTS` (comma separated, set on both authentication and gateway) adds redirect URIs and CORS origins. Social login on the hosted page is a documented follow-up.
+
 For each provider, set all three values together. Leaving a provider's client ID or secret blank disables that provider.
 
 ```dotenv
