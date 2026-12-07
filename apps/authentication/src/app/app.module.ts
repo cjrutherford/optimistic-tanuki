@@ -100,6 +100,7 @@ import { AccountDeletionPublicController } from '../account-deletion/account-del
 import { AccountDeletionReceiptService } from '../account-deletion/account-deletion-receipt.service';
 import { AuthenticationAccountExportOwnerService } from '../account-export-owner/account-export-owner.service';
 import { OAuthAuthorizationCodeEntity } from '../oauth-server/entities/oauth-authorization-code.entity';
+import { OAuthDeviceCodeEntity } from '../oauth-server/entities/oauth-device-code.entity';
 import { OAuthRefreshTokenEntity } from '../oauth-server/entities/oauth-refresh-token.entity';
 import { OAuthServerController } from '../oauth-server/oauth-server.controller';
 import {
@@ -512,6 +513,11 @@ import {
     {
       provide: getRepositoryToken(OAuthRefreshTokenEntity),
       useFactory: (ds: DataSource) => ds.getRepository(OAuthRefreshTokenEntity),
+      inject: ['AUTHENTICATION_CONNECTION'],
+    },
+    {
+      provide: getRepositoryToken(OAuthDeviceCodeEntity),
+      useFactory: (ds: DataSource) => ds.getRepository(OAuthDeviceCodeEntity),
       inject: ['AUTHENTICATION_CONNECTION'],
     },
     {

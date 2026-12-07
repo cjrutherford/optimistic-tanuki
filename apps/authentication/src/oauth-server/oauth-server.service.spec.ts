@@ -48,6 +48,10 @@ class FakeRepo {
           if (params['familyId'] && row['familyId'] !== params['familyId'])
             continue;
           if (sql.includes('"usedAt" IS NULL') && row['usedAt']) continue;
+          if (sql.includes('"consumedAt" IS NULL') && row['consumedAt'])
+            continue;
+          if (params['pending'] && row['status'] !== params['pending'])
+            continue;
           if (sql.includes('"rotatedAt" IS NULL') && row['rotatedAt']) continue;
           if (sql.includes('"revokedAt" IS NULL') && row['revokedAt']) continue;
           Object.assign(row, patch);
@@ -68,6 +72,7 @@ const challenge = (v: string) =>
 function setup(env: Record<string, string> = {}) {
   const codes = new FakeRepo();
   const refresh = new FakeRepo();
+  const devices = new FakeRepo();
   const users = new FakeRepo();
   const user = {
     id: randomUUID(),
@@ -82,11 +87,12 @@ function setup(env: Record<string, string> = {}) {
     config,
     codes as any,
     refresh as any,
+    devices as any,
     users as any,
     fence as any,
     key
   );
-  return { service, codes, refresh, user, key, fence };
+  return { service, codes, refresh, devices, user, key, fence };
 }
 
 async function authorize(
@@ -438,6 +444,375 @@ describe('OAuthServerService', () => {
       expect(claims.iss).toBe('https://id.example.test');
       expect(claims.email).toBeUndefined();
     });
+  });
+});
+
+const decodeJwt = (jwt: string) => {
+  const [h, c, sig] = jwt.split('.');
+  return {
+    header: JSON.parse(Buffer.from(h, 'base64url').toString()),
+    claims: JSON.parse(Buffer.from(c, 'base64url').toString()),
+    signingInput: `${h}.${c}`,
+    signature: Buffer.from(sig, 'base64url'),
+  };
+};
+
+const verifyJwt = (s: ReturnType<typeof setup>, jwt: string) => {
+  const d = decodeJwt(jwt);
+  const pub = createPublicKey({
+    key: s.service.jwks().keys[0] as any,
+    format: 'jwk',
+  });
+  return verify(null, Buffer.from(d.signingInput), pub, d.signature);
+};
+
+describe('device authorization (RFC 8628)', () => {
+  const DEVICE = 'urn:ietf:params:oauth:grant-type:device_code';
+  const start = async (
+    s: ReturnType<typeof setup>,
+    name = "Bob's Jellyfin"
+  ) => {
+    const r: any = await s.service.createDeviceCode({
+      client_id: 'statocyst',
+      client_name: name,
+    });
+    return r.body;
+  };
+  const poll = (s: ReturnType<typeof setup>, deviceCode: string) =>
+    s.service.token({
+      grant_type: DEVICE,
+      client_id: 'statocyst',
+      device_code: deviceCode,
+    });
+  /** Lets the poll interval pass without waiting. */
+  const settle = (s: ReturnType<typeof setup>) =>
+    s.devices.rows.forEach((r) => (r['lastPolledAt'] = null));
+
+  it('issues a code with the RFC 8628 shape and stores only hashes', async () => {
+    const s = setup();
+    const body = await start(s);
+    expect(body.user_code).toMatch(
+      /^[BCDFGHJKLMNPQRSTVWXZ]{4}-[BCDFGHJKLMNPQRSTVWXZ]{4}$/
+    );
+    expect(body).toMatchObject({
+      verification_uri: 'https://optimistic-tanuki.com/api/oauth/device',
+      verification_uri_complete: `https://optimistic-tanuki.com/api/oauth/device?user_code=${body.user_code}`,
+      expires_in: 600,
+      interval: 5,
+    });
+    const stored = JSON.stringify(s.devices.rows);
+    expect(stored).not.toContain(body.device_code);
+    expect(stored).not.toContain(body.user_code);
+    expect(stored).not.toContain(body.user_code.replace('-', ''));
+  });
+
+  it('rejects an unknown client and missing client_id', async () => {
+    const { service } = setup();
+    expect(await service.createDeviceCode({ client_id: 'x' })).toEqual({
+      ok: false,
+      error: 'invalid_client',
+    });
+    expect(await service.createDeviceCode({})).toEqual({
+      ok: false,
+      error: 'invalid_request',
+    });
+  });
+
+  it('is pending, then slow_down on a fast re-poll', async () => {
+    const s = setup();
+    const { device_code } = await start(s);
+    expect(await poll(s, device_code)).toEqual({
+      ok: false,
+      error: 'authorization_pending',
+    });
+    expect(await poll(s, device_code)).toEqual({
+      ok: false,
+      error: 'slow_down',
+    });
+    settle(s);
+    expect(await poll(s, device_code)).toEqual({
+      ok: false,
+      error: 'authorization_pending',
+    });
+  });
+
+  it('approval yields an access token only (no refresh token), once', async () => {
+    const s = setup();
+    const { device_code, user_code } = await start(s);
+    expect(
+      await s.service.lookupDeviceCode({ user_code: user_code.toLowerCase() })
+    ).toEqual({
+      found: true,
+      clientName: "Bob's Jellyfin",
+    });
+    expect(
+      await s.service.decideDeviceCode({
+        user_code,
+        userId: s.user.id,
+        approve: true,
+      })
+    ).toEqual({ ok: true });
+    const res: any = await poll(s, device_code);
+    expect(res.ok).toBe(true);
+    expect(res.body.refresh_token).toBeUndefined();
+    expect(res.body).toMatchObject({ token_type: 'Bearer', expires_in: 900 });
+    expect(verifyJwt(s, res.body.access_token)).toBe(true);
+    expect(decodeJwt(res.body.access_token).claims).toMatchObject({
+      sub: s.user.id,
+      aud: 'statocyst',
+      client_id: 'statocyst',
+      email: 'a@example.com',
+    });
+    expect(s.refresh.rows).toHaveLength(0);
+    settle(s);
+    expect(await poll(s, device_code)).toEqual({
+      ok: false,
+      error: 'invalid_grant',
+    });
+  });
+
+  it('a denial is reported as access_denied once', async () => {
+    const s = setup();
+    const { device_code, user_code } = await start(s);
+    await s.service.decideDeviceCode({
+      user_code,
+      userId: s.user.id,
+      approve: false,
+    });
+    expect(await poll(s, device_code)).toEqual({
+      ok: false,
+      error: 'access_denied',
+    });
+    settle(s);
+    expect(await poll(s, device_code)).toEqual({
+      ok: false,
+      error: 'invalid_grant',
+    });
+  });
+
+  it('expired codes report expired_token and cannot be approved', async () => {
+    const s = setup();
+    const { device_code, user_code } = await start(s);
+    s.devices.rows[0]['expiresAt'] = new Date(Date.now() - 1000);
+    expect(await poll(s, device_code)).toEqual({
+      ok: false,
+      error: 'expired_token',
+    });
+    expect(await s.service.lookupDeviceCode({ user_code })).toEqual({
+      found: false,
+    });
+    expect(
+      await s.service.decideDeviceCode({
+        user_code,
+        userId: s.user.id,
+        approve: true,
+      })
+    ).toEqual({ ok: false });
+  });
+
+  it('refuses unknown, malformed and already-decided codes', async () => {
+    const s = setup();
+    const { user_code } = await start(s);
+    expect(
+      await s.service.lookupDeviceCode({ user_code: 'AAAA-AAAA' })
+    ).toEqual({ found: false });
+    expect(await s.service.lookupDeviceCode({ user_code: 'short' })).toEqual({
+      found: false,
+    });
+    expect(
+      await s.service.decideDeviceCode({
+        user_code,
+        userId: s.user.id,
+        approve: true,
+      })
+    ).toEqual({ ok: true });
+    expect(
+      await s.service.decideDeviceCode({
+        user_code,
+        userId: s.user.id,
+        approve: false,
+      })
+    ).toEqual({ ok: false });
+    expect(await poll(s, 'not-a-device-code')).toEqual({
+      ok: false,
+      error: 'invalid_grant',
+    });
+    expect(
+      await s.service.token({ grant_type: DEVICE, client_id: 'statocyst' })
+    ).toEqual({ ok: false, error: 'invalid_request' });
+  });
+
+  it('will not approve for an inactive account', async () => {
+    const s = setup();
+    const { user_code } = await start(s);
+    s.fence.assertActiveAccount.mockRejectedValueOnce(new Error('deleted'));
+    expect(
+      await s.service.decideDeviceCode({
+        user_code,
+        userId: s.user.id,
+        approve: true,
+      })
+    ).toEqual({ ok: false });
+  });
+
+  it('sanitises the client name', async () => {
+    const s = setup();
+    await start(s, `  evil\u0000\n<b>${'x'.repeat(300)}`);
+    expect(
+      [...s.devices.rows[0]['clientName']].every((c) => c.charCodeAt(0) >= 32)
+    ).toBe(true);
+    expect(s.devices.rows[0]['clientName'].length).toBeLessThanOrEqual(100);
+    const t = setup();
+    await start(t, '   ');
+    expect(t.devices.rows[0]['clientName']).toBe('Statocyst device');
+  });
+});
+
+describe('pairing assertion grant', () => {
+  const PAIRING = 'urn:statocyst:params:oauth:grant-type:pairing';
+  const binding = randomBytes(32).toString('base64url');
+  const signIn = async (s: ReturnType<typeof setup>) => {
+    const res: any = await exchange(s, await authorize(s));
+    return res.body.refresh_token as string;
+  };
+  const pair = (
+    s: ReturnType<typeof setup>,
+    refresh_token: string,
+    extra: Record<string, unknown> = {}
+  ) =>
+    s.service.token({
+      grant_type: PAIRING,
+      client_id: 'statocyst',
+      refresh_token,
+      connector_id: 'conn-1',
+      channel_binding: binding,
+      ...extra,
+    });
+
+  it('returns a verifiable assertion and a rotated refresh token', async () => {
+    const s = setup();
+    const refresh = await signIn(s);
+    const res: any = await pair(s, refresh);
+    expect(res.ok).toBe(true);
+    expect(Object.keys(res.body).sort()).toEqual([
+      'pairing_assertion',
+      'refresh_token',
+    ]);
+    expect(res.body.refresh_token).not.toBe(refresh);
+    const d = decodeJwt(res.body.pairing_assertion);
+    expect(verifyJwt(s, res.body.pairing_assertion)).toBe(true);
+    expect(d.header).toEqual({
+      alg: 'EdDSA',
+      typ: 'statocyst-pair+jwt',
+      kid: s.key.kid,
+    });
+    expect(d.claims).toMatchObject({
+      iss: 'https://optimistic-tanuki.com',
+      aud: 'statocyst-pair',
+      sub: s.user.id,
+      connector_id: 'conn-1',
+      cnf: { 'tls-exporter': binding },
+    });
+    expect(d.claims.exp - d.claims.iat).toBe(120);
+    expect(typeof d.claims.jti).toBe('string');
+  });
+
+  it('keeps the same family and the new refresh token still works', async () => {
+    const s = setup();
+    const refresh = await signIn(s);
+    const res: any = await pair(s, refresh);
+    expect(new Set(s.refresh.rows.map((r) => r['familyId'])).size).toBe(1);
+    const next: any = await s.service.token({
+      grant_type: 'refresh_token',
+      client_id: 'statocyst',
+      refresh_token: res.body.refresh_token,
+    });
+    expect(next.ok).toBe(true);
+  });
+
+  it('reuse of a rotated refresh token revokes the family', async () => {
+    const s = setup();
+    const refresh = await signIn(s);
+    const first: any = await pair(s, refresh);
+    expect(await pair(s, refresh)).toEqual({
+      ok: false,
+      error: 'invalid_grant',
+    });
+    expect(s.refresh.rows.every((r) => r['revokedAt'])).toBe(true);
+    expect(await pair(s, first.body.refresh_token)).toEqual({
+      ok: false,
+      error: 'invalid_grant',
+    });
+  });
+
+  it('a rotated token from the refresh grant is also reuse for pairing', async () => {
+    const s = setup();
+    const refresh = await signIn(s);
+    await s.service.token({
+      grant_type: 'refresh_token',
+      client_id: 'statocyst',
+      refresh_token: refresh,
+    });
+    expect(await pair(s, refresh)).toEqual({
+      ok: false,
+      error: 'invalid_grant',
+    });
+    expect(s.refresh.rows.every((r) => r['revokedAt'])).toBe(true);
+  });
+
+  it('requires a refresh token (an access token is not enough)', async () => {
+    const s = setup();
+    const access = decodeJwt(
+      ((await exchange(s, await authorize(s))) as any).body.access_token
+    );
+    expect(access).toBeTruthy();
+    expect(await pair(s, undefined as any)).toEqual({
+      ok: false,
+      error: 'invalid_request',
+    });
+    expect(await pair(s, 'garbage')).toEqual({
+      ok: false,
+      error: 'invalid_grant',
+    });
+  });
+
+  it('validates channel_binding and connector_id without consuming the token', async () => {
+    const s = setup();
+    const refresh = await signIn(s);
+    const bad: Record<string, unknown>[] = [
+      { channel_binding: undefined },
+      { channel_binding: randomBytes(31).toString('base64url') },
+      { channel_binding: randomBytes(33).toString('base64url') },
+      { channel_binding: binding + '=' },
+      { channel_binding: binding.replace(/./, '+') },
+      { channel_binding: 'not base64!' },
+      { connector_id: undefined },
+      { connector_id: '' },
+      { connector_id: 'c'.repeat(129) },
+      { connector_id: 42 },
+    ];
+    for (const extra of bad) {
+      expect(await pair(s, refresh, extra)).toEqual({
+        ok: false,
+        error: 'invalid_request',
+      });
+    }
+    expect(
+      ((await pair(s, refresh, { connector_id: 'c'.repeat(128) })) as any).ok
+    ).toBe(true);
+  });
+
+  it('rejects a revoked family and an unknown client', async () => {
+    const s = setup();
+    const refresh = await signIn(s);
+    await s.service.revoke({ token: refresh, client_id: 'statocyst' });
+    expect(await pair(s, refresh)).toEqual({
+      ok: false,
+      error: 'invalid_grant',
+    });
+    expect(
+      await s.service.token({ grant_type: PAIRING, client_id: 'other' })
+    ).toEqual({ ok: false, error: 'invalid_client' });
   });
 });
 

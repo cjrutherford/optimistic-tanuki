@@ -44,6 +44,28 @@ export class OAuthServerController {
     return this.oauth.token(data ?? {});
   }
 
+  @MessagePattern({ cmd: AuthCommands.OAuthServerDeviceCode })
+  deviceCode(@Payload() data: { client_id?: unknown; client_name?: unknown }) {
+    return this.oauth.createDeviceCode(data ?? {});
+  }
+
+  @MessagePattern({ cmd: AuthCommands.OAuthServerDeviceLookup })
+  deviceLookup(@Payload() data: { user_code?: unknown }) {
+    return this.oauth.lookupDeviceCode(data ?? {});
+  }
+
+  @MessagePattern({ cmd: AuthCommands.OAuthServerDeviceDecide })
+  deviceDecide(
+    @Payload()
+    data: {
+      user_code?: unknown;
+      userId?: unknown;
+      approve?: unknown;
+    }
+  ) {
+    return this.oauth.decideDeviceCode(data ?? {});
+  }
+
   @MessagePattern({ cmd: AuthCommands.OAuthServerRevoke })
   async revoke(@Payload() data: { token?: unknown; client_id?: unknown }) {
     await this.oauth.revoke(data ?? {});

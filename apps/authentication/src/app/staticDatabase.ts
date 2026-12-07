@@ -8,6 +8,7 @@ import { KeyDatum } from '../key-data/entities/key-datum.entity';
 import { TokenEntity } from '../tokens/entities/token.entity';
 import { UserEntity } from '../user/entities/user.entity';
 import { OAuthAuthorizationCodeEntity } from '../oauth-server/entities/oauth-authorization-code.entity';
+import { OAuthDeviceCodeEntity } from '../oauth-server/entities/oauth-device-code.entity';
 import { OAuthRefreshTokenEntity } from '../oauth-server/entities/oauth-refresh-token.entity';
 import { OAuthProviderEntity } from '../oauth-providers/entities/oauth-provider.entity';
 import { AuthActionTokenEntity } from '../email-auth/entities/auth-action-token.entity';
@@ -69,6 +70,7 @@ const entities = [
   AccountDeletionWriteFenceEntity,
   OAuthAuthorizationCodeEntity,
   OAuthRefreshTokenEntity,
+  OAuthDeviceCodeEntity,
 ];
 
 console.log(

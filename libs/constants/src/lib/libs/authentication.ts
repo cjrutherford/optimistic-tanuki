@@ -80,6 +80,9 @@ const AuthCommands = {
   OAuthServerToken: 'OAuthServerToken',
   OAuthServerRevoke: 'OAuthServerRevoke',
   OAuthServerJwks: 'OAuthServerJwks',
+  OAuthServerDeviceCode: 'OAuthServerDeviceCode',
+  OAuthServerDeviceLookup: 'OAuthServerDeviceLookup',
+  OAuthServerDeviceDecide: 'OAuthServerDeviceDecide',
 };
 
 export default AuthCommands;
