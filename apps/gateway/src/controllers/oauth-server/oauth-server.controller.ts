@@ -13,7 +13,18 @@ import { ConfigService } from '@nestjs/config';
 import { ClientProxy } from '@nestjs/microservices';
 import { Throttle } from '@nestjs/throttler';
 import { AuthCommands, ServiceTokens } from '@optimistic-tanuki/constants';
-import { LoginAccountBootstrapService } from '@optimistic-tanuki/auth-feature-account-bootstrap';
+import {
+  LoginAccountBootstrapService,
+  RegisterAccountBootstrapService,
+} from '@optimistic-tanuki/auth-feature-account-bootstrap';
+import {
+  isApprovedAuthEmailSender,
+  type AppRegistry,
+} from '@optimistic-tanuki/app-registry-backend';
+import type { RegisterRequest } from '@optimistic-tanuki/models';
+import validator from 'validator';
+import { ageAtRegistration } from '../authentication/age-at-registration';
+import { GATEWAY_APP_REGISTRY } from '../registry/registry.controller';
 import { renderOAuthClientTheme } from '@optimistic-tanuki/theme-models';
 import { randomBytes, timingSafeEqual } from 'node:crypto';
 import type { Request, Response } from 'express';
@@ -25,6 +36,9 @@ import {
   errorPage,
   loginPage,
   mfaPage,
+  checkEmailPage,
+  confirmEmailPage,
+  registerPage,
   type PageTheme,
 } from './oauth-server-pages';
 import { OAuthServerSigner } from './oauth-server-signer';
@@ -129,7 +143,14 @@ export class OAuthServerController {
     private readonly accountBootstrap: Pick<
       LoginAccountBootstrapService,
       'ensureAppProfile'
-    >
+    >,
+    @Inject(RegisterAccountBootstrapService)
+    private readonly registerBootstrap: Pick<
+      RegisterAccountBootstrapService,
+      'register'
+    >,
+    @Inject(GATEWAY_APP_REGISTRY)
+    private readonly appRegistry: AppRegistry
   ) {
     const secret =
       config.get<string>('auth.jwtSecret') ??
@@ -167,10 +188,15 @@ export class OAuthServerController {
       .send(html);
   }
 
-  private redirect(res: Response, status: 302 | 303, location: string): void {
+  private redirect(
+    res: Response,
+    status: 302 | 303,
+    location: string,
+    referrer: 'no-referrer' | 'same-origin' = 'no-referrer'
+  ): void {
     res
       .status(status)
-      .set({ 'Cache-Control': 'no-store', 'Referrer-Policy': 'no-referrer' })
+      .set({ 'Cache-Control': 'no-store', 'Referrer-Policy': referrer })
       .location(location)
       .send();
   }
@@ -198,6 +224,311 @@ export class OAuthServerController {
   private themeFor(clientId: unknown, device = false): PageTheme {
     return renderOAuthClientTheme(
       device ? 'statocyst' : typeof clientId === 'string' ? clientId : undefined
+    );
+  }
+
+  /** Sign-up is offered by the Statocyst client only (not for device approval). */
+  private registerHref(
+    params: AuthorizeParams,
+    device: boolean
+  ): string | undefined {
+    return !device && params.client_id === STATOCYST_CLIENT_ID
+      ? `${BASE}/register?${query(params)}`
+      : undefined;
+  }
+
+  /** The Statocyst auth-email sender, or null when sign-up email is not configured. */
+  private emailApp() {
+    const app = this.appRegistry.apps.find(
+      (entry) => entry.appId === STATOCYST_CLIENT_ID
+    );
+    return app?.authEmail?.enabled &&
+      app.authEmail.from &&
+      isApprovedAuthEmailSender(app.authEmail.from)
+      ? app
+      : null;
+  }
+
+  /** Error code of an RPC failure ({ code } or a message containing it). */
+  private rpcCode(error: unknown): string {
+    if (error && typeof error === 'object' && 'code' in error) {
+      const code = (error as { code: unknown }).code;
+      if (typeof code === 'string') return code;
+    }
+    return errorText(error);
+  }
+
+  /** Validates the authorize request and that the client offers hosted sign-up. */
+  private async signupParams(
+    rawQuery: Record<string, unknown>,
+    res: Response
+  ): Promise<AuthorizeParams | null> {
+    const params = pick(rawQuery);
+    const check = await this.validate(params);
+    if (!check.valid) {
+      this.rejectAuthorize(res, params, check);
+      return null;
+    }
+    if (params.client_id !== STATOCYST_CLIENT_ID) {
+      this.page(
+        res,
+        400,
+        errorPage(
+          this.themeFor(params.client_id),
+          'Creating an account is not available for this app.'
+        )
+      );
+      return null;
+    }
+    return params;
+  }
+
+  @Get('register')
+  async registerForm(
+    @Query() rawQuery: Record<string, unknown>,
+    @Req() req: Request,
+    @Res() res: Response
+  ): Promise<void> {
+    const params = await this.signupParams(rawQuery, res);
+    if (!params) return;
+    const csrf = randomBytes(24).toString('base64url');
+    res.cookie(CSRF_COOKIE, csrf, this.cookieOptions(req, CSRF_TTL_MS));
+    this.page(
+      res,
+      200,
+      registerPage({
+        theme: this.themeFor(params.client_id),
+        action: `${BASE}/register?${query(params)}`,
+        csrf,
+        loginHref: `${BASE}/login?${query(params)}`,
+      })
+    );
+  }
+
+  @Post('register')
+  @Throttle(LOGIN_THROTTLE)
+  async registerSubmit(
+    @Query() rawQuery: Record<string, unknown>,
+    @Body() body: Record<string, unknown>,
+    @Req() req: Request,
+    @Res() res: Response
+  ): Promise<void> {
+    const params = await this.signupParams(rawQuery, res);
+    if (!params) return;
+    const theme = this.themeFor(params.client_id);
+    if (!equal(req.cookies?.[CSRF_COOKIE], body?.['csrf'])) {
+      return this.page(
+        res,
+        403,
+        errorPage(theme, 'Your form expired. Go back and try again.')
+      );
+    }
+    const text = (key: string, max = 256): string =>
+      typeof body?.[key] === 'string'
+        ? (body[key] as string).trim().slice(0, max)
+        : '';
+    const values = {
+      fn: text('fn', 100),
+      ln: text('ln', 100),
+      email: text('email', 254).toLowerCase(),
+      dateOfBirth: text('dateOfBirth', 10),
+    };
+    const password =
+      typeof body?.['password'] === 'string' ? body['password'] : '';
+    const confirm =
+      typeof body?.['confirm'] === 'string' ? body['confirm'] : '';
+    const loginHref = `${BASE}/login?${query(params)}`;
+    const rerender = (error: string, status: number) => {
+      const csrf = randomBytes(24).toString('base64url');
+      res.cookie(CSRF_COOKIE, csrf, this.cookieOptions(req, CSRF_TTL_MS));
+      this.page(
+        res,
+        status,
+        registerPage({
+          theme,
+          action: `${BASE}/register?${query(params)}`,
+          csrf,
+          loginHref,
+          error,
+          values,
+        })
+      );
+    };
+
+    if (!values.fn || !values.ln || !validator.isEmail(values.email)) {
+      return rerender('Enter your name and a valid email address.', 400);
+    }
+    if (!password || password !== confirm) {
+      return rerender('The passwords do not match.', 400);
+    }
+    // Same age rules as Optimistic Tanuki registration: under 13 is refused.
+    const age = ageAtRegistration(values.dateOfBirth);
+    if (age === null) return rerender('Enter a valid date of birth.', 400);
+    if (age < 13) {
+      return rerender('Registration is unavailable under age 13.', 403);
+    }
+    if (age < 18) {
+      // Guardian consent: the guardian attestation flow is Optimistic Tanuki and
+      // Towne Square only for now, so a teen cannot complete sign-up here.
+      return rerender(
+        'People under 18 need a parent or guardian to give permission first, which is not available for Statocyst yet.',
+        403
+      );
+    }
+    const app = this.emailApp();
+    if (!app) {
+      return this.page(
+        res,
+        503,
+        errorPage(theme, 'Creating an account is temporarily unavailable.')
+      );
+    }
+
+    let verified = false;
+    try {
+      const result = await this.registerBootstrap.register(
+        {
+          fn: values.fn,
+          ln: values.ln,
+          email: values.email,
+          password,
+          confirm,
+          bio: '',
+        } as RegisterRequest,
+        STATOCYST_PROFILE_SCOPE,
+        'adult'
+      );
+      verified = !!result?.data?.user?.emailVerifiedAt;
+    } catch {
+      // Never echo why: that would reveal whether the address already exists.
+      return rerender(
+        'We could not create that account. If you already have one, sign in instead.',
+        400
+      );
+    }
+    if (verified) {
+      return this.redirect(res, 303, `${loginHref}&verified=1`, 'same-origin');
+    }
+
+    let sendFailed = false;
+    try {
+      const sent = await this.rpc<{ sent?: boolean }>(
+        AuthCommands.RequestEmailAuthAction,
+        {
+          email: values.email,
+          purpose: 'verification',
+          context: {
+            appId: app.appId,
+            appName: app.name,
+            uiBaseUrl: app.uiBaseUrl,
+            from: app.authEmail?.from,
+            replyTo: app.authEmail?.replyTo,
+            returnPath: '/',
+            hostedAction: {
+              clientId: STATOCYST_CLIENT_ID,
+              query: query(params),
+            },
+          },
+        }
+      );
+      sendFailed = sent?.sent === false;
+    } catch {
+      sendFailed = true;
+    }
+    res.clearCookie(CSRF_COOKIE, { path: BASE });
+    this.page(res, 200, checkEmailPage({ theme, loginHref, sendFailed }));
+  }
+
+  /** The verification token as carried in the emailed link (opaque base64url). */
+  private verifyToken(source: unknown): string | null {
+    const value = (source as Record<string, unknown> | undefined)?.['token'];
+    return typeof value === 'string' && /^[A-Za-z0-9_-]{16,128}$/.test(value)
+      ? value
+      : null;
+  }
+
+  /**
+   * The emailed link lands here. Rendering must not consume the token: link
+   * scanners and prefetchers follow GETs. Consuming takes the form POST below.
+   */
+  @Get('verify')
+  async verifyForm(
+    @Query() rawQuery: Record<string, unknown>,
+    @Req() req: Request,
+    @Res() res: Response
+  ): Promise<void> {
+    const params = await this.signupParams(rawQuery, res);
+    if (!params) return;
+    const theme = this.themeFor(params.client_id);
+    const token = this.verifyToken(rawQuery);
+    if (!token) {
+      return this.page(
+        res,
+        400,
+        errorPage(theme, 'This confirmation link is not valid.')
+      );
+    }
+    const csrf = randomBytes(24).toString('base64url');
+    res.cookie(CSRF_COOKIE, csrf, this.cookieOptions(req, CSRF_TTL_MS));
+    this.page(
+      res,
+      200,
+      confirmEmailPage({
+        theme,
+        action: `${BASE}/verify?${query(params)}`,
+        csrf,
+        token,
+      })
+    );
+  }
+
+  @Post('verify')
+  @Throttle(LOGIN_THROTTLE)
+  async verifySubmit(
+    @Query() rawQuery: Record<string, unknown>,
+    @Body() body: Record<string, unknown>,
+    @Req() req: Request,
+    @Res() res: Response
+  ): Promise<void> {
+    const params = await this.signupParams(rawQuery, res);
+    if (!params) return;
+    const theme = this.themeFor(params.client_id);
+    if (!equal(req.cookies?.[CSRF_COOKIE], body?.['csrf'])) {
+      return this.page(
+        res,
+        403,
+        errorPage(theme, 'Your form expired. Go back and try again.')
+      );
+    }
+    const token = this.verifyToken(body);
+    if (!token) {
+      return this.page(
+        res,
+        400,
+        errorPage(theme, 'This confirmation link is not valid.')
+      );
+    }
+    try {
+      await this.rpc(AuthCommands.ConfirmEmailVerification, { token });
+    } catch (error) {
+      const code = this.rpcCode(error);
+      return this.page(
+        res,
+        400,
+        errorPage(
+          theme,
+          code.includes('ACTION_TOKEN_EXPIRED')
+            ? 'This confirmation link has expired. Sign in to request a new one.'
+            : 'This confirmation link is not valid or was already used.'
+        )
+      );
+    }
+    res.clearCookie(CSRF_COOKIE, { path: BASE });
+    this.redirect(
+      res,
+      303,
+      `${BASE}/login?${query(params)}&verified=1`,
+      'same-origin'
     );
   }
 
@@ -290,6 +621,11 @@ export class OAuthServerController {
           : `${BASE}/login?${query(params)}`,
         csrf,
         subject: returnTo ? 'approve a device' : undefined,
+        registerHref: this.registerHref(params, !!returnTo),
+        notice:
+          !returnTo && rawQuery?.['verified'] === '1'
+            ? 'Your email address is confirmed. Sign in to continue.'
+            : undefined,
       })
     );
   }
@@ -366,6 +702,7 @@ export class OAuthServerController {
               theme,
               action,
               csrf: c,
+              registerHref: this.registerHref(params, !!returnTo),
               error: 'That sign-in attempt expired. Please start again.',
             }),
           401
@@ -434,6 +771,7 @@ export class OAuthServerController {
             theme,
             action,
             csrf: c,
+            registerHref: this.registerHref(params, !!returnTo),
             error: friendly,
             email,
           }),

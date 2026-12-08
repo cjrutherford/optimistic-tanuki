@@ -33,6 +33,7 @@ button:hover{filter:brightness(1.08)}
 button+button{margin-top:var(--spacing-sm);color:var(--foreground);background:transparent;border-color:var(--border)}
 a{color:var(--primary-text,var(--primary));font-weight:700}
 .alt{margin:var(--spacing-lg) 0 0;padding-top:var(--spacing-md);border-top:1px solid var(--border);text-align:center;font-size:.95rem}
+.ok{padding:var(--spacing-sm) var(--spacing-md);margin:var(--spacing-sm) 0;color:var(--success-text,var(--success));border:1px solid var(--success);border-radius:var(--personality-input-radius,var(--border-radius-md))}
 .err{padding:var(--spacing-sm) var(--spacing-md);margin:var(--spacing-sm) 0;color:var(--danger-text,var(--danger));border:1px solid var(--danger);border-radius:var(--personality-input-radius,var(--border-radius-md))}
 @media (max-width:30rem){main{padding:var(--spacing-lg) var(--spacing-md)}}
 `;
@@ -62,6 +63,16 @@ const shell = (theme: PageTheme, title: string, body: string): string =>
     theme.brand
   )}</span></div>${body}</main></body></html>`;
 
+const noticeBox = (notice?: string): string =>
+  notice ? `<div class="ok" role="status">${escapeHtml(notice)}</div>` : '';
+
+const altLink = (lead: string, label: string, href?: string): string =>
+  href
+    ? `<p class="alt">${escapeHtml(lead)} <a href="${escapeHtml(
+        href
+      )}">${escapeHtml(label)}</a></p>`
+    : '';
+
 export const loginPage = (opts: {
   theme: PageTheme;
   action: string;
@@ -69,6 +80,10 @@ export const loginPage = (opts: {
   error?: string;
   email?: string;
   subject?: string;
+  /** A success message, for example after confirming an email address. */
+  notice?: string;
+  /** Link to the hosted sign-up page, when the client offers one. */
+  registerHref?: string;
 }): string =>
   shell(
     opts.theme,
@@ -79,6 +94,7 @@ export const loginPage = (opts: {
           ? 'continue'
           : `continue to ${opts.theme.brand}`)
     )}.</p>` +
+      noticeBox(opts.notice) +
       (opts.error
         ? `<div class="err" role="alert">${escapeHtml(opts.error)}</div>`
         : '') +
@@ -91,7 +107,8 @@ export const loginPage = (opts: {
       )}">` +
       `<label for="password">Password</label>` +
       `<input id="password" name="password" type="password" autocomplete="current-password" required>` +
-      `<button type="submit">Sign in</button></form>`
+      `<button type="submit">Sign in</button></form>` +
+      altLink('New here?', 'Create an account', opts.registerHref)
   );
 
 export const mfaPage = (opts: {
@@ -183,4 +200,102 @@ export const deviceResultPage = (opts: {
     opts.approved
       ? `<h1>Approved</h1><p>You can return to your device now.</p>`
       : `<h1>Denied</h1><p>The device was not linked to your account.</p>`
+  );
+
+const field = (id: string, label: string, attrs: string, value = ''): string =>
+  `<label for="${id}">${escapeHtml(label)}</label>` +
+  `<input id="${id}" name="${id}" ${attrs}${
+    value ? ` value="${escapeHtml(value)}"` : ''
+  }>`;
+
+export const registerPage = (opts: {
+  theme: PageTheme;
+  action: string;
+  csrf: string;
+  loginHref: string;
+  error?: string;
+  values?: { fn?: string; ln?: string; email?: string; dateOfBirth?: string };
+}): string =>
+  shell(
+    opts.theme,
+    `Create your ${opts.theme.brand} account`,
+    `<h1>Create an account</h1><p>Your ${escapeHtml(
+      opts.theme.brand
+    )} account is an Optimistic Tanuki account.</p>` +
+      errorBox(opts.error) +
+      `<form method="post" action="${escapeHtml(opts.action)}">` +
+      `<input type="hidden" name="csrf" value="${escapeHtml(opts.csrf)}">` +
+      field(
+        'fn',
+        'First name',
+        'autocomplete="given-name" required maxlength="100"',
+        opts.values?.fn
+      ) +
+      field(
+        'ln',
+        'Last name',
+        'autocomplete="family-name" required maxlength="100"',
+        opts.values?.ln
+      ) +
+      field(
+        'email',
+        'Email',
+        'type="email" autocomplete="username" required maxlength="254"',
+        opts.values?.email
+      ) +
+      field(
+        'dateOfBirth',
+        'Date of birth',
+        'type="date" autocomplete="bday" required aria-describedby="dob-help"',
+        opts.values?.dateOfBirth
+      ) +
+      `<p id="dob-help"><small>Used only to check eligibility. It is not shown on your profile.</small></p>` +
+      field(
+        'password',
+        'Password',
+        'type="password" autocomplete="new-password" required maxlength="256"'
+      ) +
+      field(
+        'confirm',
+        'Confirm password',
+        'type="password" autocomplete="new-password" required maxlength="256"'
+      ) +
+      `<button type="submit">Create account</button></form>` +
+      altLink('Have an account?', 'Sign in', opts.loginHref)
+  );
+
+export const checkEmailPage = (opts: {
+  theme: PageTheme;
+  loginHref: string;
+  /** Set when the verification email could not be sent. */
+  sendFailed?: boolean;
+}): string =>
+  shell(
+    opts.theme,
+    'Check your email',
+    `<h1>Check your email</h1>` +
+      (opts.sendFailed
+        ? `<div class="err" role="alert">Your account was created, but we could not send the confirmation email. Please try again later.</div>`
+        : `<p>We sent a link to confirm your email address. Open it to finish creating your account, then sign in.</p>`) +
+      `<p class="alt"><a href="${escapeHtml(
+        opts.loginHref
+      )}">Back to sign in</a></p>`
+  );
+
+export const confirmEmailPage = (opts: {
+  theme: PageTheme;
+  action: string;
+  csrf: string;
+  token: string;
+}): string =>
+  shell(
+    opts.theme,
+    'Confirm your email',
+    `<h1>Confirm your email</h1><p>Confirm this email address for your ${escapeHtml(
+      opts.theme.brand
+    )} account.</p>` +
+      `<form method="post" action="${escapeHtml(opts.action)}">` +
+      `<input type="hidden" name="csrf" value="${escapeHtml(opts.csrf)}">` +
+      `<input type="hidden" name="token" value="${escapeHtml(opts.token)}">` +
+      `<button type="submit">Confirm email</button></form>`
   );
