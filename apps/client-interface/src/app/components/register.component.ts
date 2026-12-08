@@ -2,6 +2,7 @@ import { Component, OnInit, inject, PLATFORM_ID } from '@angular/core';
 import { isPlatformBrowser } from '@angular/common';
 
 import { Router } from '@angular/router';
+import { safeOAuthReturn } from '../oauth-return';
 import {
   RegisterRequest,
   RegisterSubmitType,
@@ -98,6 +99,14 @@ export class RegisterComponent implements OnInit {
               : 'Your guardian request is pending. No account or profile was created. A parent or guardian must record permission before you can register.';
           return;
         }
+        const oauthReturn = isPlatformBrowser(this.platformId)
+          ? safeOAuthReturn(new URLSearchParams(location.search).get('return'))
+          : null;
+        if (oauthReturn) {
+          // Back into the hosted OAuth flow (a server route, not the SPA).
+          this.assignLocation(oauthReturn);
+          return;
+        }
         this.router.navigate(['/login']);
       },
       error: (error) => {
@@ -107,6 +116,11 @@ export class RegisterComponent implements OnInit {
             : 'Registration could not be completed. Please try again.';
       },
     });
+  }
+
+  /** Full-page navigation; split out so specs can observe it. */
+  protected assignLocation(url: string): void {
+    location.assign(url);
   }
 
   async onOAuthProvider(event: OAuthProviderEvent) {

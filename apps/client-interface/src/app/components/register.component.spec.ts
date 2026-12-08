@@ -186,6 +186,53 @@ describe('RegisterComponent behaviour', () => {
       expect(router.navigate).toHaveBeenCalledWith(['/login']);
     });
 
+    describe('OAuth return', () => {
+      const registerOk = () => {
+        const authenticationService = (
+          component as unknown as { authenticationService: unknown }
+        ).authenticationService;
+        jest
+          .spyOn(authenticationService as never, 'register' as never)
+          .mockReturnValue(of({ id: 'u1' }) as never);
+      };
+      const assign = () =>
+        jest
+          .spyOn(
+            component as unknown as { assignLocation: (u: string) => void },
+            'assignLocation'
+          )
+          .mockImplementation(() => undefined);
+
+      afterEach(() => window.history.replaceState({}, '', '/'));
+
+      it('returns to the hosted OAuth flow after registering', () => {
+        const target = '/api/oauth/authorize?client_id=c&state=s';
+        window.history.replaceState(
+          {},
+          '',
+          `/register?return=${encodeURIComponent(target)}`
+        );
+        registerOk();
+        const spy = assign();
+        component.onSubmit(form);
+        expect(spy).toHaveBeenCalledWith(target);
+        expect(router.navigate).not.toHaveBeenCalled();
+      });
+
+      it('ignores an off-site return URL and goes to login', () => {
+        window.history.replaceState(
+          {},
+          '',
+          `/register?return=${encodeURIComponent('https://evil.example/')}`
+        );
+        registerOk();
+        const spy = assign();
+        component.onSubmit(form);
+        expect(spy).not.toHaveBeenCalled();
+        expect(router.navigate).toHaveBeenCalledWith(['/login']);
+      });
+    });
+
     it('does not claim a guardian email was sent when the mail service rejected it', () => {
       const authenticationService = (
         component as unknown as { authenticationService: unknown }
