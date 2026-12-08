@@ -74,7 +74,10 @@ export const loginPage = (opts: {
     opts.theme,
     `Sign in to ${opts.theme.brand}`,
     `<h1>Sign in</h1><p>Sign in with your Optimistic Tanuki account to ${escapeHtml(
-      opts.subject ?? `continue to ${opts.theme.brand}`
+      opts.subject ??
+        (opts.theme.brand === 'Optimistic Tanuki'
+          ? 'continue'
+          : `continue to ${opts.theme.brand}`)
     )}.</p>` +
       (opts.error
         ? `<div class="err" role="alert">${escapeHtml(opts.error)}</div>`
