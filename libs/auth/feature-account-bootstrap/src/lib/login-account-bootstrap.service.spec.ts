@@ -551,4 +551,78 @@ describe('LoginAccountBootstrapService', () => {
       response: { code: 'OWNER_ACCESS_REQUIRED' },
     });
   });
+
+  describe('ensureAppProfile', () => {
+    const globalProfile = {
+      id: 'global-profile',
+      userId: 'user-1',
+      profileName: 'Owner',
+      avatarUrl: 'a.png',
+      bio: 'hi',
+      appScope: 'global',
+    };
+    const build = (existing: Array<Record<string, unknown>>) => {
+      const profileClient = {
+        send: jest.fn((pattern: { cmd: string }) =>
+          pattern.cmd === ProfileCommands.GetAll
+            ? of(existing)
+            : of({ id: 'statocyst-profile', userId: 'user-1' })
+        ),
+      };
+      const roleInit = { processNow: jest.fn() };
+      const service = new LoginAccountBootstrapService(
+        { send: jest.fn() } as any,
+        profileClient as any,
+        { send: jest.fn() } as any,
+        roleInit as any
+      );
+      return { service, profileClient, roleInit };
+    };
+
+    it('creates a scoped profile seeded from the global one, with roles', async () => {
+      const { service, profileClient, roleInit } = build([globalProfile]);
+
+      await expect(
+        service.ensureAppProfile('user-1', 'statocyst', 'x@example.invalid')
+      ).resolves.toEqual({ id: 'statocyst-profile', userId: 'user-1' });
+
+      expect(profileClient.send).toHaveBeenCalledWith(
+        { cmd: ProfileCommands.Create },
+        expect.objectContaining({
+          userId: 'user-1',
+          name: 'Owner',
+          profilePic: 'a.png',
+          appScope: 'statocyst',
+          copyPermissionsFromGlobalProfile: false,
+        })
+      );
+      expect(roleInit.processNow).toHaveBeenCalledWith(
+        expect.objectContaining({
+          scopeName: 'statocyst',
+          scopeResourceId: 'statocyst-profile',
+        })
+      );
+    });
+
+    it('reuses an existing scoped profile without creating another', async () => {
+      const scoped = { id: 'have', userId: 'user-1', appScope: 'statocyst' };
+      const { service, profileClient, roleInit } = build([
+        globalProfile,
+        scoped,
+      ]);
+
+      await expect(
+        service.ensureAppProfile('user-1', 'statocyst')
+      ).resolves.toBe(scoped);
+      expect(profileClient.send).toHaveBeenCalledTimes(1);
+      expect(roleInit.processNow).not.toHaveBeenCalled();
+    });
+
+    it('fails when the user has no profile to seed from', async () => {
+      const { service } = build([]);
+      await expect(
+        service.ensureAppProfile('user-1', 'statocyst')
+      ).rejects.toThrow('No profile available for user');
+    });
+  });
 });

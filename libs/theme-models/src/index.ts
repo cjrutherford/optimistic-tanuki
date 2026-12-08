@@ -43,3 +43,4 @@ export {
 } from './lib/personality-color';
 export type { Hsl } from './lib/personality-color';
 export * from './lib/rendered-distance';
+export * from './lib/oauth-client-theme';
