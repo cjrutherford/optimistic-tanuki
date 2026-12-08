@@ -245,6 +245,9 @@ apps:
     apiBaseUrl: http://localhost:3300
     appType: client
     visibility: internal
+    authEmail:
+      enabled: true
+      from: no-reply@statocyst.app
     description: Account identity and library sync for Optimistic Tanuki client apps.
     sortOrder: 85
 

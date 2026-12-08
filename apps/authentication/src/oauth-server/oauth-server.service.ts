@@ -1,3 +1,4 @@
+import { resolveOAuthIssuer } from './oauth-issuer';
 import { Inject, Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { getRepositoryToken } from '@nestjs/typeorm';
@@ -175,11 +176,7 @@ export class OAuthServerService {
   }
 
   get issuer(): string {
-    return (
-      this.config.get<string>('OT_OAUTH_ISSUER') ??
-      process.env['OT_OAUTH_ISSUER'] ??
-      'https://optimistic-tanuki.com'
-    ).replace(/\/$/, '');
+    return resolveOAuthIssuer(this.config.get<string>('OT_OAUTH_ISSUER'));
   }
 
   jwks() {
