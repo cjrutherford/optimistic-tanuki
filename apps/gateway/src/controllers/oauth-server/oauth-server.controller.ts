@@ -13,6 +13,8 @@ import { ConfigService } from '@nestjs/config';
 import { ClientProxy } from '@nestjs/microservices';
 import { Throttle } from '@nestjs/throttler';
 import { AuthCommands, ServiceTokens } from '@optimistic-tanuki/constants';
+import { LoginAccountBootstrapService } from '@optimistic-tanuki/auth-feature-account-bootstrap';
+import { renderOAuthClientTheme } from '@optimistic-tanuki/theme-models';
 import { randomBytes, timingSafeEqual } from 'node:crypto';
 import type { Request, Response } from 'express';
 import { firstValueFrom } from 'rxjs';
@@ -23,6 +25,7 @@ import {
   errorPage,
   loginPage,
   mfaPage,
+  type PageTheme,
 } from './oauth-server-pages';
 import { OAuthServerSigner } from './oauth-server-signer';
 
@@ -103,6 +106,10 @@ const equal = (a: unknown, b: unknown): boolean => {
   return left.length === right.length && timingSafeEqual(left, right);
 };
 
+/** The OAuth client id and the profile appScope for Statocyst accounts. */
+const STATOCYST_CLIENT_ID = 'statocyst';
+const STATOCYST_PROFILE_SCOPE = 'statocyst';
+
 /**
  * Hosted OAuth 2 authorization-code + PKCE endpoints for the `statocyst`
  * client. Lives next to (and does not touch) the social-login `OAuthController`.
@@ -117,7 +124,12 @@ export class OAuthServerController {
   constructor(
     @Inject(ServiceTokens.AUTHENTICATION_SERVICE)
     private readonly authClient: ClientProxy,
-    config: ConfigService
+    config: ConfigService,
+    @Inject(LoginAccountBootstrapService)
+    private readonly accountBootstrap: Pick<
+      LoginAccountBootstrapService,
+      'ensureAppProfile'
+    >
   ) {
     const secret =
       config.get<string>('auth.jwtSecret') ??
@@ -182,6 +194,13 @@ export class OAuthServerController {
     }>(AuthCommands.OAuthServerValidateAuthorize, params);
   }
 
+  /** Hosted-page theme for an OAuth client; device approval is the Statocyst relay's. */
+  private themeFor(clientId: unknown, device = false): PageTheme {
+    return renderOAuthClientTheme(
+      device ? 'statocyst' : typeof clientId === 'string' ? clientId : undefined
+    );
+  }
+
   /** Answers a failed validation: a 400 page for client errors, never a redirect. */
   private rejectAuthorize(
     res: Response,
@@ -192,7 +211,10 @@ export class OAuthServerController {
       this.page(
         res,
         400,
-        errorPage(check.reason ?? 'This sign-in request is not valid.')
+        errorPage(
+          this.themeFor(params.client_id),
+          check.reason ?? 'This sign-in request is not valid.'
+        )
       );
       return;
     }
@@ -262,11 +284,12 @@ export class OAuthServerController {
       res,
       200,
       loginPage({
+        theme: this.themeFor(params.client_id, !!returnTo),
         action: returnTo
           ? `${BASE}/login?return=${encodeURIComponent(returnTo)}`
           : `${BASE}/login?${query(params)}`,
         csrf,
-        subject: returnTo ? 'approve a device' : 'continue to Statocyst',
+        subject: returnTo ? 'approve a device' : undefined,
       })
     );
   }
@@ -286,6 +309,7 @@ export class OAuthServerController {
       if (!check.valid) return this.rejectAuthorize(res, params, check);
     }
 
+    const theme = this.themeFor(params.client_id, !!returnTo);
     const action = returnTo
       ? `${BASE}/login?return=${encodeURIComponent(returnTo)}`
       : `${BASE}/login?${query(params)}`;
@@ -293,7 +317,7 @@ export class OAuthServerController {
       return this.page(
         res,
         403,
-        errorPage('Your sign-in form expired. Go back and try again.')
+        errorPage(theme, 'Your sign-in form expired. Go back and try again.')
       );
     }
     // The form token is single-purpose per page load; mint a fresh one for any re-render.
@@ -302,7 +326,27 @@ export class OAuthServerController {
       res.cookie(CSRF_COOKIE, csrf, this.cookieOptions(req, CSRF_TTL_MS));
       this.page(res, status, html(csrf));
     };
-    const complete = (userId: string) => {
+    const complete = async (userId: string) => {
+      // Statocyst accounts have their own app-scoped profile, like every other
+      // OT app: the first Statocyst sign-in of an existing OT user creates it
+      // (a no-op afterwards). The device approval page is not a sign-in.
+      if (!returnTo && params.client_id === STATOCYST_CLIENT_ID) {
+        try {
+          await this.accountBootstrap.ensureAppProfile(
+            userId,
+            STATOCYST_PROFILE_SCOPE
+          );
+        } catch {
+          return this.page(
+            res,
+            500,
+            errorPage(
+              theme,
+              'We could not set up your Statocyst profile. Please try again.'
+            )
+          );
+        }
+      }
       res.cookie(
         SESSION_COOKIE,
         this.signer.sign('session', userId, SESSION_TTL_MS),
@@ -319,6 +363,7 @@ export class OAuthServerController {
         return rerender(
           (c) =>
             loginPage({
+              theme,
               action,
               csrf: c,
               error: 'That sign-in attempt expired. Please start again.',
@@ -331,12 +376,13 @@ export class OAuthServerController {
           userId,
           token: typeof body['code'] === 'string' ? body['code'] : '',
         });
-        return complete(userId);
+        return await complete(userId);
       } catch (error) {
         const locked = errorText(error).includes('ACCOUNT_LOCKED');
         return rerender(
           (c) =>
             mfaPage({
+              theme,
               action,
               csrf: c,
               ticket: this.signer.sign('mfa-ticket', userId, MFA_TICKET_TTL_MS),
@@ -361,6 +407,7 @@ export class OAuthServerController {
       if (result.mfaRequired) {
         return rerender((c) =>
           mfaPage({
+            theme,
             action,
             csrf: c,
             ticket: this.signer.sign(
@@ -371,7 +418,7 @@ export class OAuthServerController {
           })
         );
       }
-      return complete(result.userId);
+      return await complete(result.userId);
     } catch (error) {
       const message = errorText(error);
       const friendly = message.includes('ACCOUNT_LOCKED')
@@ -384,6 +431,7 @@ export class OAuthServerController {
       return rerender(
         (c) =>
           loginPage({
+            theme,
             action,
             csrf: c,
             error: friendly,
@@ -442,6 +490,7 @@ export class OAuthServerController {
     error?: string,
     status = 200
   ): Promise<void> {
+    const theme = this.themeFor(undefined, true);
     const csrf = randomBytes(24).toString('base64url');
     res.cookie(CSRF_COOKIE, csrf, this.cookieOptions(req, CSRF_TTL_MS));
     if (userCode) {
@@ -454,6 +503,7 @@ export class OAuthServerController {
           res,
           status,
           deviceConfirmPage({
+            theme,
             action: `${BASE}/device`,
             csrf,
             userCode,
@@ -467,7 +517,7 @@ export class OAuthServerController {
     this.page(
       res,
       status,
-      deviceEntryPage({ action: `${BASE}/device`, csrf, error })
+      deviceEntryPage({ theme, action: `${BASE}/device`, csrf, error })
     );
   }
 
@@ -498,7 +548,10 @@ export class OAuthServerController {
       return this.page(
         res,
         403,
-        errorPage('Your form expired. Go back and try again.')
+        errorPage(
+          this.themeFor(undefined, true),
+          'Your form expired. Go back and try again.'
+        )
       );
     }
     const decision = body?.['decision'];
@@ -516,11 +569,19 @@ export class OAuthServerController {
         res,
         400,
         errorPage(
+          this.themeFor(undefined, true),
           'That code was not recognised, has expired, or was already used.'
         )
       );
     }
-    this.page(res, 200, deviceResultPage({ approved: decision === 'approve' }));
+    this.page(
+      res,
+      200,
+      deviceResultPage({
+        theme: this.themeFor(undefined, true),
+        approved: decision === 'approve',
+      })
+    );
   }
 
   @Post('token')

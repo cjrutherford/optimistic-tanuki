@@ -1,7 +1,13 @@
 import { ConfigService } from '@nestjs/config';
 import { AuthCommands } from '@optimistic-tanuki/constants';
 import { of, throwError } from 'rxjs';
+import {
+  generateThemeResponsiveColors,
+  getPersonalityById,
+  renderOAuthClientTheme,
+} from '@optimistic-tanuki/theme-models';
 import { OAuthServerController } from './oauth-server.controller';
+import { errorPage } from './oauth-server-pages';
 import { OAuthServerSigner } from './oauth-server-signer';
 
 const SECRET = 'test-secret';
@@ -50,6 +56,10 @@ function fakeRes() {
   return res;
 }
 
+interface BootstrapDouble {
+  ensureAppProfile: jest.Mock;
+}
+
 function setup(handler?: (cmd: string, payload: any) => any) {
   const sent: Array<{ cmd: string; payload: any }> = [];
   const defaults = (cmd: string, p: any) => {
@@ -85,12 +95,18 @@ function setup(handler?: (cmd: string, payload: any) => any) {
   const config = {
     get: (k: string) => (k === 'auth.jwtSecret' ? SECRET : undefined),
   };
+  const bootstrap: BootstrapDouble = {
+    ensureAppProfile: jest.fn(() => Promise.resolve({ id: 'p1' })),
+  };
   const controller = new OAuthServerController(
     client,
-    config as unknown as ConfigService
+    config as unknown as ConfigService,
+    bootstrap as unknown as ConstructorParameters<
+      typeof OAuthServerController
+    >[2]
   );
   const signer = new OAuthServerSigner(SECRET);
-  return { controller, client, sent, signer };
+  return { controller, client, sent, signer, bootstrap };
 }
 
 const req = (extra: any = {}) =>
@@ -653,5 +669,131 @@ describe('OAuthServerSigner', () => {
     expect(new OAuthServerSigner('other').verify('a', t, 500)).toBeNull();
     expect(s.verify('a', t + 'x', 500)).toBeNull();
     expect(s.verify('a', undefined)).toBeNull();
+  });
+});
+
+describe('OAuthServerController hosted page theme', () => {
+  const render = async (clientId: string) => {
+    const { controller } = setup();
+    const res = fakeRes();
+    await controller.loginForm({ ...params, client_id: clientId }, req(), res);
+    return res;
+  };
+
+  it('themes statocyst from the electric personality and the Statocyst primary', async () => {
+    const res = await render('statocyst');
+    const electric = getPersonalityById('electric');
+    if (!electric) throw new Error('electric personality missing');
+    const light = generateThemeResponsiveColors(
+      '#38e1ff',
+      electric.colorGeneration,
+      'light',
+      electric.contrast.minimumRatio
+    );
+    const dark = generateThemeResponsiveColors(
+      '#38e1ff',
+      electric.colorGeneration,
+      'dark',
+      electric.contrast.minimumRatio
+    );
+    expect(res.body).toContain(`--background:${light.background}`);
+    expect(res.body).toContain(`--surface:${light.surface}`);
+    expect(res.body).toContain('@media (prefers-color-scheme:dark)');
+    expect(res.body).toContain(`--background:${dark.background}`);
+    expect(res.body).toContain('<span>Statocyst</span>');
+    expect(res.body).toContain('Optimistic Tanuki account');
+  });
+
+  it('falls back to the Optimistic Tanuki default for an unknown client', async () => {
+    const statocyst = await render('statocyst');
+    // Unknown clients are rejected by validate; render the page directly.
+    const themed = renderOAuthClientTheme('someone-else');
+    expect(themed.brand).toBe('Optimistic Tanuki');
+    expect(themed.css).not.toEqual(renderOAuthClientTheme('statocyst').css);
+    const html = errorPage(themed, 'nope');
+    expect(html).toContain('<span>Optimistic Tanuki</span>');
+    expect(html).not.toContain('<span>Statocyst</span>');
+    expect(statocyst.body).not.toEqual(html);
+  });
+
+  it('only references theme variables and keeps the strict CSP and referrer policy', async () => {
+    const res = await render('statocyst');
+    // No literal colors outside the generated :root block.
+    const afterRoot = String(res.body)
+      .split('</style>')[0]
+      .replace(/:root\{[^}]*\}/g, '')
+      .replace(/@media \(prefers-color-scheme:dark\)\{\}/g, '');
+    expect(afterRoot).not.toMatch(/#[0-9a-fA-F]{3,8}\b/);
+    expect(res.headers['Content-Security-Policy']).not.toContain('script-src');
+    expect(res.headers['Referrer-Policy']).toBe('same-origin');
+    expect(res.body).toContain('<meta name="referrer" content="same-origin">');
+  });
+});
+
+describe('OAuthServerController Statocyst profile', () => {
+  const csrf = 'csrf-token';
+  const submit = (
+    c: OAuthServerController,
+    queryParams: Record<string, string>,
+    body: Record<string, string> = {
+      csrf,
+      step: 'password',
+      email: 'a@b.c',
+      password: 'pw',
+    }
+  ) => {
+    const res = fakeRes();
+    return c
+      .loginSubmit(
+        queryParams,
+        body,
+        req({ cookies: { ot_oauth_csrf: csrf } }),
+        res
+      )
+      .then(() => res);
+  };
+
+  it('ensures a statocyst-scoped profile before establishing the session', async () => {
+    const { controller, bootstrap } = setup();
+    const res = await submit(controller, params);
+    expect(bootstrap.ensureAppProfile).toHaveBeenCalledWith(
+      'user-1',
+      'statocyst'
+    );
+    expect(res.statusCode).toBe(303);
+    expect(res.cookies['ot_oauth_sid']).toBeDefined();
+  });
+
+  it('does not sign in when the profile cannot be created', async () => {
+    const { controller, bootstrap } = setup();
+    bootstrap.ensureAppProfile.mockRejectedValueOnce(new Error('boom'));
+    const res = await submit(controller, params);
+    expect(res.statusCode).toBe(500);
+    expect(res.cookies['ot_oauth_sid']).toBeUndefined();
+  });
+
+  it('does not create a profile for the device approval sign-in', async () => {
+    const { controller, bootstrap } = setup();
+    const res = await submit(controller, {
+      return: '/api/oauth/device?user_code=ABCD-EFGH',
+    });
+    expect(res.statusCode).toBe(303);
+    expect(bootstrap.ensureAppProfile).not.toHaveBeenCalled();
+  });
+
+  it('seeds the profile after a successful MFA step too', async () => {
+    const { controller, bootstrap, signer } = setup();
+    const ticket = signer.sign('mfa-ticket', 'user-1', 60_000);
+    const res = await submit(controller, params, {
+      csrf,
+      step: 'mfa',
+      ticket,
+      code: '123456',
+    });
+    expect(res.statusCode).toBe(303);
+    expect(bootstrap.ensureAppProfile).toHaveBeenCalledWith(
+      'user-1',
+      'statocyst'
+    );
   });
 });

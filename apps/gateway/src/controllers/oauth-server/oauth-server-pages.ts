@@ -11,52 +11,59 @@ const escapeHtml = (value: string): string =>
       : '&#39;'
   );
 
-/*
- * Brand tokens come from OT's client-interface theme: the soft-touch
- * personality (libs/theme-models personalities.ts: Fraunces headings, Mulish
- * body, pill buttons, 1.5px borders, warm paper surface) with the default
- * primary #3f51b5 (DEFAULT_PRIMARY_COLOR). Light/dark colors are the values
- * generateThemeResponsiveColors yields for that pair. The CSP forbids web
- * fonts, so the families fall back to their declared system stacks.
+/**
+ * Layout for the hosted pages. It references theme variables only: the values
+ * (colors, fonts, radii, shadows) are generated per OAuth client from the
+ * personality system in theme-models and prepended as a `:root` block. The CSP
+ * forbids web fonts, so the font stacks fall back to their declared families.
  */
-const STYLE = `
-:root{color-scheme:light dark;--bg:#f6f6f9;--fg:#111113;--surface:#f4f0ec;--muted:#505158;--border:#c1c6e2;--primary:#3f51b5;--on-primary:#fff;--accent:#3f51b5;--danger:#b3261e;--shadow:0 10px 30px rgba(60,40,20,.14);--font-body:"Mulish",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;--font-heading:"Fraunces",Georgia,serif}
-@media (prefers-color-scheme:dark){:root{--bg:#0e1019;--fg:#f9f9fa;--surface:#100c08;--muted:#9fa2b0;--border:#1b2459;--primary:#3f51b5;--accent:#8f9bdc;--danger:#ff8a80;--shadow:0 10px 30px rgba(0,0,0,.5)}}
+const LAYOUT = `
 *{box-sizing:border-box}
-body{margin:0;min-height:100vh;display:grid;place-items:center;background:var(--bg);color:var(--fg);font-family:var(--font-body);line-height:1.6;-webkit-font-smoothing:antialiased}
-main{width:min(26rem,100% - 2rem);margin:2rem 0;padding:2rem 1.75rem;background:var(--surface);border:1.5px solid var(--border);border-radius:1.25rem;box-shadow:var(--shadow)}
-.brand{display:flex;align-items:center;gap:.65rem;margin:0 0 1.5rem;font-family:var(--font-heading);font-weight:600;font-size:1.1rem}
+body{margin:0;min-height:100vh;display:grid;place-items:center;background:var(--background);color:var(--foreground);font-family:var(--font-body,system-ui,sans-serif);line-height:1.6;-webkit-font-smoothing:antialiased}
+main{width:min(26rem,100% - 2rem);margin:2rem 0;padding:var(--personality-card-padding,2rem);background:var(--surface);border:var(--personality-border-width,1px) var(--personality-border-style,solid) var(--border);border-radius:var(--personality-card-radius,var(--border-radius-xl));box-shadow:var(--personality-card-shadow,var(--shadow-lg))}
+.brand{display:flex;align-items:center;gap:var(--spacing-sm);margin:0 0 var(--spacing-lg);font-family:var(--font-heading,var(--font-body));font-weight:var(--personality-font-weight,600);font-size:1.1rem}
 .brand svg{width:2.25rem;height:2.25rem;flex:none}
-h1{font-family:var(--font-heading);font-weight:600;font-size:1.6rem;line-height:1.25;margin:0 0 .35rem}
-p{margin:.25rem 0 1rem;color:var(--muted)}
-label{display:block;margin:1rem 0 .3rem;font-weight:700;font-size:.95rem}
-input{width:100%;padding:.7rem .9rem;font:inherit;color:var(--fg);background:var(--bg);border:1.5px solid var(--border);border-radius:.75rem}
-input:focus-visible,button:focus-visible,a:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
-button{margin-top:1.25rem;width:100%;padding:.75rem 1rem;font:inherit;font-weight:700;color:var(--on-primary);background:var(--primary);border:1.5px solid var(--primary);border-radius:999px;cursor:pointer}
+h1{font-family:var(--font-heading,var(--font-body));font-size:1.6rem;line-height:1.25;margin:0 0 var(--spacing-xs)}
+p{margin:var(--spacing-xs) 0 var(--spacing-md);color:var(--foreground-secondary)}
+label{display:block;margin:var(--spacing-md) 0 var(--spacing-xs);font-weight:700;font-size:.95rem;text-transform:var(--personality-label-text-transform,none);letter-spacing:var(--personality-label-letter-spacing,normal)}
+input{width:100%;padding:var(--spacing-sm) var(--spacing-md);font:inherit;color:var(--foreground);background:var(--background);border:var(--personality-input-border-width,1px) solid var(--border);border-radius:var(--personality-input-radius,var(--border-radius-md))}
+input:focus-visible,button:focus-visible,a:focus-visible{outline:2px solid var(--primary);outline-offset:2px}
+button{margin-top:var(--spacing-lg);width:100%;padding:var(--spacing-sm) var(--spacing-md);font:inherit;font-weight:var(--personality-button-font-weight,700);text-transform:var(--personality-button-text-transform,none);color:var(--primary-foreground);background:var(--primary);border:var(--personality-border-width,1px) solid var(--primary);border-radius:var(--personality-button-radius,var(--border-radius-full));cursor:pointer;transition:var(--personality-transition,none)}
 button:hover{filter:brightness(1.08)}
-button+button{margin-top:.6rem;color:var(--fg);background:transparent;border-color:var(--border)}
-a{color:var(--accent);font-weight:700}
-.alt{margin:1.5rem 0 0;padding-top:1.25rem;border-top:1.5px solid var(--border);text-align:center;font-size:.95rem}
-.err{padding:.7rem .9rem;margin:.75rem 0;color:var(--danger);border:1.5px solid var(--danger);border-radius:.75rem}
-@media (max-width:30rem){main{padding:1.5rem 1.25rem}}
+button+button{margin-top:var(--spacing-sm);color:var(--foreground);background:transparent;border-color:var(--border)}
+a{color:var(--primary-text,var(--primary));font-weight:700}
+.alt{margin:var(--spacing-lg) 0 0;padding-top:var(--spacing-md);border-top:1px solid var(--border);text-align:center;font-size:.95rem}
+.err{padding:var(--spacing-sm) var(--spacing-md);margin:var(--spacing-sm) 0;color:var(--danger-text,var(--danger));border:1px solid var(--danger);border-radius:var(--personality-input-radius,var(--border-radius-md))}
+@media (max-width:30rem){main{padding:var(--spacing-lg) var(--spacing-md)}}
 `;
 
-/** Tanuki mark from client-interface/public/assets/tanuki.svg, inlined (the CSP blocks images). */
-const LOGO =
-  '<svg viewBox="0 0 200 200" role="img" aria-label="Optimistic Tanuki" xmlns="http://www.w3.org/2000/svg">' +
-  '<circle cx="100" cy="100" r="100" fill="#8B4513"/><circle cx="60" cy="80" r="20" fill="#fff"/><circle cx="140" cy="80" r="20" fill="#fff"/>' +
-  '<circle cx="60" cy="80" r="10" fill="#000"/><circle cx="140" cy="80" r="10" fill="#000"/>' +
-  '<ellipse cx="100" cy="130" rx="50" ry="30" fill="#fff"/><ellipse cx="100" cy="130" rx="30" ry="20" fill="#8B4513"/>' +
-  '<circle cx="100" cy="150" r="10" fill="#000"/><path d="M50 160 Q100 180 150 160" stroke="#000" stroke-width="5" fill="none"/></svg>';
+/** Brand mark: the brand's initial on its primary color (the CSP blocks images). */
+const mark = (brand: string): string =>
+  `<svg viewBox="0 0 40 40" aria-hidden="true" focusable="false" xmlns="http://www.w3.org/2000/svg">` +
+  `<circle cx="20" cy="20" r="20" fill="var(--primary)"/>` +
+  `<text x="20" y="27" text-anchor="middle" font-size="22" font-weight="700" fill="var(--primary-foreground)" font-family="var(--font-heading,sans-serif)">${escapeHtml(
+    brand.charAt(0)
+  )}</text></svg>`;
 
-const shell = (title: string, body: string): string =>
+/** Resolved per OAuth client by the controller (see theme-models renderOAuthClientTheme). */
+export interface PageTheme {
+  brand: string;
+  css: string;
+}
+
+const shell = (theme: PageTheme, title: string, body: string): string =>
   `<!doctype html><html lang="en"><head><meta charset="utf-8">` +
   `<meta name="viewport" content="width=device-width,initial-scale=1">` +
   `<meta name="referrer" content="same-origin">` +
-  `<title>${escapeHtml(title)}</title><style>${STYLE}</style></head>` +
-  `<body><main><div class="brand">${LOGO}<span>Optimistic Tanuki</span></div>${body}</main></body></html>`;
+  `<title>${escapeHtml(title)}</title><style>${
+    theme.css
+  }${LAYOUT}</style></head>` +
+  `<body><main><div class="brand">${mark(theme.brand)}<span>${escapeHtml(
+    theme.brand
+  )}</span></div>${body}</main></body></html>`;
 
 export const loginPage = (opts: {
+  theme: PageTheme;
   action: string;
   csrf: string;
   error?: string;
@@ -64,9 +71,10 @@ export const loginPage = (opts: {
   subject?: string;
 }): string =>
   shell(
-    'Sign in to Optimistic Tanuki',
+    opts.theme,
+    `Sign in to ${opts.theme.brand}`,
     `<h1>Sign in</h1><p>Sign in with your Optimistic Tanuki account to ${escapeHtml(
-      opts.subject ?? 'continue to Statocyst'
+      opts.subject ?? `continue to ${opts.theme.brand}`
     )}.</p>` +
       (opts.error
         ? `<div class="err" role="alert">${escapeHtml(opts.error)}</div>`
@@ -84,12 +92,14 @@ export const loginPage = (opts: {
   );
 
 export const mfaPage = (opts: {
+  theme: PageTheme;
   action: string;
   csrf: string;
   ticket: string;
   error?: string;
 }): string =>
   shell(
+    opts.theme,
     'Two-factor code',
     `<h1>Two-factor code</h1><p>Enter the 6-digit code from your authenticator app.</p>` +
       (opts.error
@@ -104,8 +114,9 @@ export const mfaPage = (opts: {
       `<button type="submit">Verify</button></form>`
   );
 
-export const errorPage = (message: string): string =>
+export const errorPage = (theme: PageTheme, message: string): string =>
   shell(
+    theme,
     'Cannot continue',
     `<h1>Cannot continue</h1><div class="err" role="alert">${escapeHtml(
       message
@@ -116,11 +127,13 @@ const errorBox = (error?: string): string =>
   error ? `<div class="err" role="alert">${escapeHtml(error)}</div>` : '';
 
 export const deviceEntryPage = (opts: {
+  theme: PageTheme;
   action: string;
   csrf: string;
   error?: string;
 }): string =>
   shell(
+    opts.theme,
     'Enter your device code',
     `<h1>Enter your code</h1><p>Type the code shown on your device.</p>` +
       errorBox(opts.error) +
@@ -132,12 +145,14 @@ export const deviceEntryPage = (opts: {
   );
 
 export const deviceConfirmPage = (opts: {
+  theme: PageTheme;
   action: string;
   csrf: string;
   userCode: string;
   clientName: string;
 }): string =>
   shell(
+    opts.theme,
     'Approve device',
     `<h1>Approve Jellyfin server &#39;${escapeHtml(
       opts.clientName
@@ -155,8 +170,12 @@ export const deviceConfirmPage = (opts: {
       `<button type="submit" name="decision" value="deny">Deny</button></form>`
   );
 
-export const deviceResultPage = (opts: { approved: boolean }): string =>
+export const deviceResultPage = (opts: {
+  theme: PageTheme;
+  approved: boolean;
+}): string =>
   shell(
+    opts.theme,
     opts.approved ? 'Device approved' : 'Device denied',
     opts.approved
       ? `<h1>Approved</h1><p>You can return to your device now.</p>`

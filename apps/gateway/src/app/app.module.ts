@@ -416,7 +416,7 @@ const controllerEntries: Array<ValueComposableEntry<any>> =
       },
       {
         id: 'oauth-server',
-        requiredServices: ['authentication'],
+        requiredServices: ['authentication', 'profile'],
         value: OAuthServerController,
       },
       {
