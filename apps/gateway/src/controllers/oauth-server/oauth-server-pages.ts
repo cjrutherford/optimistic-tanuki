@@ -62,8 +62,6 @@ export const loginPage = (opts: {
   error?: string;
   email?: string;
   subject?: string;
-  /** Same-origin link to OT's registration page, carrying a return to this flow. */
-  registerHref?: string;
 }): string =>
   shell(
     'Sign in to Optimistic Tanuki',
@@ -82,12 +80,7 @@ export const loginPage = (opts: {
       )}">` +
       `<label for="password">Password</label>` +
       `<input id="password" name="password" type="password" autocomplete="current-password" required>` +
-      `<button type="submit">Sign in</button></form>` +
-      (opts.registerHref
-        ? `<p class="alt">New to Optimistic Tanuki? <a href="${escapeHtml(
-            opts.registerHref
-          )}">Create an account</a></p>`
-        : '')
+      `<button type="submit">Sign in</button></form>`
   );
 
 export const mfaPage = (opts: {

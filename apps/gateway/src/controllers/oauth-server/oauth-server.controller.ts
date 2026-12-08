@@ -61,10 +61,6 @@ const RETURN_PATTERN = /^\/api\/oauth\/device(\?[A-Za-z0-9=&%_-]{0,64})?$/;
 const safeReturn = (value: unknown): string | null =>
   typeof value === 'string' && RETURN_PATTERN.test(value) ? value : null;
 
-/** Registration link from the hosted login page; `return` brings the user back into this same flow. */
-const registerHref = (returnTo: string): string =>
-  `/register?return=${encodeURIComponent(returnTo)}`;
-
 const PAGE_CSP =
   "default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; frame-ancestors 'none'";
 
@@ -271,9 +267,6 @@ export class OAuthServerController {
           : `${BASE}/login?${query(params)}`,
         csrf,
         subject: returnTo ? 'approve a device' : 'continue to Statocyst',
-        registerHref: registerHref(
-          returnTo ?? `${BASE}/authorize?${query(params)}`
-        ),
       })
     );
   }
@@ -296,9 +289,6 @@ export class OAuthServerController {
     const action = returnTo
       ? `${BASE}/login?return=${encodeURIComponent(returnTo)}`
       : `${BASE}/login?${query(params)}`;
-    const register = registerHref(
-      returnTo ?? `${BASE}/authorize?${query(params)}`
-    );
     if (!equal(req.cookies?.[CSRF_COOKIE], body?.['csrf'])) {
       return this.page(
         res,
@@ -332,7 +322,6 @@ export class OAuthServerController {
               action,
               csrf: c,
               error: 'That sign-in attempt expired. Please start again.',
-              registerHref: register,
             }),
           401
         );
@@ -399,7 +388,6 @@ export class OAuthServerController {
             csrf: c,
             error: friendly,
             email,
-            registerHref: register,
           }),
         401
       );

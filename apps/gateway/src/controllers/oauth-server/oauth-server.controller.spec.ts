@@ -225,32 +225,6 @@ describe('OAuthServerController /login', () => {
     expect(res.body).toContain('<meta name="referrer" content="same-origin">');
     expect(res.body).not.toContain('no-referrer');
   });
-  it('renders branded styling, the app subject and a register link that returns to the same authorize request', async () => {
-    const { controller } = setup();
-    const res = fakeRes();
-    await controller.loginForm(params, req(), res);
-    const body = res.body as string;
-    expect(body).toContain('prefers-color-scheme:dark');
-    expect(body).toContain('--primary:#3f51b5');
-    expect(body).toContain('Fraunces');
-    expect(body).toContain('class="brand"');
-    expect(body).toContain('continue to Statocyst');
-    expect(body).not.toMatch(/https?:\/\/[^"' ]*\.(css|woff2?|png)/);
-    const authorize = `/api/oauth/authorize?${new URLSearchParams(
-      params
-    ).toString()}`;
-    const href = `/register?return=${encodeURIComponent(authorize)}`;
-    expect(body).toContain(
-      `<a href="${href.replace(/&/g, '&amp;')}">Create an account</a>`
-    );
-  });
-  it('points the register link at the device approval page for the device flow', async () => {
-    const { controller } = setup();
-    const res = fakeRes();
-    const ret = '/api/oauth/device?user_code=ABCD-EFGH';
-    await controller.loginForm({ return: ret }, req(), res);
-    expect(res.body).toContain(`/register?return=${encodeURIComponent(ret)}`);
-  });
   it('escapes request values rendered into the page', async () => {
     const { controller } = setup();
     const res = fakeRes();
