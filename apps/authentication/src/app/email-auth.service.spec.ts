@@ -111,6 +111,62 @@ describe('EmailAuthService', () => {
     expect(JSON.stringify(actions.save.mock.calls)).not.toContain('#token=');
   });
 
+  describe('hosted Statocyst verification link', () => {
+    const statocyst = {
+      appId: 'statocyst',
+      appName: 'Statocyst',
+      uiBaseUrl: 'https://play.statocyst.app',
+      from: 'no-reply@statocyst.app',
+      returnPath: '/',
+    };
+    const query = 'client_id=statocyst&state=s%26t';
+
+    beforeEach(() => {
+      process.env['OT_OAUTH_ISSUER'] = 'https://ot.example/';
+    });
+    afterEach(() => {
+      delete process.env['OT_OAUTH_ISSUER'];
+    });
+
+    it('links to the OAuth server page with the token and authorize params in the query', async () => {
+      await service.requestAction(
+        'person@example.com',
+        AuthActionPurpose.Verification,
+        { ...statocyst, hostedAction: { clientId: 'statocyst', query } }
+      );
+      const html: string = email.sendEmail.mock.calls[0][0].html;
+      const link = /https:\/\/ot\.example\/api\/oauth\/verify\?[^"'\s<]+/.exec(
+        html.replace(/&amp;/g, '&')
+      );
+      expect(link).not.toBeNull();
+      const url = new URL(link![0]);
+      expect(url.searchParams.get('client_id')).toBe('statocyst');
+      expect(url.searchParams.get('state')).toBe('s&t');
+      expect(url.searchParams.get('token')).toMatch(/^[A-Za-z0-9_-]{40,}$/);
+      expect(html).not.toContain('#token=');
+    });
+
+    it('keeps the fragment link for statocyst without a hosted action and for other purposes', async () => {
+      await service.requestAction(
+        'person@example.com',
+        AuthActionPurpose.Verification,
+        statocyst
+      );
+      expect(email.sendEmail.mock.calls[0][0].html).toContain(
+        'https://play.statocyst.app/auth/verify#token='
+      );
+      actions.findOne.mockResolvedValue(null);
+      await service.requestAction(
+        'person@example.com',
+        AuthActionPurpose.PasswordReset,
+        { ...statocyst, hostedAction: { clientId: 'statocyst', query } }
+      );
+      expect(email.sendEmail.mock.calls[1][0].html).toContain(
+        'https://play.statocyst.app/auth/reset-password#token='
+      );
+    });
+  });
+
   it('returns an enumeration-safe accepted result for an unknown email', async () => {
     users.findOne.mockResolvedValue(null);
     await expect(

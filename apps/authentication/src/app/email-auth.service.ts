@@ -17,6 +17,7 @@ import {
 } from '../email-auth/entities/auth-action-token.entity';
 import { GuardianPermissionService } from '../guardian-permissions/guardian-permission.service';
 import { ProfileOwnershipVerifier } from './profile-ownership-verifier.service';
+import { resolveOAuthIssuer } from '../oauth-server/oauth-issuer';
 import { AccountDeletionFenceService } from '../account-deletion/account-deletion-fence.service';
 
 export interface AuthEmailContext {
@@ -26,6 +27,14 @@ export interface AuthEmailContext {
   from: string;
   replyTo?: string;
   returnPath?: string;
+  /**
+   * Link the action to a server-rendered OAuth page instead of the app's UI.
+   * Only `verification` for the `statocyst` client is supported: the link
+   * carries the token in the query string, so the page can be served without
+   * client-side script, and `query` is the validated authorize request the
+   * page continues.
+   */
+  hostedAction?: { clientId: 'statocyst'; query: string };
 }
 
 type PasswordTools = {
@@ -102,11 +111,7 @@ export class EmailAuthService {
       consumedAt: null,
     });
 
-    const actionPath = this.actionPath(purpose);
-    const actionUrl = `${context.uiBaseUrl.replace(
-      /\/$/,
-      ''
-    )}${actionPath}#token=${encodeURIComponent(rawToken)}`;
+    const actionUrl = this.actionUrl(purpose, rawToken, context);
     const label = this.actionLabel(purpose);
     const template = renderDomainEmailTemplate({
       domain: context.uiBaseUrl,
@@ -269,6 +274,30 @@ export class EmailAuthService {
       appId: action.appId,
       returnPath: action.returnPath,
     };
+  }
+
+  /**
+   * Default: the app UI with the token in the URL fragment. A hosted OAuth
+   * action instead links `/api/oauth/verify?token=...&<authorize params>`; the
+   * GET page only renders a confirmation form and does not consume the token.
+   */
+  private actionUrl(
+    purpose: AuthActionPurpose,
+    rawToken: string,
+    context: AuthEmailContext
+  ): string {
+    const hosted = context.hostedAction;
+    if (
+      hosted?.clientId === 'statocyst' &&
+      purpose === AuthActionPurpose.Verification
+    ) {
+      const query = new URLSearchParams(hosted.query);
+      query.set('token', rawToken);
+      return `${resolveOAuthIssuer()}/api/oauth/verify?${query}`;
+    }
+    return `${context.uiBaseUrl.replace(/\/$/, '')}${this.actionPath(
+      purpose
+    )}#token=${encodeURIComponent(rawToken)}`;
   }
 
   private hash(token: string) {
