@@ -934,8 +934,9 @@ export class OAuthServerController {
       { ok: true; body: unknown } | { ok: false; error: string }
     >(AuthCommands.OAuthServerToken, body ?? {});
     if (result.ok) return result.body;
-    res.status(400);
-    return { error: (result as { error: string }).error };
+    const error = (result as { error: string }).error;
+    res.status(error === 'temporarily_unavailable' ? 503 : 400);
+    return { error };
   }
 
   @Post('revoke')

@@ -654,6 +654,45 @@ describe('OAuthServerController device authorization', () => {
   });
 });
 
+describe('OAuthServerController new Statocyst grants', () => {
+  it('passes jellyfin-assertion and vault-key bodies through', async () => {
+    const c = setup((cmd, p) =>
+      cmd === AuthCommands.OAuthServerToken
+        ? p.grant_type.includes('vault-key')
+          ? {
+              ok: true,
+              body: { vault_key: 'k', vault_key_id: 'v1', refresh_token: 'r' },
+            }
+          : { ok: true, body: { jellyfin_assertion: 'j', refresh_token: 'r' } }
+        : undefined
+    );
+    expect(
+      await c.controller.token(
+        { grant_type: 'urn:statocyst:params:oauth:grant-type:vault-key' },
+        fakeRes()
+      )
+    ).toEqual({ vault_key: 'k', vault_key_id: 'v1', refresh_token: 'r' });
+    expect(
+      await c.controller.token(
+        {
+          grant_type:
+            'urn:statocyst:params:oauth:grant-type:jellyfin-assertion',
+        },
+        fakeRes()
+      )
+    ).toEqual({ jellyfin_assertion: 'j', refresh_token: 'r' });
+  });
+
+  it('maps temporarily_unavailable to 503', async () => {
+    const c = setup(() => ({ ok: false, error: 'temporarily_unavailable' }));
+    const res = fakeRes();
+    expect(await c.controller.token({ grant_type: 'x' }, res)).toEqual({
+      error: 'temporarily_unavailable',
+    });
+    expect(res.statusCode).toBe(503);
+  });
+});
+
 describe('OAuthServerController token endpoints', () => {
   it('returns 200 JSON with no-store on success', async () => {
     const { controller } = setup();
