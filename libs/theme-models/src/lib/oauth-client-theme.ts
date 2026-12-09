@@ -1,0 +1,75 @@
+/**
+ * The theme a hosted OAuth page (gateway `/api/oauth/*`) renders with, per
+ * OAuth client. Pages are server-rendered with no Angular runtime, so they
+ * build their stylesheet from a personality + primary colour through
+ * `renderPersonalityStylesheet`.
+ *
+ * Statocyst is a separate product that signs in with an Optimistic Tanuki
+ * account: it has its own identity here (brand, personality and primary taken
+ * from the Statocyst app's cyan-on-navy "neon-glass" look), while any other
+ * client falls back to the Optimistic Tanuki default.
+ */
+import { getPersonalityById } from './personalities';
+import { getProductThemeDefaults } from './product-personalities';
+import { renderPersonalityStylesheet } from './personality-theme';
+import type { Personality } from './personality.interfaces';
+import { classicPersonality } from './personalities';
+
+export interface OAuthClientTheme {
+  /** Product name shown on the page. */
+  brand: string;
+  personalityId: string;
+  primaryColor: string;
+}
+
+/** Statocyst's cyan sonar (`--cyan` in the Statocyst app's styles). */
+export const STATOCYST_PRIMARY_COLOR = '#38e1ff';
+
+export const OAUTH_CLIENT_THEMES: Record<string, OAuthClientTheme> = {
+  statocyst: {
+    brand: 'Statocyst',
+    personalityId: 'electric',
+    primaryColor: STATOCYST_PRIMARY_COLOR,
+  },
+};
+
+/** Optimistic Tanuki's own look (client-interface defaults). */
+export function defaultOAuthClientTheme(): OAuthClientTheme {
+  const d = getProductThemeDefaults('client-interface');
+  return {
+    brand: 'Optimistic Tanuki',
+    personalityId: d.personalityId,
+    primaryColor: d.primaryColor,
+  };
+}
+
+export function resolveOAuthClientTheme(
+  clientId: string | undefined
+): OAuthClientTheme {
+  return (
+    (clientId !== undefined &&
+    Object.prototype.hasOwnProperty.call(OAUTH_CLIENT_THEMES, clientId)
+      ? OAUTH_CLIENT_THEMES[clientId]
+      : undefined) ?? defaultOAuthClientTheme()
+  );
+}
+
+export interface RenderedOAuthTheme {
+  brand: string;
+  personality: Personality;
+  css: string;
+}
+
+/** The brand and variables stylesheet for an OAuth client's hosted pages. */
+export function renderOAuthClientTheme(
+  clientId: string | undefined
+): RenderedOAuthTheme {
+  const theme = resolveOAuthClientTheme(clientId);
+  const personality =
+    getPersonalityById(theme.personalityId) ?? classicPersonality;
+  return {
+    brand: theme.brand,
+    personality,
+    css: renderPersonalityStylesheet(personality, theme.primaryColor),
+  };
+}

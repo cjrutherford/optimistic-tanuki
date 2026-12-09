@@ -22,9 +22,16 @@ describe('app email authentication metadata', () => {
     );
   });
 
-  it('allows only the five configured root mail domains', () => {
+  it('allows only the six configured root mail domains', () => {
     expect(isApprovedAuthEmailSender('no-reply@towne-square.com')).toBe(true);
     expect(isApprovedAuthEmailSender('no-reply@app.towne-square.com')).toBe(
+      false
+    );
+  });
+
+  it('allows the Statocyst sender and nothing under its subdomains', () => {
+    expect(isApprovedAuthEmailSender('no-reply@statocyst.app')).toBe(true);
+    expect(isApprovedAuthEmailSender('no-reply@relay.statocyst.app')).toBe(
       false
     );
   });
@@ -44,7 +51,7 @@ describe('app email authentication metadata', () => {
       enabled: true,
       from: 'no-reply@christopherrutherford.net',
     });
-    expect(configured).toHaveLength(13);
+    expect(configured).toHaveLength(14);
     expect(
       configured.every((app) => isApprovedAuthEmailSender(app.authEmail!.from))
     ).toBe(true);

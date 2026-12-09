@@ -56,6 +56,7 @@ import type {
 import { isApprovedAuthEmailSender } from '@optimistic-tanuki/app-registry-backend';
 import { GATEWAY_APP_REGISTRY } from '../registry/registry.controller';
 import { Public } from '../../decorators/public.decorator';
+import { ageAtRegistration } from './age-at-registration';
 import type { Request, Response } from 'express';
 
 type EmailActionPurpose = 'verification' | 'password-reset' | 'magic-link';
@@ -831,29 +832,7 @@ export class AuthenticationController {
   }
 
   private ageAtRegistration(dateOfBirth?: string): number | null {
-    if (!dateOfBirth || !/^\d{4}-\d{2}-\d{2}$/.test(dateOfBirth)) return null;
-    const dob = new Date(`${dateOfBirth}T00:00:00.000Z`);
-    if (
-      Number.isNaN(dob.getTime()) ||
-      dob.toISOString().slice(0, 10) !== dateOfBirth
-    ) {
-      return null;
-    }
-    const now = new Date();
-    if (
-      dob.getTime() >
-      Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate())
-    ) {
-      return null;
-    }
-    let age = now.getUTCFullYear() - dob.getUTCFullYear();
-    if (
-      now.getUTCMonth() < dob.getUTCMonth() ||
-      (now.getUTCMonth() === dob.getUTCMonth() &&
-        now.getUTCDate() < dob.getUTCDate())
-    )
-      age -= 1;
-    return age;
+    return ageAtRegistration(dateOfBirth);
   }
 
   @Post('owner-access')

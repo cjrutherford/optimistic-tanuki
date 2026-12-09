@@ -13,6 +13,11 @@ export * from './lib/personality-composition';
 // Export distinctiveness metric (Workstream C1)
 export * from './lib/personality-distinctiveness';
 
+// Framework-free shadow, readable-text and CSS-variable derivation shared with non-Angular consumers
+export * from './lib/personality-shadows';
+export * from './lib/readable-text';
+export * from './lib/personality-theme';
+
 // Export utility functions
 export * from './lib/color-utils';
 export * from './lib/color-harmony';
@@ -38,3 +43,4 @@ export {
 } from './lib/personality-color';
 export type { Hsl } from './lib/personality-color';
 export * from './lib/rendered-distance';
+export * from './lib/oauth-client-theme';

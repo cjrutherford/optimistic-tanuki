@@ -1,8 +1,10 @@
+import { resolveOAuthIssuer } from './oauth-issuer';
 import { Inject, Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { getRepositoryToken } from '@nestjs/typeorm';
 import {
   createHash,
+  hkdfSync,
   randomBytes,
   randomUUID,
   sign,
@@ -36,6 +38,15 @@ export const PAIRING_AUDIENCE = 'statocyst-pair';
 export const PAIRING_ASSERTION_TYP = 'statocyst-pair+jwt';
 export const GRANT_DEVICE_CODE = 'urn:ietf:params:oauth:grant-type:device_code';
 export const GRANT_PAIRING = 'urn:statocyst:params:oauth:grant-type:pairing';
+export const GRANT_JELLYFIN_ASSERTION =
+  'urn:statocyst:params:oauth:grant-type:jellyfin-assertion';
+export const GRANT_VAULT_KEY =
+  'urn:statocyst:params:oauth:grant-type:vault-key';
+export const JELLYFIN_ASSERTION_TTL_S = 60;
+export const JELLYFIN_ASSERTION_TYP = 'statocyst-jellyfin+jwt';
+export const VAULT_KEY_ID = 'v1';
+const VAULT_SECRET_MIN_BYTES = 32;
+const JELLYFIN_SERVER_ID_PATTERN = /^[0-9a-f]{32}$/;
 // No vowels and no look-alike characters, so codes read aloud and type cleanly.
 const USER_CODE_ALPHABET = 'BCDFGHJKLMNPQRSTVWXZ';
 const CONNECTOR_ID_MAX = 128;
@@ -76,10 +87,23 @@ export interface OAuthPairingResponse {
   refresh_token: string;
 }
 
+export interface OAuthJellyfinAssertionResponse {
+  jellyfin_assertion: string;
+  refresh_token: string;
+}
+
+export interface OAuthVaultKeyResponse {
+  vault_key: string;
+  vault_key_id: string;
+  refresh_token: string;
+}
+
 export type OAuthTokenBody =
   | OAuthTokenResponse
   | OAuthDeviceTokenResponse
-  | OAuthPairingResponse;
+  | OAuthPairingResponse
+  | OAuthJellyfinAssertionResponse
+  | OAuthVaultKeyResponse;
 
 export interface AuthorizeParams {
   response_type?: string;
@@ -175,11 +199,7 @@ export class OAuthServerService {
   }
 
   get issuer(): string {
-    return (
-      this.config.get<string>('OT_OAUTH_ISSUER') ??
-      process.env['OT_OAUTH_ISSUER'] ??
-      'https://optimistic-tanuki.com'
-    ).replace(/\/$/, '');
+    return resolveOAuthIssuer(this.config.get<string>('OT_OAUTH_ISSUER'));
   }
 
   jwks() {
@@ -266,7 +286,9 @@ export class OAuthServerService {
       grantType !== 'authorization_code' &&
       grantType !== 'refresh_token' &&
       grantType !== GRANT_DEVICE_CODE &&
-      grantType !== GRANT_PAIRING
+      grantType !== GRANT_PAIRING &&
+      grantType !== GRANT_JELLYFIN_ASSERTION &&
+      grantType !== GRANT_VAULT_KEY
     ) {
       return { ok: false, error: 'unsupported_grant_type' };
     }
@@ -282,6 +304,10 @@ export class OAuthServerService {
         return this.rotateRefreshToken(body);
       case GRANT_DEVICE_CODE:
         return this.exchangeDeviceCode(body);
+      case GRANT_JELLYFIN_ASSERTION:
+        return this.jellyfinAssertionGrant(body);
+      case GRANT_VAULT_KEY:
+        return this.vaultKeyGrant(body);
       default:
         return this.pairingGrant(body);
     }
@@ -495,6 +521,86 @@ export class OAuthServerService {
             jti: randomUUID(),
           }
         ),
+        refresh_token: refreshToken,
+      },
+    };
+  }
+
+  /**
+   * Mints a 60 s assertion for one Jellyfin server (`sid`, the 32 hex
+   * characters of its ServerId). Needs the refresh token, which the relay never
+   * sees, and rotates it exactly like the refresh grant.
+   */
+  private async jellyfinAssertionGrant(
+    body: Record<string, unknown>
+  ): Promise<
+    { ok: true; body: OAuthJellyfinAssertionResponse } | OAuthFailure
+  > {
+    const serverId = text(body['server_id']);
+    if (
+      !text(body['refresh_token']) ||
+      !serverId ||
+      !JELLYFIN_SERVER_ID_PATTERN.test(serverId)
+    ) {
+      return { ok: false, error: 'invalid_request' };
+    }
+    const rotated = await this.rotateCore(body);
+    if (!rotated.ok) return rotated as OAuthFailure;
+    const { user, refreshToken } = rotated.context;
+    return {
+      ok: true,
+      body: {
+        jellyfin_assertion: this.signJwt(
+          { alg: 'EdDSA', typ: JELLYFIN_ASSERTION_TYP, kid: this.key.kid },
+          {
+            iss: this.issuer,
+            sub: user.id,
+            aud: `jellyfin:${serverId}`,
+            ...(({ iat, exp }) => ({ iat, nbf: iat, exp }))(
+              this.timestamps(JELLYFIN_ASSERTION_TTL_S)
+            ),
+            jti: randomUUID(),
+          }
+        ),
+        refresh_token: refreshToken,
+      },
+    };
+  }
+
+  /**
+   * Returns the account's vault key, derived (never stored) from
+   * OT_STATOCYST_VAULT_SECRET. The secret is checked before the refresh token
+   * is rotated, so a missing secret never burns the caller's token.
+   */
+  private async vaultKeyGrant(
+    body: Record<string, unknown>
+  ): Promise<{ ok: true; body: OAuthVaultKeyResponse } | OAuthFailure> {
+    if (!text(body['refresh_token'])) {
+      return { ok: false, error: 'invalid_request' };
+    }
+    const secret =
+      this.config.get<string>('OT_STATOCYST_VAULT_SECRET') ??
+      process.env['OT_STATOCYST_VAULT_SECRET'];
+    if (!secret || Buffer.byteLength(secret) < VAULT_SECRET_MIN_BYTES) {
+      return { ok: false, error: 'temporarily_unavailable' };
+    }
+    const rotated = await this.rotateCore(body);
+    if (!rotated.ok) return rotated as OAuthFailure;
+    const { user, refreshToken } = rotated.context;
+    const vaultKey = Buffer.from(
+      hkdfSync(
+        'sha256',
+        secret,
+        'statocyst-vault',
+        `${VAULT_KEY_ID}:${user.id}`,
+        32
+      )
+    ).toString('base64url');
+    return {
+      ok: true,
+      body: {
+        vault_key: vaultKey,
+        vault_key_id: VAULT_KEY_ID,
         refresh_token: refreshToken,
       },
     };

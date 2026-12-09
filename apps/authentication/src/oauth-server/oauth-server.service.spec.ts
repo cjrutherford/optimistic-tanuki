@@ -822,6 +822,150 @@ describe('pairing assertion grant', () => {
   });
 });
 
+describe('jellyfin assertion and vault key grants', () => {
+  const JELLYFIN = 'urn:statocyst:params:oauth:grant-type:jellyfin-assertion';
+  const VAULT = 'urn:statocyst:params:oauth:grant-type:vault-key';
+  const SID = 'a1b2c3d4e5f60718293a4b5c6d7e8f90';
+  const SECRET = 'x'.repeat(40);
+  const signIn = async (s: ReturnType<typeof setup>) => {
+    const res: any = await exchange(s, await authorize(s));
+    return res.body.refresh_token as string;
+  };
+  const jf = (s: ReturnType<typeof setup>, refresh_token: string, extra = {}) =>
+    s.service.token({
+      grant_type: JELLYFIN,
+      client_id: 'statocyst',
+      refresh_token,
+      server_id: SID,
+      ...extra,
+    });
+  const vault = (s: ReturnType<typeof setup>, refresh_token: string) =>
+    s.service.token({
+      grant_type: VAULT,
+      client_id: 'statocyst',
+      refresh_token,
+    });
+
+  it('jellyfin: returns a verifiable 60 s assertion and rotates the token', async () => {
+    const s = setup();
+    const refresh = await signIn(s);
+    const res: any = await jf(s, refresh);
+    expect(res.ok).toBe(true);
+    expect(Object.keys(res.body).sort()).toEqual([
+      'jellyfin_assertion',
+      'refresh_token',
+    ]);
+    expect(res.body.refresh_token).not.toBe(refresh);
+    const d = decodeJwt(res.body.jellyfin_assertion);
+    expect(verifyJwt(s, res.body.jellyfin_assertion)).toBe(true);
+    expect(d.header).toEqual({
+      alg: 'EdDSA',
+      typ: 'statocyst-jellyfin+jwt',
+      kid: s.key.kid,
+    });
+    expect(d.claims).toMatchObject({
+      iss: 'https://optimistic-tanuki.com',
+      sub: s.user.id,
+      aud: `jellyfin:${SID}`,
+    });
+    expect(d.claims.exp - d.claims.iat).toBe(60);
+    expect(d.claims.nbf).toBe(d.claims.iat);
+    expect(typeof d.claims.jti).toBe('string');
+    expect(await jf(s, refresh)).toEqual({ ok: false, error: 'invalid_grant' });
+  });
+
+  it('jellyfin: rejects a malformed server_id without rotating', async () => {
+    const s = setup();
+    const refresh = await signIn(s);
+    for (const server_id of [
+      undefined,
+      '',
+      SID.toUpperCase(),
+      'a1b2c3d4-e5f6-0718-293a-4b5c6d7e8f90',
+      SID.slice(1),
+      SID + '0',
+    ]) {
+      expect(await jf(s, refresh, { server_id })).toEqual({
+        ok: false,
+        error: 'invalid_request',
+      });
+    }
+    expect(((await jf(s, refresh)) as any).ok).toBe(true);
+  });
+
+  it('jellyfin: unknown refresh token is invalid_grant', async () => {
+    const s = setup();
+    expect(await jf(s, 'nope')).toEqual({ ok: false, error: 'invalid_grant' });
+  });
+
+  it('jellyfin and vault-key reject other clients', async () => {
+    const s = setup();
+    const refresh = await signIn(s);
+    for (const grant_type of [JELLYFIN, VAULT]) {
+      expect(
+        await s.service.token({
+          grant_type,
+          client_id: 'other',
+          refresh_token: refresh,
+          server_id: SID,
+        })
+      ).toEqual({ ok: false, error: 'invalid_client' });
+    }
+  });
+
+  it('vault-key: deterministic per user, different across users, rotates', async () => {
+    const env = { OT_STATOCYST_VAULT_SECRET: SECRET };
+    const s = setup(env);
+    const r1 = await signIn(s);
+    const a: any = await vault(s, r1);
+    expect(a.ok).toBe(true);
+    expect(Object.keys(a.body).sort()).toEqual([
+      'refresh_token',
+      'vault_key',
+      'vault_key_id',
+    ]);
+    expect(a.body.vault_key_id).toBe('v1');
+    expect(Buffer.from(a.body.vault_key, 'base64url')).toHaveLength(32);
+    expect(a.body.vault_key).toMatch(/^[A-Za-z0-9_-]{43}$/);
+    expect(a.body.refresh_token).not.toBe(r1);
+    const b: any = await vault(s, a.body.refresh_token);
+    expect(b.body.vault_key).toBe(a.body.vault_key);
+    expect(await vault(s, r1)).toEqual({ ok: false, error: 'invalid_grant' });
+
+    const other = setup(env);
+    const c: any = await vault(other, await signIn(other));
+    expect(c.body.vault_key).not.toBe(a.body.vault_key);
+  });
+
+  it('vault-key: bad refresh token is invalid_grant', async () => {
+    const s = setup({ OT_STATOCYST_VAULT_SECRET: SECRET });
+    expect(await vault(s, 'nope')).toEqual({
+      ok: false,
+      error: 'invalid_grant',
+    });
+  });
+
+  it.each([
+    ['unset', {}],
+    ['short', { OT_STATOCYST_VAULT_SECRET: 'x'.repeat(31) }],
+  ])(
+    'vault-key: %s secret is temporarily_unavailable and does not rotate',
+    async (_n, env) => {
+      const s = setup(env as Record<string, string>);
+      const refresh = await signIn(s);
+      const before = s.refresh.rows.length;
+      expect(await vault(s, refresh)).toEqual({
+        ok: false,
+        error: 'temporarily_unavailable',
+      });
+      expect(s.refresh.rows).toHaveLength(before);
+      expect(s.refresh.rows.every((r) => !r['rotatedAt'])).toBe(true);
+      // The same token still works for another grant.
+      expect(((await jf(s, refresh)) as any).ok).toBe(true);
+    }
+  );
+});
+
 describe('loadOAuthSigningKey', () => {
   it('returns null and logs an error in production without a key', () => {
     const error = jest.fn();
@@ -877,6 +1021,8 @@ describe('OAuthServerService without a signing key', () => {
       'refresh_token',
       'urn:ietf:params:oauth:grant-type:device_code',
       'urn:statocyst:params:oauth:grant-type:pairing',
+      'urn:statocyst:params:oauth:grant-type:jellyfin-assertion',
+      'urn:statocyst:params:oauth:grant-type:vault-key',
     ]) {
       expect(
         await service.token({ grant_type, client_id: 'statocyst' })

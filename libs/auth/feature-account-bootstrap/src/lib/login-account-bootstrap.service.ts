@@ -151,6 +151,72 @@ export class LoginAccountBootstrapService {
     );
   }
 
+  /**
+   * The user's profile for an app scope, created on first use: seeded from the
+   * global profile (name, avatar, bio) with the app's default roles. Idempotent
+   * (the profile service dedupes per user and scope). Throws when the user has
+   * no profile at all to seed from.
+   */
+  async ensureAppProfile(
+    userId: string,
+    appScope: string,
+    fallbackName = ''
+  ): Promise<ProfileDto> {
+    const profiles = await this.getProfiles(userId);
+    const globalProfile = profiles.find(
+      (profile) => !profile.appScope || profile.appScope === 'global'
+    );
+    const seedProfile = globalProfile || profiles[0] || null;
+
+    if (appScope === 'global') {
+      if (!seedProfile) {
+        throw new Error('No profile available for user');
+      }
+      return seedProfile;
+    }
+
+    const existing = profiles.find((profile) => profile.appScope === appScope);
+    if (existing) {
+      return existing;
+    }
+    if (!seedProfile) {
+      throw new Error('No profile available for user');
+    }
+
+    const newProfile: CreateProfileDto & {
+      appScope: string;
+      copyPermissionsFromGlobalProfile?: boolean;
+    } = {
+      userId: seedProfile.userId,
+      name: seedProfile.profileName || fallbackName,
+      description: '',
+      profilePic: seedProfile.avatarUrl || '',
+      coverPic: '',
+      bio: seedProfile.bio || '',
+      location: '',
+      occupation: '',
+      interests: '',
+      skills: '',
+      appScope,
+      copyPermissionsFromGlobalProfile: false,
+    };
+
+    const createdProfile = (await firstValueFrom(
+      this.profileClient.send({ cmd: ProfileCommands.Create }, newProfile)
+    )) as ProfileDto;
+
+    await this.roleInit.processNow(
+      new RoleInitBuilder()
+        .setScopeName(appScope)
+        .setProfile(createdProfile.id)
+        .addDefaultProfileOwner(createdProfile.id, appScope)
+        .addAppScopeDefaults()
+        .addAssetOwnerPermissions()
+        .build()
+    );
+    return createdProfile;
+  }
+
   async login(data: LoginRequest, appScope?: string, appId?: string) {
     const normalizedRequest: LoginRequest = {
       ...data,
@@ -184,62 +250,11 @@ export class LoginAccountBootstrapService {
       throw new Error('App scope required for login');
     }
 
-    const profiles = await this.getProfiles(userId);
-    let appScopedProfile = profiles.find(
-      (profile) => profile.appScope === effectiveAppScope
+    const profileToUse = await this.ensureAppProfile(
+      userId,
+      effectiveAppScope,
+      normalizedRequest.email
     );
-    const globalProfile = profiles.find(
-      (profile) => !profile.appScope || profile.appScope === 'global'
-    );
-    const seedProfile = globalProfile || profiles[0] || null;
-
-    if (!appScopedProfile && effectiveAppScope !== 'global') {
-      if (!seedProfile) {
-        throw new Error('No profile available for user');
-      }
-
-      const newProfile: CreateProfileDto & {
-        appScope: string;
-        copyPermissionsFromGlobalProfile?: boolean;
-      } = {
-        userId: seedProfile.userId,
-        name: seedProfile.profileName || normalizedRequest.email,
-        description: '',
-        profilePic: seedProfile.avatarUrl || '',
-        coverPic: '',
-        bio: seedProfile.bio || '',
-        location: '',
-        occupation: '',
-        interests: '',
-        skills: '',
-        appScope: effectiveAppScope,
-        copyPermissionsFromGlobalProfile: false,
-      };
-
-      const createdProfile = (await firstValueFrom(
-        this.profileClient.send({ cmd: ProfileCommands.Create }, newProfile)
-      )) as ProfileDto;
-
-      const roleInitOptions = new RoleInitBuilder()
-        .setScopeName(effectiveAppScope)
-        .setProfile(createdProfile.id)
-        .addDefaultProfileOwner(createdProfile.id, effectiveAppScope)
-        .addAppScopeDefaults()
-        .addAssetOwnerPermissions()
-        .build();
-
-      await this.roleInit.processNow(roleInitOptions);
-      appScopedProfile = createdProfile;
-    }
-
-    const profileToUse =
-      effectiveAppScope === 'global'
-        ? globalProfile || profiles[0] || null
-        : appScopedProfile;
-
-    if (!profileToUse) {
-      throw new Error('No profile available for user');
-    }
 
     if (appScope === 'owner-console') {
       const [ownerConsoleRoles, globalRoles] = await Promise.all([

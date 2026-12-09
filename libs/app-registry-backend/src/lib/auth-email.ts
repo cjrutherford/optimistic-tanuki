@@ -4,6 +4,7 @@ export const AUTH_EMAIL_ROOT_DOMAINS = new Set([
   'forgeofwill.com',
   'hopefulaspirationsindustries.com',
   'towne-square.com',
+  'statocyst.app',
 ]);
 
 export function isApprovedAuthEmailSender(address: string): boolean {
