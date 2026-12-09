@@ -98,10 +98,12 @@ export class AuthStateService {
       if (restoreGeneration !== this.sessionRestoreGeneration) {
         return this._isAuthenticated;
       }
+      const hadSession = this._isAuthenticated;
       this.tokenSubject.next(null);
       this.isAuthenticatedSubject.next(false);
       this.decodedTokenSubject.next(null);
       this._isAuthenticated = false;
+      if (hadSession) window.dispatchEvent(new Event('ot:session-reset'));
       return false;
     }
   }
@@ -128,7 +130,6 @@ export class AuthStateService {
   }
 
   setToken(token: string) {
-    console.log('setToken called with token:', token);
     if (!isPlatformBrowser(this.platformId)) {
       console.log('setToken called on non-browser platform');
       return;
@@ -160,6 +161,7 @@ export class AuthStateService {
     this.isAuthenticatedSubject.next(false);
     this.decodedTokenSubject.next(null);
     this._isAuthenticated = false;
+    window.dispatchEvent(new Event('ot:session-reset'));
   }
 
   private getDecodedToken(): UserData | null {

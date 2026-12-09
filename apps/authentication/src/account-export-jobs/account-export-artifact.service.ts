@@ -278,7 +278,7 @@ function assertClaim(claim: AccountExportJobEntity): void {
     !isUuid(claim.accountId) ||
     !isUuid(claim.leaseOwner) ||
     typeof claim.appId !== 'string' ||
-    !['client-interface', 'local-hub'].includes(claim.appId) ||
+    !['client-interface', 'local-hub', 'forgeofwill'].includes(claim.appId) ||
     !Number.isSafeInteger(claim.attempt) ||
     claim.attempt < 1
   )
@@ -304,7 +304,7 @@ function readDescriptor(value: unknown): ArtifactDescriptor | null {
     !isUuid(d.jobId) ||
     !isUuid(d.accountId) ||
     typeof d.appId !== 'string' ||
-    !['client-interface', 'local-hub'].includes(d.appId) ||
+    !['client-interface', 'local-hub', 'forgeofwill'].includes(d.appId) ||
     !Number.isSafeInteger(d.attempt) ||
     d.attempt < 1 ||
     !ISO_DATE.test(d.expiresAt) ||

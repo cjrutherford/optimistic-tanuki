@@ -133,6 +133,20 @@ describe('U01 shared account export state', () => {
     expect(component.confirmDeletion()).toBe(false);
   });
 
+  it('explains a required project handoff before accepting deletion', async () => {
+    const message =
+      'Choose a successor in Forge’s People section for “Community garden” before deleting your account.';
+    api.prepareDeletion.mockRejectedValue({
+      error: { code: 'PROJECT_SUCCESSOR_REQUIRED', message },
+    });
+    component.openDeletion();
+    component.deletionConfirmation = 'DELETE';
+    await component.beginDeletion();
+    expect(component.deletionError()).toBe(message);
+    expect(api.acceptDeletion).not.toHaveBeenCalled();
+    expect(component.deleting()).toBe(false);
+  });
+
   it('saves the recovery receipt before acceptance and hands off before awaiting the response', async () => {
     const order: string[] = [];
     let finish!: (value: unknown) => void;

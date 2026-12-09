@@ -2,17 +2,13 @@ import { CreateRisk, QueryRisk, Risk } from '@optimistic-tanuki/ui-models';
 
 import { HttpClient } from '@angular/common/http';
 import { Injectable } from '@angular/core';
-import { ProfileService } from '../profile/profile.service';
 
 @Injectable({
   providedIn: 'root',
 })
 export class RiskService {
   private baseUrl = '/api/project-planning/risk';
-  constructor(
-    private readonly http: HttpClient,
-    private readonly profileService: ProfileService
-  ) {}
+  constructor(private readonly http: HttpClient) {}
 
   getRisks() {
     return this.http.get<Risk[]>(`${this.baseUrl}/`);
@@ -22,13 +18,7 @@ export class RiskService {
     return this.http.post<Risk[]>(`${this.baseUrl}/query`, query);
   }
 
-  createRisk(risk: CreateRisk) {
-    const currentProfile = this.profileService.getCurrentUserProfile();
-    if (!currentProfile) {
-      throw new Error('User profile is not available');
-    }
-    risk.createdBy = currentProfile.id;
-    risk.riskOwner = currentProfile.id;
+  createRisk({ createdBy, riskOwner, ...risk }: CreateRisk) {
     return this.http.post<Risk>(`${this.baseUrl}/`, risk);
   }
 

@@ -129,7 +129,6 @@ export class ProfileService {
   }
 
   selectProfile(_p: ProfileDto) {
-    console.log('Selecting profile:', _p);
     const profile = this.currentUserProfiles().find((p) => p.id === _p.id);
     if (profile) {
       this.currentUserProfile.set(profile);
@@ -383,10 +382,6 @@ export class ProfileService {
     ) {
       // User is trying to update a global profile but doesn't have a local one
       // Create a new local profile for this app scope instead
-      console.log(
-        'Creating local profile from global profile for app scope:',
-        this.appScope
-      );
       const createDto: CreateProfileDto = {
         name: existingProfile.profileName,
         description: '',

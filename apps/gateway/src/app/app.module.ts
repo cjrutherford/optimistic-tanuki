@@ -38,6 +38,7 @@ import {
 import { Module } from '@nestjs/common';
 import { ProfileController } from '../controllers/profile/profile.controller';
 import { ProjectPlanningController } from '../controllers/project-planning/project-planning.controller';
+import { TaskReminderDeliveryService } from '../controllers/project-planning/task-reminder-delivery.service';
 import { ProjectInviteMailer } from '../controllers/project-planning/project-invite.mailer';
 import { CommunityInviteMailer } from '../controllers/social/community/community-invite.mailer';
 import { ServiceTokens } from '@optimistic-tanuki/constants';
@@ -652,6 +653,7 @@ const realtimeProviderEntries: Array<ValueComposableEntry<any>> =
     // Sends the invitation email. Here rather than in project-planning, which
     // owns the invitation and knows nothing about which application it is for.
     ProjectInviteMailer,
+    TaskReminderDeliveryService,
     GatewayPresenceAudienceService,
     GatewayNotificationRecipientService,
     // Same courtesy contract for community email invitations (token-based,

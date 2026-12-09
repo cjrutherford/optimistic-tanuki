@@ -33,6 +33,7 @@ import { Subject } from 'rxjs';
   styleUrls: ['./card.component.scss'],
   host: {
     '[class.theme]': 'theme',
+    '[class.stationary]': '!hoverLift',
     // Using standardized variable names with local scope
     '[style.--local-background]': 'background',
     '[style.--local-foreground]': 'foreground',
@@ -48,6 +49,8 @@ import { Subject } from 'rxjs';
 })
 export class CardComponent extends Variantable implements OnChanges {
   @Input() glassEffect = false;
+  /** Disable hover transforms when this card contains a fixed-position dialog. */
+  @Input() hoverLift = true;
   @Input() CardVariant: VariantType = 'default';
   @Input() variantOverrides?: VariantOptions;
   /**

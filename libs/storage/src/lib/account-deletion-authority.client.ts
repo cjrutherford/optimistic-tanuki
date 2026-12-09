@@ -91,4 +91,24 @@ export class AccountDeletionAuthorityClient {
     )
       throw new Error('ACCOUNT_DELETION_SCOPE_REPLY_INVALID');
   }
+
+  async canonicalEmail(grant: AccountDeletionGrant): Promise<string> {
+    if (!validateDeletionGrantShape(grant))
+      throw new Error('ACCOUNT_DELETION_GRANT_INVALID');
+    const reply: unknown = await firstValueFrom(
+      this.auth
+        .send({ cmd: AuthCommands.GetAccountDeletionCanonicalEmail }, grant)
+        .pipe(timeout(3000))
+    );
+    if (
+      !record(reply) ||
+      Object.keys(reply).sort().join(',') !== 'email' ||
+      typeof reply['email'] !== 'string' ||
+      reply['email'].length > 320 ||
+      !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(reply['email']) ||
+      reply['email'] !== reply['email'].trim().toLowerCase()
+    )
+      throw new Error('ACCOUNT_DELETION_EMAIL_REPLY_INVALID');
+    return reply['email'];
+  }
 }

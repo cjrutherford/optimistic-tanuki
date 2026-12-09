@@ -34,6 +34,8 @@ export class PersonaSelectionMenuComponent implements OnInit {
   @Output() menuClose = new EventEmitter<void>();
 
   /** Who the reader is talking to now, so the menu can say which one that is. */
+  @Input() title = 'Select AI Persona';
+  @Input() description = '';
   @Input() chosenId: string | null = null;
 
   personas = signal<PersonaTelosDto[]>([]);

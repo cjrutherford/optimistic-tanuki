@@ -1,3 +1,8 @@
+import {
+  ProjectStorageFence,
+  ProjectStorageWrite,
+} from './entities/project-storage-fence.entity';
+import { AccountDeletionWriteFenceEntity } from '@optimistic-tanuki/storage';
 import { ConfigService } from '@nestjs/config';
 import { PostgresConnectionOptions } from 'typeorm/driver/postgres/PostgresConnectionOptions';
 import { Project } from './entities/project.entity';
@@ -14,11 +19,14 @@ import { NexusMilestone } from './entities/nexus-milestone.entity';
 import { NexusDrawing } from './entities/nexus-drawing.entity';
 import { NexusInspectionPhoto } from './entities/nexus-inspection-photo.entity';
 import { NexusChangeOrder } from './entities/nexus-change-order.entity';
+import { TaskReminder } from './entities/task-reminder.entity';
 
 const loadDatabase = (config: ConfigService) => {
   const database = config.get('database');
-  console.log(`Database configuration: ${JSON.stringify(database)}`);
   const entities = [
+    AccountDeletionWriteFenceEntity,
+    ProjectStorageFence,
+    ProjectStorageWrite,
     Project,
     Task,
     Risk,
@@ -33,6 +41,7 @@ const loadDatabase = (config: ConfigService) => {
     NexusDrawing,
     NexusInspectionPhoto,
     NexusChangeOrder,
+    TaskReminder,
   ];
   console.log(
     `Using database configuration: host=${database.host}, port=${database.port}, username=${database.username}, database=${database.database}`

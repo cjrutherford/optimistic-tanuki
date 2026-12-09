@@ -105,15 +105,24 @@ export class ChangeService {
   async update(
     id: string,
     updateChangeDto: UpdateChangeDto,
-    requestingUserId?: string
+    requestingUserId?: string,
+    expectedProjectId?: string
   ) {
-    if (requestingUserId) {
+    if (requestingUserId || expectedProjectId !== undefined) {
       const existing = await this.changeRepository.findOne({
         where: { id },
         relations: ['project'],
       });
       assertFound(existing, `Change with id ${id} not found`);
-      assertProjectAccess(existing.project, requestingUserId);
+      if (
+        expectedProjectId !== undefined &&
+        existing.project?.id !== expectedProjectId
+      ) {
+        throw new Error('The target does not belong to the approved project.');
+      }
+      if (requestingUserId) {
+        assertProjectAccess(existing.project, requestingUserId);
+      }
     }
     const { changeStatus: status, projectId, ...updateData } = updateChangeDto;
     const updatedChange: Partial<Change> = {

@@ -22,7 +22,8 @@ export interface AccountExportProfileBoundSnapshotClientOptions {
     | 'chat-collector'
     | 'classifieds'
     | 'payments'
-    | 'directory';
+    | 'directory'
+    | 'project-planning';
   sources: readonly string[];
   open(payload: unknown, timeoutMs: number): Promise<unknown>;
   read(

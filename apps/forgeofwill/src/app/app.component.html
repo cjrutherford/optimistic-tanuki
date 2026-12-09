@@ -53,6 +53,22 @@
         projects there are.
       -->
       <lib-ai-assistant-bubble
+        [coachingEnabled]="true"
+        [contextKey]="assistant.projectId()"
+        [coachName]="assistant.mainCoach()?.name ?? null"
+        [coachId]="assistant.mainCoach()?.id ?? null"
+        [personaDescription]="assistant.persona()?.description ?? null"
+        [specialistActive]="assistant.isSpecialist()"
+        [remembering]="assistant.remembering()"
+        [storageError]="assistant.storageError()"
+        [latestFinding]="assistant.latestFinding()"
+        (coachChosen)="assistant.chooseCoach($event)"
+        (specialistConsulted)="
+          assistant.consultSpecialist($event.persona, $event.brief)
+        "
+        (coachReturned)="assistant.returnToCoach($event)"
+        (rememberingChanged)="assistant.setRemembering($event)"
+        [openRequest]="assistant.openRequests()"
         [turns]="assistant.turns()"
         [working]="assistant.working()"
         [doing]="assistant.doing()"

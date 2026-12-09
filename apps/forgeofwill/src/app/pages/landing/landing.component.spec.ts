@@ -40,11 +40,14 @@ describe('LandingComponent', () => {
     expect(component).toBeTruthy();
   });
 
-  it('renders the marketing proof band for the landing workflow', () => {
+  it('explains the solo and small-team use case with a concrete next action', () => {
     const compiled = fixture.nativeElement as HTMLElement;
 
-    expect(compiled.querySelector('.hero-proof-band')).toBeTruthy();
-    expect(compiled.textContent).toContain('From plan to progress');
+    expect(compiled.textContent).toContain('Pick up your project');
+    expect(compiled.textContent).toContain('solo or with a small team');
+    expect(compiled.textContent).toContain('List three sunny spots');
+    expect(compiled.textContent).toContain('Create an account');
+    expect(compiled.textContent).toContain('Sign in');
   });
 
   it('keeps decorative forge layers out of the accessibility tree and avoids unsupported AI claims', () => {

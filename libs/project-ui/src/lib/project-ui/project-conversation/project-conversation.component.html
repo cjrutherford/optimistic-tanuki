@@ -7,5 +7,6 @@
   [currentUserId]="viewerProfileId"
   windowState="embedded"
   (messageSubmitted)="sent.emit($event)"
+  (messageSubmission)="submitMessage($event)"
 ></lib-chat-window>
 }

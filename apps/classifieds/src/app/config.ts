@@ -16,7 +16,10 @@ export type ClassifiedsConfigType = {
 };
 
 const loadConfig = () => {
-  const configPath = path.resolve(__dirname, '../assets/config.yaml');
+  const bundledConfig = path.resolve(__dirname, 'assets/config.yaml');
+  const configPath = fs.existsSync(bundledConfig)
+    ? bundledConfig
+    : path.resolve(__dirname, '../assets/config.yaml');
   const configFile = fs.readFileSync(configPath, 'utf8');
   const configData = yaml.load(configFile) as ClassifiedsConfigType;
   return {

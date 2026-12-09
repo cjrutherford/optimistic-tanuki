@@ -4,7 +4,9 @@ import { resolve } from 'node:path';
 import { load } from 'js-yaml';
 
 type ComposeService = {
+  ports?: string[];
   image?: string;
+  volumes?: string[];
   environment?: Record<string, string | number>;
   depends_on?: Record<string, { condition?: string }>;
   network_mode?: string;
@@ -43,6 +45,30 @@ const playwrightConfig = readFileSync(
 );
 
 test.describe('Forge E2E compose contract', () => {
+  test('keeps production Forge RPC services bound to host loopback by default', () => {
+    const production = load(
+      readFileSync(resolve(__dirname, '../../../docker-compose.yaml'), 'utf8')
+    ) as ComposeDocument;
+    for (const service of [
+      'authentication',
+      'profile',
+      'social',
+      'forum',
+      'chat-collector',
+      'ai-orchestration',
+      'telos-docs-service',
+      'permissions',
+      'project-planning',
+    ]) {
+      const ports = production.services[service].ports ?? [];
+      expect(ports.length, service).toBeGreaterThan(0);
+      for (const port of ports) {
+        expect(port, service).toMatch(
+          /^(127\.0\.0\.1:|\$\{SOCIAL_BIND_ADDRESS:-127\.0\.0\.1\}:)/
+        );
+      }
+    }
+  });
   test('seeds permissions before a permission-aware gateway and browser client start', () => {
     const authentication = compose.services.authentication;
     const profile = compose.services.profile;
@@ -138,6 +164,23 @@ test.describe('Forge E2E compose contract', () => {
     const forge = compose.services['forgeofwill-client-interface'];
     const oauthProvider = compose.services['oauth-provider'];
 
+    const registryPath = 'app-registry.forgeofwill-e2e.json';
+    const registry = JSON.parse(
+      readFileSync(resolve(__dirname, '../../../e2e', registryPath), 'utf8')
+    );
+    const forgeApp = registry.apps.find(
+      ({ appId }: { appId: string }) => appId === 'forgeofwill'
+    );
+    expect(gateway.volumes).toContain(
+      `./${registryPath}:${gateway.environment?.APP_REGISTRY_PATH}:ro`
+    );
+    expect(forgeApp.uiBaseUrl).toBe(
+      new URL(String(gateway.environment?.GOOGLE_REDIRECT_URI)).origin
+    );
+    expect(forgeApp.uiBaseUrl).toBe(
+      compose.services['playwright-runner'].environment?.BASE_URL
+    );
+
     expect(oauthProvider).toEqual(
       expect.objectContaining({
         image: expect.stringMatching(/optimistic_tanuki_oauth-provider/),
@@ -189,13 +232,11 @@ test.describe('Forge E2E compose contract', () => {
   });
 
   test('targets the hermetic Forge composition instead of starting a second dev server', () => {
-    // The config's default is the loopback origin the manifest declares for
-    // forgeofwill-e2e, which is what CI drives against the shared stack. The
-    // vhost origin is still used by this composition, but it arrives as an
-    // explicit BASE_URL on the playwright-runner service (asserted above)
-    // rather than as the config default.
     expect(playwrightConfig).toContain(
-      "process.env['BASE_URL'] || 'http://127.0.0.1:8081'"
+      "const isolatedStack = !isCI && process.env['SKIP_SETUP'] !== 'true'"
+    );
+    expect(playwrightConfig.replace(/\s+/g, ' ')).toContain(
+      "isolatedStack ? 'http://forgeofwill.localhost:8081' : 'http://127.0.0.1:8081'"
     );
     expect(playwrightConfig).toContain('webServer: undefined');
   });

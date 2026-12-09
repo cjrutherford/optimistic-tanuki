@@ -1,4 +1,8 @@
 export const ProjectCommands = {
+  FENCE_ACCOUNT_DELETION: 'project.deletion.fence',
+  ERASE_ACCOUNT_DELETION: 'project.deletion.erase',
+  READBACK_ACCOUNT_DELETION: 'project.deletion.readback',
+  CHECK_ACCOUNT_DELETION: 'project.checkAccountDeletion',
   CREATE: 'project.create',
   UPDATE: 'project.update',
   DELETE: 'project.delete',
@@ -41,6 +45,7 @@ export const ProjectInviteCommands = {
 export const ProjectMemberCommands = {
   /** The owner removing somebody. */
   REMOVE: 'projectMember.remove',
+  TRANSFER_OWNERSHIP: 'projectMember.transferOwnership',
   /** A member's own decision to stop. */
   LEAVE: 'projectMember.leave',
 };
@@ -114,3 +119,27 @@ export const AnalyticsCommands = {
   GET_PROJECT_ANALYTICS: 'analytics.getProjectAnalytics',
   GET_TAG_ANALYTICS: 'analytics.getTagAnalytics',
 };
+
+export const ProjectPlanningCommands = {
+  OPEN_ACCOUNT_EXPORT_CAPTURE: 'ProjectPlanning:OpenAccountExportCapture',
+  READ_ACCOUNT_EXPORT_CAPTURE: 'ProjectPlanning:ReadAccountExportCapture',
+  RELEASE_ACCOUNT_EXPORT_CAPTURE: 'ProjectPlanning:ReleaseAccountExportCapture',
+} as const;
+
+export const PROJECT_PLANNING_ACCOUNT_EXPORT_CAPTURE_SOURCES = [
+  'Project',
+  'Task',
+  'TaskNote',
+  'TaskTimeEntry',
+  'TaskTag',
+  'TaskReminder',
+  'Risk',
+  'Change',
+  'ProjectJournal',
+  'ProjectInvite',
+  'AiChange',
+  'NexusChangeOrder',
+  'NexusDrawing',
+  'NexusInspectionPhoto',
+  'NexusMilestone',
+] as const;

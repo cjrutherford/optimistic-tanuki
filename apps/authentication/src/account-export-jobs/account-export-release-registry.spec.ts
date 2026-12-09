@@ -8,6 +8,7 @@ import {
   PERMISSIONS_ACCOUNT_EXPORT_CAPTURE_SOURCES,
   PAYMENTS_ACCOUNT_EXPORT_CAPTURE_SOURCES,
   PROFILE_ACCOUNT_EXPORT_CAPTURE_SOURCES,
+  PROJECT_PLANNING_ACCOUNT_EXPORT_CAPTURE_SOURCES,
   SOCIAL_ACCOUNT_EXPORT_CAPTURE_SOURCES,
   VIDEOS_ACCOUNT_EXPORT_CAPTURE_SOURCES,
   WORKSPACE_ACCOUNT_EXPORT_CAPTURE_SOURCES,
@@ -16,7 +17,7 @@ import { AUTHENTICATION_ACCOUNT_EXPORT_SOURCES } from '../account-export-owner/a
 import { ACCOUNT_EXPORT_RELEASE_SOURCE_REGISTRY } from './account-export-release-registry';
 
 describe('account export release source registry', () => {
-  it('contains exactly the thirteen release owners using their authoritative sources', () => {
+  it('contains exactly the fourteen release owners using their authoritative sources', () => {
     expect(Object.keys(ACCOUNT_EXPORT_RELEASE_SOURCE_REGISTRY).sort()).toEqual(
       [
         'authentication',
@@ -32,6 +33,7 @@ describe('account export release source registry', () => {
         'classifieds',
         'payments',
         'directory',
+        'project-planning',
       ].sort()
     );
     expect(ACCOUNT_EXPORT_RELEASE_SOURCE_REGISTRY).toEqual({
@@ -48,6 +50,7 @@ describe('account export release source registry', () => {
       classifieds: CLASSIFIEDS_ACCOUNT_EXPORT_CAPTURE_SOURCES,
       payments: PAYMENTS_ACCOUNT_EXPORT_CAPTURE_SOURCES,
       directory: DIRECTORY_ACCOUNT_EXPORT_CAPTURE_SOURCES,
+      'project-planning': PROJECT_PLANNING_ACCOUNT_EXPORT_CAPTURE_SOURCES,
     });
     for (const sources of Object.values(
       ACCOUNT_EXPORT_RELEASE_SOURCE_REGISTRY

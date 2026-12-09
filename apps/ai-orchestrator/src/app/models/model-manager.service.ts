@@ -29,6 +29,7 @@ export interface ModelConfig {
   temperature: number;
   baseUrl: string;
   maxTokens?: number;
+  think?: boolean;
   /**
    * Ollama's repeat penalty.
    *
@@ -106,6 +107,7 @@ export class ModelManager {
           this.configService.get<number>(`models.${type}.temperature`) ?? 0.3,
         baseUrl,
         maxTokens: this.configService.get<number>(`models.${type}.maxTokens`),
+        think: this.configService.get<boolean>(`models.${type}.think`),
         repeatPenalty: this.configService.get<number>(
           `models.${type}.repeatPenalty`
         ),
@@ -165,6 +167,8 @@ export class ModelManager {
       temperature: config.temperature,
       repeatPenalty: config.repeatPenalty,
       numCtx: config.numCtx,
+      numPredict: config.maxTokens,
+      think: config.think,
       maxRetries: 3,
     });
   }

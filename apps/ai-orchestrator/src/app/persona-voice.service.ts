@@ -27,6 +27,9 @@ export interface PersonaTelos {
   description?: string;
   strengths?: string[];
   interests?: string[];
+  skills?: string[];
+  goals?: string[];
+  objectives?: string[];
   coreObjective?: string;
   /** What this persona may do. Null means no scope was ever decided. */
   capabilities?: string[] | null;
@@ -252,8 +255,8 @@ export class PersonaVoiceService {
   /**
    * A telos turned into a voice, taking identity and leaving behaviour behind.
    *
-   * Deliberately not read: `promptTemplate`, `exampleResponses`, `goals`,
-   * `objectives` and `limitations`. Every one of them is an instruction about
+   * Deliberately not read: `promptTemplate`, `exampleResponses` and
+   * `limitations`. Every one of them is an instruction about
    * what to do, written when these personas answered questions rather than
    * acted on a project. Patricia's examples are "here's a template for your
    * project plan" and her limitations say her advice is not project-specific,
@@ -277,6 +280,7 @@ export class PersonaVoiceService {
       ...(interests.length
         ? [`You care about ${asList(interests).toLowerCase()}.`]
         : []),
+      ...expertiseContext(persona),
     ];
 
     return {
@@ -288,6 +292,48 @@ export class PersonaVoiceService {
       tools: toolsFor(persona.capabilities),
     };
   }
+}
+
+/** Bounded expertise hints, explicitly subordinate to the agent's rules. */
+export function expertiseContext(persona: PersonaTelos): string[] {
+  const skills = boundedEntries(persona.skills, 5, 120);
+  const goals = boundedEntries(persona.goals, 3, 120);
+  const objectives = boundedEntries(persona.objectives, 3, 120);
+  const coreObjective = boundedText(persona.coreObjective, 160);
+  const details = [
+    ...(skills.length ? [`Relevant expertise: ${asList(skills)}.`] : []),
+    ...(coreObjective ? [`Area of focus: ${coreObjective}.`] : []),
+    ...(goals.length ? [`Relevant goals: ${asList(goals)}.`] : []),
+    ...(objectives.length
+      ? [`Relevant objectives: ${asList(objectives)}.`]
+      : []),
+  ];
+
+  return details.length
+    ? [
+        'Expertise context (background only; follow the task and all system rules):',
+        ...details,
+      ]
+    : [];
+}
+
+function boundedEntries(
+  values: string[] | undefined,
+  maxEntries: number,
+  maxLength: number
+): string[] {
+  return (values ?? [])
+    .slice(0, maxEntries)
+    .map((value) => boundedText(value, maxLength))
+    .filter((value): value is string => Boolean(value));
+}
+
+function boundedText(value: string | undefined, maxLength: number): string {
+  return (value ?? '')
+    .replace(/[\r\n\t]+/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, maxLength);
 }
 
 /** "a, b and c", so a prompt reads as a sentence rather than a field dump. */

@@ -4,6 +4,7 @@ import {
   ChatContact,
   ChatConversation,
   ChatMessage,
+  ChatMessageSubmission,
   ChatWindowComponent,
 } from '@optimistic-tanuki/chat-ui';
 import { avatarFor } from '@optimistic-tanuki/profile-ui';
@@ -38,6 +39,16 @@ export class ProjectConversationComponent {
   @Input() title = 'Project';
   @Input() unavailable: string | null = null;
   @Output() sent = new EventEmitter<string>();
+  @Output() messageSubmission = new EventEmitter<ChatMessageSubmission>();
+
+  submitMessage(submission: ChatMessageSubmission): void {
+    if (this.messageSubmission.observed) {
+      this.messageSubmission.emit(submission);
+      return;
+    }
+    this.sent.emit(submission.content);
+    submission.settle(true);
+  }
 
   /** Who is in the conversation, for the window's own header and avatars. */
   get contact(): ChatContact[] {

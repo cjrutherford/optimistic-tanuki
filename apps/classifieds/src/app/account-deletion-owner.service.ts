@@ -11,7 +11,7 @@ import {
 } from '@optimistic-tanuki/storage';
 import { validateClassifiedsDispositions } from './classifieds-account-export-dispositions';
 const LIMIT = 10000;
-const predicate = `("appScope" IN ('client-interface','local-hub')) AND ("userId"::text=$1 OR "profileId"::text=ANY($2::text[]))`;
+const predicate = `("appScope" IN ('client-interface','local-hub','forgeofwill')) AND ("userId"::text=$1 OR "profileId"::text=ANY($2::text[]))`;
 @Injectable()
 export class ClassifiedsAccountDeletionOwnerService {
   constructor(

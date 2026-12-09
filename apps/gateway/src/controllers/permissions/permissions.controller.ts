@@ -32,6 +32,7 @@ import {
 import { AuthGuard } from '../../auth/auth.guard';
 import { PermissionsGuard } from '../../guards/permissions.guard';
 import { RequirePermissions } from '../../decorators/permissions.decorator';
+import { AppScope } from '../../decorators/appscope.decorator';
 import { User, UserDetails } from '../../decorators/user.decorator';
 import { firstValueFrom } from 'rxjs';
 
@@ -335,13 +336,21 @@ export class PermissionsController {
   @Get('permission-search')
   async searchPermissions(
     @Query('startsWith') startsWith: string,
-    @User() user: UserDetails
+    @User() user: UserDetails,
+    @AppScope() appScope?: string
   ) {
-    return await firstValueFrom(
-      this.client.send(
+    const permissions = await firstValueFrom(
+      this.client.send<string[]>(
         { cmd: PermissionCommands.Search },
         { query: startsWith, profileId: user.profileId }
       )
+    );
+    if (appScope !== 'forgeofwill' || user.emailVerified === true)
+      return permissions;
+    return permissions.filter(
+      (permission) =>
+        permission !== 'forum.thread.create' &&
+        permission !== 'forum.post.create'
     );
   }
 }

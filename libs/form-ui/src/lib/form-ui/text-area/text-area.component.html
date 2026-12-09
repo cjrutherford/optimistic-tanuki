@@ -10,6 +10,8 @@
     [placeholder]="placeholder"
     [disabled]="disabled"
     [rows]="rows"
+    [attr.maxlength]="maxlength"
+    [attr.autocomplete]="autocomplete || null"
     [class.has-error]="hasError"
   ></textarea>
   @if (errorMessage) {

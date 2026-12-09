@@ -40,13 +40,19 @@ function harness() {
     getRepository: jest.fn(() => repository),
   };
   const database: any = { transaction: jest.fn(async (work) => work(manager)) };
+  const preflight = { assertReady: jest.fn().mockResolvedValue(undefined) };
   return {
     row,
     query,
     repository,
     manager,
     database,
-    service: new AccountDeletionAuthorityService(repository, database),
+    preflight,
+    service: new AccountDeletionAuthorityService(
+      repository,
+      database,
+      preflight as never
+    ),
   };
 }
 
@@ -75,6 +81,25 @@ describe('AccountDeletionAuthorityService', () => {
       [ACCOUNT]
     );
     expect(h.repository.create).not.toHaveBeenCalled();
+  });
+
+  it('checks shared project ownership before creating a fence or revoking a session', async () => {
+    const h = harness();
+    h.repository.findOne.mockResolvedValue(null);
+    h.preflight.assertReady.mockRejectedValue(
+      new Error('PROJECT_SUCCESSOR_REQUIRED')
+    );
+
+    await expect(
+      h.service.accept(ACCOUNT, 'local-hub', randomUUID())
+    ).rejects.toThrow('PROJECT_SUCCESSOR_REQUIRED');
+
+    expect(h.preflight.assertReady).toHaveBeenCalledWith(ACCOUNT);
+    expect(h.repository.create).not.toHaveBeenCalled();
+    expect(h.manager.query).not.toHaveBeenCalledWith(
+      expect.stringContaining('UPDATE token'),
+      expect.anything()
+    );
   });
 
   it('cannot redirect a saved browser preparation to an existing different operation', async () => {
@@ -133,6 +158,22 @@ describe('AccountDeletionAuthorityService', () => {
       scope: h.row.privateScope,
     });
   });
+
+  it.each([undefined, 'short'])(
+    'rejects an unconfigured signing key before accepting a new deletion (%s)',
+    async (key) => {
+      const h = harness();
+      h.repository.findOne.mockResolvedValue(null);
+      if (key === undefined) delete process.env['ACCOUNT_DELETION_PROOF_KEY'];
+      else process.env['ACCOUNT_DELETION_PROOF_KEY'] = key;
+      await expect(
+        h.service.accept(ACCOUNT, 'forgeofwill', randomUUID())
+      ).rejects.toThrow('ACCOUNT_DELETION_PROOF_KEY_REQUIRED');
+      expect(h.repository.create).not.toHaveBeenCalled();
+      expect(h.repository.save).not.toHaveBeenCalled();
+      expect(h.preflight.assertReady).not.toHaveBeenCalled();
+    }
+  );
 
   it('rejects stale lease grants and does not sign without configured key', async () => {
     const h = harness();

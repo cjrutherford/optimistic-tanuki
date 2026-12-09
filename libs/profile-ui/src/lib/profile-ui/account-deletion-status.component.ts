@@ -13,6 +13,7 @@ import { isPlatformBrowser } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute } from '@angular/router';
 import { ButtonComponent } from '@optimistic-tanuki/common-ui';
+import { TextAreaComponent } from '@optimistic-tanuki/form-ui';
 import {
   AccountRightsApiService,
   DeletionUiStatus,
@@ -22,7 +23,7 @@ import {
 @Component({
   selector: 'lib-account-deletion-status',
   standalone: true,
-  imports: [FormsModule, ButtonComponent],
+  imports: [FormsModule, ButtonComponent, TextAreaComponent],
   template: `
     <section class="receipt-page" aria-labelledby="deletion-status-title">
       <h1 id="deletion-status-title" #heading tabindex="-1">
@@ -80,27 +81,26 @@ import {
       <details [open]="!receipt">
         <summary>Restore a saved receipt</summary>
         <form (ngSubmit)="restore()">
-          <label for="deletion-receipt-restore"
-            >Paste your private receipt</label
-          >
-          <textarea
-            id="deletion-receipt-restore"
+          <lib-text-area
+            label="Paste your private receipt"
             name="restoreReceipt"
             [(ngModel)]="restoreValue"
             maxlength="2048"
-            rows="4"
+            [rows]="4"
             autocomplete="off"
-          ></textarea>
+          />
           <otui-button [disabled]="busy()" (click)="restore()"
             >Check saved receipt</otui-button
           >
         </form>
       </details>
       <p>
-        <a [href]="appId === 'client-interface' ? '/settings' : '/account'"
+        <a [href]="appId === 'local-hub' ? '/account' : '/settings'"
           >Back to account settings</a
         >
-        · <a href="/contact">Contact support</a>
+        @if(appId === 'forgeofwill') { · For help, use “Report a bug” below. }
+        @else { · <a href="/contact">Contact support</a>
+        }
       </p>
     </section>
   `,
@@ -122,6 +122,11 @@ import {
       p {
         line-height: 1.6;
       }
+      a {
+        color: inherit;
+        text-decoration: underline;
+        text-underline-offset: 0.15em;
+      }
       .receipt-actions {
         display: flex;
         flex-wrap: wrap;
@@ -136,20 +141,6 @@ import {
       summary {
         cursor: pointer;
         font-weight: 600;
-      }
-      label {
-        display: block;
-        margin: 0.75rem 0;
-      }
-      textarea {
-        box-sizing: border-box;
-        width: 100%;
-        max-width: 100%;
-        padding: 0.75rem;
-        color: inherit;
-        background: var(--background, transparent);
-        border: 1px solid currentColor;
-        border-radius: 6px;
       }
       code {
         overflow-wrap: anywhere;
@@ -179,7 +170,7 @@ export class AccountDeletionStatusComponent
   private timer?: ReturnType<typeof setTimeout>;
   private notAccepted = 0;
   ngOnInit() {
-    if (!['client-interface', 'local-hub'].includes(this.appId))
+    if (!['client-interface', 'local-hub', 'forgeofwill'].includes(this.appId))
       throw Error('Invalid account application');
     this.receipt = this.api.storedReceipt(this.appId) ?? '';
     if (this.receipt) void this.refresh();

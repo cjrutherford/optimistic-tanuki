@@ -23,6 +23,14 @@ describe('U02 deletion receipt capability', () => {
       new AccountDeletionReceiptService(config()).verify(token, 'local-hub')
     ).toEqual(value);
   });
+  it('binds Forge receipts to the Forge app scope', () => {
+    const service = new AccountDeletionReceiptService(config());
+    const token = service.issue(ACCOUNT, 'forgeofwill', OP, KEY);
+    expect(service.verify(token, 'forgeofwill').appId).toBe('forgeofwill');
+    expect(() => service.verify(token, 'local-hub')).toThrow(
+      'DELETION_RECEIPT_INVALID'
+    );
+  });
   it('rejects cross-app, rotated-key, malformed and tampered receipts', () => {
     const service = new AccountDeletionReceiptService(config());
     const token = service.issue(ACCOUNT, 'local-hub', OP, KEY);

@@ -75,7 +75,8 @@ describe('AiChangeExecutor', () => {
     expect(services.tasks.update).toHaveBeenCalledWith(
       't1',
       expect.objectContaining({ status: 'DONE' }),
-      'r'
+      'r',
+      'p1'
     );
   });
 
@@ -167,7 +168,8 @@ describe('AiChangeExecutor', () => {
           .create
       ).toHaveBeenCalledWith(
         expect.objectContaining({ [field]: 'the-reviewer' }),
-        'the-reviewer'
+        'the-reviewer',
+        ...(key === 'taskNotes' ? ['p1'] : [])
       );
     });
 
@@ -218,7 +220,8 @@ describe('AiChangeExecutor', () => {
       ).toHaveBeenCalledWith(
         'e1',
         expect.objectContaining({ content: 'changed' }),
-        'reviewer'
+        'reviewer',
+        'p1'
       );
     });
 

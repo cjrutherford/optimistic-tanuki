@@ -19,7 +19,7 @@ import { AccountExportJobEntity } from './entities/account-export-job.entity';
 const UUID =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const ISO_DATE = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/;
-const APPS = new Set(['client-interface', 'local-hub']);
+const APPS = new Set(['client-interface', 'local-hub', 'forgeofwill']);
 const TTL_MS = 60_000;
 const MAX_PER_ACCOUNT = 2;
 const MAX_PROCESS = 8;
@@ -27,7 +27,7 @@ const MAX_READ = 65_536;
 
 interface RequestContext {
   accountId: string;
-  appId: 'client-interface' | 'local-hub';
+  appId: 'client-interface' | 'local-hub' | 'forgeofwill';
   token: string;
   jobId: string;
 }

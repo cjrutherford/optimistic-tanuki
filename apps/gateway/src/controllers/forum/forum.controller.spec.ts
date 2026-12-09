@@ -203,6 +203,32 @@ describe('ForumController', () => {
     expect(forumClient.send).not.toHaveBeenCalled();
   });
 
+  it.each(['createThread', 'createForumPost'] as const)(
+    '%s requires verified email for Forge forum authoring',
+    async (action) => {
+      const create = forumController[action].bind(forumController);
+      const input = {
+        title: 'Prototype review',
+        content: 'Review this sketch.',
+      };
+      const user = { userId: 'user-1', profileId: 'profile-1' };
+      await expect(
+        create(
+          { ...user, emailVerified: false } as never,
+          { ...input } as never,
+          'forgeofwill'
+        )
+      ).rejects.toThrow('Verify your email');
+      expect(forumClient.send).not.toHaveBeenCalled();
+      await create(
+        { ...user, emailVerified: true } as never,
+        { ...input } as never,
+        'forgeofwill'
+      );
+      expect(forumClient.send).toHaveBeenCalledTimes(1);
+    }
+  );
+
   it('rejects topic reads without an app scope header', async () => {
     await expect(forumController.getAllTopics(null as any)).rejects.toThrow(
       'x-ot-appscope header is required'

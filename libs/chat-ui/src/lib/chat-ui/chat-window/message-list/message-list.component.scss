@@ -181,6 +181,53 @@
   }
 }
 
+.assistant-markdown {
+  white-space: normal;
+  overflow-wrap: anywhere;
+  min-width: 0;
+  overflow-x: auto;
+}
+
+:host ::ng-deep .assistant-markdown {
+  p,
+  ul,
+  ol,
+  blockquote,
+  pre,
+  table {
+    margin: 0 0 0.65rem;
+  }
+  > :last-child {
+    margin-bottom: 0;
+  }
+  ul,
+  ol {
+    padding-left: 1.4rem;
+  }
+  pre {
+    padding: 0.65rem;
+    overflow-x: auto;
+    background: var(--code-background, var(--surface));
+    border-radius: var(--border-radius, 6px);
+  }
+  code {
+    font-family: var(--font-mono, monospace);
+    white-space: pre-wrap;
+  }
+  table {
+    border-collapse: collapse;
+  }
+  th,
+  td {
+    border: 1px solid var(--border);
+    padding: 0.35rem;
+  }
+  a {
+    color: var(--primary);
+    text-decoration: underline;
+  }
+}
+
 .message-footer {
   display: flex;
   align-items: center;

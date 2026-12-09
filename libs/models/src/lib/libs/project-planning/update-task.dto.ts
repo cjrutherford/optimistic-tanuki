@@ -9,10 +9,21 @@ import {
   IsArray,
 } from 'class-validator';
 
-export class UpdateTaskDto extends PartialType(CreateTaskDto) {
+export class UpdateTaskDto extends PartialType(
+  OmitType(CreateTaskDto, ['assignee'] as const)
+) {
   @ApiProperty({ description: 'The unique identifier of the task' })
   @IsUUID()
   id!: string;
+
+  @ApiPropertyOptional({
+    description: 'Assigned profile, or null to unassign',
+    type: String,
+    nullable: true,
+  })
+  @IsOptional()
+  @IsUUID()
+  assignee?: string | null;
 
   @ApiPropertyOptional({ description: 'User who last updated the task' })
   @IsOptional()

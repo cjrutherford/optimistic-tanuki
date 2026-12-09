@@ -13,16 +13,22 @@
 </div>
 
 @if (showEditModal() && selectedTask()) {
-<otui-modal (closeModal)="showEditModal.set(false)" [heading]="'Edit Task'">
+<otui-modal
+  [visible]="true"
+  (closeModal)="showEditModal.set(false)"
+  [heading]="'Edit Task'"
+>
   <lib-task-form
+    [assigneeOptions]="assigneeOptions"
     [task]="selectedTask()"
     (formSubmit)="onEditFormSubmit($event)"
     (close)="showEditModal.set(false)"
   />
 </otui-modal>
 } @if (showModal()) {
-<otui-modal (closeModal)="closeModal()" [heading]="'Add Task'">
+<otui-modal [visible]="true" (closeModal)="closeModal()" [heading]="'Add Task'">
   <lib-task-form
+    [assigneeOptions]="assigneeOptions"
     (formSubmit)="onCreateFormSubmit($event)"
     (close)="closeModal()"
   />

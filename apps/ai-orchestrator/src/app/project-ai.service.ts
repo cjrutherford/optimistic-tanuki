@@ -242,10 +242,13 @@ export class ProjectAiService {
       const model = this.models.getModel(ModelType.TOOL_CALLING);
       const raw = (await model
         .withStructuredOutput(ProposedChangesSchema, { name: 'proposals' })
-        .invoke([
-          new SystemMessage(this.proposalSystemPrompt()),
-          new HumanMessage(this.proposalUserPrompt(view, today)),
-        ])) as z.infer<typeof ProposedChangesSchema>;
+        .invoke(
+          [
+            new SystemMessage(this.proposalSystemPrompt()),
+            new HumanMessage(this.proposalUserPrompt(view, today)),
+          ],
+          { signal: AbortSignal.timeout(45_000) }
+        )) as z.infer<typeof ProposedChangesSchema>;
 
       const { proposals, discarded } = this.toApplicablePayloads(
         raw.proposals ?? [],
@@ -410,6 +413,9 @@ export class ProjectAiService {
       '',
       "Suggest only what this project's own data calls for. Do not invent",
       'people, dates or work that has nothing to do with what you were given.',
+      'Do not assert legal obligations, required approvals or safety rules',
+      'unless the project explicitly states them. Describe possible risks as',
+      'possibilities. Keep proposed work tied to an explicit project goal.',
       '',
       'Use task.create for work that needs doing, task.update to change work',
       'that is already there, risk.create for something that could go wrong',

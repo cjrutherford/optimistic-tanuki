@@ -13,14 +13,22 @@
 </div>
 
 @if (showEditModal() && selectedChange()) {
-<otui-modal (closeModal)="showEditModal.set(false)" [heading]="'Edit Change'">
+<otui-modal
+  [visible]="true"
+  (closeModal)="showEditModal.set(false)"
+  [heading]="'Edit Change'"
+>
   <lib-change-form
     [change]="selectedChange()"
     (submitted)="onEditFormSubmit($event)"
   />
 </otui-modal>
 } @if (showModal()) {
-<otui-modal (closeModal)="closeModal()" [heading]="'Add Change'">
+<otui-modal
+  [visible]="true"
+  (closeModal)="closeModal()"
+  [heading]="'Add Change'"
+>
   <lib-change-form (submitted)="onCreateFormSubmit($event)" />
 </otui-modal>
 }

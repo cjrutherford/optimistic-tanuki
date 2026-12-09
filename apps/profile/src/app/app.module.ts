@@ -91,7 +91,7 @@ import { ProfileAuditErasureService } from './audit-erasure.service';
         database,
         scopeReadback: async (accountId: string) => {
           const rows = (await database.query(
-            `SELECT count(*)::text n FROM (SELECT 1 FROM profile WHERE lower(btrim("userId"::text))=$1 AND ("appScope" IS NULL OR "appScope" NOT IN ('client-interface','local-hub')) LIMIT 100001) AS unresolved`,
+            `SELECT count(*)::text n FROM (SELECT 1 FROM profile WHERE lower(btrim("userId"::text))=$1 AND ("appScope" IS NULL OR "appScope" NOT IN ('client-interface','local-hub','forgeofwill')) LIMIT 100001) AS unresolved`,
             [accountId]
           )) as { n: string }[];
           return Array.isArray(rows) && rows.length === 1 && rows[0]?.n === '0'

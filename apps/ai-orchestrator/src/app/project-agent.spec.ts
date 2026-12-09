@@ -59,6 +59,35 @@ describe('ProjectAgentService', () => {
     return { service, tools, session, callTool, close, models, personas };
   }
 
+  it('coaches from the authorized record using the conversational model without opening tools', async () => {
+    const { service, tools, models } = serviceWith();
+    const invoke = jest
+      .fn()
+      .mockResolvedValue({ content: 'Draft one sentence.' });
+    models.getModel.mockReturnValue({ invoke } as never);
+
+    const result = await service.act({
+      instruction: 'Do something else.',
+      projectId: 'p1',
+      token: 'caller-token',
+      coachingTask: {
+        title: 'Draft the grant opening',
+        description: 'Site permission is pending.',
+        status: 'TODO',
+      },
+    });
+
+    expect(tools.session).not.toHaveBeenCalled();
+    expect(models.getModel).toHaveBeenCalledWith(ModelType.CONVERSATIONAL);
+    expect(invoke.mock.calls[0][0][1].content).toContain(
+      'Site permission is pending.'
+    );
+    expect(result).toMatchObject({
+      said: 'Draft one sentence.',
+      awaitingApproval: false,
+    });
+  });
+
   it('opens the session as the caller, not as itself', async () => {
     const { service, tools } = serviceWith();
 

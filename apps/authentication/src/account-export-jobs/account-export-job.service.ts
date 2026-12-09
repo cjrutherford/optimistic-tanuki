@@ -46,6 +46,7 @@ import { AppConfiguratorAccountExportSnapshotClient } from './app-configurator-a
 import { ClassifiedsAccountExportSnapshotClient } from './classifieds-account-export-snapshot.client';
 import { PaymentsAccountExportSnapshotClient } from './payments-account-export-snapshot.client';
 import { DirectoryAccountExportSnapshotClient } from './directory-account-export-snapshot.client';
+import { ProjectPlanningAccountExportSnapshotClient } from './project-planning-account-export-snapshot.client';
 import { AccountExportArtifactService } from './account-export-artifact.service';
 import { ChatAccountExportSnapshotClient } from './chat-account-export-snapshot.client';
 import {
@@ -86,7 +87,8 @@ export class AccountExportJobService implements OnModuleInit, OnModuleDestroy {
     private readonly classifiedsCapture: ClassifiedsAccountExportSnapshotClient,
     private readonly paymentsCapture: PaymentsAccountExportSnapshotClient,
     private readonly artifacts: AccountExportArtifactService,
-    private readonly directoryCapture: DirectoryAccountExportSnapshotClient
+    private readonly directoryCapture: DirectoryAccountExportSnapshotClient,
+    private readonly projectPlanningCapture: ProjectPlanningAccountExportSnapshotClient
   ) {}
 
   async create(request: unknown): Promise<AccountExportJobStatus> {
@@ -133,7 +135,9 @@ export class AccountExportJobService implements OnModuleInit, OnModuleDestroy {
         idempotencyKey: input.idempotencyKey,
         state: 'queued',
         coverageVersion:
-          input.appId === 'client-interface' || input.appId === 'local-hub'
+          input.appId === 'client-interface' ||
+          input.appId === 'local-hub' ||
+          input.appId === 'forgeofwill'
             ? ACCOUNT_EXPORT_RELEASE_COVERAGE_VERSION
             : ACCOUNT_EXPORT_COVERAGE_INVENTORY.version,
         coverageSummary: {
@@ -217,7 +221,7 @@ export class AccountExportJobService implements OnModuleInit, OnModuleDestroy {
         'EXPORT_JOB_INVALID_REQUEST',
         'Invalid export operation request'
       );
-    if (!['client-interface', 'local-hub'].includes(input.appId))
+    if (!['client-interface', 'local-hub', 'forgeofwill'].includes(input.appId))
       this.raise(403, 'EXPORT_JOB_APP_FORBIDDEN', 'App cannot cancel exports');
     await this.authorize(input.accountId, input.token, input.appId);
     const row = await this.dataSource.transaction(async (manager) => {
@@ -264,7 +268,11 @@ export class AccountExportJobService implements OnModuleInit, OnModuleDestroy {
   }
 
   private releaseScope(appId: string): boolean {
-    return appId === 'client-interface' || appId === 'local-hub';
+    return (
+      appId === 'client-interface' ||
+      appId === 'local-hub' ||
+      appId === 'forgeofwill'
+    );
   }
 
   onModuleInit(): void {
@@ -311,7 +319,7 @@ export class AccountExportJobService implements OnModuleInit, OnModuleDestroy {
           `job.kind = :kind AND job.appId IN (:...apps) AND (job.state = :queued OR (job.state = :running AND (job.leaseExpiresAt IS NULL OR job.leaseExpiresAt <= clock_timestamp())) OR (job.state = :failed AND "job"."coverageSummary"->>'artifactState' = :cleanup))`,
           {
             kind: 'export',
-            apps: ['client-interface', 'local-hub'],
+            apps: ['client-interface', 'local-hub', 'forgeofwill'],
             queued: 'queued',
             running: 'running',
             failed: 'failed',
@@ -562,7 +570,11 @@ export class AccountExportJobService implements OnModuleInit, OnModuleDestroy {
       return current;
     };
     try {
-      if (input.appId === 'client-interface' || input.appId === 'local-hub') {
+      if (
+        input.appId === 'client-interface' ||
+        input.appId === 'local-hub' ||
+        input.appId === 'forgeofwill'
+      ) {
         previewFailureCode = 'artifact-recovery-unavailable';
         await this.artifacts.recover(claimed, renew);
         previewFailureCode = 'preview-unavailable';
@@ -729,6 +741,11 @@ export class AccountExportJobService implements OnModuleInit, OnModuleDestroy {
       let directory:
         | Awaited<ReturnType<DirectoryAccountExportSnapshotClient['capture']>>
         | undefined;
+      let projectPlanning:
+        | Awaited<
+            ReturnType<ProjectPlanningAccountExportSnapshotClient['capture']>
+          >
+        | undefined;
       let stage:
         | 'profile'
         | 'assets'
@@ -736,6 +753,7 @@ export class AccountExportJobService implements OnModuleInit, OnModuleDestroy {
         | 'permissions'
         | 'social'
         | 'forum'
+        | 'project-planning'
         | 'workspace'
         | 'app-configurator'
         | 'chat-collector'
@@ -888,6 +906,23 @@ export class AccountExportJobService implements OnModuleInit, OnModuleDestroy {
             return renewed;
           }
         );
+        stage = 'project-planning';
+        projectPlanning = await this.projectPlanningCapture.capture(
+          {
+            accountId: input.accountId,
+            token: input.token,
+            appId: input.appId,
+            jobId: claimed.id,
+            attempt: claimed.attempt,
+            leaseOwner: claimed.leaseOwner,
+          },
+          profile.descriptor,
+          async () => {
+            const renewed = await this.renewLease(claimed);
+            if (!renewed) leaseLost = true;
+            return renewed;
+          }
+        );
         summary = {
           ...summary,
           capturedDatabaseOwners: [
@@ -898,6 +933,7 @@ export class AccountExportJobService implements OnModuleInit, OnModuleDestroy {
             'permissions',
             'social',
             'forum',
+            'project-planning',
           ],
         };
         stage = 'workspace';
@@ -927,6 +963,7 @@ export class AccountExportJobService implements OnModuleInit, OnModuleDestroy {
             'permissions',
             'social',
             'forum',
+            'project-planning',
             'workspace',
           ],
         };
@@ -957,6 +994,7 @@ export class AccountExportJobService implements OnModuleInit, OnModuleDestroy {
             'permissions',
             'social',
             'forum',
+            'project-planning',
             'workspace',
             'app-configurator',
           ],
@@ -988,6 +1026,7 @@ export class AccountExportJobService implements OnModuleInit, OnModuleDestroy {
             'permissions',
             'social',
             'forum',
+            'project-planning',
             'workspace',
             'app-configurator',
             'chat-collector',
@@ -1020,13 +1059,18 @@ export class AccountExportJobService implements OnModuleInit, OnModuleDestroy {
             'permissions',
             'social',
             'forum',
+            'project-planning',
             'workspace',
             'app-configurator',
             'chat-collector',
             'classifieds',
           ],
         };
-        if (input.appId === 'client-interface' || input.appId === 'local-hub') {
+        if (
+          input.appId === 'client-interface' ||
+          input.appId === 'local-hub' ||
+          input.appId === 'forgeofwill'
+        ) {
           stage = 'payments';
           payments = await this.paymentsCapture.capture(
             {
@@ -1054,6 +1098,7 @@ export class AccountExportJobService implements OnModuleInit, OnModuleDestroy {
               'permissions',
               'social',
               'forum',
+              'project-planning',
               'workspace',
               'app-configurator',
               'chat-collector',
@@ -1088,6 +1133,7 @@ export class AccountExportJobService implements OnModuleInit, OnModuleDestroy {
               'permissions',
               'social',
               'forum',
+              'project-planning',
               'workspace',
               'app-configurator',
               'chat-collector',
@@ -1107,6 +1153,7 @@ export class AccountExportJobService implements OnModuleInit, OnModuleDestroy {
               permissions?.handle.metadata,
               social?.handle.metadata,
               forum?.handle.metadata,
+              projectPlanning?.handle.metadata,
               workspace?.handle.metadata,
               appConfigurator?.handle.metadata,
               chat?.handle.metadata,
@@ -1146,6 +1193,7 @@ export class AccountExportJobService implements OnModuleInit, OnModuleDestroy {
               permissions?.handle,
               social?.handle,
               forum?.handle,
+              projectPlanning?.handle,
               workspace?.handle,
               appConfigurator?.handle,
               chat?.handle,
@@ -1199,6 +1247,7 @@ export class AccountExportJobService implements OnModuleInit, OnModuleDestroy {
                   'permissions',
                   'social',
                   'forum',
+                  'project-planning',
                   'workspace',
                   'app-configurator',
                   'chat-collector',
@@ -1230,6 +1279,7 @@ export class AccountExportJobService implements OnModuleInit, OnModuleDestroy {
                   'permissions',
                   'social',
                   'forum',
+                  'project-planning',
                   'workspace',
                   'app-configurator',
                   'chat-collector',
@@ -1260,6 +1310,7 @@ export class AccountExportJobService implements OnModuleInit, OnModuleDestroy {
                   'permissions',
                   'social',
                   'forum',
+                  'project-planning',
                   'workspace',
                   'app-configurator',
                   'chat-collector',
@@ -1289,6 +1340,7 @@ export class AccountExportJobService implements OnModuleInit, OnModuleDestroy {
                   'permissions',
                   'social',
                   'forum',
+                  'project-planning',
                   'workspace',
                   'app-configurator',
                 ],
@@ -1317,6 +1369,7 @@ export class AccountExportJobService implements OnModuleInit, OnModuleDestroy {
                   'permissions',
                   'social',
                   'forum',
+                  'project-planning',
                   'workspace',
                 ],
                 blockers: [
@@ -1344,6 +1397,7 @@ export class AccountExportJobService implements OnModuleInit, OnModuleDestroy {
                   'permissions',
                   'social',
                   'forum',
+                  'project-planning',
                 ],
                 blockers: [
                   ...(Array.isArray(summary.blockers) ? summary.blockers : []),
@@ -1352,6 +1406,23 @@ export class AccountExportJobService implements OnModuleInit, OnModuleDestroy {
               };
               state = 'failed';
               errorCode = 'workspace-capture-unavailable';
+            }
+          }
+        }
+        if (projectPlanning) {
+          try {
+            await projectPlanning.cleanup();
+          } catch {
+            if (!leaseLost) {
+              summary = {
+                ...summary,
+                blockers: [
+                  ...(Array.isArray(summary.blockers) ? summary.blockers : []),
+                  'project-planning-capture-unavailable',
+                ],
+              };
+              state = 'failed';
+              errorCode = 'project-planning-capture-unavailable';
             }
           }
         }

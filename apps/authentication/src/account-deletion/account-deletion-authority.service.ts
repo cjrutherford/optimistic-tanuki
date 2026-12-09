@@ -19,6 +19,7 @@ import {
   installDeletionWriteFence,
 } from '@optimistic-tanuki/storage';
 import { AccountDeletionOperationEntity } from './account-deletion-operation.entity';
+import { AccountDeletionProjectPreflightService } from './account-deletion-project-preflight.service';
 
 const UUID =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
@@ -31,8 +32,16 @@ export class AccountDeletionAuthorityService {
   constructor(
     @Inject(getRepositoryToken(AccountDeletionOperationEntity))
     private readonly operations: Repository<AccountDeletionOperationEntity>,
-    @Inject('AUTHENTICATION_CONNECTION') private readonly database: DataSource
+    @Inject('AUTHENTICATION_CONNECTION') private readonly database: DataSource,
+    private readonly projectPreflight: AccountDeletionProjectPreflightService
   ) {}
+
+  async assertReady(accountId: string): Promise<void> {
+    const key = process.env['ACCOUNT_DELETION_PROOF_KEY'];
+    if (!key || Buffer.byteLength(key, 'utf8') < 32)
+      throw new Error('ACCOUNT_DELETION_PROOF_KEY_REQUIRED');
+    await this.projectPreflight.assertReady(accountId);
+  }
 
   async accept(
     accountId: string,
@@ -75,6 +84,7 @@ export class AccountDeletionAuthorityService {
           throw Error('ACCOUNT_DELETION_PREPARATION_CONFLICT');
         return existing;
       }
+      await this.assertReady(account);
       const row = repository.create({
         ...(operationId ? { id: operationId } : {}),
         accountId: account,
@@ -240,6 +250,26 @@ export class AccountDeletionAuthorityService {
       throw new Error('ACCOUNT_DELETION_SCOPE_REQUIRED');
     this.assertActionPhase(row, value.action);
     return { valid: true, accountId: row.accountId, scope: row.privateScope };
+  }
+
+  async canonicalEmailForDeletion(value: unknown): Promise<{ email: string }> {
+    const grant = value as AccountDeletionGrant;
+    const { accountId } = await this.validateGrant(grant);
+    const rows = await this.database.query(
+      'SELECT email FROM user_entity WHERE id=$1::uuid',
+      [accountId]
+    );
+    if (
+      !Array.isArray(rows) ||
+      rows.length !== 1 ||
+      typeof rows[0]?.email !== 'string'
+    )
+      throw new Error('ACCOUNT_DELETION_EMAIL_UNAVAILABLE');
+    const email = rows[0].email.trim().toLowerCase();
+    if (email.length > 320 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))
+      throw new Error('ACCOUNT_DELETION_EMAIL_INVALID');
+    await this.validateGrant(grant);
+    return { email };
   }
 
   async recordProfileScope(

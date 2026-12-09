@@ -56,6 +56,8 @@ services:
       DATABASE_PASSWORD: postgres
       DATABASE_NAME: ot_authentication
       JWT_SECRET: e2e-only-jwt-secret-for-isolated-tests-2026
+      VAULT_STORAGE_KEK: e2e-test-vault-kek-do-not-use-in-production
+      VAULT_STORAGE_KEK_ID: e2e-test
       # Without this no account in this stack can ever sign in. Registration
       # succeeds, login refuses an unverified address, and there is no mail
       # service here to verify one. docker-compose.e2e-stack.yaml already sets
@@ -180,6 +182,10 @@ services:
       DATABASE_USER: postgres
       DATABASE_PASSWORD: postgres
       DATABASE_NAME: ot_project_planning
+      NEXUS_PHOTO_STORAGE_PATH: /var/lib/optimistic-tanuki/nexus-photos
+      PROJECT_PLANNING_CUSTODY_PATH: /var/lib/optimistic-tanuki/nexus-photos
+    volumes:
+      - forgeofwill_nexus_photos:/var/lib/optimistic-tanuki/nexus-photos
     healthcheck:
       test:
         [
@@ -336,6 +342,8 @@ services:
       dockerfile: ./apps/gateway/Dockerfile
     ports:
       - '3000:3000'
+    volumes:
+      - ./app-registry.forgeofwill-e2e.json:/usr/src/app/app-registry.e2e.json:ro
     # Probes a route that exists, is unauthenticated, and needs no downstream
     # service, so a pass means Nest booted and is routing. This used to probe
     # /api/mcp/sse: the MCP transport is mapped at /api/sse, that path has never
@@ -351,6 +359,7 @@ services:
       timeout: 5s
       retries: 12
     environment:
+      APP_REGISTRY_PATH: /usr/src/app/app-registry.e2e.json
       DATABASE_HOST: db
       DATABASE_PORT: 5432
       DATABASE_USER: postgres
@@ -427,6 +436,8 @@ services:
 
   forgeofwill-client-interface:
     container_name: e2e_fow_client_interface
+    environment:
+      SSR_ALLOWED_HOSTS: forgeofwill.localhost,localhost,127.0.0.1
     build:
       context: ..
       dockerfile: ./apps/forgeofwill/Dockerfile
@@ -464,3 +475,7 @@ services:
       forgeofwill-client-interface:
         condition: service_started
     command: /bin/bash -c "echo 'Ready to run tests'"
+
+volumes:
+  forgeofwill_nexus_photos:
+    name: ${FORGEWILL_NEXUS_PHOTO_VOLUME:-forgeofwill_nexus_photos}

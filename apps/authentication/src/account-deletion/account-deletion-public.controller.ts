@@ -11,6 +11,7 @@ import {
 import { AccountDeletionAuthorityService } from './account-deletion-authority.service';
 import { AccountDeletionRunnerService } from './account-deletion-runner.service';
 import { AppService } from '../app/app.service';
+import { ProjectSuccessorRequiredError } from './account-deletion-project-preflight.service';
 
 @Controller()
 export class AccountDeletionPublicController {
@@ -34,6 +35,11 @@ export class AccountDeletionPublicController {
         : ['token', 'appId', 'idempotencyKey']
     );
     const account = await this.session(value);
+    try {
+      await this.authority.assertReady(account);
+    } catch (error) {
+      this.rejectPreflight(error);
+    }
     let receipt: string;
     try {
       receipt = this.receipts.issue(
@@ -79,7 +85,9 @@ export class AccountDeletionPublicController {
         receipt.requestId,
         receipt.operationId
       );
-    } catch {
+    } catch (error) {
+      if (error instanceof ProjectSuccessorRequiredError)
+        this.rejectPreflight(error);
       this.deny(409);
     }
     void this.runner.run(operation!.id).catch(() => undefined);
@@ -99,6 +107,19 @@ export class AccountDeletionPublicController {
       void this.runner.run(receipt.operationId).catch(() => undefined);
     return this.publicStatus(receipt);
   }
+  private rejectPreflight(error: unknown): never {
+    if (error instanceof ProjectSuccessorRequiredError) {
+      throw new RpcException({
+        statusCode: 409,
+        code: 'PROJECT_SUCCESSOR_REQUIRED',
+        projectTitles: error.projectTitles
+          .slice(0, 3)
+          .map((title) => title.slice(0, 200)),
+      });
+    }
+    this.deny(503);
+  }
+
   private input(value: unknown, keys: string[]): Record<string, unknown> {
     if (
       !value ||
@@ -120,7 +141,9 @@ export class AccountDeletionPublicController {
     if (
       typeof value['token'] !== 'string' ||
       value['token'].length > 8192 ||
-      !['client-interface', 'local-hub'].includes(String(value['appId']))
+      !['client-interface', 'local-hub', 'forgeofwill'].includes(
+        String(value['appId'])
+      )
     )
       this.deny(400);
     const result = await this.auth.validateToken(

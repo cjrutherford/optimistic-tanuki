@@ -3,7 +3,7 @@ import { randomBytes } from 'node:crypto';
 import { Inject, Injectable, Logger } from '@nestjs/common';
 import { RpcException } from '@nestjs/microservices';
 import { getRepositoryToken } from '@nestjs/typeorm';
-import { Repository } from 'typeorm';
+import { IsNull, Raw, Repository } from 'typeorm';
 
 import { assertProjectOwner } from '../common/project-access.util';
 import { Project } from '../entities/project.entity';
@@ -241,12 +241,61 @@ export class ProjectInviteService {
   }
 
   /**
-   * The owner removing somebody from a project.
-   *
-   * Not the owner themselves, ever. A project with nobody responsible for it
-   * is worse than one somebody is stuck with, and handing ownership over is a
-   * different feature that does not exist yet.
+   * Transfer a shared project before the current owner leaves.
    */
+  async transferOwnership(
+    projectId: string,
+    successorId: string,
+    ownerId: string
+  ) {
+    const project = await this.projects.findOne({
+      where: { id: projectId, deletedAt: IsNull() },
+    });
+    assertProjectOwner(project, ownerId);
+    if (
+      !project ||
+      !project.members.includes(successorId) ||
+      successorId === ownerId
+    ) {
+      throw new RpcException({
+        statusCode: 400,
+        message: 'Choose a current project member as successor',
+      });
+    }
+
+    await this.updateMembership(project, {
+      owner: successorId,
+      members: [
+        ...project.members.filter((id) => id !== successorId && id !== ownerId),
+        ownerId,
+      ],
+    });
+    return { projectId, owner: successorId };
+  }
+
+  private async updateMembership(
+    project: Project,
+    change: Pick<Project, 'members'> & Partial<Pick<Project, 'owner'>>
+  ) {
+    const result = await this.projects.update(
+      {
+        id: project.id,
+        owner: project.owner,
+        members: Raw((column) => `${column} = :expectedMembers`, {
+          expectedMembers: project.members ?? [],
+        }),
+        deletedAt: IsNull(),
+      },
+      change
+    );
+    if (result.affected !== 1) {
+      throw new RpcException({
+        statusCode: 409,
+        message: 'Project membership changed. Reload and try again.',
+      });
+    }
+  }
+
   async removeMember(
     projectId: string,
     profileId: string,
@@ -304,10 +353,9 @@ export class ProjectInviteService {
     profileId: string,
     ending: 'REVOKED' | 'LEFT'
   ): Promise<void> {
-    project.members = (project.members ?? []).filter(
-      (member) => member !== profileId
-    );
-    await this.projects.save(project);
+    await this.updateMembership(project, {
+      members: (project.members ?? []).filter((member) => member !== profileId),
+    });
 
     const invite = await this.invites.findOne({
       where: {
@@ -343,8 +391,7 @@ export class ProjectInviteService {
     const members = project.members ?? [];
     if (members.includes(profileId) || project.owner === profileId) return;
 
-    project.members = [...members, profileId];
-    await this.projects.save(project);
+    await this.updateMembership(project, { members: [...members, profileId] });
   }
 
   /** What the project is called, for somebody who cannot yet read it. */

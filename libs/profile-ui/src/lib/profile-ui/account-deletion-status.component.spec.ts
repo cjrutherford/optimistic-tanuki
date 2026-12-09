@@ -14,6 +14,7 @@ const response = (state = 'complete') => ({
 describe('U02 public deletion receipt view', () => {
   let fixture: ComponentFixture<AccountDeletionStatusComponent>,
     component: AccountDeletionStatusComponent;
+  let routeData: { appId: string };
   let api: {
     storedReceipt: jest.Mock;
     readDeletion: jest.Mock;
@@ -21,6 +22,7 @@ describe('U02 public deletion receipt view', () => {
     saveReceipt: jest.Mock;
   };
   beforeEach(async () => {
+    routeData = { appId: 'local-hub' };
     api = {
       storedReceipt: jest.fn(() => CAP),
       readDeletion: jest.fn(async () => response()),
@@ -32,7 +34,7 @@ describe('U02 public deletion receipt view', () => {
       providers: [
         {
           provide: ActivatedRoute,
-          useValue: { snapshot: { data: { appId: 'local-hub' } } },
+          useValue: { snapshot: { data: routeData } },
         },
         { provide: AccountRightsApiService, useValue: api },
       ],
@@ -51,6 +53,30 @@ describe('U02 public deletion receipt view', () => {
     expect(document.activeElement).toBe(
       fixture.nativeElement.querySelector('h1')
     );
+  });
+  it('accepts Forge app scope when restoring a saved deletion receipt', async () => {
+    fixture.destroy();
+    routeData.appId = 'forgeofwill';
+    api.storedReceipt.mockImplementation(() => CAP);
+    api.readDeletion.mockResolvedValueOnce({
+      ...response(),
+      appId: 'forgeofwill',
+    });
+    fixture = TestBed.createComponent(AccountDeletionStatusComponent);
+    component = fixture.componentInstance;
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(component.appId).toBe('forgeofwill');
+    expect(api.storedReceipt).toHaveBeenCalledWith('forgeofwill');
+    expect(api.readDeletion).toHaveBeenCalledWith('forgeofwill', CAP);
+    expect(fixture.nativeElement.querySelector('a').getAttribute('href')).toBe(
+      '/settings'
+    );
+    expect(fixture.nativeElement.textContent).toContain('Report a bug');
+    expect(
+      fixture.nativeElement.querySelector('a[href="/contact"]')
+    ).toBeNull();
   });
   it('only offers retry for a blocked accepted request and reuses its receipt', async () => {
     api.readDeletion.mockResolvedValueOnce(response('blocked'));

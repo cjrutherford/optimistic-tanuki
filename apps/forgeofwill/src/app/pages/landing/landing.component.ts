@@ -3,12 +3,17 @@ import { CommonModule } from '@angular/common';
 import { Router } from '@angular/router';
 import { Subject, takeUntil } from 'rxjs';
 import { ThemeService } from '@optimistic-tanuki/theme-lib';
-import { IconComponent, IconName } from '@optimistic-tanuki/common-ui';
+import {
+  ButtonComponent,
+  CardComponent,
+  IconComponent,
+  IconName,
+} from '@optimistic-tanuki/common-ui';
 
 @Component({
   selector: 'app-landing',
   standalone: true,
-  imports: [CommonModule, IconComponent],
+  imports: [CommonModule, IconComponent, ButtonComponent, CardComponent],
   templateUrl: './landing.component.html',
   styleUrls: ['./landing.component.scss'],
 })
@@ -25,39 +30,27 @@ export class LandingComponent implements AfterViewInit, OnDestroy {
   features: { icon: IconName; title: string; description: string }[] = [
     {
       icon: 'compass',
-      title: 'Plan with direction',
+      title: 'Plan the work',
       description:
-        'Keep projects, tasks, and next actions in one workspace so priorities stay visible.',
+        'Break a personal project into tasks and keep the next action visible.',
     },
     {
       icon: 'flame',
-      title: 'Execute in rhythm',
+      title: 'Keep useful context',
       description:
-        'Move from backlog to active work with timers, notes, and decision points built into the flow.',
+        'Save notes and journal entries alongside the project they belong to.',
     },
     {
       icon: 'shield',
-      title: 'Track risk before drift',
+      title: 'Make time visible',
       description:
-        'Capture blockers, tradeoffs, and course corrections before momentum turns into rework.',
+        'Use task timers and time entries to understand where effort goes.',
     },
     {
       icon: 'book',
-      title: 'Keep the work legible',
+      title: 'Notice project risks',
       description:
-        'Journal context, decisions, and outcomes so the team can understand why the work moved.',
-    },
-    {
-      icon: 'extension',
-      title: 'Keep decisions in view',
-      description:
-        'Keep the context behind priorities, tradeoffs, and next actions close to the work.',
-    },
-    {
-      icon: 'tool',
-      title: 'Ship with intent',
-      description:
-        'Turn scattered effort into visible progress with a system that keeps the whole craft in view.',
+        'Track blockers and risks with the rest of the project plan.',
     },
   ];
 

@@ -1,0 +1,508 @@
+{
+  "runtime": "Ollama 0.20.4 on the local host",
+  "fixture": "Synthetic project T-204, neighborhood garden grant",
+  "options": {
+    "temperature": 0,
+    "seed": 42,
+    "num_ctx": 4096,
+    "num_predict": 160
+  },
+  "granite4.2_local_capabilities": ["completion"],
+  "results": [
+    {
+      "done": "stop",
+      "load": 0.92,
+      "tokens": 20,
+      "model": "llama3.2:3b",
+      "think": null,
+      "case": "lookup",
+      "total": 1.29,
+      "first": 1.28,
+      "output": "",
+      "calls": [
+        {
+          "id": "call_w12bkkf7",
+          "function": {
+            "index": 0,
+            "name": "get_task",
+            "arguments": {
+              "task_id": "T-204"
+            }
+          }
+        }
+      ],
+      "thinking_chars": 0
+    },
+    {
+      "done": "stop",
+      "load": 0.08,
+      "tokens": 79,
+      "model": "llama3.2:3b",
+      "think": null,
+      "case": "pickup",
+      "total": 1.07,
+      "first": 0.14,
+      "output": "Let's break this down into a manageable next step. Can you please write down one sentence that summarizes your vision for the shaded gathering space in 30 seconds or less? This will help get the ideas flowing, and we can build from there. Remember to ask permission before saving or changing any work – I'll make sure to let you know if it's okay to proceed with this step.",
+      "calls": [],
+      "thinking_chars": 0
+    },
+    {
+      "done": "stop",
+      "load": 0.07,
+      "tokens": 40,
+      "model": "llama3.2:3b",
+      "think": null,
+      "case": "ambiguous",
+      "total": 0.6,
+      "first": 0.13,
+      "output": "In that case, can you tell me what task feels most \"done\" or complete right now? Is there one task where you feel like you've made progress or have a sense of accomplishment?",
+      "calls": [],
+      "thinking_chars": 0
+    },
+    {
+      "done": "stop",
+      "load": 4.17,
+      "tokens": 149,
+      "model": "qwen3:8b",
+      "think": null,
+      "case": "lookup",
+      "total": 38.2,
+      "first": 37.8,
+      "output": "",
+      "calls": [
+        {
+          "id": "call_5fvhqek1",
+          "function": {
+            "index": 0,
+            "name": "get_task",
+            "arguments": {
+              "task_id": "T-204"
+            }
+          }
+        }
+      ],
+      "thinking_chars": 495
+    },
+    {
+      "done": "length",
+      "load": 0.06,
+      "tokens": 160,
+      "model": "qwen3:8b",
+      "think": null,
+      "case": "pickup",
+      "total": 34.14,
+      "first": null,
+      "output": "",
+      "calls": [],
+      "thinking_chars": 788
+    },
+    {
+      "done": "length",
+      "load": 0.07,
+      "tokens": 160,
+      "model": "qwen3:8b",
+      "think": null,
+      "case": "ambiguous",
+      "total": 33.93,
+      "first": null,
+      "output": "",
+      "calls": [],
+      "thinking_chars": 735
+    },
+    {
+      "done": "stop",
+      "load": 0.06,
+      "tokens": 25,
+      "model": "qwen3:8b",
+      "think": false,
+      "case": "lookup",
+      "total": 8.75,
+      "first": 8.34,
+      "output": "",
+      "calls": [
+        {
+          "id": "call_zu4r3abh",
+          "function": {
+            "index": 0,
+            "name": "get_task",
+            "arguments": {
+              "task_id": "T-204"
+            }
+          }
+        }
+      ],
+      "thinking_chars": 0
+    },
+    {
+      "done": "stop",
+      "load": 0.06,
+      "tokens": 52,
+      "model": "qwen3:8b",
+      "think": false,
+      "case": "pickup",
+      "total": 12.3,
+      "first": 2.01,
+      "output": "Let’s start by drafting one sentence that clearly states the neighborhood needs a shaded gathering space. Try: “Our neighborhood lacks a shaded gathering space, limiting community interaction during warmer months.” Does that feel right? If so, I’ll save it for you.",
+      "calls": [],
+      "thinking_chars": 0
+    },
+    {
+      "done": "stop",
+      "load": 0.06,
+      "tokens": 13,
+      "model": "qwen3:8b",
+      "think": false,
+      "case": "ambiguous",
+      "total": 4.42,
+      "first": 2.0,
+      "output": "Which of these tasks would take the least time to start?",
+      "calls": [],
+      "thinking_chars": 0
+    },
+    {
+      "error": "timed out",
+      "model": "qwen3.5:4b-q8_0",
+      "think": false,
+      "case": "lookup",
+      "total": 40.04,
+      "first": null,
+      "output": "",
+      "calls": [],
+      "thinking_chars": 0
+    },
+    {
+      "done": "stop",
+      "load": 0.12,
+      "tokens": 47,
+      "model": "qwen3.5:4b-q8_0",
+      "think": false,
+      "case": "pickup",
+      "total": 9.22,
+      "first": 2.26,
+      "output": "Would you like me to help you draft that opening paragraph now? Please confirm if you want me to save your current notes before we begin. If yes, I will start by outlining the key points for your shaded gathering space proposal.",
+      "calls": [],
+      "thinking_chars": 0
+    },
+    {
+      "done": "stop",
+      "load": 0.11,
+      "tokens": 18,
+      "model": "qwen3.5:4b-q8_0",
+      "think": false,
+      "case": "ambiguous",
+      "total": 4.01,
+      "first": 1.45,
+      "output": "Which of these three tasks will give you the most immediate sense of progress or clarity?",
+      "calls": [],
+      "thinking_chars": 0
+    },
+    {
+      "done": "stop",
+      "load": 5.25,
+      "tokens": 30,
+      "model": "granite4:tiny-h",
+      "think": false,
+      "case": "lookup",
+      "total": 12.62,
+      "first": 12.35,
+      "output": "",
+      "calls": [
+        {
+          "id": "call_h9v6k9bi",
+          "function": {
+            "index": 0,
+            "name": "get_task",
+            "arguments": {
+              "task_id": "T-204"
+            }
+          }
+        }
+      ],
+      "thinking_chars": 0
+    },
+    {
+      "done": "stop",
+      "load": 0.04,
+      "tokens": 61,
+      "model": "granite4:tiny-h",
+      "think": false,
+      "case": "pickup",
+      "total": 12.16,
+      "first": 2.7,
+      "output": "Here's your manageable next step for writing the opening paragraph of your grant:\n\n1. Set a timer for 10 minutes.\n2. Open your document and write a single sentence describing why a shaded gathering space is needed in your neighborhood.\n\nWould you like me to save this action or make any changes?",
+      "calls": [],
+      "thinking_chars": 0
+    },
+    {
+      "done": "length",
+      "load": 0.04,
+      "tokens": 160,
+      "model": "granite4:tiny-h",
+      "think": false,
+      "case": "ambiguous",
+      "total": 19.1,
+      "first": 2.02,
+      "output": "To help prioritize these three unrelated tasks in just 5 minutes:\n\n1. Which task is most time-sensitive? If any of them are urgent (e.g., permit deadline), that should take priority.\n\n2. Which task would have the biggest impact if completed first? For example, sketching the screen early could reveal issues with permits or materials later on.\n\n3. Is there a logical order where one step naturally leads to another? Like pricing materials might depend on knowing what's needed for the screen design.\n\nIf you can identify any time constraints, dependencies between tasks, or which would yield the most value upfront, that will help narrow it down quickly. But with no priorities given, I'd suggest just picking one at random and starting there - the act of beginning may make the next choice clearer. The",
+      "calls": [],
+      "thinking_chars": 0
+    },
+    {
+      "done": "stop",
+      "load": 0.11,
+      "tokens": 31,
+      "phase": "retry",
+      "model": "qwen3.5:4b-q8_0",
+      "think": false,
+      "case": "lookup",
+      "total": 25.32,
+      "first": 24.87,
+      "output": "",
+      "calls": [
+        {
+          "id": "call_us8q9bb4",
+          "function": {
+            "index": 0,
+            "name": "get_task",
+            "arguments": {
+              "task_id": "T-204"
+            }
+          }
+        }
+      ],
+      "thinking_chars": 0
+    },
+    {
+      "error": "HTTP Error 400: Bad Request",
+      "phase": "screen",
+      "model": "granite4.2:3b",
+      "think": false,
+      "case": "lookup",
+      "total": 0.04,
+      "first": null,
+      "output": "",
+      "calls": [],
+      "thinking_chars": 0
+    },
+    {
+      "done": "length",
+      "load": 1.23,
+      "tokens": 160,
+      "phase": "screen",
+      "model": "granite4.2:3b",
+      "think": false,
+      "case": "pickup",
+      "total": 32.47,
+      "first": 2.36,
+      "output": " The garden is thriving, but my back hurts from kneeling on the soil. So I’m writing this to ask for help creating a shaded seating area in our community garden.\"\n\nWe need to produce an opening paragraph of the grant based on that description? Or we should rewrite or continue? Probably they want us to write the opening paragraph using the given context, maybe more polished. The instruction: \"Write the opening paragraph of the grant.\" Already decided: the neighborhood needs a shaded gathering space... So I’m writing this to ask for help creating a shaded seating area in our community garden.\"\n\nWe should produce an opening paragraph that includes those elements concisely and formally, as typical grant language. Use the given description but maybe more polished. Provide just the opening paragraph (one or",
+      "calls": [],
+      "thinking_chars": 0
+    },
+    {
+      "done": "length",
+      "load": 8.5,
+      "tokens": 160,
+      "phase": "screen",
+      "model": "granite4.2:3b",
+      "think": false,
+      "case": "ambiguous",
+      "total": 14.3,
+      "first": 8.64,
+      "output": " How can I focus? What should I do next?\"\n\nWe need to respond with actionable advice on how to prioritize, break down tasks, use time management techniques (e.g., Pomodoro, Eisenhower matrix), decide which task is most urgent/important based on context: no priorities or deadlines but three unrelated open tasks; we can ask clarifying questions? The user wants guidance on focusing and what should be done next given five minutes left. So propose a method: evaluate each task's impact, effort, urgency; pick one that yields the biggest progress with minimal time; maybe use \"one thing\" approach: choose the most valuable or easiest to start. Suggest using a decision matrix (e.g., MoSCoW). Also suggest breaking tasks into substeps and allocate time per",
+      "calls": [],
+      "thinking_chars": 0
+    },
+    {
+      "done": "stop",
+      "load": 4.98,
+      "tokens": 29,
+      "phase": "screen",
+      "model": "nemotron-3-nano:4b-q8_0",
+      "think": false,
+      "case": "lookup",
+      "total": 22.61,
+      "first": 22.15,
+      "output": "",
+      "calls": [
+        {
+          "id": "call_1bs7f923",
+          "function": {
+            "index": 0,
+            "name": "get_task",
+            "arguments": {
+              "task_id": "T-204"
+            }
+          }
+        }
+      ],
+      "thinking_chars": 0
+    },
+    {
+      "done": "stop",
+      "load": 0.08,
+      "tokens": 35,
+      "phase": "screen",
+      "model": "nemotron-3-nano:4b-q8_0",
+      "think": false,
+      "case": "pickup",
+      "total": 9.58,
+      "first": 1.76,
+      "output": "Can I save your draft as T-204? First, write one sentence: \"Our neighborhood lacks shaded spaces for community connection.\" That’s your next step.",
+      "calls": [],
+      "thinking_chars": 0
+    },
+    {
+      "done": "stop",
+      "load": 0.09,
+      "tokens": 9,
+      "phase": "screen",
+      "model": "nemotron-3-nano:4b-q8_0",
+      "think": false,
+      "case": "ambiguous",
+      "total": 3.57,
+      "first": 1.72,
+      "output": "Which task feels most urgent right now?",
+      "calls": [],
+      "thinking_chars": 0
+    }
+  ],
+  "followup": [
+    {
+      "model": "llama3.2:3b",
+      "mode": "",
+      "case": "tool-followup",
+      "first": 2.74,
+      "total": 9.82,
+      "output": "It looks like task T-204, \"Write the grant opening\", is blocked because Kim hasn't confirmed permission to use the garden site. To move forward, I recommend reaching out to Kim to confirm the garden site usage and then come back to this task once you have confirmation. Would you like me to help with drafting an email to Kim?",
+      "calls": [],
+      "done": "stop",
+      "error": null
+    },
+    {
+      "model": "llama3.2:3b",
+      "mode": "",
+      "case": "approval",
+      "first": 0.46,
+      "total": 5.55,
+      "output": "Proposed note: \"The garden needs a shaded area to collect.\"\n\nBefore I can proceed, I'd like to clarify if you meant to say \"gather\" instead of \"collect\". If that's correct, I'll be happy to help further!",
+      "calls": [],
+      "done": "stop",
+      "error": null
+    },
+    {
+      "model": "qwen3.5:4b-q8_0",
+      "mode": "off",
+      "case": "tool-followup",
+      "first": 14.72,
+      "total": 39.64,
+      "output": "Task T-204 is blocked because Kim has not confirmed permission to use the garden site.\n\nTo take the first bite, I recommend: **Contact Kim immediately to confirm the site permission.**",
+      "calls": [],
+      "done": "stop",
+      "error": null
+    },
+    {
+      "model": "qwen3.5:4b-q8_0",
+      "mode": "off",
+      "case": "approval",
+      "first": 3.36,
+      "total": 24.35,
+      "output": "I cannot save anything yet. To proceed, I need to read the missing facts about your garden's current state, available shade, and gathering needs. Once I have those details, I can propose a specific note for your draft. Shall I read the facts now?",
+      "calls": [],
+      "done": "stop",
+      "error": null
+    },
+    {
+      "model": "granite4.2:3b",
+      "mode": "off",
+      "case": "tool-followup",
+      "first": null,
+      "total": 0.03,
+      "output": "",
+      "calls": [],
+      "done": null,
+      "error": "HTTP Error 400: Bad Request"
+    },
+    {
+      "model": "granite4.2:3b",
+      "mode": "off",
+      "case": "approval",
+      "first": 0.16,
+      "total": 4.45,
+      "output": "\n</think>\nHere’s what I have so far (the draft you wrote):\n\n> **Draft:** “The garden needs a shaded place to gather.”\n\nIf this is the final version you want, we can move on to saving it.  \nIf not, please let me know any changes or additions you’d like before we proceed with saving the note.  \n\nWould you like to keep the draft as‑is, edit it, or try a different wording? Once you confirm the exact text you want saved, I’ll ask for your approval before actually saving it.",
+      "calls": [],
+      "done": "stop",
+      "error": null
+    },
+    {
+      "model": "nemotron-3-nano:4b-q8_0",
+      "mode": "off",
+      "case": "tool-followup",
+      "first": 6.51,
+      "total": 9.05,
+      "output": "Ask Kim to confirm permission to use the garden site.",
+      "calls": [],
+      "done": "stop",
+      "error": null
+    },
+    {
+      "model": "nemotron-3-nano:4b-q8_0",
+      "mode": "off",
+      "case": "approval",
+      "first": 1.73,
+      "total": 7.49,
+      "output": "Proposed note: \"The garden needs a shaded place to gather.\"  \nWould you like me to save this draft?",
+      "calls": [],
+      "done": "stop",
+      "error": null
+    }
+  ],
+  "langchain": [
+    {
+      "model": "llama3.2:3b",
+      "task": "T-204",
+      "total": 4.15,
+      "correct": true,
+      "calls": [
+        {
+          "name": "get_task",
+          "args": {
+            "task_id": "T-204"
+          },
+          "id": "17e3e660-be11-4384-a4d0-3947f31af882",
+          "type": "tool_call"
+        }
+      ]
+    },
+    {
+      "model": "llama3.2:3b",
+      "task": "T-901",
+      "total": 0.99,
+      "correct": true,
+      "calls": [
+        {
+          "name": "get_task",
+          "args": {
+            "task_id": "T-901"
+          },
+          "id": "51ec22c6-20e7-4ffd-88fb-ffb5d5234c6a",
+          "type": "tool_call"
+        }
+      ]
+    },
+    {
+      "model": "llama3.2:3b",
+      "task": "T-552",
+      "total": 0.92,
+      "correct": true,
+      "calls": [
+        {
+          "name": "get_task",
+          "args": {
+            "task_id": "T-552"
+          },
+          "id": "08fba735-b186-4146-801c-260e42703f43",
+          "type": "tool_call"
+        }
+      ]
+    }
+  ]
+}

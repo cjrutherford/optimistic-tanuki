@@ -25,7 +25,10 @@ describe('U02 deletion HTTP authority boundary', () => {
     send = jest.fn(() => of(reply));
     guard = jest.fn((ctx: any) => {
       const req = ctx.switchToHttp().getRequest();
-      req.user = { userId: ACCOUNT, appId: 'local-hub' };
+      req.user = {
+        userId: ACCOUNT,
+        appId: req.headers['x-fixture-app'] ?? 'local-hub',
+      };
       req.credential = 'private-session';
       return true;
     });
@@ -83,6 +86,25 @@ describe('U02 deletion HTTP authority boundary', () => {
         )
       ).toContain(AuthGuard);
   });
+
+  it('explains successor selection using the shared project title', async () => {
+    send.mockReturnValue(
+      throwError(() => ({
+        statusCode: 409,
+        code: 'PROJECT_SUCCESSOR_REQUIRED',
+        projectTitles: ['Community garden'],
+      }))
+    );
+    const response = await post('/prepare', {
+      accountId: ACCOUNT,
+      idempotencyKey: KEY,
+    });
+    expect(response.status).toBe(409);
+    expect(await response.json()).toMatchObject({
+      code: 'PROJECT_SUCCESSOR_REQUIRED',
+      message: expect.stringContaining('Community garden'),
+    });
+  });
   it('prepares the receipt without accepting deletion and never forwards a supplied account as authority', async () => {
     reply = { receipt: RECEIPT };
     const response = await post('/prepare', {
@@ -96,6 +118,19 @@ describe('U02 deletion HTTP authority boundary', () => {
       { token: 'private-session', appId: 'local-hub', idempotencyKey: KEY }
     );
     expect((await response.json()).receipt).toBe(RECEIPT);
+  });
+  it('prepares receipts in the Forge app scope', async () => {
+    reply = { receipt: RECEIPT };
+    const response = await post(
+      '/prepare',
+      { accountId: ACCOUNT, idempotencyKey: KEY },
+      { 'x-fixture-app': 'forgeofwill', 'x-ot-appscope': 'forgeofwill' }
+    );
+    expect(response.status).toBe(201);
+    expect(send).toHaveBeenCalledWith(
+      { cmd: AuthCommands.PreparePublicAccountDeletion },
+      { token: 'private-session', appId: 'forgeofwill', idempotencyKey: KEY }
+    );
   });
   it('rejects stale account state and added authority fields before RPC', async () => {
     expect(

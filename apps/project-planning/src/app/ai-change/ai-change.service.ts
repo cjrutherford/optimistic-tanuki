@@ -38,10 +38,11 @@ export class AiChangeService {
    */
   private async assertCanReach(
     projectId: string,
-    requestingUserId?: string
+    requestingUserId?: string,
+    projects = this.projectRepository
   ): Promise<void> {
     if (!requestingUserId) return;
-    const project = await this.projectRepository.findOne({
+    const project = await projects.findOne({
       where: { id: projectId },
     });
     assertFound(project, `Project with id ${projectId} not found`);
@@ -83,34 +84,41 @@ export class AiChangeService {
     reviewedBy: string,
     requestingUserId?: string
   ) {
-    const change = await this.repository.findOne({ where: { id: dto.id } });
-    if (!change) {
-      throw new RpcException({
-        statusCode: 404,
-        message: `AI change ${dto.id} was not found`,
-      });
-    }
-    await this.assertCanReach(change.projectId, requestingUserId);
+    return this.repository.manager.transaction(async (manager) => {
+      const changes = manager.getRepository(AiChange);
+      const change = await changes.findOne({ where: { id: dto.id } });
+      if (!change) {
+        throw new RpcException({
+          statusCode: 404,
+          message: `AI change ${dto.id} was not found`,
+        });
+      }
+      await this.assertCanReach(
+        change.projectId,
+        requestingUserId,
+        manager.getRepository(Project)
+      );
 
-    if (change.status !== 'PENDING') {
-      // Two reviewers opening the same panel and both pressing approve is an
-      // ordinary race, not a server fault. A bare Error reached the browser as
-      // a 500 and read as "the assistant is broken" rather than "somebody has
-      // already decided this".
-      throw new RpcException({
-        statusCode: 409,
-        message: `AI change ${dto.id} has already been reviewed`,
-      });
-    }
-    change.status = dto.status;
-    change.reviewedBy = reviewedBy;
-    change.reviewNote = dto.reviewNote;
+      const decision = {
+        status: dto.status,
+        reviewedBy,
+        reviewNote: dto.reviewNote,
+      };
+      const claimed = await changes.update(
+        { id: change.id, status: 'PENDING' },
+        decision
+      );
+      if (claimed.affected !== 1) {
+        throw new RpcException({
+          statusCode: 409,
+          message: `AI change ${dto.id} has already been reviewed`,
+        });
+      }
+      Object.assign(change, decision);
+      if (dto.status !== 'APPROVED') return change;
 
-    if (dto.status === 'APPROVED') {
-      // The point of the whole flow. Approving performs the change, and the
-      // outcome is recorded either way, so an approval that failed to apply
-      // does not read as one that worked.
-      const result = await this.executor.apply(
+      const result = await this.executor.applyInTransaction(
+        manager,
         change.operation,
         change.payload,
         change.projectId,
@@ -119,8 +127,7 @@ export class AiChangeService {
       change.applied = result.applied;
       change.appliedEntityId = result.entityId;
       change.applyError = result.error;
-    }
-
-    return this.repository.save(change);
+      return changes.save(change);
+    });
   }
 }

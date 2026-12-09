@@ -2,6 +2,7 @@
   <div class="flex-row">
     <form [formGroup]="projectForm" class="flex-column">
       <lib-select
+        label="Project"
         [options]="projectOptions()"
         formControlName="project"
       ></lib-select>

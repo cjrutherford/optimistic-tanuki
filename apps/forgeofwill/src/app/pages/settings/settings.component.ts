@@ -1,10 +1,14 @@
 import { Component, signal, inject, OnInit } from '@angular/core';
+import { Router } from '@angular/router';
 import { CommonModule } from '@angular/common';
 import {
   ThemeDesignerComponent,
   PersonalitySelectorComponent,
 } from '@optimistic-tanuki/theme-ui';
-import { SettingsShellComponent } from '@optimistic-tanuki/profile-ui';
+import {
+  AccountRightsComponent,
+  SettingsShellComponent,
+} from '@optimistic-tanuki/profile-ui';
 import { ProfileService } from '../../profile/profile.service';
 import { AuthStateService } from '../../auth-state.service';
 import { ButtonComponent } from '@optimistic-tanuki/common-ui';
@@ -22,6 +26,7 @@ import { ThemeService, Personality } from '@optimistic-tanuki/theme-lib';
     ThemeDesignerComponent,
     PersonalitySelectorComponent,
     SettingsShellComponent,
+    AccountRightsComponent,
     ButtonComponent,
   ],
   templateUrl: './settings.component.html',
@@ -44,6 +49,7 @@ export class SettingsComponent implements OnInit {
   private themeService = inject(ThemeService);
   private profileService = inject(ProfileService);
   private auth = inject(AuthStateService);
+  private router = inject(Router);
 
   constructor() {
     this.loadCurrentPersonality();
@@ -98,5 +104,18 @@ export class SettingsComponent implements OnInit {
   async onUpdateProfile(dto: UpdateProfileDto) {
     await this.profileService.updateProfile(dto.id, dto);
     this.syncProfileFromService();
+  }
+
+  get accountId(): string {
+    return this.auth.getDecodedTokenValue()?.userId ?? '';
+  }
+
+  get accountLabel(): string {
+    const user = this.auth.getDecodedTokenValue();
+    return user?.email || user?.name || '';
+  }
+
+  onDeletionReceiptReady(): void {
+    void this.router.navigate(['/account-deletion']);
   }
 }

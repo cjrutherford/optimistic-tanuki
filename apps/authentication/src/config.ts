@@ -40,6 +40,7 @@ export declare type AuthConfigType = {
     permissions?: { host: string; port: number };
     social?: { host: string; port: number };
     forum?: { host: string; port: number };
+    project_planning?: { host: string; port: number };
     workspace?: { host: string; port: number };
     app_configurator?: { host: string; port: number };
     classifieds?: { host: string; port: number };
@@ -241,6 +242,16 @@ const loadConfig = () => {
           Number(process.env.SERVICE_FORUM_PORT) ||
           configData.services?.forum?.port ||
           3015,
+      },
+      project_planning: {
+        host:
+          process.env.SERVICE_PROJECT_PLANNING_HOST ||
+          configData.services?.project_planning?.host ||
+          'project-planning',
+        port:
+          Number(process.env.SERVICE_PROJECT_PLANNING_PORT) ||
+          configData.services?.project_planning?.port ||
+          3006,
       },
       workspace: {
         host:

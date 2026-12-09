@@ -69,6 +69,7 @@ describe('evaluateAccountExportReleaseCoverage', () => {
     expect(evaluate(metadata(), 'business-site').blockers).toContain(
       'unsupported-scope'
     );
+    expect(evaluate(metadata(), 'forgeofwill').complete).toBe(true);
     const malformed = metadata();
     malformed[0] = {
       ...malformed[0],

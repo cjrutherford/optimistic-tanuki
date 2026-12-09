@@ -13,14 +13,18 @@
 </div>
 
 @if (showEditModal() && selectedRisk()) {
-<otui-modal (closeModal)="showEditModal.set(false)" [heading]="'Edit Risk'">
+<otui-modal
+  [visible]="true"
+  (closeModal)="showEditModal.set(false)"
+  [heading]="'Edit Risk'"
+>
   <lib-risk-form
     [risk]="selectedRisk()"
     (submitted)="onEditFormSubmit($event)"
   />
 </otui-modal>
 } @if (showModal()) {
-<otui-modal (closeModal)="closeModal()" [heading]="'Add Risk'">
+<otui-modal [visible]="true" (closeModal)="closeModal()" [heading]="'Add Risk'">
   <lib-risk-form (submitted)="onCreateFormSubmit($event)" />
 </otui-modal>
 }

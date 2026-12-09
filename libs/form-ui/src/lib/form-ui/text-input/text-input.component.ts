@@ -36,7 +36,8 @@ export class TextInputComponent
   extends Themeable
   implements ControlValueAccessor
 {
-  @Input() type: 'text' | 'password' | 'obscured' | 'date' = 'text';
+  @Input() type: 'text' | 'password' | 'obscured' | 'date' | 'datetime-local' =
+    'text';
   @Input() name = '';
   @Input() label = '';
   @Input() placeholder = '';

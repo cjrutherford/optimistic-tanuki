@@ -42,6 +42,21 @@ describe('ProjectAiService proposals', () => {
     expect(models.getModel).toHaveBeenCalledWith(ModelType.TOOL_CALLING);
   });
 
+  it('returns a recoverable result when the provider misses the deadline', async () => {
+    const { service, invoke } = serviceReturning([]);
+    invoke.mockImplementation(
+      async (_prompt, { signal }: { signal: AbortSignal }) => {
+        expect(signal).toBeInstanceOf(AbortSignal);
+        throw new DOMException('Provider timed out', 'TimeoutError');
+      }
+    );
+
+    await expect(service.proposeChanges(project)).resolves.toMatchObject({
+      proposals: [],
+      unavailable: 'Suggestions could not be generated just now.',
+    });
+  });
+
   it('files each kind against the project the request was for', async () => {
     const { service } = serviceReturning([
       {

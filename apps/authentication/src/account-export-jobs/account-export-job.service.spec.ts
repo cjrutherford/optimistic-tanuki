@@ -55,6 +55,30 @@ describe('AccountExportJobService authorization boundary', () => {
     expect(auth.validateToken).toHaveBeenCalledTimes(2);
   });
 
+  it('restores Forge export status only for a matching Forge session', async () => {
+    auth.validateToken.mockResolvedValue({
+      isValid: true,
+      data: { userId: ACCOUNT_ID, appId: 'forgeofwill' },
+    });
+    jobs.findOne.mockResolvedValueOnce(null);
+    expect(
+      await service.latest({
+        accountId: ACCOUNT_ID,
+        appId: 'forgeofwill',
+        token: TOKEN,
+      })
+    ).toBeNull();
+    expect(auth.validateToken).toHaveBeenCalledWith(TOKEN, 'forgeofwill');
+    expect(jobs.findOne).toHaveBeenCalledWith({
+      where: {
+        accountId: ACCOUNT_ID,
+        appId: 'forgeofwill',
+        kind: 'export',
+      },
+      order: { createdAt: 'DESC', id: 'DESC' },
+    });
+  });
+
   it('does not publish a latest-job read if its session is revoked during lookup', async () => {
     auth.validateToken
       .mockResolvedValueOnce({
@@ -81,6 +105,7 @@ describe('AccountExportJobService authorization boundary', () => {
       dataSource as never,
       auth as never,
       preview as never,
+      {} as never,
       {} as never,
       {} as never,
       {} as never,
@@ -351,6 +376,8 @@ describe('AccountExportJobService Authentication owner staging', () => {
     socialCleanup: jest.Mock;
     forumCapture: jest.Mock;
     forumCleanup: jest.Mock;
+    projectPlanningCapture: jest.Mock;
+    projectPlanningCleanup: jest.Mock;
     workspaceCapture: jest.Mock;
     workspaceCleanup: jest.Mock;
     appConfiguratorCapture: jest.Mock;
@@ -475,6 +502,24 @@ describe('AccountExportJobService Authentication owner staging', () => {
         }
       ),
     };
+    const projectPlanningResult = {
+      handle: { metadata: captureMetadata('project-planning') },
+      cleanup: jest.fn(async () => undefined),
+    };
+    const projectPlanningCapture = {
+      capture: jest.fn(
+        async (
+          _grant: unknown,
+          profile: unknown,
+          renew: () => Promise<boolean>
+        ) => {
+          expect(profile).toEqual({ handleId: 'profile-fixture' });
+          expect(forumResult.cleanup).not.toHaveBeenCalled();
+          await renew();
+          return projectPlanningResult;
+        }
+      ),
+    };
     const workspaceResult = {
       handle: { metadata: captureMetadata('workspace') },
       cleanup: jest.fn(async () => undefined),
@@ -583,7 +628,8 @@ describe('AccountExportJobService Authentication owner staging', () => {
       classifiedsCapture as never,
       paymentsCapture as never,
       artifacts as never,
-      directoryCapture as never
+      directoryCapture as never,
+      projectPlanningCapture as never
     );
     const state = service as unknown as {
       run: (
@@ -624,6 +670,8 @@ describe('AccountExportJobService Authentication owner staging', () => {
       socialCleanup: socialResult.cleanup,
       forumCapture: forumCapture.capture,
       forumCleanup: forumResult.cleanup,
+      projectPlanningCapture: projectPlanningCapture.capture,
+      projectPlanningCleanup: projectPlanningResult.cleanup,
       workspaceCapture: workspaceCapture.capture,
       workspaceCleanup: workspaceResult.cleanup,
       appConfiguratorCapture: appConfiguratorCapture.capture,
@@ -667,7 +715,7 @@ describe('AccountExportJobService Authentication owner staging', () => {
     idempotencyKey: IDEMPOTENCY_KEY,
   });
 
-  it('stores twelve verified owner markers without publishing an export artifact', async () => {
+  it('stores fourteen verified owner markers without publishing an export artifact', async () => {
     const ownerCapture = jest.fn(
       async ({
         onChunk,
@@ -706,6 +754,7 @@ describe('AccountExportJobService Authentication owner staging', () => {
         'permissions',
         'social',
         'forum',
+        'project-planning',
         'workspace',
         'app-configurator',
         'chat-collector',
@@ -721,7 +770,7 @@ describe('AccountExportJobService Authentication owner staging', () => {
       blockers: [],
     });
     expect(test.renewLease).toHaveBeenCalledTimes(
-      1 + AUTHENTICATION_ACCOUNT_EXPORT_SOURCES.length + 5
+      1 + AUTHENTICATION_ACCOUNT_EXPORT_SOURCES.length + 6
     );
     expect(test.permissionsCapture).toHaveBeenCalledWith(
       expect.objectContaining({ accountId: ACCOUNT_ID }),
@@ -734,6 +783,11 @@ describe('AccountExportJobService Authentication owner staging', () => {
       expect.any(Function)
     );
     expect(test.forumCapture).toHaveBeenCalledWith(
+      expect.objectContaining({ accountId: ACCOUNT_ID }),
+      expect.objectContaining({ handleId: 'profile-fixture' }),
+      expect.any(Function)
+    );
+    expect(test.projectPlanningCapture).toHaveBeenCalledWith(
       expect.objectContaining({ accountId: ACCOUNT_ID }),
       expect.objectContaining({ handleId: 'profile-fixture' }),
       expect.any(Function)
@@ -946,6 +1000,7 @@ describe('AccountExportJobService Authentication owner staging', () => {
         'permissions',
         'social',
         'forum',
+        'project-planning',
         'workspace',
         'app-configurator',
         'chat-collector',
@@ -988,6 +1043,7 @@ describe('AccountExportJobService Authentication owner staging', () => {
         'permissions',
         'social',
         'forum',
+        'project-planning',
         'workspace',
         'app-configurator',
       ]);
@@ -1029,6 +1085,7 @@ describe('AccountExportJobService Authentication owner staging', () => {
         'permissions',
         'social',
         'forum',
+        'project-planning',
         'workspace',
         'app-configurator',
         'chat-collector',
@@ -1072,6 +1129,7 @@ describe('AccountExportJobService Authentication owner staging', () => {
         'permissions',
         'social',
         'forum',
+        'project-planning',
         'workspace',
         'app-configurator',
         'chat-collector',
@@ -1134,6 +1192,7 @@ describe('AccountExportJobService Authentication owner staging', () => {
         'permissions',
         'social',
         'forum',
+        'project-planning',
         'workspace',
         'app-configurator',
         'chat-collector',
@@ -1182,6 +1241,7 @@ describe('AccountExportJobService Authentication owner staging', () => {
         'permissions',
         'social',
         'forum',
+        'project-planning',
         'workspace',
       ]);
       expect(result.coverageSummary.blockers).toContain(
@@ -1232,6 +1292,7 @@ describe('AccountExportJobService Authentication owner staging', () => {
               'permissions',
               'social',
               'forum',
+              'project-planning',
             ]
           : [
               'authentication',
@@ -1241,6 +1302,7 @@ describe('AccountExportJobService Authentication owner staging', () => {
               'permissions',
               'social',
               'forum',
+              'project-planning',
             ]
       );
       expect(first.coverageSummary.artifactAvailable).toBe(false);
@@ -1279,6 +1341,7 @@ describe('AccountExportJobService Authentication owner staging', () => {
         'permissions',
         'social',
         'forum',
+        'project-planning',
         'workspace',
         'app-configurator',
         'chat-collector',
@@ -1697,6 +1760,7 @@ describe('AccountExportJobService Authentication owner staging', () => {
       {} as never,
       {} as never,
       {} as never,
+      {} as never,
       {} as never
     );
     (service as unknown as { jobs: unknown }).jobs = {
@@ -1723,6 +1787,7 @@ describe('AccountExportJobService Authentication owner staging', () => {
       {} as never,
       {} as never,
       spool,
+      {} as never,
       {} as never,
       {} as never,
       {} as never,
@@ -1813,6 +1878,7 @@ describe('AccountExportJobService Authentication owner staging', () => {
       {} as never,
       {} as never,
       {} as never,
+      {} as never,
       {} as never
     );
     const internals = service as unknown as {
@@ -1867,6 +1933,7 @@ describe('AccountExportJobService database lease fence', () => {
       service = new AccountExportJobService(
         repository,
         dataSource,
+        {} as never,
         {} as never,
         {} as never,
         {} as never,

@@ -47,7 +47,9 @@ export class AccountExportDownloadController {
   ): Promise<void> {
     if (
       !user ||
-      !['client-interface', 'local-hub'].includes(user.appId || '') ||
+      !['client-interface', 'local-hub', 'forgeofwill'].includes(
+        user.appId || ''
+      ) ||
       !request.credential
     )
       throw new ForbiddenException('Export download is unavailable');
@@ -87,7 +89,9 @@ export class AccountExportDownloadController {
   ): Promise<void> {
     if (
       !user ||
-      !['client-interface', 'local-hub'].includes(user.appId || '') ||
+      !['client-interface', 'local-hub', 'forgeofwill'].includes(
+        user.appId || ''
+      ) ||
       !request.credential
     )
       throw new ForbiddenException('Export download is unavailable');

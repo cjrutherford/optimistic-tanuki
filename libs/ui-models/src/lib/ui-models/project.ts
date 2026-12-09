@@ -51,7 +51,7 @@ export interface Task {
   description: string;
   status: 'TODO' | 'IN_PROGRESS' | 'DONE' | 'ARCHIVED'; // Assuming status is a string enum
   priority: 'LOW' | 'MEDIUM_LOW' | 'MEDIUM' | 'MEDIUM_HIGH' | 'HIGH'; // Assuming priority is a string enum
-  assignee: string; // Assuming 'createdBy' in ER is 'assignee' for task context
+  assignee: string | null;
   dueDate: Date; // Added based on wireframe display
   createdBy: string;
   createdAt: Date;
@@ -84,7 +84,7 @@ export interface UpdateTask {
   description?: string;
   status?: Task['status'];
   priority?: Task['priority'];
-  assignee?: string;
+  assignee?: string | null;
   dueDate?: Date;
   updatedBy?: string;
   tagIds?: string[]; // Optional array of tag IDs to update

@@ -1,6 +1,16 @@
 <div class="bubble" [class.open]="open">
   @if (open) {
-  <div class="panel" role="dialog" aria-label="Assistant">
+  <div
+    #assistantPanel
+    class="panel"
+    role="dialog"
+    aria-label="Assistant"
+    tabindex="-1"
+    (keydown.escape)="closeFromKeyboard()"
+  >
+    <span class="assistant-status" role="status">{{
+      working ? 'Assistant is working' : ''
+    }}</span>
     @if (unavailable) {
     <p class="unavailable">{{ unavailable }}</p>
     } @else {
@@ -12,28 +22,135 @@
       than being pushed into the library.
     -->
     <header class="who">
-      <button type="button" class="switch" (click)="showPersonas()">
-        {{ personaName ? 'Talk to somebody else' : 'Choose who' }}
-      </button>
-      @if (projectName) {
+      @if (coachingEnabled) {
+      <otui-button [disabled]="working" (action)="showPersonas('coach')">{{
+        coachName ? 'Change main coach' : 'Choose your main coach'
+      }}</otui-button>
+      @if (coachName) {
+      <otui-button
+        [disabled]="working"
+        variant="secondary"
+        (action)="showPersonas('specialist')"
+        >Consult a specialist</otui-button
+      >
+      } } @else {
+      <otui-button [disabled]="working" (action)="showPersonas()">{{
+        personaName ? 'Talk to somebody else' : 'Choose who'
+      }}</otui-button>
+      } @if (projectName) {
       <span class="scope">working on {{ projectName }}</span>
       } @if (turns.length) {
-      <button type="button" class="clear" (click)="cleared.emit()">
-        Start over
-      </button>
+      <otui-button
+        [disabled]="working"
+        variant="secondary"
+        (action)="cleared.emit()"
+        >Start over</otui-button
+      >
       }
     </header>
 
-    @if (!turns.length) {
+    @if (coachingEnabled) {
+    <section class="coaching-context" aria-label="Coaching relationship">
+      <p>
+        <strong
+          >{{
+            specialistActive ? 'Specialist consultation' : 'Your main coach'
+          }}:</strong
+        >
+        {{ personaName || 'Choose a coach to get started' }}
+      </p>
+      @if (personaDescription) {
+      <p>{{ personaDescription }}</p>
+      } @if (specialistActive) {
+      <p>
+        Your main coach is {{ coachName }}. Only the brief you share is handed
+        to this specialist; they can read project information your account can
+        access.
+      </p>
+      <otui-button
+        [disabled]="working"
+        variant="secondary"
+        (action)="reviewReturn()"
+        >Return to {{ coachName }}</otui-button
+      >
+      }
+      <details>
+        <summary>Private coaching and memory</summary>
+        <p>
+          This conversation is personal and is not posted to your team.
+          Remembering stores recent conversations and your coach on this browser
+          for this profile. It does not sync between devices; anyone with access
+          to this browser's storage may be able to read it.
+        </p>
+        <otui-button
+          variant="secondary"
+          (action)="rememberingChanged.emit(!remembering)"
+          >{{
+            remembering
+              ? 'Stop remembering and erase saved coaching'
+              : 'Remember coaching on this browser'
+          }}</otui-button
+        >
+        @if (storageError) {
+        <p role="alert">
+          Browser storage is unavailable. Your coaching could not be saved or
+          erased; use browser site-data controls to remove saved data.
+        </p>
+        }
+      </details>
+    </section>
+    @if (pendingSpecialist || reviewingReturn) {
+    <section class="coaching-handoff" aria-label="Review handoff">
+      <p>
+        {{
+          pendingSpecialist
+            ? 'Share a brief with ' + pendingSpecialist.name
+            : 'Review what to bring back to ' + coachName
+        }}
+      </p>
+      <lib-text-area
+        label="Context to share"
+        [maxlength]="4000"
+        [(ngModel)]="handoffText"
+        [disabled]="working"
+        placeholder="Describe just the question or finding you want to share"
+      ></lib-text-area>
+      @if (pendingSpecialist) {
+      <otui-button
+        [disabled]="working || !handoffText.trim()"
+        (action)="consult()"
+        >Start consultation</otui-button
+      >
+      <otui-button
+        variant="secondary"
+        [disabled]="working"
+        (action)="pendingSpecialist = null"
+        >Cancel</otui-button
+      >
+      } @else {
+      <otui-button
+        [disabled]="working || !handoffText.trim()"
+        (action)="returnToCoach(true)"
+        >Share finding and return</otui-button
+      >
+      <otui-button
+        variant="secondary"
+        [disabled]="working"
+        (action)="returnToCoach(false)"
+        >Return without sharing</otui-button
+      >
+      }
+    </section>
+    } } @if (!turns.length) {
     <!--
       What it is good at and what it costs, said before somebody waits two
       minutes to find out.
     -->
     <div class="opening">
       <p>
-        Ask about one thing, or tell it to do something. It is good at a
-        specific question and at carrying out an instruction, less so at
-        questions about a whole project at once.
+        Tell your coach where you feel stuck. Together, choose one small step
+        you can take now. Bring in a specialist when a question needs focused
+        expertise.
       </p>
       <p>
         Answers take a minute or two, and anything it does still comes to you
@@ -63,7 +180,21 @@
   -->
   @if (choosing) {
   <lib-persona-selection-menu
-    [chosenId]="personaId"
+    [chosenId]="choiceMode === 'coach' && coachingEnabled ? coachId : personaId"
+    [title]="
+      coachingEnabled
+        ? choiceMode === 'coach'
+          ? 'Choose your main coach'
+          : 'Consult a specialist'
+        : 'Select AI Persona'
+    "
+    [description]="
+      coachingEnabled
+        ? choiceMode === 'coach'
+          ? 'Choose the guide who helps you keep going. This is separate from visual appearance.'
+          : 'Choose focused expertise, then review the context you want to share.'
+        : ''
+    "
     (personaSelected)="choosePersona($event)"
     (menuClose)="hidePersonas()"
   ></lib-persona-selection-menu>
@@ -71,6 +202,7 @@
 
   <button
     type="button"
+    #assistantHandle
     class="handle"
     [attr.aria-expanded]="open"
     (click)="toggle()"

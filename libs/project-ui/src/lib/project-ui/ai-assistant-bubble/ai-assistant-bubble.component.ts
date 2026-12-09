@@ -1,5 +1,17 @@
+import { FormsModule } from '@angular/forms';
+import { ButtonComponent } from '@optimistic-tanuki/common-ui';
+import { TextAreaComponent } from '@optimistic-tanuki/form-ui';
 import { CommonModule } from '@angular/common';
-import { Component, EventEmitter, Input, Output } from '@angular/core';
+import {
+  Component,
+  ElementRef,
+  EventEmitter,
+  Input,
+  OnChanges,
+  SimpleChanges,
+  Output,
+  ViewChild,
+} from '@angular/core';
 import {
   ChatContact,
   ChatConversation,
@@ -36,11 +48,28 @@ import {
 @Component({
   selector: 'lib-ai-assistant-bubble',
   standalone: true,
-  imports: [CommonModule, ChatWindowComponent, PersonaSelectionMenuComponent],
+  imports: [
+    CommonModule,
+    FormsModule,
+    ButtonComponent,
+    TextAreaComponent,
+    ChatWindowComponent,
+    PersonaSelectionMenuComponent,
+  ],
   templateUrl: './ai-assistant-bubble.component.html',
   styleUrl: './ai-assistant-bubble.component.scss',
 })
-export class AiAssistantBubbleComponent {
+export class AiAssistantBubbleComponent implements OnChanges {
+  @Input() contextKey: string | null = null;
+
+  ngOnChanges(changes: SimpleChanges): void {
+    if (changes['contextKey']) {
+      this.pendingSpecialist = null;
+      this.reviewingReturn = false;
+      this.handoffText = '';
+      this.choosing = false;
+    }
+  }
   @Input() turns: AssistantTurn[] = [];
   @Input() working = false;
   @Input() doing: string[] = [];
@@ -54,6 +83,50 @@ export class AiAssistantBubbleComponent {
   /** Who is answering now, shown in the panel and marked in the menu. */
   @Input() personaName: string | null = null;
   @Input() personaId: string | null = null;
+  @Input() coachingEnabled = false;
+  @Input() coachName: string | null = null;
+  @Input() coachId: string | null = null;
+  @Input() personaDescription: string | null = null;
+  @Input() specialistActive = false;
+  @Input() remembering = false;
+  @Input() storageError = false;
+  @Input() latestFinding = '';
+  @Output() coachChosen = new EventEmitter<PersonaTelosDto>();
+  @Output() specialistConsulted = new EventEmitter<{
+    persona: PersonaTelosDto;
+    brief: string;
+  }>();
+  @Output() coachReturned = new EventEmitter<string>();
+  @Output() rememberingChanged = new EventEmitter<boolean>();
+  choiceMode: 'coach' | 'specialist' = 'coach';
+  pendingSpecialist: PersonaTelosDto | null = null;
+  reviewingReturn = false;
+  handoffText = '';
+
+  consult(): void {
+    if (this.working || !this.pendingSpecialist || !this.handoffText.trim())
+      return;
+    this.specialistConsulted.emit({
+      persona: this.pendingSpecialist,
+      brief: this.handoffText.trim(),
+    });
+    this.pendingSpecialist = null;
+    this.handoffText = '';
+  }
+
+  reviewReturn(): void {
+    if (this.working) return;
+    this.handoffText = this.latestFinding;
+    this.reviewingReturn = true;
+  }
+
+  returnToCoach(share: boolean): void {
+    if (this.working) return;
+    this.coachReturned.emit(share ? this.handoffText.trim() : '');
+    this.reviewingReturn = false;
+    this.handoffText = '';
+  }
+
   @Output() asked = new EventEmitter<string>();
   @Output() cleared = new EventEmitter<void>();
   /** Somebody else was chosen to talk to. */
@@ -61,7 +134,23 @@ export class AiAssistantBubbleComponent {
   /** A proposal in the thread was approved or rejected. */
   @Output() decided = new EventEmitter<{ id: string; approved: boolean }>();
 
+  @ViewChild('assistantHandle') private handle?: ElementRef<HTMLButtonElement>;
+  @ViewChild('assistantPanel') set panel(
+    panel: ElementRef<HTMLElement> | undefined
+  ) {
+    panel?.nativeElement.focus?.();
+  }
+
+  closeFromKeyboard(): void {
+    this.open = false;
+    this.handle?.nativeElement.focus();
+  }
+
   open = false;
+
+  @Input() set openRequest(request: number) {
+    if (request) this.open = true;
+  }
 
   /** Whether the persona menu is up. It covers the panel while it is. */
   choosing = false;
@@ -162,7 +251,12 @@ export class AiAssistantBubbleComponent {
     return this.thinking ? `${sofar} ${this.thinking}` : sofar;
   }
 
-  showPersonas(): void {
+  showPersonas(mode: 'coach' | 'specialist' = 'coach'): void {
+    if (this.working) return;
+    this.choiceMode = mode;
+    this.pendingSpecialist = null;
+    this.reviewingReturn = false;
+    this.handoffText = '';
     this.choosing = true;
   }
 
@@ -171,8 +265,14 @@ export class AiAssistantBubbleComponent {
   }
 
   choosePersona(persona: PersonaTelosDto): void {
+    if (this.working) return;
     this.choosing = false;
-    this.personaChosen.emit(persona);
+    if (!this.coachingEnabled) this.personaChosen.emit(persona);
+    else if (this.choiceMode === 'coach') this.coachChosen.emit(persona);
+    else if (persona.id !== this.coachId) {
+      this.pendingSpecialist = persona;
+      this.handoffText = '';
+    }
   }
 
   toggle(): void {

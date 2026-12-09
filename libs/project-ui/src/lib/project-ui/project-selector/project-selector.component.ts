@@ -34,6 +34,7 @@ import { SelectComponent } from '@optimistic-tanuki/form-ui';
 })
 export class ProjectSelectorComponent implements OnChanges, OnInit {
   @Input() projects: Project[] = [];
+  @Input() selectedProjectId?: string | null;
   availableProjects = signal<Project[]>([]);
   selectedProject = signal<Project | null>(null);
   @Output() projectSelected: EventEmitter<string> = new EventEmitter<string>();
@@ -58,13 +59,18 @@ export class ProjectSelectorComponent implements OnChanges, OnInit {
   );
 
   ngOnChanges(changes: SimpleChanges) {
-    if (changes['projects']) {
+    if (changes['projects'] || changes['selectedProjectId']) {
       this.availableProjects.set(this.projects);
-      const selectedProject = this.selectedProject();
       const nextSelectedProject =
-        this.projects.find((project) => project.id === selectedProject?.id) ??
-        this.projects[0] ??
-        null;
+        this.selectedProjectId === undefined
+          ? this.projects.find(
+              (project) => project.id === this.selectedProject()?.id
+            ) ??
+            this.projects[0] ??
+            null
+          : this.projects.find(
+              (project) => project.id === this.selectedProjectId
+            ) ?? null;
 
       this.selectedProject.set(nextSelectedProject);
       this.projectForm.patchValue(
@@ -76,11 +82,9 @@ export class ProjectSelectorComponent implements OnChanges, OnInit {
 
   ngOnInit(): void {
     this.availableProjects.set(this.projects);
-    if (this.projects.length > 0) {
+    if (this.selectedProjectId === undefined && this.projects.length > 0) {
       this.selectedProject.set(this.projects[0]);
       this.projectForm.patchValue({ project: this.projects[0].id });
-    } else {
-      this.selectedProject.set(null);
     }
     this.projectForm.valueChanges.subscribe((value) => {
       const selectedId = value.project;

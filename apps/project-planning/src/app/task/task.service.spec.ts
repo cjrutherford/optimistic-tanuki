@@ -187,6 +187,23 @@ describe('TaskService', () => {
       expect(taskRepo.save).not.toHaveBeenCalled();
     });
 
+    it('rejects an approved update from a different project', async () => {
+      taskRepo.findOne.mockResolvedValue({
+        id: 't1',
+        project: { id: PROJECT_ID, owner: OWNER, members: [] },
+      });
+
+      await expect(
+        service.update(
+          't1',
+          { title: 'changed' } as never,
+          OWNER,
+          'other-project'
+        )
+      ).rejects.toThrow('The target does not belong to the approved project.');
+      expect(taskRepo.save).not.toHaveBeenCalled();
+    });
+
     it('allows a caller with access to update', async () => {
       const task = {
         id: 't1',

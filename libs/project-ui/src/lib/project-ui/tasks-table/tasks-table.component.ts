@@ -77,7 +77,11 @@ export class TasksTableComponent implements OnInit, OnChanges {
       { id: task.id, heading: 'Title', value: task.title },
       { id: task.id, heading: 'Description', value: task.description },
       { id: task.id, heading: 'Status', value: task.status },
-      { id: task.id, heading: 'Assignee', value: task.assignee },
+      {
+        id: task.id,
+        heading: 'Assignee',
+        value: task.assignee ?? 'Unassigned',
+      },
       {
         id: task.id,
         heading: 'Due Date',

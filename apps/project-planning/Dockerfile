@@ -9,6 +9,7 @@ RUN pnpm exec nx build project-planning --configuration=development
 
 FROM docker.io/node:24-alpine AS runner
 RUN apk add --no-cache dumb-init
+RUN mkdir -p /var/lib/optimistic-tanuki/nexus-photos && chown node:node /var/lib/optimistic-tanuki/nexus-photos && chmod 0700 /var/lib/optimistic-tanuki/nexus-photos
 ENV NODE_ENV=production
 ENV PORT=3006
 WORKDIR /usr/src/app

@@ -4,7 +4,12 @@ import { resolvePlaywrightHeadless } from '../../e2e/playwright-headless';
 
 // For CI, you may want to set BASE_URL to the deployed application.
 const isCI = !!process.env['CI'];
-const baseURL = process.env['BASE_URL'] || 'http://127.0.0.1:8081';
+const isolatedStack = !isCI && process.env['SKIP_SETUP'] !== 'true';
+const baseURL =
+  process.env['BASE_URL'] ||
+  (isolatedStack
+    ? 'http://forgeofwill.localhost:8081'
+    : 'http://127.0.0.1:8081');
 const headless = resolvePlaywrightHeadless(!!process.env['CI']);
 const useManagedChromium =
   process.env['PLAYWRIGHT_USE_MANAGED_CHROMIUM'] === 'true';
@@ -31,7 +36,12 @@ export default defineConfig({
     baseURL,
     headless,
     launchOptions: {
-      args: ['--disable-crash-reporter'],
+      args: [
+        '--disable-crash-reporter',
+        ...(process.env['FORGE_SCREEN_READER'] === 'true'
+          ? ['--force-renderer-accessibility']
+          : []),
+      ],
       ...(useManagedChromium ? { executablePath: managedChromiumPath } : {}),
     },
     /* Collect trace when retrying the failed test. See https://playwright.dev/docs/trace-viewer */

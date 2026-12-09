@@ -883,6 +883,9 @@ importers:
       '@angular/core':
         specifier: ^20.3.30
         version: 20.3.32(@angular/compiler@20.3.32)(rxjs@7.8.2)(zone.js@0.15.1)
+      marked:
+        specifier: ^16.4.2
+        version: 16.4.2
       tslib:
         specifier: ^2.3.0
         version: 2.8.1

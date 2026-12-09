@@ -30,7 +30,10 @@ describe('ProjectInviteService', () => {
         ...(row as object),
       })),
     };
-    const projects = { findOne: jest.fn().mockResolvedValue(project) };
+    const projects = {
+      findOne: jest.fn().mockResolvedValue(project),
+      update: jest.fn().mockResolvedValue({ affected: 1 }),
+    };
     const service = new ProjectInviteService(
       invites as never,
       projects as never
@@ -42,6 +45,39 @@ describe('ProjectInviteService', () => {
   function refused(code: number) {
     return { error: expect.objectContaining({ statusCode: code }) };
   }
+
+  it('transfers ownership to a member and retains the former owner as a member', async () => {
+    const { service, projects } = serviceWith();
+    await expect(
+      service.transferOwnership(PROJECT, MEMBER, OWNER)
+    ).resolves.toEqual({
+      projectId: PROJECT,
+      owner: MEMBER,
+    });
+    expect(projects.update).toHaveBeenCalledWith(
+      expect.objectContaining({
+        id: PROJECT,
+        owner: OWNER,
+        members: expect.any(Object),
+      }),
+      { owner: MEMBER, members: [OWNER] }
+    );
+  });
+
+  it('refuses an outsider, a member attempting the transfer, and a stale membership', async () => {
+    const { service, projects } = serviceWith();
+    await expect(
+      service.transferOwnership(PROJECT, STRANGER, OWNER)
+    ).rejects.toMatchObject(refused(400));
+    await expect(
+      service.transferOwnership(PROJECT, OWNER, MEMBER)
+    ).rejects.toMatchObject(refused(403));
+    expect(projects.update).not.toHaveBeenCalled();
+    projects.update.mockResolvedValueOnce({ affected: 0 });
+    await expect(
+      service.transferOwnership(PROJECT, MEMBER, OWNER)
+    ).rejects.toMatchObject(refused(409));
+  });
 
   describe('who may invite', () => {
     it('lets the owner invite somebody', async () => {
@@ -231,7 +267,7 @@ describe('ProjectInviteService', () => {
       };
       const projects = {
         findOne: jest.fn().mockResolvedValue(project),
-        save: jest.fn(async (row: unknown) => row),
+        update: jest.fn().mockResolvedValue({ affected: 1 }),
       };
       const service = new ProjectInviteService(
         invites as never,
@@ -245,7 +281,8 @@ describe('ProjectInviteService', () => {
 
       await service.respond('invite-1', true, THEIR_EMAIL, INVITEE);
 
-      expect(projects.save).toHaveBeenCalledWith(
+      expect(projects.update).toHaveBeenCalledWith(
+        expect.objectContaining({ id: PROJECT }),
         expect.objectContaining({ members: [MEMBER, INVITEE] })
       );
     });
@@ -255,7 +292,7 @@ describe('ProjectInviteService', () => {
 
       await service.respond('invite-1', false, THEIR_EMAIL, INVITEE);
 
-      expect(projects.save).not.toHaveBeenCalled();
+      expect(projects.update).not.toHaveBeenCalled();
       expect(invites.save).toHaveBeenCalledWith(
         expect.objectContaining({ status: 'DECLINED' })
       );
@@ -268,7 +305,7 @@ describe('ProjectInviteService', () => {
       await expect(
         service.respond('invite-1', true, 'someone.else@example.com', 'other')
       ).rejects.toMatchObject(refused(403));
-      expect(projects.save).not.toHaveBeenCalled();
+      expect(projects.update).not.toHaveBeenCalled();
     });
 
     it('refuses an invitation that has already been answered', async () => {
@@ -292,7 +329,7 @@ describe('ProjectInviteService', () => {
 
       await service.respond('invite-1', true, THEIR_EMAIL, MEMBER);
 
-      expect(projects.save).not.toHaveBeenCalled();
+      expect(projects.update).not.toHaveBeenCalled();
     });
 
     it('leaves the owner alone if they somehow accept their own', async () => {
@@ -300,7 +337,7 @@ describe('ProjectInviteService', () => {
 
       await service.respond('invite-1', true, THEIR_EMAIL, OWNER);
 
-      expect(projects.save).not.toHaveBeenCalled();
+      expect(projects.update).not.toHaveBeenCalled();
     });
   });
 
@@ -319,7 +356,7 @@ describe('ProjectInviteService', () => {
         findOne: jest
           .fn()
           .mockResolvedValue({ id: PROJECT, name: 'Kiln rebuild' }),
-        save: jest.fn(),
+        update: jest.fn().mockResolvedValue({ affected: 1 }),
       };
       return {
         service: new ProjectInviteService(invites as never, projects as never),
@@ -432,7 +469,7 @@ describe('ProjectInviteService', () => {
       };
       const projects = {
         findOne: jest.fn().mockResolvedValue(project),
-        save: jest.fn(async (row: unknown) => row),
+        update: jest.fn().mockResolvedValue({ affected: 1 }),
       };
       return {
         service: new ProjectInviteService(invites as never, projects as never),
@@ -447,7 +484,8 @@ describe('ProjectInviteService', () => {
 
         await service.removeMember(PROJECT, GONE, OWNER);
 
-        expect(projects.save).toHaveBeenCalledWith(
+        expect(projects.update).toHaveBeenCalledWith(
+          expect.objectContaining({ id: PROJECT }),
           expect.objectContaining({ members: [] })
         );
       });
@@ -469,7 +507,7 @@ describe('ProjectInviteService', () => {
 
         await service.removeMember(PROJECT, GONE, OWNER);
 
-        expect(projects.save).toHaveBeenCalled();
+        expect(projects.update).toHaveBeenCalled();
       });
 
       it('refuses anybody who is not the owner', async () => {
@@ -478,7 +516,7 @@ describe('ProjectInviteService', () => {
         await expect(
           service.removeMember(PROJECT, GONE, STRANGER)
         ).rejects.toMatchObject(refused(403));
-        expect(projects.save).not.toHaveBeenCalled();
+        expect(projects.update).not.toHaveBeenCalled();
       });
 
       it('refuses removing the owner', async () => {
@@ -498,7 +536,8 @@ describe('ProjectInviteService', () => {
 
         await service.leave(PROJECT, GONE);
 
-        expect(projects.save).toHaveBeenCalledWith(
+        expect(projects.update).toHaveBeenCalledWith(
+          expect.objectContaining({ id: PROJECT }),
           expect.objectContaining({ members: [] })
         );
       });
@@ -528,7 +567,7 @@ describe('ProjectInviteService', () => {
         await expect(service.leave(PROJECT, OWNER)).rejects.toMatchObject(
           refused(403)
         );
-        expect(projects.save).not.toHaveBeenCalled();
+        expect(projects.update).not.toHaveBeenCalled();
       });
     });
   });

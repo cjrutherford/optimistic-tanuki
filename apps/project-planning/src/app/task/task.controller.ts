@@ -40,7 +40,6 @@ export class TaskController {
   async update(
     @Payload() updateTaskDto: UpdateTaskDto & { requestingUserId?: string }
   ) {
-    console.log('Updating task with DTO:', updateTaskDto);
     const { requestingUserId, ...dto } = updateTaskDto;
     return await this.taskService.update(dto.id, dto, requestingUserId);
   }

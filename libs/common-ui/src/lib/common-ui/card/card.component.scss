@@ -58,7 +58,7 @@
   );
   @include p.surface-finish;
 
-  &:hover {
+  :host(:not(.stationary)) &:hover {
     @include p.hover-lift(translateY(-2px), var(--shadow-lg));
   }
 

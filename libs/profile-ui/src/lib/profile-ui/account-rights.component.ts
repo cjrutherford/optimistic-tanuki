@@ -10,6 +10,7 @@ import {
 } from '@angular/core';
 import { ButtonComponent, ModalComponent } from '@optimistic-tanuki/common-ui';
 import { FormsModule } from '@angular/forms';
+import { TextInputComponent } from '@optimistic-tanuki/form-ui';
 import {
   AccountRightsApiService,
   ExportUiStatus,
@@ -20,13 +21,13 @@ import {
 @Component({
   selector: 'lib-account-rights',
   standalone: true,
-  imports: [ButtonComponent, ModalComponent, FormsModule],
+  imports: [ButtonComponent, ModalComponent, FormsModule, TextInputComponent],
   template: `
     <section class="account-rights" aria-labelledby="account-rights-title">
       <h2 id="account-rights-title">Your account data</h2>
       <p>
-        Download your data from Optimistic Tanuki, Towne Square and their shared
-        services. Other people’s private details are excluded.
+        Download your data from Optimistic Tanuki, Towne Square, Forge of Will
+        and their shared services. Other people’s private details are excluded.
       </p>
       <p class="account-label">
         Signed in as {{ accountLabel || 'your current account' }}
@@ -73,8 +74,8 @@ import {
       <hr />
       <h3>Delete your account</h3>
       <p>
-        Remove your account and its data in Optimistic Tanuki, Towne Square and
-        their shared services. This cannot be undone.
+        Remove your account and its data in Optimistic Tanuki, Towne Square,
+        Forge of Will and their shared services. This cannot be undone.
       </p>
       <otui-button
         variant="danger"
@@ -97,12 +98,18 @@ import {
     >
       <p>
         <strong>{{ accountLabel || 'The current signed-in account' }}</strong>
-        will lose access in both applications when this request is accepted.
+        will lose access in these applications and their shared services when
+        this request is accepted.
       </p>
       <p>
         Your posts, messages, media and other account data will be removed.
-        Other people’s content remains, and shared audit history loses your
-        identifying fields.
+        Other people’s content in retained projects and conversations remains,
+        and shared audit history loses your identifying fields.
+      </p>
+      <p>
+        Projects you already deleted and their remaining records will be
+        permanently erased. Active shared projects need a successor before
+        account deletion can start.
       </p>
       <p>
         Copies you downloaded, backups and provider-held information need
@@ -114,11 +121,8 @@ import {
         after sign-out.
       </p>
       <form (ngSubmit)="beginDeletion()">
-        <label for="account-deletion-confirmation"
-          >Type DELETE to confirm</label
-        >
-        <input
-          id="account-deletion-confirmation"
+        <lib-text-input
+          label="Type DELETE to confirm"
           name="deletionConfirmation"
           [(ngModel)]="deletionConfirmation"
           autocomplete="off"
@@ -167,6 +171,11 @@ import {
       }
       .account-label {
         font-weight: 600;
+      }
+      .saved-receipt {
+        color: inherit;
+        text-decoration: underline;
+        text-underline-offset: 0.15em;
       }
       .rights-actions {
         display: flex;
@@ -287,11 +296,19 @@ export class AccountRightsComponent implements OnChanges, OnDestroy {
       this.deletionConfirmation = '';
       this.deletionReceiptReady.emit();
       await acceptance.catch(() => undefined);
-    } catch {
-      if (generation === this.generation)
+    } catch (error) {
+      if (generation === this.generation) {
+        const response = (
+          error as { error?: { code?: string; message?: unknown } }
+        )?.error;
         this.deletionError.set(
-          'Deletion could not be started. Refresh your account or check a previously saved request.'
+          response?.code === 'PROJECT_SUCCESSOR_REQUIRED' &&
+            typeof response.message === 'string' &&
+            response.message.length <= 1000
+            ? response.message
+            : 'Deletion could not be started. Refresh your account or check a previously saved request.'
         );
+      }
     } finally {
       if (generation === this.generation) this.deleting.set(false);
     }

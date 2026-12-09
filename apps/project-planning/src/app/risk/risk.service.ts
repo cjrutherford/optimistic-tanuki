@@ -118,15 +118,24 @@ export class RiskService {
   async update(
     id: string,
     updateRiskDto: UpdateRiskDto,
-    requestingUserId?: string
+    requestingUserId?: string,
+    expectedProjectId?: string
   ) {
-    if (requestingUserId) {
+    if (requestingUserId || expectedProjectId !== undefined) {
       const risk = await this.riskRepository.findOne({
         where: { id },
         relations: ['project'],
       });
       assertFound(risk, `Risk with id ${id} not found`);
-      assertProjectAccess(risk.project, requestingUserId);
+      if (
+        expectedProjectId !== undefined &&
+        risk.project?.id !== expectedProjectId
+      ) {
+        throw new Error('The target does not belong to the approved project.');
+      }
+      if (requestingUserId) {
+        assertProjectAccess(risk.project, requestingUserId);
+      }
     }
     delete updateRiskDto.projectId;
     await this.riskRepository.update(id, updateRiskDto);

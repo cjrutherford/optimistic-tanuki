@@ -1,5 +1,6 @@
 import {
   Component,
+  DestroyRef,
   computed,
   effect,
   signal,
@@ -30,7 +31,10 @@ import {
 } from '@optimistic-tanuki/navigation-ui';
 import { filter } from 'rxjs';
 import { ChatMessage } from '@optimistic-tanuki/chat-ui';
-import { DevInfoComponent } from '@optimistic-tanuki/common-ui';
+import {
+  watchAccountDeletion,
+  DevInfoComponent,
+} from '@optimistic-tanuki/common-ui';
 import { HaiAboutTagComponent } from '@optimistic-tanuki/hai-ui';
 import { PersonalitySceneComponent } from '@optimistic-tanuki/motion-ui';
 import { BugReportUiComponent } from '@optimistic-tanuki/bug-report-ui';
@@ -144,17 +148,26 @@ export class AppComponent implements OnInit {
   }
 
   constructor() {
+    inject(DestroyRef).onDestroy(
+      watchAccountDeletion(
+        () => this.profileService.currentUserProfile()?.userId,
+        () => this.assistant.forgetSavedCoaching()
+      )
+    );
     effect(() => {
       this.messages.set(this.messageService.messages());
-      console.log('Messages updated:', this.messages());
-      this.selectedProfile.set(this.profileService.currentUserProfile());
+      const profile = this.profileService.currentUserProfile();
+      this.selectedProfile.set(profile);
+      this.assistant.setIdentity(
+        this.isAuthenticated() ? profile?.id ?? null : null
+      );
     });
   }
 
   ngOnInit() {
     this.authState.isAuthenticated$().subscribe({
       next: (isAuthenticated) => {
-        console.log('Authentication state changed:', isAuthenticated);
+        if (!isAuthenticated) this.assistant.resetSession();
         this.isAuthenticated.set(isAuthenticated);
         this.selectedProfile.set(this.profileService.getCurrentUserProfile());
         this.updateNavItems();
@@ -223,6 +236,7 @@ export class AppComponent implements OnInit {
     if (this.isAuthenticated()) {
       console.log('Logging out...');
       this.authState.logout();
+      this.assistant.resetSession();
       this.isAuthenticated.set(false);
       this.router.navigate(['/login']);
     } else {
@@ -245,7 +259,6 @@ export class AppComponent implements OnInit {
   }
 
   onPersonaSelected(persona: PersonaTelosDto) {
-    console.log('Persona selected:', persona);
     if (this.chatComponent) {
       this.chatComponent.openOrCreatePersonaChat(persona.id);
     } else {

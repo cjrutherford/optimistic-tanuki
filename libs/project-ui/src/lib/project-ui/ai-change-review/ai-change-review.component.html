@@ -4,23 +4,31 @@
     @if (pending.length) {
     <span class="count">{{ pending.length }}</span>
     }
-    <button
+    <otui-button
       type="button"
       class="ask"
+      variant="outlined"
+      size="sm"
       [disabled]="asking"
-      (click)="suggestionsRequested.emit()"
+      (action)="suggestionsRequested.emit()"
     >
       {{ asking ? 'Reading the project…' : 'Ask for suggestions' }}
-    </button>
+    </otui-button>
   </div>
 
   @if (!pending.length && !settled.length) {
-  <p class="empty">
-    Nothing has been proposed for this project. When something is, it will wait
-    here until you decide.
-  </p>
+  <otui-state-message
+    kind="empty"
+    headline="No proposals yet"
+    body="Suggestions will appear here for your approval."
+    [hideIcon]="true"
+  ></otui-state-message>
   } @else if (!pending.length) {
-  <p class="empty">Nothing is waiting. Decided items are below.</p>
+  <otui-state-message
+    kind="empty"
+    headline="No proposals awaiting review"
+    [hideIcon]="true"
+  ></otui-state-message>
   } @for (change of pending; track change.id) {
   <article class="change">
     <header>
@@ -49,33 +57,31 @@
       }
     </dl>
 
-    <label class="note">
-      <span>Note, if you want one on the record</span>
-      <input
-        type="text"
-        [value]="notes[change.id] || ''"
-        (input)="noteChanged(change.id, $event)"
-        placeholder="Why you decided this way"
-      />
-    </label>
+    <lib-text-input
+      label="Optional review note"
+      placeholder="Why you decided this way"
+      [ngModel]="notes[change.id] || ''"
+      (ngModelChange)="notes[change.id] = $event"
+    ></lib-text-input>
 
     <div class="actions">
-      <button
+      <otui-button
         type="button"
-        class="approve"
+        size="sm"
         [disabled]="busyId === change.id"
-        (click)="approve(change)"
+        (action)="approve(change)"
       >
         {{ busyId === change.id ? 'Working…' : 'Approve and do it' }}
-      </button>
-      <button
+      </otui-button>
+      <otui-button
         type="button"
-        class="reject"
+        variant="outlined"
+        size="sm"
         [disabled]="busyId === change.id"
-        (click)="reject(change)"
+        (action)="reject(change)"
       >
         Reject
-      </button>
+      </otui-button>
     </div>
   </article>
   } @if (settled.length) {
