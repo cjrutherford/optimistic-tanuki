@@ -384,6 +384,23 @@ services:
       timeout: 3s
       retries: 12
 
+  telos-persona-seed:
+    image: cjrutherford/optimistic_tanuki_telos-docs-service:${E2E_IMAGE_TAG:-latest}
+    build:
+      context: ..
+      dockerfile: ./apps/telos-docs-service/Dockerfile
+    command: ['node', './seed-persona.js']
+    environment:
+      DATABASE_HOST: db
+      DATABASE_PORT: 5432
+      DATABASE_USER: postgres
+      DATABASE_PASSWORD: postgres
+      DATABASE_NAME: ot_telos_docs_service
+    depends_on:
+      telos-docs-service:
+        condition: service_healthy
+    restart: 'no'
+
   prompt-proxy:
     image: cjrutherford/optimistic_tanuki_prompt-proxy:${E2E_IMAGE_TAG:-latest}
     build:

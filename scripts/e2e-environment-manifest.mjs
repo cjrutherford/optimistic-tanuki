@@ -42,6 +42,7 @@ function lifecyclePhases({
           'store-seed',
           'civic-briefing-seed',
           'social-locality-seed',
+          'telos-persona-seed',
           'app-configurator',
           'app-configurator-seed',
           'gateway',
@@ -56,6 +57,9 @@ function lifecyclePhases({
   // store-seed runs against an already-started store, so it needs its own
   // phase after 'dependencies' rather than starting alongside it.
   add('store-seed', ['store-seed'], {
+    completion: 'completed-successfully',
+  });
+  add('persona-seed', ['telos-persona-seed'], {
     completion: 'completed-successfully',
   });
   if (app !== 'app-configurator') add('app-configurator', ['app-configurator']);
@@ -373,6 +377,7 @@ const UI_ENVIRONMENTS = [
     environmentGroup: 'forge-project-chat',
     backendDependencies: [
       'db',
+      'redis',
       'db-setup',
       'authentication',
       'profile',
@@ -385,10 +390,15 @@ const UI_ENVIRONMENTS = [
       // enough for the seeded 'Project Execution' topic to exist.
       'forum',
       'project-planning',
+      // Direct messages use real sockets; the coach selector reads Telos.
+      'chat-collector',
+      'telos-docs-service',
+      'telos-persona-seed',
       'client-interface',
       'oauth-provider',
       'gateway',
     ],
+    completedServices: ['db-setup', 'telos-persona-seed'],
   },
   {
     project: 'fin-commander-e2e',
