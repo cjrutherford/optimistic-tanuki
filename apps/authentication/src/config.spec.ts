@@ -5,6 +5,7 @@ describe('authentication config oauth env loading', () => {
     jest.resetModules();
     process.env = { ...originalEnv };
     delete process.env.AUTHENTICATION_CONFIG_PATH;
+    delete process.env.JWT_SECRET;
     delete process.env.GOOGLE_CLIENT_ID;
     delete process.env.GOOGLE_CLIENT_SECRET;
     delete process.env.GOOGLE_REDIRECT_URI;
