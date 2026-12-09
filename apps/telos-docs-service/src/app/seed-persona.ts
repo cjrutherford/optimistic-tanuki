@@ -7,18 +7,25 @@ import { Repository } from 'typeorm';
 import { getRepositoryToken } from '@nestjs/typeorm';
 import { upsertSeedPersonas } from './seed-persona.helpers';
 
-async function main() {
+export async function seedPersonas(): Promise<void> {
   const app = await NestFactory.createApplicationContext(AppModule);
-  const personaTelosRepo = app.get<Repository<PersonaTelos>>(
-    getRepositoryToken(PersonaTelos)
-  );
-  const logger = app.get(Logger);
+  try {
+    const personaTelosRepo = app.get<Repository<PersonaTelos>>(
+      getRepositoryToken(PersonaTelos)
+    );
+    const logger = app.get(Logger);
 
-  await upsertSeedPersonas(
-    personaTelosRepo,
-    personas as Omit<PersonaTelos, 'id'>[],
-    logger
-  );
+    await upsertSeedPersonas(
+      personaTelosRepo,
+      personas as Omit<PersonaTelos, 'id'>[],
+      logger
+    );
+  } finally {
+    await app.close();
+  }
 }
 
-main().catch(console.error);
+seedPersonas().catch((error: unknown) => {
+  console.error(error);
+  process.exitCode = 1;
+});
