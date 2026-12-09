@@ -361,7 +361,9 @@ jobs:
     name: Quality - ${{ matrix.target }}
     runs-on: ubuntu-24.04
     needs: [plan, validate]
-    timeout-minutes: 35
+    # A cold affected test run can cover the whole workspace; include setup
+    # and artifact-upload time without extending the shorter lint budget.
+    timeout-minutes: ${{ matrix.target == 'test' && 60 || 35 }}
     strategy:
       fail-fast: false
       matrix:
