@@ -16,6 +16,9 @@ test.describe('Forge project CRUD', () => {
     context,
     browser,
   }) => {
+    // This journey covers projects, tasks, notes, risks, reminders and sharing.
+    // Leave room for the complete flow on a two-core CI runner.
+    test.setTimeout(90_000);
     const proveLiveAssistant = process.env['FORGE_LIVE_ASSISTANT'] === 'true';
     const proveModelOutage =
       process.env['FORGE_LIVE_ASSISTANT_OUTAGE'] === 'true';
