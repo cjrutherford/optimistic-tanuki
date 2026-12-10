@@ -1,0 +1,22 @@
+{
+  "version": "1.0.0",
+  "generatedAt": "2026-06-06T00:00:00Z",
+  "apps": [
+    {
+      "appId": "forgeofwill",
+      "name": "Forge of Will",
+      "domain": "forgeofwill.localhost",
+      "uiBaseUrl": "http://forgeofwill.localhost:8081",
+      "apiBaseUrl": "http://forgeofwill.localhost:8081/api",
+      "appType": "client",
+      "visibility": "public",
+      "description": "Personal project planning and execution workspace.",
+      "iconUrl": "http://forgeofwill.localhost:8081/android-chrome-192x192.png",
+      "sortOrder": 11,
+      "authEmail": {
+        "enabled": true,
+        "from": "no-reply@forgeofwill.com"
+      }
+    }
+  ]
+}

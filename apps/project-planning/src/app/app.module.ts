@@ -40,6 +40,31 @@ import { ProjectInviteService } from './project-invite/project-invite.service';
 import { NexusController } from './nexus/nexus.controller';
 import { NexusService } from './nexus/nexus.service';
 import { AiChangeExecutor } from './ai-change/ai-change.executor';
+import { TaskReminder } from './entities/task-reminder.entity';
+import { TaskReminderController } from './task-reminder/task-reminder.controller';
+import { TaskReminderService } from './task-reminder/task-reminder.service';
+import {
+  ClientProxy,
+  ClientProxyFactory,
+  Transport,
+} from '@nestjs/microservices';
+import { ServiceTokens } from '@optimistic-tanuki/constants';
+import {
+  AccountExportOwnerSpoolService,
+  AccountExportProfileSnapshotClient,
+} from '@optimistic-tanuki/storage';
+import { ProjectPlanningAccountExportOwnerService } from './account-export-owner.service';
+import { ProjectPlanningAccountExportSnapshotController } from './account-export-snapshot.controller';
+import { ProjectPlanningAccountExportSnapshotService } from './account-export-snapshot.service';
+import { ProjectPlanningAccountDeletionOwnerService } from './account-deletion-owner.service';
+import { ProjectPlanningAccountDeletionOwnerController } from './account-deletion-owner.controller';
+import { AccountDeletionAuthorityClient } from '@optimistic-tanuki/storage';
+import {
+  ACCOUNT_DELETION_SNAPSHOT_OPTIONS,
+  AccountDeletionSnapshotController,
+  AccountDeletionSnapshotOptions,
+  localCustodyProbe,
+} from '@optimistic-tanuki/storage';
 
 @Module({
   imports: [
@@ -65,6 +90,10 @@ import { AiChangeExecutor } from './ai-change/ai-change.executor';
     AnalyticsController,
     ProjectInviteController,
     NexusController,
+    TaskReminderController,
+    ProjectPlanningAccountExportSnapshotController,
+    ProjectPlanningAccountDeletionOwnerController,
+    AccountDeletionSnapshotController,
   ],
   providers: [
     ChangeService,
@@ -80,6 +109,97 @@ import { AiChangeExecutor } from './ai-change/ai-change.executor';
     AiChangeExecutor,
     ProjectInviteService,
     NexusService,
+    TaskReminderService,
+    AccountExportOwnerSpoolService,
+    AccountExportProfileSnapshotClient,
+    {
+      provide: ACCOUNT_DELETION_SNAPSHOT_OPTIONS,
+      useFactory: (
+        snapshot: ProjectPlanningAccountExportSnapshotService,
+        authority: AccountDeletionAuthorityClient,
+        spool: AccountExportOwnerSpoolService,
+        database: DataSource
+      ): AccountDeletionSnapshotOptions => ({
+        owner: 'project-planning',
+        snapshot,
+        authority,
+        spool,
+        database,
+        custodyProbe: (nonce, mode) =>
+          localCustodyProbe(
+            process.env['PROJECT_PLANNING_CUSTODY_PATH'] ||
+              '/var/lib/optimistic-tanuki/nexus-photos',
+            nonce,
+            mode
+          ),
+      }),
+      inject: [
+        ProjectPlanningAccountExportSnapshotService,
+        AccountDeletionAuthorityClient,
+        AccountExportOwnerSpoolService,
+        'PROJECT_PLANNING_CONNECTION',
+      ],
+    },
+    {
+      provide: AccountDeletionAuthorityClient,
+      useFactory: (auth: ClientProxy) =>
+        new AccountDeletionAuthorityClient(auth),
+      inject: [ServiceTokens.AUTHENTICATION_SERVICE],
+    },
+    {
+      provide: ProjectPlanningAccountDeletionOwnerService,
+      useFactory: (db: DataSource, authority: AccountDeletionAuthorityClient) =>
+        new ProjectPlanningAccountDeletionOwnerService(db, authority),
+      inject: ['PROJECT_PLANNING_CONNECTION', AccountDeletionAuthorityClient],
+    },
+    {
+      provide: ServiceTokens.AUTHENTICATION_SERVICE,
+      useFactory: () =>
+        ClientProxyFactory.create({
+          transport: Transport.TCP,
+          options: {
+            host: process.env.SERVICE_AUTHENTICATION_HOST || 'authentication',
+            port: Number(process.env.SERVICE_AUTHENTICATION_PORT || 3001),
+          },
+        }),
+    },
+    {
+      provide: ServiceTokens.PROFILE_SERVICE,
+      useFactory: () =>
+        ClientProxyFactory.create({
+          transport: Transport.TCP,
+          options: {
+            host: process.env.SERVICE_PROFILE_HOST || 'profile',
+            port: Number(process.env.SERVICE_PROFILE_PORT || 3002),
+          },
+        }),
+    },
+    {
+      provide: ProjectPlanningAccountExportOwnerService,
+      useFactory: (
+        ds: DataSource,
+        identities: AccountExportProfileSnapshotClient,
+        auth: ClientProxy
+      ) => new ProjectPlanningAccountExportOwnerService(ds, identities, auth),
+      inject: [
+        'PROJECT_PLANNING_CONNECTION',
+        AccountExportProfileSnapshotClient,
+        ServiceTokens.AUTHENTICATION_SERVICE,
+      ],
+    },
+    {
+      provide: ProjectPlanningAccountExportSnapshotService,
+      useFactory: (
+        owner: ProjectPlanningAccountExportOwnerService,
+        spool: AccountExportOwnerSpoolService,
+        auth: ClientProxy
+      ) => new ProjectPlanningAccountExportSnapshotService(owner, spool, auth),
+      inject: [
+        ProjectPlanningAccountExportOwnerService,
+        AccountExportOwnerSpoolService,
+        ServiceTokens.AUTHENTICATION_SERVICE,
+      ],
+    },
     {
       provide: getRepositoryToken(Project),
       useFactory: (connection: DataSource) => connection.getRepository(Project),
@@ -94,6 +214,12 @@ import { AiChangeExecutor } from './ai-change/ai-change.executor';
     {
       provide: getRepositoryToken(Task),
       useFactory: (connection: DataSource) => connection.getRepository(Task),
+      inject: ['PROJECT_PLANNING_CONNECTION'],
+    },
+    {
+      provide: getRepositoryToken(TaskReminder),
+      useFactory: (connection: DataSource) =>
+        connection.getRepository(TaskReminder),
       inject: ['PROJECT_PLANNING_CONNECTION'],
     },
     {

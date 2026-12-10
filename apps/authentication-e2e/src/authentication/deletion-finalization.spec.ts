@@ -24,6 +24,7 @@ import { tmpdir } from 'node:os';
 import { DataSource } from 'typeorm';
 import { ACCOUNT_DELETION_OWNERS } from '@optimistic-tanuki/models';
 import { AccountDeletionAuthorityClient } from '@optimistic-tanuki/storage';
+import { createIsolatedAccountDeletionAuthority } from './account-deletion-authority.fixture';
 import { DeletionOwnerFixture } from './deletion-owner.fixture';
 import { AccountDeletionAuthorityService } from '../../../authentication/src/account-deletion/account-deletion-authority.service';
 import { AccountDeletionOperationEntity } from '../../../authentication/src/account-deletion/account-deletion-operation.entity';
@@ -125,10 +126,7 @@ jest.mock('uuid', () => ({ v4: () => require('node:crypto').randomUUID() }));
         'INSERT INTO token(id,"tokenData","userId","profileId") VALUES($1,$2,$3,$4)',
         [randomUUID(), 'SYNTHETIC_SESSION', f.account, f.profile]
       );
-      f.authority = new AccountDeletionAuthorityService(
-        f.authDb.getRepository(AccountDeletionOperationEntity),
-        f.authDb
-      );
+      f.authority = createIsolatedAccountDeletionAuthority(f.authDb);
       const client = await f.serve(
         [AccountDeletionController],
         [

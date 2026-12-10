@@ -1,4 +1,5 @@
 import inventory from '../../../social/src/app/social-account-export-dispositions.json';
+import { createIsolatedAccountDeletionAuthority } from './account-deletion-authority.fixture';
 import { validateSocialDispositions } from '../../../social/src/app/social-account-export-dispositions';
 import { randomBytes, randomUUID } from 'node:crypto';
 import { createServer } from 'node:net';
@@ -182,10 +183,7 @@ const gated = process.env['D00_PRIVATE_FIXTURE'] === 'd00-private-fixture';
         'account_deletion_operations',
         'account_deletion_write_fence',
       ]);
-      authority = new AccountDeletionAuthorityService(
-        authDb.getRepository(AccountDeletionOperationEntity),
-        authDb
-      );
+      authority = createIsolatedAccountDeletionAuthority(authDb);
       const authModule = await Test.createTestingModule({
         controllers: [AccountDeletionController],
         providers: [

@@ -3,6 +3,7 @@ import { randomUUID } from 'node:crypto';
 import { deletionIdentityKey } from '@optimistic-tanuki/storage';
 import { AccountDeletionPublicController } from './account-deletion-public.controller';
 import { AccountDeletionReceiptService } from './account-deletion-receipt.service';
+import { ProjectSuccessorRequiredError } from './account-deletion-project-preflight.service';
 jest.mock('uuid', () => ({ v4: () => require('node:crypto').randomUUID() }));
 const ACCOUNT = randomUUID(),
   OTHER = randomUUID(),
@@ -13,7 +14,7 @@ describe('U02 authenticated acceptance and independent receipt recovery', () => 
     controller: AccountDeletionPublicController,
     receipts: AccountDeletionReceiptService;
   let auth: { validateToken: jest.Mock },
-    authority: { accept: jest.Mock; status: jest.Mock },
+    authority: { accept: jest.Mock; status: jest.Mock; assertReady: jest.Mock },
     runner: { run: jest.Mock };
   beforeEach(() => {
     row = null;
@@ -29,6 +30,7 @@ describe('U02 authenticated acceptance and independent receipt recovery', () => 
       })
     );
     authority = {
+      assertReady: jest.fn().mockResolvedValue(undefined),
       accept: jest.fn(async (account, app, key, id) => {
         row = {
           id,
@@ -55,6 +57,29 @@ describe('U02 authenticated acceptance and independent receipt recovery', () => 
       runner as never,
       db as never
     );
+  });
+
+  it('requires project handoff before issuing a deletion recovery receipt', async () => {
+    authority.assertReady.mockRejectedValue(
+      new ProjectSuccessorRequiredError(['Community garden'])
+    );
+    const issue = jest.spyOn(receipts, 'issue');
+    await expect(
+      controller.prepare({
+        token: 'private-session',
+        appId: APP,
+        idempotencyKey: KEY,
+      })
+    ).rejects.toMatchObject({
+      error: {
+        statusCode: 409,
+        code: 'PROJECT_SUCCESSOR_REQUIRED',
+        projectTitles: ['Community garden'],
+      },
+    });
+    expect(issue).not.toHaveBeenCalled();
+    expect(authority.accept).not.toHaveBeenCalled();
+    expect(runner.run).not.toHaveBeenCalled();
   });
   async function prepare() {
     return (await controller.prepare({

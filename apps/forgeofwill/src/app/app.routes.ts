@@ -1,4 +1,6 @@
 import { Route, ResolveFn } from '@angular/router';
+import { HttpErrorResponse } from '@angular/common/http';
+import type { ForumPermissionResolution } from '@optimistic-tanuki/forum-ui';
 import { AuthenticationGuard } from './authentication.guard';
 import { ProfileGuard } from './profile.guard';
 import { AlreadyAuthenticatedGuard } from './already-authenticated.guard';
@@ -9,27 +11,37 @@ import {
   emailAuthRoutes,
   OAuthCallbackComponent,
 } from '@optimistic-tanuki/auth-ui';
+import { AccountDeletionStatusComponent } from '@optimistic-tanuki/profile-ui';
 
-const forumPermissionResolver = async () => {
-  const authState = inject(AuthStateService);
+async function forumSession(authState: AuthStateService) {
+  await authState.waitForInitialSessionRestore();
   if (!authState.getDecodedTokenValue()) {
-    return [];
+    await authState.restoreSessionAfterInitialFailure();
   }
+  return authState.getDecodedTokenValue();
+}
+
+const forumPermissionResolver: ResolveFn<
+  string[] | ForumPermissionResolution
+> = async () => {
+  const authState = inject(AuthStateService);
   const permissionsService = inject(UserPermissionsService);
-  const startsWith = 'forum.';
-  const permissions = await permissionsService.searchPermissions(startsWith);
-  return permissions;
+  if (!(await forumSession(authState))) return [];
+
+  try {
+    return await permissionsService.searchPermissions('forum.');
+  } catch (error) {
+    return error instanceof HttpErrorResponse && error.status === 403
+      ? { permissions: [], denied: true }
+      : { permissions: [], unavailable: true };
+  }
 };
 
-const forumIsLoggedInResolver: ResolveFn<boolean> = () => {
-  const authState = inject(AuthStateService);
-  return !!authState.getDecodedTokenValue();
-};
+const forumIsLoggedInResolver: ResolveFn<boolean> = async () =>
+  !!(await forumSession(inject(AuthStateService)));
 
-const forumUserIdResolver: ResolveFn<string> = () => {
-  const authState = inject(AuthStateService);
-  return authState.getDecodedTokenValue()?.userId || '';
-};
+const forumUserIdResolver: ResolveFn<string> = async () =>
+  (await forumSession(inject(AuthStateService)))?.userId || '';
 
 export const appRoutes: Route[] = [
   ...emailAuthRoutes('fow-client-authToken', true),
@@ -78,6 +90,11 @@ export const appRoutes: Route[] = [
       ),
     title: 'Settings',
     canActivate: [AuthenticationGuard],
+  },
+  {
+    path: 'account-deletion',
+    component: AccountDeletionStatusComponent,
+    data: { appId: 'forgeofwill' },
   },
   {
     path: 'invitations',

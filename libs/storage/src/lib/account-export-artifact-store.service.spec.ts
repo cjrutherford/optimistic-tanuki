@@ -212,16 +212,19 @@ describe('AccountExportArtifactStoreService', () => {
     expect(await service().inspectAbsent(randomUUID())).toBe(true);
     expect(await readdir(root)).toContain('other');
   });
-  it('supports TS and rejects apps outside the explicit OT/TS release scope', async () => {
-    const input = { ...descriptorInput(), appId: 'local-hub' };
-    const descriptor = await service().put(input);
-    const handle = await service().openVerified(descriptor);
-    await handle.cleanup();
-    await expect(
-      service().put({ ...descriptorInput(), appId: 'other-app' })
-    ).rejects.toThrow();
-    await service().remove(descriptor);
-  });
+  it.each(['local-hub', 'forgeofwill'])(
+    'supports %s and rejects apps outside the explicit release scope',
+    async (appId) => {
+      const input = { ...descriptorInput(), appId };
+      const descriptor = await service().put(input);
+      const handle = await service().openVerified(descriptor);
+      await handle.cleanup();
+      await expect(
+        service().put({ ...descriptorInput(), appId: 'other-app' })
+      ).rejects.toThrow();
+      await service().remove(descriptor);
+    }
+  );
   it('never exposes named plaintext while verifying a write or a download', async () => {
     const decrypt = encryption.decrypt.bind(encryption);
     const probe = jest

@@ -29,6 +29,7 @@ import {
   WorkspaceCommands,
   PaymentCommands,
   ChatCommands,
+  ProjectCommands,
 } from '@optimistic-tanuki/constants';
 import { ProfileCommands } from '@optimistic-tanuki/constants';
 import { DeletionOwnerPorts } from './account-deletion-runner.service';
@@ -44,6 +45,7 @@ const commands = (v: {
   readback: v.READBACK_ACCOUNT_DELETION,
 });
 const routes = {
+  'project-planning': commands(ProjectCommands),
   profile: {
     fence: ProfileCommands.FenceAccountDeletion,
     erase: ProfileCommands.EraseAccountDeletion,

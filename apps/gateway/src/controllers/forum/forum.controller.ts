@@ -4,6 +4,7 @@ import {
   Controller,
   HttpException,
   Delete,
+  ForbiddenException,
   Get,
   Inject,
   Logger,
@@ -279,7 +280,7 @@ export class ForumController {
   @RequirePermissions('forum.thread.create')
   @Throttle(FORUM_WRITE_THROTTLE)
   async createThread(
-    @User() user,
+    @User() user: UserDetails,
     @Body() threadDto: CreateThreadDto,
     @AppScope() appScope: string
   ) {
@@ -287,6 +288,11 @@ export class ForumController {
     threadDto.userId = user.userId;
     threadDto.profileId = user.profileId;
     threadDto.appScope = this.requireAppScope(appScope);
+    if (threadDto.appScope === 'forgeofwill' && user.emailVerified !== true) {
+      throw new ForbiddenException(
+        'Verify your email to post in the Forge forum.'
+      );
+    }
     return await this.forward({ cmd: ThreadCommands.CREATE }, threadDto);
   }
 
@@ -423,7 +429,7 @@ export class ForumController {
   @RequirePermissions('forum.post.create')
   @Throttle(FORUM_WRITE_THROTTLE)
   async createForumPost(
-    @User() user,
+    @User() user: UserDetails,
     @Body() postDto: CreateForumPostDto,
     @AppScope() appScope: string
   ) {
@@ -431,6 +437,11 @@ export class ForumController {
     postDto.userId = user.userId;
     postDto.profileId = user.profileId;
     postDto.appScope = this.requireAppScope(appScope);
+    if (postDto.appScope === 'forgeofwill' && user.emailVerified !== true) {
+      throw new ForbiddenException(
+        'Verify your email to post in the Forge forum.'
+      );
+    }
     return await this.forward({ cmd: ForumPostCommands.CREATE }, postDto);
   }
 

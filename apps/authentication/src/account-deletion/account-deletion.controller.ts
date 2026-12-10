@@ -82,4 +82,9 @@ export class AccountDeletionController {
   validate(@Payload() grant: unknown) {
     return this.authority.validateGrant(grant);
   }
+
+  @MessagePattern({ cmd: AuthCommands.GetAccountDeletionCanonicalEmail })
+  canonicalEmail(@Payload() grant: unknown) {
+    return this.authority.canonicalEmailForDeletion(grant);
+  }
 }

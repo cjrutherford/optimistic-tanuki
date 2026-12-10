@@ -65,7 +65,9 @@ const enabled = process.env['D00_PRIVATE_FIXTURE'] === 'd00-private-fixture';
     });
     it('keeps a permanent account fence and recovers a lease without a user session', async () => {
       const repository = db.getRepository(AccountDeletionOperationEntity);
-      const authority = new AccountDeletionAuthorityService(repository, db);
+      const authority = new AccountDeletionAuthorityService(repository, db, {
+        assertReady: async () => undefined,
+      } as never);
       const fence = new AccountDeletionFenceService(repository);
       await db.query(
         "INSERT INTO user_entity (id,email,\"firstName\",\"lastName\",password,bio) VALUES ($1,$2,'D00','Fixture','fixture-only',''),($3,$4,'Other','Fixture','fixture-only','')",
@@ -141,7 +143,9 @@ const enabled = process.env['D00_PRIVATE_FIXTURE'] === 'd00-private-fixture';
         'UPDATE account_deletion_operations SET "leaseExpiresAt"=CURRENT_TIMESTAMP-INTERVAL \'1 second\' WHERE id=$1',
         [operationId]
       );
-      const restarted = new AccountDeletionAuthorityService(repository, db);
+      const restarted = new AccountDeletionAuthorityService(repository, db, {
+        assertReady: async () => undefined,
+      } as never);
       await restarted.claim(operationId);
       await expect(restarted.validateGrant(old)).rejects.toThrow(
         'ACCOUNT_DELETION_GRANT_STALE'

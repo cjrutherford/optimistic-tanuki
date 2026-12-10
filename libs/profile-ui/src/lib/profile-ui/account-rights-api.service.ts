@@ -3,7 +3,7 @@ import { HttpClient, HttpHeaders } from '@angular/common/http';
 import { Observable, firstValueFrom, timeout } from 'rxjs';
 import { notifyAccountDeletion } from '@optimistic-tanuki/common-ui';
 
-export type RightsApp = 'client-interface' | 'local-hub';
+export type RightsApp = 'client-interface' | 'local-hub' | 'forgeofwill';
 export interface ExportUiStatus {
   jobId: string;
   accountId: string;
@@ -118,7 +118,7 @@ export class AccountRightsApiService {
       !/^[-A-Za-z0-9_]+\.[0-9a-f]{64}$/.test(receipt)
     )
       throw Error('Invalid deletion receipt');
-    if (!['client-interface', 'local-hub'].includes(app))
+    if (!['client-interface', 'local-hub', 'forgeofwill'].includes(app))
       throw Error('Invalid account application');
     this.receiptPayload(receipt, app);
     const key = 'ot:deletion-receipt:' + app;

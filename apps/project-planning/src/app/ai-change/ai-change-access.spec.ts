@@ -1,3 +1,4 @@
+import { AiChange } from '../entities/ai-change.entity';
 import { AiChangeService } from './ai-change.service';
 
 /**
@@ -25,6 +26,11 @@ describe('AI changes and who may reach them', () => {
     const repository = {
       find: jest.fn().mockResolvedValue([]),
       findOne: jest.fn().mockResolvedValue(change),
+      update: jest.fn(async (where, decision) => {
+        if (change.status !== where.status) return { affected: 0 };
+        Object.assign(change, decision);
+        return { affected: 1 };
+      }),
       create: jest.fn((row) => row),
       save: jest.fn(async (row) => row),
     };
@@ -35,11 +41,26 @@ describe('AI changes and who may reach them', () => {
     };
     const executor = {
       canApply: jest.fn(() => true),
-      apply: jest.fn(async () => ({ applied: true, entityId: 'new' })),
+      applyInTransaction: jest.fn(async () => ({
+        applied: true,
+        entityId: 'new',
+      })),
+    };
+    const transaction = {
+      getRepository: (entity: unknown) =>
+        entity === AiChange ? repository : projects,
+    };
+    const transactionalRepository = {
+      ...repository,
+      manager: {
+        transaction: (
+          work: (manager: typeof transaction) => Promise<unknown>
+        ) => work(transaction),
+      },
     };
     return {
       service: new AiChangeService(
-        repository as never,
+        transactionalRepository as never,
         projects as never,
         executor as never
       ),
@@ -66,7 +87,7 @@ describe('AI changes and who may reach them', () => {
       ).rejects.toMatchObject({
         error: expect.objectContaining({ statusCode: 403 }),
       });
-      expect(executor.apply).not.toHaveBeenCalled();
+      expect(executor.applyInTransaction).not.toHaveBeenCalled();
       expect(repository.save).not.toHaveBeenCalled();
     });
 
@@ -97,8 +118,28 @@ describe('AI changes and who may reach them', () => {
       await expect(service.findAll('p1', OWNER)).resolves.toEqual([]);
       await service.review({ id: 'c1', status: 'APPROVED' }, OWNER, OWNER);
 
-      expect(executor.apply).toHaveBeenCalled();
+      expect(executor.applyInTransaction).toHaveBeenCalled();
     });
+  });
+
+  it('applies only one of two simultaneous approvals', async () => {
+    const { service, executor } = serviceWith();
+    const approval = { id: 'c1', status: 'APPROVED' as const };
+    const results = await Promise.allSettled([
+      service.review(approval, OWNER, OWNER),
+      service.review(approval, OWNER, OWNER),
+    ]);
+
+    expect(
+      results.filter((result) => result.status === 'fulfilled')
+    ).toHaveLength(1);
+    expect(results).toContainEqual({
+      status: 'rejected',
+      reason: expect.objectContaining({
+        error: expect.objectContaining({ statusCode: 409 }),
+      }),
+    });
+    expect(executor.applyInTransaction).toHaveBeenCalledTimes(1);
   });
 
   it('reports a second decision as a conflict rather than a server fault', async () => {

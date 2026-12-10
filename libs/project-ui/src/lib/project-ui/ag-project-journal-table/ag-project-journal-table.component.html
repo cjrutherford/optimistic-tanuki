@@ -16,6 +16,7 @@
 
 @if (showEditModal() && selectedJournal()) {
 <otui-modal
+  [visible]="true"
   (closeModal)="showEditModal.set(false)"
   [heading]="'Edit Journal Entry'"
 >
@@ -25,7 +26,11 @@
   />
 </otui-modal>
 } @if (showModal()) {
-<otui-modal (closeModal)="closeModal()" [heading]="'Add Journal Entry'">
+<otui-modal
+  [visible]="true"
+  (closeModal)="closeModal()"
+  [heading]="'Add Journal Entry'"
+>
   <lib-project-journal-form (submitted)="entryCreated($event)" />
 </otui-modal>
 }

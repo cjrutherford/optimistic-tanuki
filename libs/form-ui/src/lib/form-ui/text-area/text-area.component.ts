@@ -65,6 +65,8 @@ export class TextAreaComponent
   @Input() label = '';
   @Input() placeholder = '';
   @Input() rows = 4;
+  @Input() maxlength?: number | string;
+  @Input() autocomplete = '';
   @Input() disabled = false;
   @Input() hasError = false;
   @Input() errorMessage = '';

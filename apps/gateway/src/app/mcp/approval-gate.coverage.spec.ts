@@ -1,4 +1,4 @@
-import { of } from 'rxjs';
+import { of, throwError } from 'rxjs';
 import {
   ChangeCommands,
   ProjectCommands,
@@ -336,6 +336,69 @@ describe('the approval gate across every writing tool', () => {
  * for every real user, with an error that read like the assistant being down.
  */
 describe('the token the agent acts with', () => {
+  it('loads the authorized project task before streaming coaching', async () => {
+    const { ProjectPlanningController } = await import(
+      '../../controllers/project-planning/project-planning.controller'
+    );
+    const task = {
+      id: 'task-1',
+      title: 'Draft the grant opening',
+      description: 'Site permission is pending.',
+      status: 'TODO',
+    };
+    const planning = {
+      send: jest.fn(() => of({ id: 'project-1', tasks: [task] })),
+    };
+    const ai = { send: jest.fn(() => of({ type: 'done' })) };
+    const controller = new ProjectPlanningController(
+      planning as never,
+      ai as never,
+      {} as never,
+      {} as never,
+      {} as never
+    );
+    const user = { profileId: 'profile-1' } as never;
+    const request = { credential: 'session' };
+    const response = {
+      setHeader: jest.fn(),
+      write: jest.fn(),
+      end: jest.fn(),
+    } as never;
+
+    await expect(
+      controller.actOnProjectStreaming(
+        user,
+        'project-1',
+        { instruction: 'Help me start', coachingTaskId: 'other-task' },
+        request,
+        response
+      )
+    ).rejects.toThrow('This task is unavailable for coaching.');
+    expect(ai.send).not.toHaveBeenCalled();
+
+    await controller.actOnProjectStreaming(
+      user,
+      'project-1',
+      { instruction: 'Help me start', coachingTaskId: 'task-1' },
+      request,
+      response
+    );
+    expect(planning.send).toHaveBeenCalledWith(
+      { cmd: ProjectCommands.FIND_ONE },
+      { id: 'project-1', requestingUserId: 'profile-1' }
+    );
+    expect(ai.send).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({
+        coachingTask: {
+          title: task.title,
+          description: task.description,
+          status: task.status,
+        },
+      })
+    );
+  });
+
   it('comes from the credential the guard resolved, however it arrived', async () => {
     const { ProjectPlanningController } = await import(
       '../../controllers/project-planning/project-planning.controller'
@@ -357,12 +420,44 @@ describe('the token the agent acts with', () => {
     );
 
     await controller.actOnProject(
+      { profileId: 'profile-1' } as never,
       'proj-1',
       { instruction: 'do a thing' },
       { credential: 'the-cookie-token' }
     );
 
     expect(sent[0]).toMatchObject({ token: 'the-cookie-token' });
+  });
+
+  it('stops before orchestration when the caller cannot read the project', async () => {
+    const { ProjectPlanningController } = await import(
+      '../../controllers/project-planning/project-planning.controller'
+    );
+    const ai = { send: jest.fn() };
+    const lookup = jest.fn(() =>
+      throwError(() => new Error('Project unavailable'))
+    );
+    const controller = new ProjectPlanningController(
+      { send: lookup } as never,
+      ai as never,
+      { send: jest.fn() } as never,
+      { send: jest.fn() } as never,
+      { send: jest.fn() } as never
+    );
+
+    await expect(
+      controller.actOnProject(
+        { profileId: 'profile-1' } as never,
+        'proj-1',
+        { instruction: 'Help me start' },
+        { credential: 'the-cookie-token' }
+      )
+    ).rejects.toThrow('Project unavailable');
+    expect(lookup).toHaveBeenCalledWith(
+      { cmd: ProjectCommands.FIND_ONE },
+      { id: 'proj-1', requestingUserId: 'profile-1' }
+    );
+    expect(ai.send).not.toHaveBeenCalled();
   });
 
   it('refuses rather than calling out with no token at all', async () => {
@@ -379,7 +474,12 @@ describe('the token the agent acts with', () => {
     );
 
     await expect(
-      controller.actOnProject('proj-1', { instruction: 'do a thing' }, {})
+      controller.actOnProject(
+        { profileId: 'profile-1' } as never,
+        'proj-1',
+        { instruction: 'do a thing' },
+        {}
+      )
     ).rejects.toThrow(/signed in caller/);
     expect(ai.send).not.toHaveBeenCalled();
   });

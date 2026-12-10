@@ -6,26 +6,17 @@ import {
 
 import { RiskService } from './risk.service';
 import { CreateRisk, QueryRisk, Risk } from '@optimistic-tanuki/ui-models';
-import { ProfileService } from '../profile/profile.service';
 
 describe('RiskService', () => {
   let service: RiskService;
   let httpMock: HttpTestingController;
-  let profileServiceMock: any;
 
   const mockProfile = { id: 'user1', profileName: 'Test User' };
 
   beforeEach(() => {
-    profileServiceMock = {
-      getCurrentUserProfile: jest.fn().mockReturnValue(mockProfile),
-    };
-
     TestBed.configureTestingModule({
       imports: [HttpClientTestingModule],
-      providers: [
-        RiskService,
-        { provide: ProfileService, useValue: profileServiceMock },
-      ],
+      providers: [RiskService],
     });
     service = TestBed.inject(RiskService);
     httpMock = TestBed.inject(HttpTestingController);
@@ -121,25 +112,9 @@ describe('RiskService', () => {
 
       const req = httpMock.expectOne('/api/project-planning/risk/');
       expect(req.request.method).toBe('POST');
-      expect(req.request.body.createdBy).toBe(mockProfile.id);
-      expect(req.request.body.riskOwner).toBe(mockProfile.id);
+      expect(req.request.body).not.toHaveProperty('createdBy');
+      expect(req.request.body).not.toHaveProperty('riskOwner');
       req.flush(expectedResponse);
-    });
-
-    it('should throw an error if user profile is not available', () => {
-      profileServiceMock.getCurrentUserProfile.mockReturnValue(null);
-      const createRiskDto: CreateRisk = {
-        description: 'New Risk',
-        projectId: '1',
-        impact: 'LOW',
-        likelihood: 'UNLIKELY',
-        status: 'OPEN',
-        riskOwner: '',
-        createdBy: '',
-      };
-      expect(() => service.createRisk(createRiskDto)).toThrow(
-        'User profile is not available'
-      );
     });
   });
 

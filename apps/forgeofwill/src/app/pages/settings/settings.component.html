@@ -32,5 +32,13 @@
         <lib-theme-designer></lib-theme-designer>
       </div>
     </section>
+    <section class="settings-section" settings-postlude>
+      <lib-account-rights
+        [accountId]="accountId"
+        [accountLabel]="accountLabel"
+        appId="forgeofwill"
+        (deletionReceiptReady)="onDeletionReceiptReady()"
+      ></lib-account-rights>
+    </section>
   </lib-settings-shell>
 </div>

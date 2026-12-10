@@ -62,6 +62,8 @@ models:
     temperature: 0.2
     pullOnStartup: true
   tool_calling:
+    think: false
+    maxTokens: 2048
     # Measured: 100 seconds at this width. At 16384 a long prompt either failed
     # outright or ran past ten minutes, so this is the ceiling in practice
     # rather than the ceiling on paper, which is 40960.

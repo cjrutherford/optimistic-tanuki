@@ -108,10 +108,6 @@ export class ChatComponent implements OnInit, OnDestroy, OnChanges {
 
   constructor() {
     this.socketChat = inject(SocketChatService, { optional: true });
-    console.log(
-      'ChatComponent initialized with SocketChatService:',
-      this.socketChat
-    );
   }
 
   ngOnInit() {
@@ -168,7 +164,6 @@ export class ChatComponent implements OnInit, OnDestroy, OnChanges {
 
     messages.forEach((message) => {
       this.socketChat!.sendMessage(message);
-      console.log('External message sent:', message);
     });
   }
 
@@ -180,7 +175,6 @@ export class ChatComponent implements OnInit, OnDestroy, OnChanges {
 
     // Set up message handler
     this.socketChat.onMessage((message) => {
-      console.log('New message received:', message);
       this.handleIncomingMessage(message);
     });
 
@@ -193,19 +187,16 @@ export class ChatComponent implements OnInit, OnDestroy, OnChanges {
 
     // Set up AI status handler
     this.socketChat.onAIStatusUpdate((data) => {
-      console.log('AI status update:', data);
       this.handleAIStatusUpdate(data);
     });
 
     // Set up tool call handler
     this.socketChat.onToolCallUpdate((data) => {
-      console.log('Tool call update:', data);
       this.handleToolCallUpdate(data);
     });
 
     // Set up streaming response handler
     this.socketChat.onStreamingResponse((data) => {
-      console.log('Streaming response:', data);
       this.handleStreamingResponse(data);
     });
 
@@ -222,7 +213,6 @@ export class ChatComponent implements OnInit, OnDestroy, OnChanges {
       this.socketChat.getConversations(profileId);
       this.connectionInitialized = true;
       this.isConnected.set(true);
-      console.log('Connected to chat service for profile:', profileId);
     } catch (error) {
       console.error('Error connecting to chat:', error);
       this.messageService.addMessage({
@@ -425,10 +415,6 @@ export class ChatComponent implements OnInit, OnDestroy, OnChanges {
     if (personaConversation) {
       // Open existing conversation
       this.openChat(personaConversation.id);
-      console.log(
-        'Opened existing persona conversation:',
-        personaConversation.id
-      );
     } else {
       this.messageService.addMessage({
         content: 'AI persona chat is not available yet',
@@ -460,10 +446,6 @@ export class ChatComponent implements OnInit, OnDestroy, OnChanges {
     if (aiConversation) {
       // Open existing AI conversation
       this.openChat(aiConversation.id);
-      console.log(
-        'Opened existing AI assistant conversation:',
-        aiConversation.id
-      );
     } else {
       this.messageService.addMessage({
         content: 'AI assistant chat is not available yet',
@@ -600,7 +582,6 @@ export class ChatComponent implements OnInit, OnDestroy, OnChanges {
   postMessage(message: Partial<ChatMessage>) {
     if (this.socketChat) {
       this.socketChat.sendMessage(message);
-      console.log('Message sent:', message);
     } else {
       this.messageService.addMessage({
         content: 'SocketChatService is not initialized.',

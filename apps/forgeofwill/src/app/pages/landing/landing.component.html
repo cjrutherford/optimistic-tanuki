@@ -59,52 +59,44 @@
     <section class="forge-hero">
       <div class="hero-badge">
         <span class="badge-pulse"></span>
-        <span class="badge-text">Execution operating system for real work</span>
+        <span class="badge-text">A practical home for personal projects</span>
       </div>
 
       <h1 class="hero-headline">
-        <span class="headline-line">From plan to progress.</span>
-        <span class="headline-line accent"
-          >Keep work, risk, and context in view.</span
-        >
+        <span class="headline-line">Pick up your project.</span>
+        <span class="headline-line accent">Take the next step.</span>
       </h1>
 
       <p class="hero-lead">
-        Forge of Will is an execution operating system for people who need to
-        plan, execute, review, and adapt in one place. Run projects with
-        context, not just checklists.
+        Plan a personal project, solo or with a small team. Keep tasks, notes,
+        time, and risks together so it is easier to see what matters and choose
+        a manageable next action.
       </p>
 
-      <div class="hero-proof-band">
-        <article class="proof-card">
-          <span class="proof-label">See the work</span>
-          <p>
-            Projects, tasks, journals, and risk tracking stay connected instead
-            of scattered across tools.
+      <div class="project-example">
+        <otui-card class="example-card">
+          <span class="proof-label">A project, made manageable</span>
+          <h2>Plan a neighborhood garden</h2>
+          <p class="example-context">
+            Big goal: get the shared garden ready for spring.
           </p>
-        </article>
-        <article class="proof-card">
-          <span class="proof-label">Keep momentum</span>
-          <p>
-            Timer flows, notes, and clear decisions reinforce execution instead
-            of interrupting it.
+          <div class="example-next-step">
+            <span class="example-step-label">Next small action</span>
+            <p>List three sunny spots and measure one this weekend.</p>
+          </div>
+          <p class="example-support">
+            Keep the task beside project notes, a time log, and risks like
+            weather or supplies.
           </p>
-        </article>
-        <article class="proof-card">
-          <span class="proof-label">Finish deliberately</span>
-          <p>
-            Progress stays visible enough to make decisions, adjust early, and
-            ship with confidence.
-          </p>
-        </article>
+        </otui-card>
       </div>
 
       <div class="hero-actions">
-        <button
+        <otui-button
           class="btn-forge btn-primary-ember"
-          (click)="navigateToRegister()"
+          (action)="navigateToRegister()"
         >
-          <span class="btn-text">Create Your Account</span>
+          <span class="btn-text">Create an account</span>
           <span class="btn-spark">
             <svg
               viewBox="0 0 24 24"
@@ -120,36 +112,27 @@
             </svg>
           </span>
           <div class="ember-glow"></div>
-        </button>
+        </otui-button>
 
-        <button
+        <otui-button
           class="btn-forge btn-secondary-smoke"
-          (click)="navigateToLogin()"
+          tone="neutral"
+          emphasis="outline"
+          (action)="navigateToLogin()"
         >
-          <span class="btn-text">Return to Workshop</span>
-        </button>
-      </div>
-
-      <!-- Stats Row -->
-      <div class="forge-stats">
-        <div
-          class="stat-item"
-          *ngFor="let stat of stats; let i = index"
-          [style.animation-delay]="i * 0.15 + 's'"
-        >
-          <div class="stat-value">{{ stat.value }}</div>
-          <div class="stat-label">{{ stat.label }}</div>
-          <div class="stat-line"></div>
-        </div>
+          <span class="btn-text">Sign in</span>
+        </otui-button>
       </div>
     </section>
 
     <!-- Floating Feature Cards -->
     <section class="forge-features">
       <div class="features-title">
-        <span class="features-label">Why teams use the forge</span>
+        <span class="features-label"
+          >Support the work around your next step</span
+        >
         <h2 class="features-heading">
-          A workflow built for direction, follow-through, and review
+          Planning tools that keep your project in view
         </h2>
       </div>
       <div class="features-orbit">
@@ -177,38 +160,6 @@
           </div>
           <div class="crystal-glow"></div>
         </div>
-      </div>
-    </section>
-
-    <!-- Trust Indicators -->
-    <section class="forge-trust">
-      <h2 class="visually-hidden">Built for deliberate execution</h2>
-      <div class="trust-divider">
-        <span class="divider-line"></span>
-        <span class="divider-text"
-          >Built for focused teams and small groups that need execution
-          discipline</span
-        >
-        <span class="divider-line"></span>
-      </div>
-      <div class="trust-glyphs">
-        <span class="glyph" *ngFor="let i of [1, 2, 3, 4, 5]">
-          <svg viewBox="0 0 40 40" fill="none">
-            <circle
-              cx="20"
-              cy="20"
-              r="18"
-              stroke="currentColor"
-              stroke-width="1.5"
-              opacity="0.3"
-            />
-            <path
-              d="M20 8 L22 16 L30 16 L24 22 L26 30 L20 24 L14 30 L16 22 L10 16 L18 16 Z"
-              fill="currentColor"
-              opacity="0.5"
-            />
-          </svg>
-        </span>
       </div>
     </section>
   </div>

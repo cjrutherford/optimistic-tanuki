@@ -1,3 +1,5 @@
+import { SocketChatService } from '@optimistic-tanuki/chat-ui';
+import { provideRouter } from '@angular/router';
 import {
   ComponentFixture,
   TestBed,
@@ -203,6 +205,11 @@ describe('ProjectsComponent', () => {
     await TestBed.configureTestingModule({
       imports: [ProjectsComponent],
       providers: [
+        {
+          provide: SocketChatService,
+          useValue: { onMessage: () => () => undefined },
+        },
+        provideRouter([{ path: 'projects', component: ProjectsComponent }]),
         { provide: ProjectService, useValue: projectServiceMock },
         { provide: TaskService, useValue: taskServiceMock },
         { provide: RiskService, useValue: riskServiceMock },
@@ -285,6 +292,18 @@ describe('ProjectsComponent', () => {
       expect.objectContaining({ type: 'error' })
     );
   }));
+
+  it('waits for message persistence and lets the shared composer retain a failed draft', () => {
+    const pending = new Subject<never>();
+    const settle = jest.fn();
+    component.conversationId.set('garden-conversation');
+    projectService.sendConversationMessage.mockReturnValueOnce(pending);
+    component.onSendMessage({ content: 'I can review the sketch.', settle });
+
+    expect(settle).not.toHaveBeenCalled();
+    pending.error(new Error('Connection lost'));
+    expect(settle).toHaveBeenCalledWith(false);
+  });
 
   it('should handle project selection', () => {
     const newProject = { ...mockProject, id: '2' };
@@ -404,6 +423,45 @@ describe('ProjectsComponent', () => {
       projectB,
     ]);
     expect(component.selectedProject()).toEqual(projectB);
+  });
+
+  it('discards pending project reads and suggestions when the selection changes', () => {
+    const projectB = { ...mockProject, id: '2', name: 'Project B' };
+    const notes = new Subject<any[]>();
+    const timeEntries = new Subject<any[]>();
+    const analytics = new Subject<any>();
+    const proposals = new Subject<any[]>();
+    const suggestions = new Subject<any>();
+    const narrative = new Subject<any>();
+    const noteService = TestBed.inject(TaskNoteService);
+    jest.mocked(noteService.getTaskNotesForProject).mockReturnValueOnce(notes);
+    taskTimeEntryService.getTaskTimeEntriesForProject.mockReturnValueOnce(
+      timeEntries
+    );
+    projectService.getProjectAnalytics.mockReturnValueOnce(analytics);
+    projectService.getAiChanges.mockReturnValueOnce(proposals);
+    projectService.requestAiProposals.mockReturnValueOnce(suggestions);
+    projectService.getProjectSummary.mockReturnValueOnce(narrative);
+    component.projects.set([mockProject, projectB]);
+    component.onProjectSelected(mockProject.id);
+    component.onSuggestionsRequested();
+    component.onNarrativeRequested();
+
+    component.onProjectSelected(projectB.id);
+    notes.next([{ id: 'old-note' }]);
+    timeEntries.next([{ id: 'old-timer' }]);
+    analytics.next({ project: { name: 'Old analytics' }, tags: [] });
+    proposals.next([{ id: 'old-proposal' }]);
+    suggestions.next({ changes: [{ id: 'old-suggestion' }] });
+    narrative.next({ summary: { headline: 'Old summary' } });
+
+    expect(component.selectedProject()?.id).toBe(projectB.id);
+    expect(component.taskNotes()).toEqual([]);
+    expect(component.timeEntries()).toEqual([]);
+    expect(component.aiChanges()).toEqual([]);
+    expect(component.narrative()).toBeNull();
+    expect(component.askingForSuggestions()).toBe(false);
+    expect(component.narrativeLoading()).toBe(false);
   });
 
   it('should handle creating a task', fakeAsync(() => {
@@ -542,12 +600,31 @@ describe('ProjectsComponent', () => {
     );
   }));
 
+  it('keeps a changed due date after switching to the project again', () => {
+    const source = { ...mockProject, tasks: [mockTask] };
+    const another = { ...mockProject, id: 'another-project', tasks: [] };
+    component.projects.set([source, another]);
+    component.selectedProject.set(source);
+    const dueDate = new Date('2030-05-05');
+    const update = new Subject<Task>();
+    taskService.updateTask.mockReturnValueOnce(update);
+
+    component.onTaskDateChanged({ taskId: mockTask.id, dueDate });
+    component.onProjectSelected(another.id);
+    update.next({ ...mockTask, dueDate });
+
+    expect(component.selectedProject()).toEqual(another);
+    expect(component.projects()[0].tasks[0].dueDate).toEqual(dueDate);
+  });
+
   it('should handle deleting a task', fakeAsync(() => {
     component.selectedProject.set({ ...mockProject, tasks: [mockTask] });
+    component.projects.set([component.selectedProject()!]);
     component.onDeleteTask(mockTask.id);
     tick();
     expect(taskService.deleteTask).toHaveBeenCalledWith(mockTask.id);
     expect(component.selectedProject()?.tasks.length).toBe(0);
+    expect(component.projects()[0].tasks).toEqual([]);
   }));
 
   it('should handle task deletion error', fakeAsync(() => {

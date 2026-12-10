@@ -10,6 +10,7 @@ const AuthCommands = {
   ReadPublicAccountDeletion: 'ReadPublicAccountDeletion',
   RetryPublicAccountDeletion: 'RetryPublicAccountDeletion',
   ValidateAccountDeletionGrant: 'ValidateAccountDeletionGrant',
+  GetAccountDeletionCanonicalEmail: 'GetAccountDeletionCanonicalEmail',
   EnableMultiFactor: 'EnableMultiFactor',
   ResetPassword: 'ResetPassword',
   Register: 'Register',

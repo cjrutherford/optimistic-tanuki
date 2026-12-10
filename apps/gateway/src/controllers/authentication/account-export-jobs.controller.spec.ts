@@ -94,6 +94,28 @@ describe('U01 export job HTTP boundary', () => {
     ).toBe(409);
     expect(send).not.toHaveBeenCalled();
   });
+  it('permits Forge export status only under Forge app scope', async () => {
+    reply = {
+      jobId: JOB,
+      accountId: ACCOUNT,
+      appId: 'forgeofwill',
+      state: 'running',
+      coverageSummary: { artifactAvailable: false },
+      artifactUrl: null,
+    };
+    const response = await fetch(base + '?accountId=' + ACCOUNT, {
+      headers: { 'x-fixture-app': 'forgeofwill' },
+    });
+    expect(response.status).toBe(200);
+    expect(send).toHaveBeenCalledWith(
+      { cmd: AuthCommands.GetLatestAccountExportJob },
+      {
+        accountId: ACCOUNT,
+        appId: 'forgeofwill',
+        token: 'server-only-credential',
+      }
+    );
+  });
   it('does not accept submitted tokens or unsupported product scope', async () => {
     expect(
       (

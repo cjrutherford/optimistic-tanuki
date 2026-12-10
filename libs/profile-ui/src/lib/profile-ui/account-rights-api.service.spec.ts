@@ -35,6 +35,7 @@ describe('U01/U02 browser transport and receipt custody', () => {
     http.verify();
     sessionStorage.removeItem('ot:deletion-receipt:local-hub');
     sessionStorage.removeItem('ot:deletion-receipt:client-interface');
+    sessionStorage.removeItem('ot:deletion-receipt:forgeofwill');
   });
   const status = (state = 'fencing') => ({
     operationId: OP,
@@ -53,6 +54,19 @@ describe('U01/U02 browser transport and receipt custody', () => {
     expect(request.request.headers.has('Authorization')).toBe(false);
     request.flush({ job: null });
     expect(await pending).toBeNull();
+  });
+  it('accepts Forge as an isolated account-rights scope', async () => {
+    const pending = api.latest(ACCOUNT, 'forgeofwill'),
+      request = http.expectOne(
+        '/api/authentication/account-export?accountId=' + ACCOUNT
+      );
+    expect(request.request.headers.get('x-ot-appscope')).toBe('forgeofwill');
+    request.flush({ job: null });
+    expect(await pending).toBeNull();
+
+    const cap = receipt('forgeofwill');
+    api.savePreparedReceipt(ACCOUNT, 'forgeofwill', cap);
+    expect(api.storedReceipt('forgeofwill')).toBe(cap);
   });
   it('keeps receipt credentials in headers and preserves the prepared receipt across reload', async () => {
     const cap = receipt();

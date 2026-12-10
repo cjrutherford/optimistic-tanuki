@@ -21,6 +21,7 @@ import {
   accessibleProjectWhere,
   assertFound,
   assertProjectAccess,
+  assertProjectOwner,
 } from '../common/project-access.util';
 
 @Injectable()
@@ -29,6 +30,27 @@ export class ProjectService {
     @Inject(getRepositoryToken(Project))
     private readonly projectRepository: Repository<Project>
   ) {}
+
+  async checkAccountDeletion(
+    profileIds: string[]
+  ): Promise<{ id: string; name: string }[]> {
+    const uuid =
+      /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+    if (
+      !Array.isArray(profileIds) ||
+      !profileIds.length ||
+      profileIds.length > 1000 ||
+      profileIds.some((id) => typeof id !== 'string' || !uuid.test(id))
+    ) {
+      throw new RpcException('Invalid account profile scope');
+    }
+    return this.projectRepository.query(
+      `SELECT id, name FROM project WHERE lower(owner)=ANY($1::text[]) AND "deletedAt" IS NULL
+       AND EXISTS (SELECT 1 FROM unnest(members) member WHERE lower(member)<>ALL($1::text[]))
+       ORDER BY name, id LIMIT 25`,
+      [profileIds.map((id) => id.toLowerCase())]
+    );
+  }
   async create(createProjectDto: CreateProjectDto) {
     const project = this.projectRepository.create({
       ...createProjectDto,
@@ -161,12 +183,18 @@ export class ProjectService {
   }
 
   async remove(id: string, requestingUserId?: string) {
-    if (requestingUserId) {
-      const project = await this.projectRepository.findOne({ where: { id } });
-      assertFound(project, `Project with id ${id} not found`);
-      assertProjectAccess(project, requestingUserId);
-    }
+    if (!requestingUserId)
+      return this.projectRepository.update(id, { deletedAt: new Date() });
 
-    return await this.projectRepository.update(id, { deletedAt: new Date() });
+    const project = await this.projectRepository.findOne({
+      where: { id, deletedAt: IsNull() },
+    });
+    assertProjectOwner(project, requestingUserId);
+    const result = await this.projectRepository.update(
+      { id, owner: requestingUserId, deletedAt: IsNull() },
+      { deletedAt: new Date() }
+    );
+    assertFound(result.affected === 1, `Project with id ${id} not found`);
+    return result;
   }
 }

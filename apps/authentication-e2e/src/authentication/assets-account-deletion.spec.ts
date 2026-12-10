@@ -1,4 +1,5 @@
 import { fork, ChildProcess } from 'node:child_process';
+import { createIsolatedAccountDeletionAuthority } from './account-deletion-authority.fixture';
 import { once } from 'node:events';
 import { randomBytes, randomUUID } from 'node:crypto';
 import { createServer } from 'node:net';
@@ -178,10 +179,7 @@ const gated = process.env['D00_PRIVATE_FIXTURE'] === 'd00-private-fixture';
       await db.initialize();
       baseline = await counts(db);
       authCounts = await authBaseline();
-      authority = new AccountDeletionAuthorityService(
-        authDb.getRepository(AccountDeletionOperationEntity),
-        authDb
-      );
+      authority = createIsolatedAccountDeletionAuthority(authDb);
       const authPort = await port();
       const authModule = await Test.createTestingModule({
         controllers: [AccountDeletionController],

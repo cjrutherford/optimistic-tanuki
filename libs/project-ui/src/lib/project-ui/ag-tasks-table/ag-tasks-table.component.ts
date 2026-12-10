@@ -44,6 +44,7 @@ export class AgTasksTableComponent implements OnInit, OnChanges, OnDestroy {
   @Input() tasks: Task[] = [];
   @Input() loading = false;
   @Output() createTask = new EventEmitter<CreateTask>();
+  @Input() assigneeOptions: { value: string; label: string }[] = [];
   @Output() editTask = new EventEmitter<Task>();
   @Output() deleteTask = new EventEmitter<string>();
   @Output() startTimer = new EventEmitter<string>();
@@ -67,22 +68,21 @@ export class AgTasksTableComponent implements OnInit, OnChanges, OnDestroy {
     {
       field: 'title',
       headerName: 'Title',
-      flex: 2,
+      width: 220,
       minWidth: 150,
       filter: 'agTextColumnFilter',
     },
     {
       field: 'description',
       headerName: 'Description',
-      flex: 3,
+      width: 300,
       minWidth: 200,
       filter: 'agTextColumnFilter',
     },
-    createStatusColumn('status', 'Status'),
+    { ...createStatusColumn('status', 'Status'), flex: 0 },
     {
       field: 'priority',
       headerName: 'Priority',
-      flex: 1,
       minWidth: 120,
       filter: 'agTextColumnFilter',
       cellStyle: (params) => {
@@ -100,7 +100,6 @@ export class AgTasksTableComponent implements OnInit, OnChanges, OnDestroy {
     {
       field: 'tags',
       headerName: 'Tags',
-      flex: 1,
       minWidth: 150,
       filter: 'agTextColumnFilter',
       cellRenderer: (params: ICellRendererParams) => {
@@ -131,7 +130,6 @@ export class AgTasksTableComponent implements OnInit, OnChanges, OnDestroy {
     {
       field: 'timeInfo',
       headerName: 'Time Spent',
-      flex: 1,
       minWidth: 180,
       filter: false,
       cellRenderer: (params: ICellRendererParams) => {
@@ -142,19 +140,25 @@ export class AgTasksTableComponent implements OnInit, OnChanges, OnDestroy {
     {
       field: 'assignee',
       headerName: 'Assignee',
-      flex: 1,
       minWidth: 120,
       filter: 'agTextColumnFilter',
     },
-    createDateColumn('dueDate', 'Due Date', { flex: 1, minWidth: 120 }),
+    createDateColumn('dueDate', 'Due Date', {
+      flex: 0,
+      width: 140,
+      minWidth: 120,
+    }),
     {
       field: 'createdBy',
       headerName: 'Created By',
-      flex: 1,
       minWidth: 120,
       filter: 'agTextColumnFilter',
     },
-    createDateColumn('createdAt', 'Created', { flex: 1, minWidth: 120 }),
+    createDateColumn('createdAt', 'Created', {
+      flex: 0,
+      width: 140,
+      minWidth: 120,
+    }),
     {
       headerName: 'Actions',
       cellRenderer: this.actionsRenderer.bind(this),
@@ -167,6 +171,8 @@ export class AgTasksTableComponent implements OnInit, OnChanges, OnDestroy {
   ];
 
   gridOptions: GridOptions = {
+    // Keep columns visible when the grid mounts inside a collapsed workspace panel.
+    defaultColDef: { flex: 0 },
     pagination: true,
     paginationPageSize: 10,
     paginationPageSizeSelector: [10, 25, 50, 100],
@@ -420,7 +426,7 @@ export class AgTasksTableComponent implements OnInit, OnChanges, OnDestroy {
       priority: task.priority,
       projectId: task.projectId,
       createdBy: task.createdBy,
-      assignee: task.assignee,
+      assignee: task.assignee ?? undefined,
       dueDate: task.dueDate,
     };
     this.createTask.emit(newTask);

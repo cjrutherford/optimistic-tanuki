@@ -10,6 +10,7 @@
   display: flex;
   align-items: baseline;
   gap: 0.6rem;
+  flex-wrap: wrap;
 }
 
 .head .count {
@@ -22,19 +23,6 @@
 
 .head .ask {
   margin-left: auto;
-  padding: 0.35rem 0.7rem;
-  cursor: pointer;
-  font: inherit;
-  font-size: 0.8rem;
-  color: inherit;
-  background: transparent;
-  border: 1px solid var(--color-border, rgba(128, 128, 128, 0.4));
-  border-radius: var(--personality-border-radius, 4px);
-}
-
-.head .ask:disabled {
-  opacity: 0.6;
-  cursor: default;
 }
 
 .reason {
@@ -83,11 +71,6 @@
   opacity: 0.9;
 }
 
-.empty {
-  font-size: 0.88rem;
-  opacity: 0.75;
-}
-
 .change {
   display: flex;
   flex-direction: column;
@@ -132,43 +115,10 @@
   overflow-wrap: anywhere;
 }
 
-.note {
-  display: flex;
-  flex-direction: column;
-  gap: 0.25rem;
-  @include p.small-text(0.8rem);
-}
-
-.note input {
-  padding: 0.35rem 0.5rem;
-  border: 1px solid var(--color-border, rgba(128, 128, 128, 0.4));
-  border-radius: var(--personality-border-radius, 4px);
-  background: transparent;
-  color: inherit;
-  font: inherit;
-  font-size: 0.85rem;
-}
-
 .actions {
   display: flex;
   gap: 0.5rem;
   flex-wrap: wrap;
-}
-
-.actions button {
-  padding: 0.4rem 0.8rem;
-  cursor: pointer;
-  border-radius: var(--personality-border-radius, 4px);
-  border: 1px solid var(--color-border, rgba(128, 128, 128, 0.4));
-  background: transparent;
-  color: inherit;
-  font: inherit;
-  font-size: 0.85rem;
-}
-
-.actions button:disabled {
-  opacity: 0.6;
-  cursor: default;
 }
 
 .settled {

@@ -58,6 +58,7 @@ export function endOfDayUtc(day?: string): Date | undefined {
 })
 export class TaskFormComponent implements OnInit {
   @Input() task: Task | null = null;
+  @Input() assigneeOptions: { value: string; label: string }[] = [];
   @Input() availableTags: TaskTag[] = [];
   isEditing = signal<boolean>(false);
   @Output() formSubmit: EventEmitter<Task> = new EventEmitter<Task>();
@@ -142,7 +143,9 @@ export class TaskFormComponent implements OnInit {
       createdBy: this.task ? this.task.createdBy : '',
       createdAt: this.task ? this.task.createdAt : new Date(),
       updatedAt: new Date(),
-      assignee: this.taskForm.value.assignee || undefined,
+      assignee:
+        this.taskForm.value.assignee ||
+        (this.assigneeOptions.length ? null : undefined),
       dueDate: endOfDayUtc(this.taskForm.value.dueDate),
       tags: selectedTags,
     };

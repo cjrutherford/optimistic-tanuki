@@ -1,6 +1,9 @@
 /** Full owner protocol: actual production modules, independent Node processes,
  * migrated PostgreSQL databases, real JWT/TCP/HTTP/Socket.IO and local bytes.
- * No fabricated participant acknowledgement or successful cleanup adapter. */
+ * No fabricated participant acknowledgement or successful cleanup adapter.
+ * Project ownership preflight is isolated by account-deletion-authority.fixture;
+ * this suite covers the owner protocol, not successor enforcement. */
+import { createIsolatedAccountDeletionAuthority } from './account-deletion-authority.fixture';
 import { U03BrowserControls } from './u03-browser-controls';
 import { fork, ChildProcess } from 'node:child_process';
 import { createWriteStream } from 'node:fs';
@@ -773,10 +776,7 @@ const gated = process.env['D27_LIVE_FIXTURE'] === 'private-d27-otts-v1';
             'gateway-' + i,
             true
           );
-        authority = new AccountDeletionAuthorityService(
-          auth.getRepository(AccountDeletionOperationEntity),
-          auth
-        );
+        authority = createIsolatedAccountDeletionAuthority(auth);
         process.env['ACCOUNT_DELETION_PROOF_KEY'] = settings.base.proofKey;
         for (const worker of [
           extraAuth,

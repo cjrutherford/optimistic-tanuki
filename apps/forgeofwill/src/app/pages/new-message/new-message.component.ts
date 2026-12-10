@@ -2,7 +2,6 @@ import { Component, signal, inject, OnInit } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
-import { HttpClient } from '@angular/common/http';
 import { firstValueFrom } from 'rxjs';
 import { OptomisitcTanukiAPIService } from '@optimistic-tanuki/chat-ui-data-access';
 import { OptomisitcTanukiAPIService as ProfileAPIService } from '@optimistic-tanuki/profile-ui-data-access';
@@ -183,7 +182,6 @@ import { ProfileDto } from '@optimistic-tanuki/ui-models';
 })
 export class NewMessageComponent implements OnInit {
   private authStateService = inject(AuthStateService);
-  private http = inject(HttpClient);
   private chat = inject(OptomisitcTanukiAPIService);
   private profiles = inject(ProfileAPIService);
   private router = inject(Router);
@@ -204,7 +202,9 @@ export class NewMessageComponent implements OnInit {
       clearTimeout(this.searchTimeout);
     }
 
-    if (query.length < 2) {
+    const term = query.trim().toLowerCase();
+    if (term.length < 2) {
+      this.searching.set(false);
       this.searchResults.set([]);
       this.searched.set(false);
       return;
@@ -214,21 +214,23 @@ export class NewMessageComponent implements OnInit {
     this.searchTimeout = setTimeout(async () => {
       try {
         const results = await firstValueFrom(
-          // `search` is forwarded but ignored server-side (the gateway reads
-          // no query params here); kept so the wire shape does not change.
-          this.profiles.profileControllerGetAllProfiles<ProfileDto[]>({
-            params: { search: query },
-          })
+          this.profiles.profileControllerGetDiscoverableProfiles<ProfileDto[]>()
         );
-        const currentUserId =
-          this.authStateService.getDecodedTokenValue()?.profileId;
-        this.searchResults.set(results.filter((p) => p.id !== currentUserId));
+        if (this.searchQuery !== query) return;
+        this.searchResults.set(
+          results.filter((profile) =>
+            profile.profileName.toLowerCase().includes(term)
+          )
+        );
       } catch (err) {
+        if (this.searchQuery !== query) return;
         console.error('Search failed:', err);
         this.searchResults.set([]);
       } finally {
-        this.searching.set(false);
-        this.searched.set(true);
+        if (this.searchQuery === query) {
+          this.searching.set(false);
+          this.searched.set(true);
+        }
       }
     }, 300);
   }

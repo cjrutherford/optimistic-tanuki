@@ -5,6 +5,7 @@ export const ACCOUNT_EXPORT_RELEASE_COVERAGE_VERSION =
 export const ACCOUNT_EXPORT_RELEASE_SCOPE = Object.freeze([
   'client-interface',
   'local-hub',
+  'forgeofwill',
 ] as const);
 
 export const ACCOUNT_EXPORT_RELEASE_OWNERS = Object.freeze([
@@ -21,6 +22,7 @@ export const ACCOUNT_EXPORT_RELEASE_OWNERS = Object.freeze([
   'classifieds',
   'payments',
   'directory',
+  'project-planning',
 ] as const);
 
 /** Non-ORM records and artifacts have explicit release dispositions. */

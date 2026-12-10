@@ -49,6 +49,7 @@ it('requires explicit OT and TS origins and rejects unsafe or incomplete invento
     {
       'client-interface': ['https://same.example'],
       'local-hub': ['https://same.example'],
+      forgeofwill: ['https://forge.example'],
     },
   ])
     expect(() => deletionBrowserOrigins(JSON.stringify(value))).toThrow(
@@ -59,6 +60,7 @@ it('checks both delivered declarations and revocation/readback before verifying 
   process.env['ACCOUNT_DELETION_BROWSER_ORIGINS'] = JSON.stringify({
     'client-interface': [await endpoint()],
     'local-hub': [await endpoint()],
+    forgeofwill: [await endpoint()],
   });
   const gateway = {
     purge: jest.fn(async () => {}),
@@ -92,6 +94,7 @@ it('never verifies absent frontend inventory or failed session revocation', asyn
   process.env['ACCOUNT_DELETION_BROWSER_ORIGINS'] = JSON.stringify({
     'client-interface': [await endpoint()],
     'local-hub': [await endpoint()],
+    forgeofwill: [await endpoint()],
   });
   await expect(
     new AccountDeletionBrowserBoundaryAdapter(gateway as never).purge(

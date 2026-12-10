@@ -8,10 +8,18 @@ import {
   MessageReaction,
 } from '../../../types/message';
 import { ProfilePhotoComponent } from '@optimistic-tanuki/profile-ui';
+import { AssistantMarkdownPipe } from './assistant-markdown.pipe';
 
 @Component({
   selector: 'lib-message-list',
-  imports: [CommonModule, NgClass, NgIf, DatePipe, ProfilePhotoComponent],
+  imports: [
+    CommonModule,
+    NgClass,
+    NgIf,
+    DatePipe,
+    ProfilePhotoComponent,
+    AssistantMarkdownPipe,
+  ],
   templateUrl: './message-list.component.html',
   styleUrls: ['./message-list.component.scss'],
 })

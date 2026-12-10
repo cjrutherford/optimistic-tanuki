@@ -1,3 +1,8 @@
+import {
+  ProjectStorageFence,
+  ProjectStorageWrite,
+} from './entities/project-storage-fence.entity';
+import { AccountDeletionWriteFenceEntity } from '@optimistic-tanuki/storage';
 import { DataSource } from 'typeorm';
 import fs from 'fs';
 import path from 'path';
@@ -16,6 +21,7 @@ import { NexusMilestone } from './entities/nexus-milestone.entity';
 import { NexusDrawing } from './entities/nexus-drawing.entity';
 import { NexusInspectionPhoto } from './entities/nexus-inspection-photo.entity';
 import { NexusChangeOrder } from './entities/nexus-change-order.entity';
+import { TaskReminder } from './entities/task-reminder.entity';
 
 const config = yaml.load(
   fs.readFileSync(path.resolve('./src/assets/config.yaml'), 'utf8')
@@ -33,10 +39,14 @@ const {
 
 // Use environment variable for host if available, otherwise use configHost
 const host = process.env.POSTGRES_HOST || configHost;
+const dbPort = Number(process.env.POSTGRES_PORT || port);
 // Use environment variable for database name if available, otherwise use configDatabase or configName
 const database = process.env.POSTGRES_DB || configDatabase || configName;
 
 const entities = [
+  AccountDeletionWriteFenceEntity,
+  ProjectStorageFence,
+  ProjectStorageWrite,
   Project,
   Task,
   Risk,
@@ -51,15 +61,16 @@ const entities = [
   NexusDrawing,
   NexusInspectionPhoto,
   NexusChangeOrder,
+  TaskReminder,
 ];
 
 console.log(
-  `Using database configuration: host=${host}, port=${port}, username=${username}, database=${database}`
+  `Using database configuration: host=${host}, port=${dbPort}, username=${username}, database=${database}`
 );
 const staticSource = new DataSource({
   type: 'postgres',
   host: host, // Use the potentially overridden host
-  port: Number(port),
+  port: dbPort,
   username,
   password,
   database: database, // Use the potentially overridden database name

@@ -105,7 +105,9 @@ describe('A04 background job session and restart boundary', () => {
     await service.recoverBackground();
     expect(query.where).toHaveBeenCalledWith(
       expect.stringContaining('leaseExpiresAt'),
-      expect.objectContaining({ apps: ['client-interface', 'local-hub'] })
+      expect.objectContaining({
+        apps: ['client-interface', 'local-hub', 'forgeofwill'],
+      })
     );
     expect(tokens.findOneBy).toHaveBeenCalledWith({
       id: row.coverageSummary.privateSessionRef,

@@ -13,7 +13,7 @@ import { Repository } from 'typeorm';
 import { AccountExportDownloadService } from './account-export-download.service';
 import { AccountExportJobEntity } from './entities/account-export-job.entity';
 
-const APPS = ['client-interface', 'local-hub'];
+const APPS = ['client-interface', 'local-hub', 'forgeofwill'];
 const UUID =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const HASH = /^[0-9a-f]{64}$/i;
@@ -109,7 +109,7 @@ export class AccountExportArtifactRetentionService
   async pruneHistory(): Promise<{ removed: number; remaining: number }> {
     const raw = await this.jobs.manager.query(
       `WITH history_due AS (SELECT "id" FROM "account_export_jobs"
-       WHERE "kind"='export' AND "appId" IN ('client-interface','local-hub')
+       WHERE "kind"='export' AND "appId" IN ('client-interface','local-hub','forgeofwill')
        AND "state" IN ('complete','failed','incomplete')
        AND COALESCE("completedAt","updatedAt","createdAt")<=clock_timestamp()-interval '90 days'
        AND ("leaseExpiresAt" IS NULL OR "leaseExpiresAt"<=clock_timestamp())
@@ -128,7 +128,7 @@ export class AccountExportArtifactRetentionService
     )
       throw Error('JOB_HISTORY_DELETE_UNVERIFIED');
     const result = await this.jobs.manager.query(
-      `SELECT count(*)::text AS "historyRemaining" FROM "account_export_jobs" WHERE "kind"='export' AND "appId" IN ('client-interface','local-hub') AND "state" IN ('complete','failed','incomplete') AND COALESCE("completedAt","updatedAt","createdAt")<=clock_timestamp()-interval '90 days'`
+      `SELECT count(*)::text AS "historyRemaining" FROM "account_export_jobs" WHERE "kind"='export' AND "appId" IN ('client-interface','local-hub','forgeofwill') AND "state" IN ('complete','failed','incomplete') AND COALESCE("completedAt","updatedAt","createdAt")<=clock_timestamp()-interval '90 days'`
     );
     const value = result?.[0]?.historyRemaining;
     if (

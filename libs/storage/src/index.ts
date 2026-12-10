@@ -29,3 +29,4 @@ export * from './lib/account-deletion-write-fence';
 export * from './lib/account-deletion-authority.client';
 
 export * from './lib/account-deletion-snapshot.controller';
+export * from './lib/local-custody-identity';

@@ -33,11 +33,17 @@
         >
           {{ getContact(message.senderId)?.name || 'Unknown' }}
         </span>
-        <span class="message-text" [class.deleted-text]="message.isDeleted">
-          @if (message.isDeleted) { [Message deleted] } @else {
+        <div class="message-text" [class.deleted-text]="message.isDeleted">
+          @if (message.isDeleted) { [Message deleted] } @else if
+          (message.assistant) {
+          <div
+            class="assistant-markdown"
+            [innerHTML]="message.content | assistantMarkdown"
+          ></div>
+          } @else {
           {{ getMessageContent(message.content) }}
           }
-        </span>
+        </div>
 
         <!--
           What an assistant did, alongside what it said. Rendered from what it

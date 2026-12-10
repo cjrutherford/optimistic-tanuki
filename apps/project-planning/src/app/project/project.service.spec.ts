@@ -12,6 +12,7 @@ const mockRepo = () => ({
   findOneBy: jest.fn(),
   find: jest.fn(),
   update: jest.fn(),
+  query: jest.fn(),
 });
 
 describe('ProjectService', () => {
@@ -36,6 +37,16 @@ describe('ProjectService', () => {
 
   it('should be defined', () => {
     expect(service).toBeDefined();
+  });
+
+  it('rejects an unverified profile scope before checking account deletion', async () => {
+    await expect(service.checkAccountDeletion([])).rejects.toThrow(
+      'Invalid account profile scope'
+    );
+    await expect(
+      service.checkAccountDeletion(['not-a-profile'])
+    ).rejects.toThrow('Invalid account profile scope');
+    expect(repo.query).not.toHaveBeenCalled();
   });
 
   describe('findAll', () => {
@@ -297,7 +308,11 @@ describe('ProjectService', () => {
 
   describe('remove', () => {
     it('denies a non-owner and does not soft-delete', async () => {
-      repo.findOne.mockResolvedValue({ id: 'p1', owner: OWNER, members: [] });
+      repo.findOne.mockResolvedValue({
+        id: 'p1',
+        owner: OWNER,
+        members: [OUTSIDER],
+      });
 
       await expect(service.remove('p1', OUTSIDER)).rejects.toBeInstanceOf(
         RpcException
@@ -312,7 +327,7 @@ describe('ProjectService', () => {
       await service.remove('p1', OWNER);
 
       expect(repo.update).toHaveBeenCalledWith(
-        'p1',
+        expect.objectContaining({ id: 'p1', owner: OWNER }),
         expect.objectContaining({ deletedAt: expect.any(Date) })
       );
     });

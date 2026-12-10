@@ -134,7 +134,9 @@ export class AccountExportJobsController {
     if (
       !user ||
       !req.credential ||
-      !['client-interface', 'local-hub'].includes(user.appId ?? '')
+      !['client-interface', 'local-hub', 'forgeofwill'].includes(
+        user.appId ?? ''
+      )
     )
       throw new ForbiddenException('Account export unavailable');
     if (typeof expected !== 'string' || !UUID.test(expected))

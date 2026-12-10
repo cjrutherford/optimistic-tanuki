@@ -2,6 +2,39 @@
 export const SOCIAL_DELETION_COLUMNS: Readonly<
   Record<string, readonly string[]>
 > = {
+  // Retained Directory reconciliation state. communityId names a community;
+  // epoch.owner is the operator's recovery lease identity, not an account or
+  // profile reference. Valid recovery payloads contain protocol digests/counts.
+  community_directory_change: [
+    'communityId',
+    'createdAt',
+    'eventNonce',
+    'operation',
+    'revision',
+    'sourceEpoch',
+  ],
+  community_directory_epoch: [
+    'activationId',
+    'directoryGeneration',
+    'directoryRecoveryEpoch',
+    'fenced',
+    'id',
+    'initializedAt',
+    'owner',
+    'phase',
+    'preparedPayload',
+    'registerBaselineEpoch',
+    'socialGeneration',
+    'sourceEpoch',
+    'updatedAt',
+  ],
+  community_directory_register: [
+    'changeToken',
+    'communityId',
+    'dirty',
+    'operation',
+    'updatedAt',
+  ],
   vote: [
     'appScope',
     'commentId',
@@ -117,6 +150,7 @@ export const SOCIAL_DELETION_COLUMNS: Readonly<
     'joinPolicy',
     'lat',
     'lng',
+    'localitySlug',
     'localityType',
     'logoAssetId',
     'managerId',

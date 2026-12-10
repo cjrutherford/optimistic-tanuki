@@ -23,10 +23,18 @@
       [options]="statusOptions"
     >
     </lib-select>
+    @if (assigneeOptions.length) {
+    <lib-select
+      formControlName="assignee"
+      label="Assignee"
+      [options]="assigneeOptions"
+    ></lib-select>
+    } @else {
     <lib-text-input
       formControlName="assignee"
       label="Assignee (profile ID)"
     ></lib-text-input>
+    }
     <lib-text-input
       formControlName="dueDate"
       label="Due date"

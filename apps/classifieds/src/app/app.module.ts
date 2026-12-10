@@ -69,7 +69,7 @@ import { ClassifiedsAccountExportSnapshotController } from './account-export-sna
           profiles: readonly string[] | null
         ) => {
           const rows = (await database.query(
-            `SELECT count(*)::text n FROM (SELECT 1 FROM classified_ad WHERE (lower(btrim("userId"::text))=$1 OR lower(btrim("profileId"::text))=ANY($2::text[])) AND ("appScope" IS NULL OR "appScope" NOT IN ('client-interface','local-hub')) LIMIT 100001) AS unresolved`,
+            `SELECT count(*)::text n FROM (SELECT 1 FROM classified_ad WHERE (lower(btrim("userId"::text))=$1 OR lower(btrim("profileId"::text))=ANY($2::text[])) AND ("appScope" IS NULL OR "appScope" NOT IN ('client-interface','local-hub','forgeofwill')) LIMIT 100001) AS unresolved`,
             [accountId, profiles ?? []]
           )) as { n: string }[];
           return Array.isArray(rows) && rows.length === 1 && rows[0]?.n === '0'

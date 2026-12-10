@@ -1,11 +1,13 @@
 import { Component, OnInit, signal, inject, OnDestroy } from '@angular/core';
 import { CommonModule } from '@angular/common';
+import { LoadingStateComponent } from '@optimistic-tanuki/common-ui';
 import { Router, RouterModule } from '@angular/router';
 import {
   ChatUiComponent,
   ChatContact,
   ChatConversation,
   ChatMessage,
+  ChatMessageSubmission,
   SocketChatService,
 } from '@optimistic-tanuki/chat-ui';
 import { ProfileDto } from '@optimistic-tanuki/ui-models';
@@ -18,7 +20,7 @@ import { AuthStateService } from '../../auth-state.service';
 @Component({
   selector: 'app-messages',
   standalone: true,
-  imports: [CommonModule, ChatUiComponent, RouterModule],
+  imports: [CommonModule, ChatUiComponent, RouterModule, LoadingStateComponent],
   template: `
     <div class="messages-page">
       <div class="page-header">
@@ -39,7 +41,11 @@ import { AuthStateService } from '../../auth-state.service';
         </a>
       </div>
 
-      @if (loading()) {
+      @if (connectionStatus() === 'reconnecting') {
+      <otui-loading-state
+        headline="Reconnecting to messages…"
+      ></otui-loading-state>
+      } @if (loading()) {
       <div class="loading">Loading conversations...</div>
       } @else if (error()) {
       <div class="error">{{ error() }}</div>
@@ -49,7 +55,8 @@ import { AuthStateService } from '../../auth-state.service';
         [conversations]="chatConversations()"
         [currentUserId]="currentProfileId || ''"
         [layout]="'embedded'"
-        (messageSubmitted)="handleMessageSubmitted($event)"
+        [connectionStatus]="connectionStatus()"
+        (messageSubmission)="handleMessageSubmitted($event)"
       ></lib-chat-ui>
       }
     </div>
@@ -136,20 +143,44 @@ export class MessagesComponent implements OnInit, OnDestroy {
 
   currentProfileId: string | null = null;
 
+  readonly connectionStatus = signal<
+    'connecting' | 'connected' | 'reconnecting'
+  >('connecting');
+  private connectedBefore = false;
+  private listenerDisposers: (() => void)[] = [];
+  private historyVersion = 0;
+
   async ngOnInit() {
-    this.socketChatService.onConversations((conversations) => {
-      this.handleConversationsLoaded(
-        conversations as unknown as ChatConversation[]
-      );
-    });
-    this.socketChatService.onMessage((message) => {
-      this.handleIncomingMessage(message);
-    });
+    this.listenerDisposers = [
+      this.socketChatService.onConversations((conversations) => {
+        void this.handleConversationsLoaded(
+          conversations as unknown as ChatConversation[]
+        );
+      }),
+      this.socketChatService.onMessage((message) =>
+        this.handleIncomingMessage(message)
+      ),
+      this.socketChatService.onConnectionState((connected) => {
+        if (connected) {
+          const reconnected = this.connectedBefore;
+          this.connectedBefore = true;
+          this.connectionStatus.set('connected');
+          if (reconnected && this.currentProfileId) {
+            this.socketChatService.getConversations(this.currentProfileId);
+          }
+        } else {
+          this.connectionStatus.set(
+            this.connectedBefore ? 'reconnecting' : 'connecting'
+          );
+        }
+      }),
+    ];
     await this.loadConversations();
   }
 
   ngOnDestroy() {
-    this.socketChatService.destroy();
+    this.historyVersion++;
+    for (const dispose of this.listenerDisposers) dispose();
   }
 
   private async loadConversations() {
@@ -163,27 +194,30 @@ export class MessagesComponent implements OnInit, OnDestroy {
     this.socketChatService.getConversations(userData.profileId);
   }
 
-  handleMessageSubmitted(event: { conversationId: string; content: string }) {
-    if (!this.currentProfileId) {
-      return;
-    }
-
+  async handleMessageSubmitted(
+    event: ChatMessageSubmission & { conversationId: string }
+  ) {
     const conversation = this.chatConversations().find(
       (item) => item.id === event.conversationId
     );
-    if (!conversation) {
+    const senderId = this.currentProfileId;
+    if (!senderId || !conversation) {
+      event.settle(false);
       return;
     }
 
-    this.socketChatService.sendMessage({
-      conversationId: event.conversationId,
-      content: event.content,
-      senderId: this.currentProfileId,
-      recipientId: conversation.participants.filter(
-        (participantId) => participantId !== this.currentProfileId
-      ),
-      type: 'chat',
-    });
+    try {
+      await this.socketChatService.sendDraftMessage({
+        conversationId: event.conversationId,
+        content: event.content,
+        senderId,
+        recipientId: conversation.participants.filter((id) => id !== senderId),
+        type: 'chat',
+      });
+      event.settle(true);
+    } catch {
+      event.settle(false);
+    }
   }
 
   handleIncomingMessage(message: ChatMessage) {
@@ -218,6 +252,7 @@ export class MessagesComponent implements OnInit, OnDestroy {
   }
 
   private async handleConversationsLoaded(conversations: ChatConversation[]) {
+    const version = ++this.historyVersion;
     try {
       const userData = this.authStateService.getDecodedTokenValue();
       if (!userData?.profileId) return;
@@ -268,6 +303,7 @@ export class MessagesComponent implements OnInit, OnDestroy {
       const conversationMessages = await Promise.all(
         conversationMessagesPromises
       );
+      if (version !== this.historyVersion) return;
       const messagesMap = new Map(
         conversationMessages.map((cm) => [cm.id, cm.messages])
       );
@@ -310,6 +346,7 @@ export class MessagesComponent implements OnInit, OnDestroy {
 
       this.loading.set(false);
     } catch (err) {
+      if (version !== this.historyVersion) return;
       console.error('Failed to load conversations:', err);
       this.error.set('Failed to load conversations. Please try again later.');
       this.loading.set(false);

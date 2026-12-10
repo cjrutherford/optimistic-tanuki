@@ -31,6 +31,7 @@ import { AccountDeletionWriteFenceEntity } from '@optimistic-tanuki/storage';
 import { VideosAccountExportSnapshotClient } from '../account-export-jobs/videos-account-export-snapshot.client';
 import { AssetsAccountExportSnapshotClient } from '../account-export-jobs/assets-account-export-snapshot.client';
 import { Module } from '@nestjs/common';
+import { AccountDeletionProjectPreflightService } from '../account-deletion/account-deletion-project-preflight.service';
 import { ConfigModule, ConfigService } from '@nestjs/config';
 import { JwtService } from '@nestjs/jwt';
 import { getRepositoryToken } from '@nestjs/typeorm';
@@ -79,6 +80,7 @@ import { ProfileAccountExportSnapshotClient } from '../account-export-jobs/profi
 import { PermissionsAccountExportSnapshotClient } from '../account-export-jobs/permissions-account-export-snapshot.client';
 import { SocialAccountExportSnapshotClient } from '../account-export-jobs/social-account-export-snapshot.client';
 import { ForumAccountExportSnapshotClient } from '../account-export-jobs/forum-account-export-snapshot.client';
+import { ProjectPlanningAccountExportSnapshotClient } from '../account-export-jobs/project-planning-account-export-snapshot.client';
 import { WorkspaceAccountExportSnapshotClient } from '../account-export-jobs/workspace-account-export-snapshot.client';
 import { AppConfiguratorAccountExportSnapshotClient } from '../account-export-jobs/app-configurator-account-export-snapshot.client';
 import { AccountExportArtifactService } from '../account-export-jobs/account-export-artifact.service';
@@ -252,6 +254,7 @@ import {
     },
     AppService,
     AccountDeletionAuthorityService,
+    AccountDeletionProjectPreflightService,
     AccountDeletionOwnerService,
     AccountDeletionFenceService,
     AccountExportService,
@@ -268,6 +271,7 @@ import {
     PermissionsAccountExportSnapshotClient,
     SocialAccountExportSnapshotClient,
     ForumAccountExportSnapshotClient,
+    ProjectPlanningAccountExportSnapshotClient,
     WorkspaceAccountExportSnapshotClient,
     AppConfiguratorAccountExportSnapshotClient,
     ChatAccountExportSnapshotClient,
@@ -366,6 +370,17 @@ import {
           transport: Transport.TCP,
           options: configService.get<{ host: string; port: number }>(
             'services.forum'
+          ),
+        }),
+      inject: [ConfigService],
+    },
+    {
+      provide: ServiceTokens.PROJECT_PLANNING_SERVICE,
+      useFactory: (config: ConfigService) =>
+        ClientProxyFactory.create({
+          transport: Transport.TCP,
+          options: config.get<{ host: string; port: number }>(
+            'services.project_planning'
           ),
         }),
       inject: [ConfigService],

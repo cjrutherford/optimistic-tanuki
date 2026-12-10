@@ -32,8 +32,8 @@ export class Task {
   @Column({ type: 'enum', enum: TaskPriority, default: TaskPriority.MEDIUM })
   priority: TaskPriority;
 
-  @Column({ nullable: true })
-  assignee?: string;
+  @Column({ type: 'varchar', nullable: true })
+  assignee?: string | null;
 
   @Column({ type: 'timestamp', nullable: true })
   dueDate?: Date;

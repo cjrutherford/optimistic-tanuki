@@ -10,7 +10,7 @@ export interface DeletionReceipt {
   v: 1;
   operationId: string;
   requestId: string;
-  appId: 'client-interface' | 'local-hub';
+  appId: 'client-interface' | 'local-hub' | 'forgeofwill';
   subject: string;
   expiresAt: number;
 }
@@ -40,7 +40,7 @@ export class AccountDeletionReceiptService {
       !UUID.test(accountId) ||
       !UUID.test(operationId) ||
       !UUID.test(requestId) ||
-      !['client-interface', 'local-hub'].includes(appId)
+      !['client-interface', 'local-hub', 'forgeofwill'].includes(appId)
     )
       throw Error('DELETION_RECEIPT_INVALID');
     const value: DeletionReceipt = {
@@ -58,7 +58,7 @@ export class AccountDeletionReceiptService {
     if (
       typeof token !== 'string' ||
       token.length > 2048 ||
-      !['client-interface', 'local-hub'].includes(String(appId))
+      !['client-interface', 'local-hub', 'forgeofwill'].includes(String(appId))
     )
       throw Error('DELETION_RECEIPT_INVALID');
     const parts = token.split('.');

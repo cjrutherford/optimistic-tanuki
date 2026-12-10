@@ -54,7 +54,7 @@ jest.mock('@langchain/langgraph/prebuilt', () => ({
 // Mock ollama LLM client - prevents connection attempts
 jest.mock('@langchain/ollama', () => ({
   ChatOllama: class MockChatOllama {
-    constructor(_opts: any) {}
+    constructor(readonly options: Record<string, unknown>) {}
     async invoke(_messages: any[]) {
       return { content: 'mock response', tool_calls: [] };
     }

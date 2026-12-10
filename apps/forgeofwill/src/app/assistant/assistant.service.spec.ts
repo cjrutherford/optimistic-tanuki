@@ -1,3 +1,4 @@
+import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { of, throwError } from 'rxjs';
 import { AssistantContextService } from '@optimistic-tanuki/project-ui';
@@ -15,6 +16,7 @@ import { ProjectService } from '../project/project.service';
  */
 describe('AssistantService', () => {
   let service: AssistantService;
+  const project = signal<{ id: string; name: string } | null>(null);
   let projects: {
     instructAssistantStreaming: jest.Mock;
     reviewAiChange: jest.Mock;
@@ -43,9 +45,12 @@ describe('AssistantService', () => {
 
   beforeEach(() => {
     localStorage.clear();
+    project.set(null);
     projects = {
       instructAssistantStreaming: jest.fn().mockResolvedValue(undefined),
-      reviewAiChange: jest.fn().mockReturnValue(of({ id: 'change-1' })),
+      reviewAiChange: jest
+        .fn()
+        .mockReturnValue(of({ id: 'change-1', applied: true })),
     };
 
     TestBed.configureTestingModule({
@@ -54,7 +59,7 @@ describe('AssistantService', () => {
         { provide: ProjectService, useValue: projects },
         {
           provide: AssistantContextService,
-          useValue: { project: () => null },
+          useValue: { project },
         },
       ],
     });
@@ -73,6 +78,43 @@ describe('AssistantService', () => {
     });
     return TestBed.inject(AssistantService);
   }
+
+  it('keeps project histories separate and ignores answers from a previous session', () => {
+    project.set({ id: 'one', name: 'One' });
+    service.ask('First project');
+    answer('First answer');
+    project.set({ id: 'two', name: 'Two' });
+    expect(service.turns()).toEqual([]);
+    service.ask('Second project');
+    expect(lastCall()[2]).toEqual([]);
+    service.resetSession();
+    answer('Previous session answer');
+    expect(service.turns()).toEqual([]);
+  });
+
+  it('grounds coaching in the selected task and labels known IDs in visible replies', () => {
+    project.set({ id: 'project-1', name: 'Garden grant' });
+    const id = '24cf7145-99bd-4d42-add5-9fba1d007421';
+    service.startCoaching(
+      {
+        id,
+        title: 'Draft the grant opening',
+      },
+      [{ id, name: 'Draft the grant opening' }]
+    );
+
+    expect(lastCall()[5]).toBe(id);
+    expect(service.turns()[0].text).toContain('Draft the grant opening');
+    expect(service.turns()[0].text).not.toContain('Wait for site permission.');
+    const onEvent = lastCall()[3];
+    onEvent({ type: 'text', chunk: id.slice(0, 17) });
+    onEvent({ type: 'text', chunk: id.slice(17) });
+    expect(service.partial()).toBe('Draft the grant opening');
+    answer(`Start ${id} in project-1.`);
+    expect(service.turns().at(-1)?.text).toBe(
+      'Start Draft the grant opening in Garden grant.'
+    );
+  });
 
   it('carries the chosen persona on every question', () => {
     service.speakTo({ id: 'p1', name: 'Patricia P. Project' });
@@ -283,12 +325,12 @@ describe('AssistantService', () => {
       expect(service.persona()?.id).toBe('p1');
     });
 
-    it('opens as whoever was last chosen', () => {
+    it('does not persist an unscoped choice', () => {
       service.speakTo({ id: 'p2', name: 'Percy' });
 
       // A genuinely new service, because injecting again returns the same one
       // and would prove nothing about what is remembered.
-      expect(freshService().persona()?.id).toBe('p2');
+      expect(freshService().persona()).toBeNull();
     });
 
     it('opens as nobody when nothing was ever chosen', () => {
@@ -300,6 +342,81 @@ describe('AssistantService', () => {
       localStorage.setItem('forgeofwill.assistant.persona', 'not json');
 
       expect(freshService().persona()).toBeNull();
+    });
+  });
+  describe('main coach and specialists', () => {
+    const coach = {
+      id: 'coach',
+      name: 'Patricia',
+      description: 'Small steps together',
+    };
+    const specialist = {
+      id: 'specialist',
+      name: 'Percy',
+      description: 'Risk review',
+    };
+
+    it('shares only an explicit handoff and returns findings to the coach', () => {
+      service.chooseCoach(coach);
+      service.ask('Private coaching detail');
+      answer('Private coach answer');
+      service.consultSpecialist(specialist, 'Review the watering risk');
+      expect(service.mainCoach()).toEqual(coach);
+      expect(service.persona()?.id).toBe('specialist');
+      expect(lastCall()[1]).toContain('Review the watering risk');
+      expect(lastCall()[2]).toEqual([]);
+      expect(lastCall()[1]).not.toContain('Private coaching detail');
+      answer('Keep a watering can beside the containers');
+      service.returnToCoach('Keep a watering can beside the containers');
+      expect(service.persona()?.id).toBe('coach');
+      expect(service.turns().at(-1)?.text).toContain('Percy');
+      expect(service.turns().at(-1)?.text).toContain('watering can');
+      expect(service.turns()[0].text).toBe('Private coaching detail');
+    });
+
+    it('refuses a handoff without a coach, a brief, or while working', () => {
+      service.consultSpecialist(specialist, 'Brief');
+      expect(projects.instructAssistantStreaming).not.toHaveBeenCalled();
+      service.chooseCoach(coach);
+      service.consultSpecialist(specialist, ' ');
+      expect(service.persona()?.id).toBe('coach');
+      service.ask('Working');
+      service.chooseCoach(specialist);
+      service.consultSpecialist(specialist, 'Brief');
+      service.returnToCoach('Premature finding');
+      expect(service.persona()?.id).toBe('coach');
+      expect(service.mainCoach()?.id).toBe('coach');
+    });
+
+    it('persists only opted-in, profile-scoped history and can forget it', () => {
+      service.setIdentity('alex');
+      service.chooseCoach(coach);
+      service.ask('One small step');
+      answer('Open the supply list');
+      expect(localStorage.getItem('forgeofwill.coaching.alex')).toBeNull();
+      service.setRemembering(true);
+      service.setIdentity('sam');
+      expect(service.turns()).toEqual([]);
+      expect(service.mainCoach()).toBeNull();
+      service.setIdentity('alex');
+      expect(service.mainCoach()?.id).toBe('coach');
+      expect(service.turns().at(-1)?.text).toBe('Open the supply list');
+      service.setRemembering(false);
+      expect(localStorage.getItem('forgeofwill.coaching.alex')).toBeNull();
+      service.resetSession();
+      expect(service.turns()).toEqual([]);
+      expect(service.mainCoach()).toBeNull();
+    });
+
+    it('isolates specialist findings between projects', () => {
+      service.chooseCoach(coach);
+      project.set({ id: 'one', name: 'One' });
+      service.consultSpecialist(specialist, 'Project one risk');
+      answer('Project one finding');
+      project.set({ id: 'two', name: 'Two' });
+      expect(service.latestFinding()).toBe('');
+      service.returnToCoach();
+      expect(service.turns()).toEqual([]);
     });
   });
 });

@@ -1,3 +1,4 @@
+import type { AgentRunRequest } from './project-agent.service';
 import { Controller, Logger } from '@nestjs/common';
 import { MessagePattern } from '@nestjs/microservices';
 import { Observable } from 'rxjs';
@@ -106,6 +107,7 @@ export class ProjectAiController {
   @MessagePattern({ cmd: ProjectAiCommands.ACT_STREAM })
   actStreaming(data: {
     instruction: string;
+    coachingTask?: AgentRunRequest['coachingTask'];
     projectId?: string | null;
     token: string;
     history?: AgentTurn[];
@@ -135,6 +137,7 @@ export class ProjectAiController {
       this.agent
         .act({
           instruction: data.instruction,
+          coachingTask: data.coachingTask,
           projectId: data.projectId ?? null,
           token: data.token,
           history: data.history ?? [],

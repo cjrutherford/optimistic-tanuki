@@ -35,12 +35,23 @@ export class TaskNoteService {
     private readonly projectRepository: Repository<Project>
   ) {}
 
-  async create(createDto: CreateTaskNoteDto, requestingUserId?: string) {
+  async create(
+    createDto: CreateTaskNoteDto,
+    requestingUserId?: string,
+    expectedProjectId?: string
+  ) {
     const task = await this.taskRepository.findOne({
       where: { id: createDto.taskId },
       relations: ['project'],
     });
     assertFound(task, `Task with id ${createDto.taskId} not found`);
+
+    if (
+      expectedProjectId !== undefined &&
+      task.project?.id !== expectedProjectId
+    ) {
+      throw new Error('The target does not belong to the approved project.');
+    }
 
     if (requestingUserId) {
       assertProjectAccess(task.project, requestingUserId);
@@ -139,13 +150,21 @@ export class TaskNoteService {
   async update(
     id: string,
     updateDto: UpdateTaskNoteDto,
-    requestingUserId?: string
+    requestingUserId?: string,
+    expectedProjectId?: string
   ) {
     const taskNote = await this.taskNoteRepository.findOne({
       where: { id },
       relations: ['task', 'task.project'],
     });
     assertFound(taskNote, `Task note with id ${id} not found`);
+
+    if (
+      expectedProjectId !== undefined &&
+      taskNote.task?.project?.id !== expectedProjectId
+    ) {
+      throw new Error('The target does not belong to the approved project.');
+    }
 
     if (requestingUserId) {
       assertProjectAccess(taskNote.task?.project, requestingUserId);

@@ -205,4 +205,50 @@ describe('AiAssistantBubbleComponent thinking message', () => {
 
     expect(bubble.thinkingMessage).toBeNull();
   });
+  it('keeps coach selection separate from a reviewed specialist handoff', () => {
+    const bubble = new AiAssistantBubbleComponent();
+    bubble.coachingEnabled = true;
+    bubble.coachId = 'coach';
+    const chosen = jest.spyOn(bubble.coachChosen, 'emit');
+    const consultation = jest.spyOn(bubble.specialistConsulted, 'emit');
+    const persona = { id: 'specialist', name: 'Risk specialist' } as never;
+    bubble.showPersonas('specialist');
+    bubble.choosePersona(persona);
+    expect(chosen).not.toHaveBeenCalled();
+    expect(consultation).not.toHaveBeenCalled();
+    bubble.handoffText = 'Review the watering risk';
+    bubble.consult();
+    expect(consultation).toHaveBeenCalledWith({
+      persona,
+      brief: 'Review the watering risk',
+    });
+    expect(bubble.pendingSpecialist).toBeNull();
+  });
+
+  it('lets the user edit or omit findings before returning', () => {
+    const bubble = new AiAssistantBubbleComponent();
+    bubble.latestFinding = 'Full specialist reply';
+    const returned = jest.spyOn(bubble.coachReturned, 'emit');
+    bubble.reviewReturn();
+    expect(returned).not.toHaveBeenCalled();
+    bubble.handoffText = 'Only the agreed next step';
+    bubble.returnToCoach(true);
+    expect(returned).toHaveBeenLastCalledWith('Only the agreed next step');
+    bubble.reviewReturn();
+    bubble.returnToCoach(false);
+    expect(returned).toHaveBeenLastCalledWith('');
+  });
+
+  it('blocks switching and returning during a run and clears drafts on project changes', () => {
+    const bubble = new AiAssistantBubbleComponent();
+    bubble.working = true;
+    bubble.showPersonas('specialist');
+    expect(bubble.choosing).toBe(false);
+    const returned = jest.spyOn(bubble.coachReturned, 'emit');
+    bubble.returnToCoach(true);
+    expect(returned).not.toHaveBeenCalled();
+    bubble.handoffText = 'Project one private draft';
+    bubble.ngOnChanges({ contextKey: {} as never });
+    expect(bubble.handoffText).toBe('');
+  });
 });

@@ -82,6 +82,53 @@ export class ProjectPlanningController {
     private readonly inviteMailer: ProjectInviteMailer
   ) {}
 
+  @RequirePermissions('project-planning.task.read')
+  @Get('tasks/:id/reminder')
+  getTaskReminder(@User() user: UserDetails, @Param('id') taskId: string) {
+    return this.projectPlanningService.send(
+      { cmd: 'taskReminder.get' },
+      {
+        taskId,
+        requestingUserId: user.profileId,
+        userId: user.userId,
+      }
+    );
+  }
+
+  @RequirePermissions('project-planning.task.read')
+  @Post('tasks/:id/reminder')
+  scheduleTaskReminder(
+    @User() user: UserDetails,
+    @Param('id') taskId: string,
+    @Body() body: { remindAt?: string }
+  ) {
+    if (typeof body?.remindAt !== 'string') {
+      throw new BadRequestException('Choose a reminder date and time.');
+    }
+    return this.projectPlanningService.send(
+      { cmd: 'taskReminder.schedule' },
+      {
+        taskId,
+        requestingUserId: user.profileId,
+        userId: user.userId,
+        remindAt: body.remindAt,
+      }
+    );
+  }
+
+  @RequirePermissions('project-planning.task.read')
+  @Delete('tasks/:id/reminder')
+  cancelTaskReminder(@User() user: UserDetails, @Param('id') taskId: string) {
+    return this.projectPlanningService.send(
+      { cmd: 'taskReminder.cancel' },
+      {
+        taskId,
+        requestingUserId: user.profileId,
+        userId: user.userId,
+      }
+    );
+  }
+
   /**
    * A model's read of one project.
    *
@@ -310,6 +357,7 @@ export class ProjectPlanningController {
   @Post('projects/:id/ai-act')
   @UseInterceptors(AiOrchestrationReadinessInterceptor)
   async actOnProject(
+    @User() user: UserDetails,
     @Param('id') id: string,
     @Body()
     body: {
@@ -329,6 +377,8 @@ export class ProjectPlanningController {
     if (!body?.instruction?.trim()) {
       throw new BadRequestException('An instruction is required.');
     }
+
+    await this.findProjectById(user, id);
 
     return await firstValueFrom(
       this.aiOrchestrationService.send(
@@ -404,16 +454,18 @@ export class ProjectPlanningController {
   @Post('projects/:id/ai-act/stream')
   @UseInterceptors(AiOrchestrationReadinessInterceptor)
   async actOnProjectStreaming(
+    @User() user: UserDetails,
     @Param('id') id: string,
     @Body()
     body: {
       instruction?: string;
+      coachingTaskId?: string;
       history?: { role: 'person' | 'assistant'; text: string }[];
     },
     @Req() request: { credential?: string },
     @Res() response: Response
   ) {
-    return this.streamAgent(id, body, request, response);
+    return this.streamAgent(user, id, body, request, response);
   }
 
   /**
@@ -424,9 +476,11 @@ export class ProjectPlanningController {
    * belong in a body, so this stays a POST.
    */
   private async streamAgent(
+    user: UserDetails,
     projectId: string | null,
     body: {
       instruction?: string;
+      coachingTaskId?: string;
       history?: { role: 'person' | 'assistant'; text: string }[];
       personaId?: string | null;
     },
@@ -441,11 +495,42 @@ export class ProjectPlanningController {
       throw new BadRequestException('An instruction is required.');
     }
 
+    const project = projectId
+      ? await this.findProjectById(user, projectId)
+      : null;
+    const task = body.coachingTaskId
+      ? (
+          project?.tasks as
+            | {
+                id: string;
+                title: string;
+                description: string;
+                status: string;
+              }[]
+            | undefined
+        )?.find(({ id }) => id === body.coachingTaskId)
+      : undefined;
+    if (
+      body.coachingTaskId &&
+      (!task || task.status === 'DONE' || task.status === 'ARCHIVED')
+    ) {
+      throw new BadRequestException('This task is unavailable for coaching.');
+    }
+
+    const coachingTask = task
+      ? {
+          title: task.title,
+          description: task.description,
+          status: task.status,
+        }
+      : undefined;
+
     response.setHeader('Content-Type', 'application/x-ndjson');
     response.setHeader('Cache-Control', 'no-cache');
     // Proxies that buffer would hold every line until the end, which is the
     // silence this exists to remove.
     response.setHeader('X-Accel-Buffering', 'no');
+    response.write('\n');
 
     await new Promise<void>((resolve) => {
       this.aiOrchestrationService
@@ -454,6 +539,7 @@ export class ProjectPlanningController {
           {
             instruction: body.instruction,
             projectId,
+            coachingTask,
             token,
             history: body.history ?? [],
             // Absent means the persona whose job is running projects, chosen
@@ -505,6 +591,7 @@ export class ProjectPlanningController {
   @ModelBound()
   @Post('ai-act/stream')
   async actAnywhereStreaming(
+    @User() user: UserDetails,
     @Body()
     body: {
       instruction?: string;
@@ -515,7 +602,13 @@ export class ProjectPlanningController {
     @Req() request: { credential?: string },
     @Res() response: Response
   ) {
-    return this.streamAgent(body?.projectId ?? null, body, request, response);
+    return this.streamAgent(
+      user,
+      body?.projectId ?? null,
+      body,
+      request,
+      response
+    );
   }
 
   /**
@@ -709,6 +802,21 @@ export class ProjectPlanningController {
       this.projectPlanningService.send(
         { cmd: ProjectMemberCommands.LEAVE },
         { projectId, requestingUserId: user.profileId }
+      )
+    );
+  }
+
+  @RequirePermissions('project-planning.project.update')
+  @Patch('projects/:id/ownership/:successorId')
+  transferProjectOwnership(
+    @User() user: UserDetails,
+    @Param('id') projectId: string,
+    @Param('successorId') successorId: string
+  ) {
+    return firstValueFrom(
+      this.projectPlanningService.send(
+        { cmd: ProjectMemberCommands.TRANSFER_OWNERSHIP },
+        { projectId, successorId, requestingUserId: user.profileId }
       )
     );
   }

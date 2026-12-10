@@ -1,5 +1,11 @@
 import { CommonModule } from '@angular/common';
 import { Component, EventEmitter, Input, Output } from '@angular/core';
+import { FormsModule } from '@angular/forms';
+import {
+  ButtonComponent,
+  StateMessageComponent,
+} from '@optimistic-tanuki/common-ui';
+import { TextInputComponent } from '@optimistic-tanuki/form-ui';
 
 /**
  * The approval gate, as a thing a person actually uses.
@@ -58,7 +64,13 @@ export interface AiChangeDecision {
 @Component({
   selector: 'lib-ai-change-review',
   standalone: true,
-  imports: [CommonModule],
+  imports: [
+    CommonModule,
+    FormsModule,
+    ButtonComponent,
+    StateMessageComponent,
+    TextInputComponent,
+  ],
   templateUrl: './ai-change-review.component.html',
   styleUrl: './ai-change-review.component.scss',
 })
@@ -101,9 +113,14 @@ export class AiChangeReviewComponent {
       'task.create': 'Create a task',
       'task.update': 'Change a task',
       'risk.create': 'Record a risk',
+      'risk.update': 'Update a risk',
       'change.create': 'Record a change',
+      'change.update': 'Update a recorded change',
       'projectJournal.create': 'Add a journal entry',
+      'projectJournal.update': 'Edit a journal entry',
       'taskNote.create': 'Add a note to a task',
+      'taskNote.update': 'Edit a task note',
+      'project.update': 'Update the project',
     };
     return words[operation] ?? operation;
   }
@@ -116,9 +133,14 @@ export class AiChangeReviewComponent {
         ([, value]) => value !== null && value !== undefined && value !== ''
       )
       .map(([key, value]) => ({
-        key: key === 'id' ? 'Which one' : this.label(key),
-        value:
+        key:
           key === 'id'
+            ? 'Which one'
+            : key === 'taskId'
+            ? 'Task'
+            : this.label(key),
+        value:
+          key === 'id' || key === 'taskId'
             ? this.nameFor(String(value))
             : typeof value === 'object'
             ? JSON.stringify(value)
@@ -156,10 +178,6 @@ export class AiChangeReviewComponent {
       status: 'REJECTED',
       reviewNote: this.notes[change.id]?.trim() || undefined,
     });
-  }
-
-  noteChanged(id: string, event: Event): void {
-    this.notes[id] = (event.target as HTMLInputElement).value;
   }
 
   /**

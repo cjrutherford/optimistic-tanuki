@@ -4406,6 +4406,16 @@
     },
     {
       "role": "forgeofwill_standard_user",
+      "permission": "forum.thread.create",
+      "permissionAppScope": "forum"
+    },
+    {
+      "role": "forgeofwill_standard_user",
+      "permission": "forum.post.create",
+      "permissionAppScope": "forum"
+    },
+    {
+      "role": "forgeofwill_standard_user",
       "permission": "profile.read",
       "permissionAppScope": "forgeofwill"
     },

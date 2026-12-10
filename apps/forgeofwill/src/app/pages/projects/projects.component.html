@@ -1,6 +1,7 @@
 <div class="projects-container">
   <lib-project-selector
     [projects]="projects()"
+    [selectedProjectId]="selectedProject()?.id ?? null"
     (projectSelected)="onProjectSelected($event)"
     (createProject)="onCreateProject()"
     (editProject)="onEditProject($event)"
@@ -8,13 +9,75 @@
   ></lib-project-selector>
 
   @if(selectedProject()) {
-  <otui-card class="project-details">
+  <otui-card class="project-details" [hoverLift]="false">
     <h2 class="project-title">
       Project Overview: {{ selectedProject()!.name }}
     </h2>
 
     <div class="column-container">
-      <!-- Summary Blocks -->
+      @if (linkedTask(); as task) {
+      <otui-card>
+        <h3>{{ task.title }}</h3>
+        <otui-badge>{{ taskStatusLabel(task.status) }}</otui-badge>
+        <p>{{ task.description }}</p>
+        <lib-select
+          label="Task status"
+          [options]="taskStatusOptions"
+          [ngModel]="task.status"
+          (ngModelChange)="changeLinkedTaskStatus(task, $event)"
+        ></lib-select>
+        @if (people().length) {
+        <lib-select
+          label="Assignee"
+          [options]="assigneeOptions()"
+          [ngModel]="task.assignee ?? ''"
+          (ngModelChange)="changeLinkedTaskAssignee(task, $event)"
+        ></lib-select>
+        } @if (task.status !== 'DONE' && task.status !== 'ARCHIVED') {
+        <otui-button [disabled]="assistantWorking()" (action)="coachTask(task)"
+          >Break this down with the assistant</otui-button
+        >
+        <app-task-reminder [taskId]="task.id"></app-task-reminder>
+        }
+      </otui-card>
+      } @else if (requestedTaskId()) {
+      <otui-empty-state
+        headline="Task unavailable"
+        body="Open a task from this project or return to the project overview."
+      ></otui-empty-state>
+      <otui-button variant="outlined" (action)="selectTaskLink('')">
+        Return to project overview
+      </otui-button>
+      } @else if (!pickupDismissed().includes(selectedProject()!.id)) { @if
+      (pickupTask(); as task) {
+      <otui-card>
+        <h3>Pick up where you left off</h3>
+        <a
+          [routerLink]="[]"
+          [queryParams]="{ project: selectedProject()!.id, task: task.id }"
+          >{{ task.title }}</a
+        >
+        <otui-badge>{{ taskStatusLabel(task.status) }}</otui-badge>
+        <otui-button [disabled]="assistantWorking()" (action)="coachTask(task)"
+          >Help me get started</otui-button
+        >
+        <otui-button (action)="dismissPickup(selectedProject()!.id)"
+          >Dismiss</otui-button
+        >
+      </otui-card>
+      } @else if (taskLinks().length > 1) {
+      <otui-button [disabled]="assistantWorking()" (action)="coachTask()">
+        Help me choose a next step
+      </otui-button>
+      } } @if (taskLinks().length > 1) {
+      <lib-select
+        label="Open a task"
+        [options]="taskLinks()"
+        [ngModel]="requestedTaskId() ?? ''"
+        (ngModelChange)="selectTaskLink($event)"
+      ></lib-select>
+      }
+
       <div class="row-container summary-row">
         <lib-summary-block
           title="Unresolved Tasks"
@@ -72,6 +135,7 @@
           <!-- Task Views -->
           @if (taskViewMode() === 'list') {
           <lib-ag-tasks-table
+            [assigneeOptions]="assigneeOptions()"
             class="full-size-table"
             (deleteTask)="onDeleteTask($event)"
             (editTask)="onEditTask($event)"
@@ -239,7 +303,24 @@
             (left)="onLeaveProject()"
           ></lib-project-members>
 
-          @if (viewerIsOwner()) {
+          @if (viewerIsOwner()) { @if (successorOptions().length > 1) {
+          <lib-select
+            label="Project successor"
+            [options]="successorOptions()"
+            [ngModel]="successorId()"
+            (ngModelChange)="successorId.set($event)"
+          ></lib-select>
+          <p>
+            The successor becomes the project owner. You stay on the project as
+            a member.
+          </p>
+          <otui-button
+            [disabled]="!successorId() || transferringOwnership()"
+            (action)="transferOwnership()"
+          >
+            Transfer ownership
+          </otui-button>
+          }
           <h4>Invite somebody</h4>
           <lib-project-invite-form
             [busy]="inviting()"
@@ -268,8 +349,13 @@
             [viewerProfileId]="viewerProfileId()"
             [title]="selectedProject()!.name"
             [unavailable]="conversationUnavailable()"
-            (sent)="onSendMessage($event)"
+            (messageSubmission)="onSendMessage($event)"
           ></lib-project-conversation>
+          @if (conversationUnavailable()) {
+          <otui-button variant="secondary" (action)="retryConversation()">
+            Reload conversation
+          </otui-button>
+          }
         </otui-tile>
       </div>
 
@@ -294,11 +380,27 @@
     <otui-glass-container>
       <otui-card class="no-project-card">
         <div class="no-project-content">
-          <h3>No Project Selected</h3>
+          @if (projectsLoading()) {
+          <otui-loading-state headline="Loading projects…"></otui-loading-state>
+          } @else if (projectLoadError()) {
+          <otui-error-state headline="Projects could not be loaded">
+            <otui-button slot="actions" (action)="loadProjects()"
+              >Try again</otui-button
+            >
+          </otui-error-state>
+          } @else {
+          <h3>
+            {{
+              linkedProjectUnavailable()
+                ? 'Project unavailable'
+                : 'No Project Selected'
+            }}
+          </h3>
           <p>Please select or create a project to view details.</p>
           <otui-button variant="primary" (action)="onCreateProject()"
             >Create New Project</otui-button
           >
+          }
         </div>
       </otui-card>
     </otui-glass-container>

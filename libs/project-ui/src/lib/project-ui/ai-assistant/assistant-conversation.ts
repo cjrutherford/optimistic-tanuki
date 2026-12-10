@@ -204,6 +204,7 @@ export function asConversation(
       content: partial,
       timestamp: new Date(),
       type: 'chat',
+      assistant: {},
     });
   }
 

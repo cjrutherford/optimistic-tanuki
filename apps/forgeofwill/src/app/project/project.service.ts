@@ -215,7 +215,8 @@ export class ProjectService {
     history: { role: 'person' | 'assistant'; text: string }[],
     onEvent: (event: AssistantProgress) => void,
     /** Who to speak as. Null lets the orchestrator pick its usual persona. */
-    personaId: string | null = null
+    personaId: string | null = null,
+    coachingTaskId?: string
   ): Promise<void> {
     // With no project chosen the assistant is not stuck, it just starts further
     // back by listing projects. That is a route of its own: interpolating a
@@ -231,7 +232,7 @@ export class ProjectService {
         'Content-Type': 'application/json',
         'x-ot-appscope': 'forgeofwill',
       },
-      body: JSON.stringify({ instruction, history, personaId }),
+      body: JSON.stringify({ instruction, history, personaId, coachingTaskId }),
     });
 
     if (!response.ok || !response.body) {
@@ -329,6 +330,13 @@ export class ProjectService {
   }
 
   /** The owner removing somebody. */
+  transferProjectOwnership(projectId: string, successorId: string) {
+    return this.http.patch<{ projectId: string; owner: string }>(
+      `${this.baseUrl}/${projectId}/ownership/${successorId}`,
+      {}
+    );
+  }
+
   removeProjectMember(projectId: string, profileId: string) {
     return this.http.delete<{ projectId: string; removed: string }>(
       `${this.baseUrl}/${projectId}/members/${profileId}`

@@ -20,7 +20,8 @@ export function deletionBrowserOrigins(
   if (
     !value ||
     Array.isArray(value) ||
-    Object.keys(value).sort().join(',') !== 'client-interface,local-hub'
+    Object.keys(value).sort().join(',') !==
+      'client-interface,forgeofwill,local-hub'
   )
     throw Error('DELETION_BROWSER_INVENTORY_INVALID');
   const origins: string[] = [];

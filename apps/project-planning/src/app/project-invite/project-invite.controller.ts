@@ -94,6 +94,22 @@ export class ProjectInviteController {
     );
   }
 
+  @MessagePattern({ cmd: ProjectMemberCommands.TRANSFER_OWNERSHIP })
+  transferOwnership(
+    @Payload()
+    payload: {
+      projectId: string;
+      successorId: string;
+      requestingUserId: string;
+    }
+  ) {
+    return this.invites.transferOwnership(
+      payload.projectId,
+      payload.successorId,
+      payload.requestingUserId
+    );
+  }
+
   @MessagePattern({ cmd: ProjectMemberCommands.REMOVE })
   async removeMember(
     @Payload()

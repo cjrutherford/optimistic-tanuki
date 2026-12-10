@@ -1,3 +1,4 @@
+import { Router } from '@angular/router';
 import { Component, OnInit, inject, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 
@@ -22,6 +23,7 @@ const OUTCOME_WORDS: Record<
 })
 export class InvitationsComponent implements OnInit {
   private readonly projectService = inject(ProjectService);
+  private readonly router = inject(Router, { optional: true });
 
   invitations = signal<ProjectInvite[]>([]);
   loading = signal(false);
@@ -74,6 +76,11 @@ export class InvitationsComponent implements OnInit {
       next: () => {
         this.respondingId.set(null);
         this.load();
+        if (accept) {
+          void this.router?.navigate(['/projects'], {
+            queryParams: { project: invite.projectId },
+          });
+        }
       },
       error: () => {
         this.respondingId.set(null);

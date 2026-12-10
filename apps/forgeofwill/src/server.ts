@@ -56,18 +56,10 @@ const runtimeSocketEnvironment = JSON.stringify({
 
 app.use(cookieParser());
 
-app.use(
-  '/socket.io',
-  createProxyMiddleware(createSocketIoProxyOptions(gatewayWsUrl))
-);
-app.use(
-  '/chat',
-  createProxyMiddleware({
-    target: gatewayWsUrl,
-    ws: true,
-    changeOrigin: true,
-  })
-);
+// Keep the engine path intact for both HTTP polling and WebSocket upgrades.
+// Mounting at /socket.io strips it only from HTTP requests, while upgrades
+// retain it, producing different upstream paths.
+app.use(createProxyMiddleware(createSocketIoProxyOptions(gatewayWsUrl)));
 
 app.use('/api', createProxyMiddleware(createApiProxyOptions(gatewayUrl)));
 

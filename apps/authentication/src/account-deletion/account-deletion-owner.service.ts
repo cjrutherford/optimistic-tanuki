@@ -10,7 +10,7 @@ const UUID =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const MAX_FAMILY_ROWS = 10_000;
 const DELETED_EMAIL = '[deleted-account]';
-const OWNER_EXPORT_APPS = ['client-interface', 'local-hub'];
+const OWNER_EXPORT_APPS = ['client-interface', 'local-hub', 'forgeofwill'];
 
 type Family = { name: string; table: string; sql: string; params: unknown[] };
 

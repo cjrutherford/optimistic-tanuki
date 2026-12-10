@@ -129,6 +129,8 @@ export class AgGridUiComponent
     // Other
     enableCellTextSelection: true,
     ensureDomOrder: true,
+    // Off-screen grids must retain their header/cell accessibility structure.
+    suppressContentVisibilityAuto: true,
     // Default loading overlay template
     overlayLoadingTemplate:
       '<span class="ag-overlay-loading-center">Loading...</span>',

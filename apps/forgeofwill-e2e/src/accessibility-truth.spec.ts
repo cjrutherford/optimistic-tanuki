@@ -9,8 +9,20 @@ test.describe('Forge public accessibility and product truth', () => {
 
     await expect(page.getByRole('main')).toBeVisible();
     await expect(
-      page.getByRole('heading', { level: 1, name: /from plan to progress/i })
+      page.getByRole('heading', {
+        level: 1,
+        name: /pick up your project.*take the next step/i,
+      })
     ).toBeVisible();
+    await expect(
+      page.getByRole('heading', { name: 'Plan a neighborhood garden' })
+    ).toBeVisible();
+    await expect(page.getByText(/solo or with a small team/i)).toBeVisible();
+    await expect(page.getByText(/List three sunny spots/)).toBeVisible();
+    await expect(
+      page.getByRole('button', { name: /create an account/i })
+    ).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Sign in' })).toBeVisible();
     await expect(
       page.getByRole('link', { name: /skip to main content/i })
     ).toHaveAttribute('href', '#main-content');
@@ -37,7 +49,7 @@ test.describe('Forge public accessibility and product truth', () => {
     await expect
       .poll(() =>
         page
-          .locator('.stat-item, .forge-trust')
+          .locator('.example-card, .feature-crystal')
           .evaluateAll(
             (elements) =>
               elements.length > 0 &&

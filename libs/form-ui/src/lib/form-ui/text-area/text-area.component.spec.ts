@@ -20,6 +20,14 @@ describe('TextAreaComponent', () => {
   it('should create', () => {
     expect(component).toBeTruthy();
   });
+  it('forwards bounded private-input options to the native textarea', () => {
+    component.maxlength = 2048;
+    component.autocomplete = 'off';
+    fixture.detectChanges();
+    const textarea = fixture.nativeElement.querySelector('textarea');
+    expect(textarea.maxLength).toBe(2048);
+    expect(textarea.getAttribute('autocomplete')).toBe('off');
+  });
 
   it('should update value on input', () => {
     const testValue = 'Hello World';

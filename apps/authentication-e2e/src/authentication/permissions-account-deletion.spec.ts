@@ -1,4 +1,5 @@
 import { randomBytes, randomUUID } from 'node:crypto';
+import { createIsolatedAccountDeletionAuthority } from './account-deletion-authority.fixture';
 import { createServer } from 'node:net';
 import { DataSource } from 'typeorm';
 import { Test } from '@nestjs/testing';
@@ -148,10 +149,7 @@ const gated = process.env['D00_PRIVATE_FIXTURE'] === 'd00-private-fixture';
           .map((r: any) => r.tablename)
           .sort()
       ).toEqual([...tables, 'migrations'].sort());
-      authority = new AccountDeletionAuthorityService(
-        authDb.getRepository(AccountDeletionOperationEntity),
-        authDb
-      );
+      authority = createIsolatedAccountDeletionAuthority(authDb);
       const authModule = await Test.createTestingModule({
         controllers: [AccountDeletionController],
         providers: [

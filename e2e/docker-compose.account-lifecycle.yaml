@@ -1,0 +1,300 @@
+# Additive service overlay for the local 14-owner Forge lifecycle fixture.
+# Include this after docker-compose.e2e-stack.yaml and the Forge fixture file;
+# the extensions reuse the existing service definitions and isolated DB.
+services:
+  db:
+    command:
+      [
+        'postgres',
+        '-c',
+        'log_min_messages=fatal',
+        '-c',
+        'log_min_error_statement=panic',
+      ]
+
+  authentication:
+    environment:
+      ACCOUNT_DELETION_PROOF_KEY: forge95-synthetic-deletion-proof-key-do-not-use-in-production
+      ACCOUNT_DELETION_GATEWAY_ORIGINS: '["http://gateway:3000"]'
+      # This composition is isolated synthetic test data with local Docker logs.
+      # It does not qualify the operator's production log inventory.
+      ACCOUNT_DELETION_LOG_INVENTORY: '{"scope":"local-ot-ts","noForwardedCollectors":true,"noRetainedLegacyLogs":true,"confirmedAt":"2026-12-08"}'
+      ACCOUNT_DELETION_BROWSER_ORIGINS: '{"client-interface":["http://127.0.0.1:8080"],"local-hub":["http://127.0.0.1:8087"],"forgeofwill":["http://127.0.0.1:8081"]}'
+      DIRECTORY_ACCOUNT_LIFECYCLE_URL: http://directory:3120
+      DIRECTORY_ACCOUNT_LIFECYCLE_SECRET: ${DIRECTORY_ACCOUNT_DELETION_SECRET:?set a synthetic 32+ character fixture secret}
+    volumes:
+      - ../dist/apps/authentication:/usr/src/app/forge-artifact:ro
+    command: ['dumb-init', 'node', 'forge-artifact/main.js']
+
+  browser-boundary-relay:
+    image: cjrutherford/optimistic_tanuki_gateway:latest
+    container_name: e2e_browser_boundary_relay_fow
+    network_mode: service:authentication
+    volumes:
+      - ./account-lifecycle-browser-relay.cjs:/usr/src/app/browser-relay.cjs:ro
+    command: ['node', '/usr/src/app/browser-relay.cjs']
+    depends_on:
+      authentication:
+        condition: service_healthy
+
+  profile:
+    volumes:
+      - ../dist/apps/profile:/usr/src/app/forge-artifact:ro
+    command: ['dumb-init', 'node', 'forge-artifact/main.js']
+
+  project-planning:
+    depends_on:
+      account-lifecycle-storage-init:
+        condition: service_completed_successfully
+    volumes:
+      - forge95_nexus_photos:/var/lib/optimistic-tanuki/nexus-photos
+      - ../dist/apps/project-planning:/usr/src/app/forge-artifact:ro
+    command: ['dumb-init', 'node', 'forge-artifact/main.js']
+
+  permissions:
+    volumes:
+      - ../dist/apps/permissions:/usr/src/app/forge-artifact:ro
+    command: ['dumb-init', 'node', 'forge-artifact/main.js']
+
+  social:
+    environment:
+      SOCIAL_DIRECTORY_MODE: register-only
+      DIRECTORY_REGISTER_READ_SECRET: forge95-synthetic-directory-register-read-secret
+      DIRECTORY_REGISTER_REPAIR_SECRET: forge95-synthetic-directory-register-repair-secret
+    volumes:
+      - ../dist/apps/social:/usr/src/app/forge-artifact:ro
+    command: ['dumb-init', 'node', 'forge-artifact/main.js']
+
+  forum:
+    volumes:
+      - ../dist/apps/forum:/usr/src/app/forge-artifact:ro
+    command: ['dumb-init', 'node', 'forge-artifact/main.js']
+
+  chat-collector:
+    volumes:
+      - ../dist/apps/chat-collector:/usr/src/app/forge-artifact:ro
+    command: ['dumb-init', 'node', 'forge-artifact/main.js']
+
+  gateway:
+    volumes:
+      - ../dist/apps/gateway:/usr/src/app/forge-artifact:ro
+    command: ['dumb-init', 'node', 'forge-artifact/main.js']
+
+  workspace:
+    extends:
+      file: docker-compose.e2e-stack.yaml
+      service: workspace
+    container_name: e2e_workspace_fow
+    volumes:
+      - ../dist/apps/workspace:/usr/src/app/forge-artifact:ro
+    command: ['dumb-init', 'node', 'forge-artifact/main.js']
+
+  assets:
+    extends:
+      file: docker-compose.e2e-stack.yaml
+      service: assets
+    container_name: e2e_assets_fow
+    volumes:
+      - ../dist/apps/assets:/usr/src/app/forge-artifact:ro
+    command: ['dumb-init', 'node', 'forge-artifact/main.js']
+
+  app-configurator:
+    extends:
+      file: docker-compose.e2e-stack.yaml
+      service: app-configurator
+    container_name: e2e_app_configurator_fow
+    volumes:
+      - ../dist/apps/app-configurator:/usr/src/app/forge-artifact:ro
+    command: ['dumb-init', 'node', 'forge-artifact/main.js']
+
+  classifieds:
+    extends:
+      file: docker-compose.e2e-stack.yaml
+      service: classifieds
+    container_name: e2e_classifieds_fow
+    # The cached gateway runner supplies the production modules for this host build.
+    image: cjrutherford/optimistic_tanuki_gateway:latest
+    working_dir: /usr/src/app
+    volumes:
+      - ../dist/apps/classifieds:/usr/src/app/forge-artifact:ro
+    command: ['dumb-init', 'node', '/usr/src/app/forge-artifact/main.js']
+
+  payments:
+    extends:
+      file: docker-compose.e2e-stack.yaml
+      service: payments
+    container_name: e2e_payments_fow
+    volumes:
+      - ../dist/apps/payments:/usr/src/app/forge-artifact:ro
+    command: ['dumb-init', 'node', 'forge-artifact/main.js']
+
+  videos:
+    image: cjrutherford/optimistic_tanuki_videos:${E2E_IMAGE_TAG:-latest}
+    build: !reset null
+    container_name: e2e_videos_fow
+    volumes:
+      - ../dist/apps/videos:/usr/src/app/forge-artifact:ro
+      - forge95_videos_storage:/usr/src/app/storage
+    command: ['dumb-init', 'node', 'forge-artifact/main.js']
+    ports: ['3022:3022']
+    depends_on:
+      db:
+        condition: service_healthy
+      db-setup:
+        condition: service_completed_successfully
+      assets:
+        condition: service_started
+      account-lifecycle-storage-init:
+        condition: service_completed_successfully
+    environment:
+      POSTGRES_HOST: db
+      POSTGRES_PORT: 5432
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: ot_videos
+      PORT: 3022
+      LOCAL_STORAGE_PATH: /usr/src/app/storage
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - >-
+          node -e "const socket=require('net').connect(3022,'127.0.0.1'); socket.setTimeout(2000,()=>process.exit(1)); socket.on('connect',()=>process.exit(0)); socket.on('error',()=>process.exit(1));"
+      interval: 5s
+      timeout: 3s
+      retries: 12
+
+  account-lifecycle-storage-init:
+    image: node:24-alpine
+    container_name: e2e_account_lifecycle_storage_init_fow
+    user: '0:0'
+    command:
+      - sh
+      - -lc
+      - >-
+        mkdir -p /nexus-photos /video-storage /directory-exports &&
+        chown 1000:1000 /nexus-photos /video-storage /directory-exports &&
+        chmod 0700 /nexus-photos /video-storage /directory-exports
+    volumes:
+      - forge95_nexus_photos:/nexus-photos
+      - forge95_videos_storage:/video-storage
+      - directory_exports:/directory-exports
+    restart: 'no'
+
+  directory-db:
+    image: postgis/postgis:17-3.5
+    command:
+      [
+        'postgres',
+        '-c',
+        'log_min_messages=fatal',
+        '-c',
+        'log_min_error_statement=panic',
+      ]
+    container_name: e2e_directory_db_fow
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: ot_directory
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U postgres -d ot_directory']
+      interval: 5s
+      timeout: 5s
+      retries: 12
+    volumes:
+      - forge95_directory_data:/var/lib/postgresql/data
+
+  # Run the Nx Directory migration target against directory-db before startup;
+  # this one-shot verifies the final migration is present and fails closed.
+  directory-migrate:
+    image: cjrutherford/optimistic_tanuki_gateway:${E2E_IMAGE_TAG:-latest}
+    build: !reset null
+    container_name: e2e_directory_migration_check_fow
+    environment:
+      DIRECTORY_DATABASE_URL: postgres://postgres:postgres@directory-db:5432/ot_directory
+    command:
+      - node
+      - -e
+      - >-
+        const {Client}=require('pg');
+        (async()=>{const c=new Client({connectionString:process.env.DIRECTORY_DATABASE_URL});
+        try{await c.connect();const r=await c.query("SELECT 1 FROM migrations WHERE name='DirectoryJob1796006460152'");
+        if(r.rowCount!==1)process.exitCode=1;}finally{await c.end();}})().catch(e=>{console.error(e.message);process.exitCode=1});
+    depends_on:
+      directory-db:
+        condition: service_healthy
+    restart: 'no'
+
+  directory:
+    extends:
+      file: ../apps/directory/compose.yaml
+      service: directory
+    image: cjrutherford/optimistic_tanuki_gateway:${E2E_IMAGE_TAG:-latest}
+    build: !reset null
+    container_name: e2e_directory_fow
+    volumes:
+      - ../dist/apps/directory:/usr/src/app/forge-artifact:ro
+      - directory_exports:/var/lib/directory/exports
+    command: ['dumb-init', 'node', 'forge-artifact/main.js']
+    environment:
+      DIRECTORY_DATABASE_URL: postgres://postgres:postgres@directory-db:5432/ot_directory
+      DIRECTORY_REDIS_URL: redis://redis:6379
+      DIRECTORY_QUEUE_PREFIX: forge95-lifecycle
+      DIRECTORY_MODE: register-pending-v1
+      DIRECTORY_PORT: 3120
+      DIRECTORY_REGISTER_RUNTIME_IDENTITY: '{"sourceEpoch":"fe186263-fba7-47ec-9af4-6662ceb3407d","recoveryEpoch":"66f58e87-9f5e-420e-b094-dbe316d2cad5","owner":"6564133b-e010-4e7e-b919-de2d98c8aaa7","activationId":"0b039d65-e95e-4b6a-85f2-02f6fe703da9","socialGeneration":"1","directoryGeneration":"1"}'
+      DIRECTORY_EXTERNAL_FENCE_ASSERTION: fenced
+      DIRECTORY_REGISTER_READ_SECRET: forge95-synthetic-directory-register-read-secret
+      DIRECTORY_REGISTER_REPAIR_SECRET: forge95-synthetic-directory-register-repair-secret
+      DIRECTORY_ACCOUNT_DELETION_SECRET: ${DIRECTORY_ACCOUNT_DELETION_SECRET:?set a synthetic 32+ character fixture secret}
+      DIRECTORY_SERVICE_SECRET: ${DIRECTORY_SERVICE_SECRET:-forge95-synthetic-directory-service-secret}
+      DIRECTORY_RECEIPT_SIGNING_SECRET: ${DIRECTORY_RECEIPT_SIGNING_SECRET:-forge95-synthetic-directory-receipt-secret}
+      DIRECTORY_REVIEWED_BINDING_HMAC_KEY: ${DIRECTORY_REVIEWED_BINDING_HMAC_KEY:-forge95-synthetic-reviewed-binding-hmac-key}
+      DIRECTORY_AUTO_ACQUISITION: 'off'
+      DIRECTORY_AUTO_GEOMETRY: 'off'
+      DIRECTORY_AUTO_DUPLICATES: 'off'
+    depends_on:
+      directory-migrate:
+        condition: service_completed_successfully
+      directory-db:
+        condition: service_healthy
+      social:
+        condition: service_started
+      redis:
+        condition: service_healthy
+      account-lifecycle-storage-init:
+        condition: service_completed_successfully
+    profiles: !reset []
+
+  client-interface:
+    extends:
+      file: docker-compose.e2e-stack.yaml
+      service: client-interface
+    container_name: e2e_client_interface_fow
+    profiles: !reset []
+    volumes:
+      - ../dist/apps/client-interface:/app/dist/apps/client-interface:ro
+
+  local-hub:
+    extends:
+      file: docker-compose.e2e-stack.yaml
+      service: local-hub
+    container_name: e2e_local_hub_fow
+    profiles: !reset []
+    volumes:
+      - ../dist/apps/local-hub:/app/dist/apps/local-hub:ro
+
+  forgeofwill-client-interface:
+    image: cjrutherford/optimistic_tanuki_forgeofwill:${E2E_IMAGE_TAG:-latest}
+    build: !reset null
+    volumes:
+      - ../dist/apps/forgeofwill:/app/dist/apps/forgeofwill:ro
+
+volumes:
+  forge95_videos_storage:
+    name: forge95_videos_storage
+  directory_exports:
+    name: forge95_directory_exports
+  forge95_directory_data:
+    name: forge95_directory_data
+  forge95_nexus_photos:
+    name: forge95_nexus_photos

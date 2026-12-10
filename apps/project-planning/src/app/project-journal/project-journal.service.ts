@@ -103,15 +103,24 @@ export class ProjectJournalService {
   async update(
     id: string,
     updateProjectJournalDto: UpdateProjectJournalDto,
-    requestingUserId?: string
+    requestingUserId?: string,
+    expectedProjectId?: string
   ) {
-    if (requestingUserId) {
+    if (requestingUserId || expectedProjectId !== undefined) {
       const journal = await this.projectJournalRepository.findOne({
         where: { id },
         relations: ['project'],
       });
       assertFound(journal, `Journal entry with id ${id} not found`);
-      assertProjectAccess(journal.project, requestingUserId);
+      if (
+        expectedProjectId !== undefined &&
+        journal.project?.id !== expectedProjectId
+      ) {
+        throw new Error('The target does not belong to the approved project.');
+      }
+      if (requestingUserId) {
+        assertProjectAccess(journal.project, requestingUserId);
+      }
     }
     delete updateProjectJournalDto.projectId;
     await this.projectJournalRepository.update(id, updateProjectJournalDto);

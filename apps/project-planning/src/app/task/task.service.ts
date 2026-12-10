@@ -36,7 +36,6 @@ export class TaskService {
   ) {}
 
   async create(createTaskDto: CreateTaskDto, requestingUserId?: string) {
-    console.log('Creating task with DTO:', createTaskDto);
     const project = await this.projectRepository.findOne({
       where: { id: createTaskDto.projectId },
     });
@@ -173,7 +172,8 @@ export class TaskService {
   async update(
     id: string,
     updateTaskDto: UpdateTaskDto,
-    requestingUserId?: string
+    requestingUserId?: string,
+    expectedProjectId?: string
   ) {
     const task = await this.taskRepository.findOne({
       where: { id: id },
@@ -182,6 +182,13 @@ export class TaskService {
 
     if (!task) {
       throw new Error('Task not found');
+    }
+
+    if (
+      expectedProjectId !== undefined &&
+      task.project?.id !== expectedProjectId
+    ) {
+      throw new Error('The target does not belong to the approved project.');
     }
 
     if (requestingUserId) {

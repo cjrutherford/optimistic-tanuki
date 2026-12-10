@@ -7,6 +7,7 @@
     "@angular/core": "^20.3.30"
   },
   "dependencies": {
+    "marked": "^16.4.2",
     "tslib": "^2.3.0"
   },
   "sideEffects": false

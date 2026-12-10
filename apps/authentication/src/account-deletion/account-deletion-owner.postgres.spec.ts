@@ -87,7 +87,8 @@ const enabled = process.env['D00_PRIVATE_FIXTURE'] === 'd00-private-fixture';
       jobs = db.getRepository(AccountExportJobEntity);
       authority = new AccountDeletionAuthorityService(
         db.getRepository(AccountDeletionOperationEntity),
-        db
+        db,
+        { assertReady: async () => undefined } as never
       );
       artifactRoot = await mkdtemp(join(tmpdir(), 'd01-owner-'));
       const encryption = new EnvelopeEncryptionService({

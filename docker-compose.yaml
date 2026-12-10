@@ -114,7 +114,7 @@ services:
       dockerfile: ./apps/authentication/Dockerfile
     image: cjrutherford/optimistic_tanuki_authentication:${PRODUCTION_IMAGE_TAG:-latest}
     ports:
-      - '${AUTHENTICATION_PORT:-3001}:3001'
+      - '127.0.0.1:${AUTHENTICATION_PORT:-3001}:3001'
     environment:
       <<: *service_db_env
       JWT_SECRET: ${JWT_SECRET:-}
@@ -731,7 +731,7 @@ services:
       dockerfile: ./apps/profile/Dockerfile
     image: cjrutherford/optimistic_tanuki_profile:${PRODUCTION_IMAGE_TAG:-latest}
     ports:
-      - '${PROFILE_PORT:-3002}:3002'
+      - '127.0.0.1:${PROFILE_PORT:-3002}:3002'
     environment:
       <<: *service_db_env
     depends_on:
@@ -789,7 +789,7 @@ services:
       dockerfile: ./apps/social/Dockerfile
     image: cjrutherford/optimistic_tanuki_social:${PRODUCTION_IMAGE_TAG:-latest}
     ports:
-      - '${SOCIAL_BIND_ADDRESS:-0.0.0.0}:${SOCIAL_PORT:-3003}:3003'
+      - '${SOCIAL_BIND_ADDRESS:-127.0.0.1}:${SOCIAL_PORT:-3003}:3003'
     environment:
       POSTGRES_DB: ${SOCIAL_DATABASE_NAME:-ot_social}
       DATABASE_NAME: ${SOCIAL_DATABASE_NAME:-ot_social}
@@ -840,7 +840,7 @@ services:
       dockerfile: ./apps/forum/Dockerfile
     image: cjrutherford/optimistic_tanuki_forum:${PRODUCTION_IMAGE_TAG:-latest}
     ports:
-      - '${FORUM_PORT:-3015}:3015'
+      - '127.0.0.1:${FORUM_PORT:-3015}:3015'
     environment:
       <<: *service_db_env
     depends_on:
@@ -924,7 +924,7 @@ services:
       dockerfile: ./apps/chat-collector/Dockerfile
     image: cjrutherford/optimistic_tanuki_chat-collector:${PRODUCTION_IMAGE_TAG:-latest}
     ports:
-      - '${CHAT_COLLECTOR_PORT:-3007}:3007'
+      - '127.0.0.1:${CHAT_COLLECTOR_PORT:-3007}:3007'
     environment:
       <<: *service_db_env
       SOCIAL_HOST: social
@@ -1041,7 +1041,7 @@ services:
       dockerfile: ./apps/ai-orchestrator/Dockerfile
     image: cjrutherford/optimistic_tanuki_ai-orchestrator:${PRODUCTION_IMAGE_TAG:-latest}
     ports:
-      - '${AI_ORCHESTRATION_PORT:-3010}:3010'
+      - '127.0.0.1:${AI_ORCHESTRATION_PORT:-3010}:3010'
     environment:
       <<: *service_db_env
       REDIS_HOST: ${REDIS_HOST:-redis}
@@ -1075,7 +1075,7 @@ services:
       dockerfile: ./apps/telos-docs-service/Dockerfile
     image: cjrutherford/optimistic_tanuki_telos-docs-service:${PRODUCTION_IMAGE_TAG:-latest}
     ports:
-      - '${TELOS_DOCS_PORT:-3008}:3008'
+      - '127.0.0.1:${TELOS_DOCS_PORT:-3008}:3008'
     environment:
       <<: *service_db_env
     depends_on:
@@ -1108,7 +1108,7 @@ services:
       dockerfile: ./apps/permissions/Dockerfile
     image: cjrutherford/optimistic_tanuki_permissions:${PRODUCTION_IMAGE_TAG:-latest}
     ports:
-      - '${PERMISSIONS_PORT:-3012}:3012'
+      - '127.0.0.1:${PERMISSIONS_PORT:-3012}:3012'
     environment:
       <<: *service_db_env
       DATABASE_NAME: ot_permissions
@@ -1128,9 +1128,13 @@ services:
       dockerfile: ./apps/project-planning/Dockerfile
     image: cjrutherford/optimistic_tanuki_project-planning:${PRODUCTION_IMAGE_TAG:-latest}
     ports:
-      - '${PROJECT_PLANNING_PORT:-3006}:3006'
+      - '127.0.0.1:${PROJECT_PLANNING_PORT:-3006}:3006'
     environment:
       <<: *service_db_env
+      NEXUS_PHOTO_STORAGE_PATH: /var/lib/optimistic-tanuki/nexus-photos
+      PROJECT_PLANNING_CUSTODY_PATH: /var/lib/optimistic-tanuki/nexus-photos
+    volumes:
+      - project_planning_nexus_photos:/var/lib/optimistic-tanuki/nexus-photos
     depends_on:
       postgres:
         condition: service_healthy
@@ -1474,6 +1478,8 @@ services:
 
 volumes:
   postgres_data:
+  project_planning_nexus_photos:
+    name: ${PROJECT_PLANNING_NEXUS_PHOTO_VOLUME:-project_planning_nexus_photos}
   video-processing-data:
   clamav-db:
   civic_briefing_data:

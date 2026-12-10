@@ -35,6 +35,21 @@ describe('ProjectSelectorComponent', () => {
     expect(emittedProjects).toEqual([project]);
   });
 
+  it('shows the project chosen by the host without emitting a user selection', () => {
+    const first = { id: 'first', name: 'First' } as Project;
+    const linked = { id: 'linked', name: 'Linked project' } as Project;
+    const selected = jest.fn();
+    component.projectSelected.subscribe(selected);
+
+    fixture.componentRef.setInput('projects', [first, linked]);
+    fixture.componentRef.setInput('selectedProjectId', linked.id);
+    fixture.detectChanges();
+
+    expect(component.selectedProject()).toEqual(linked);
+    expect(component.projectForm.value.project).toBe(linked.id);
+    expect(selected).not.toHaveBeenCalled();
+  });
+
   it('selects a remaining project when the current project is removed', () => {
     const deletedProject = { id: 'project-1', name: 'Deleted' } as Project;
     const remainingProject = { id: 'project-2', name: 'Remaining' } as Project;

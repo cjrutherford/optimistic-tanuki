@@ -178,4 +178,17 @@ describe('ModelManager and the context window', () => {
     expect(manager.getModelConfig('conversational').numCtx).toBe(16384);
     expect(manager.getModelConfig('tool_calling').numCtx).toBe(8192);
   });
+
+  it('applies the output budget and explicit thinking setting to Ollama', () => {
+    const manager = managerWith({
+      ...base,
+      'models.tool_calling.name': 'qwen3:8b',
+      'models.tool_calling.maxTokens': 2048,
+      'models.tool_calling.think': false,
+    });
+
+    expect(manager.getModel(ModelType.TOOL_CALLING)).toMatchObject({
+      options: expect.objectContaining({ numPredict: 2048, think: false }),
+    });
+  });
 });

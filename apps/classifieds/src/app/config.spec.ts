@@ -1,9 +1,10 @@
 import loadConfig from './config';
 import * as fs from 'fs';
-jest.mock('fs', () => ({ readFileSync: jest.fn() }));
+jest.mock('fs', () => ({ readFileSync: jest.fn(), existsSync: jest.fn() }));
 describe('Classifieds configured database selection', () => {
   const original = process.env['POSTGRES_DB'];
   beforeEach(() => {
+    (fs.existsSync as jest.Mock).mockReturnValue(false);
     (fs.readFileSync as jest.Mock).mockReturnValue(
       'listenPort: 3017\ndatabase:\n  host: db\n  port: 5432\n  username: fixture\n  password: fixture\n  database: legacy_classifieds\n'
     );
@@ -15,6 +16,14 @@ describe('Classifieds configured database selection', () => {
   });
   it('retains a configured database when no override is supplied', () => {
     expect(loadConfig().database.database).toBe('legacy_classifieds');
+  });
+  it('reads the bundle assets before a parent service configuration', () => {
+    (fs.existsSync as jest.Mock).mockReturnValue(true);
+    loadConfig();
+    expect(fs.readFileSync).toHaveBeenLastCalledWith(
+      expect.stringContaining('/app/assets/config.yaml'),
+      'utf8'
+    );
   });
   it('uses the migration-managed database override without changing other connection fields', () => {
     process.env['POSTGRES_DB'] = 'ot_classifieds';

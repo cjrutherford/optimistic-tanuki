@@ -91,6 +91,7 @@ const repositoryFor = (entity: { name: string }): TestRepository => {
 const createDataSource = () => {
   const manager = {
     queryRunner: { isTransactionActive: true, query: async () => [] },
+    query: async () => [],
     getRepository: (entity: { name: string }) => repositoryFor(entity),
   };
   return {
@@ -445,6 +446,42 @@ describe('NexusService', () => {
     const stored = await readFile(join(dir, tenantId, projectId, names[0]));
     const decrypted = new EnvelopeEncryptionService().decrypt(stored);
     expect(decrypted.equals(bytes)).toBe(true);
+  });
+
+  it('does not write photo bytes when the project storage is fenced', async () => {
+    const dir = await fsPromises.mkdtemp(
+      path.join(os.tmpdir(), 'nexus-fenced-')
+    );
+    const manager = {
+      queryRunner: { isTransactionActive: true, query: async () => [] },
+      query: async (sql: string) =>
+        sql.includes('SELECT "projectId"') ? [{ projectId }] : [],
+      getRepository: (entity: { name: string }) => repositoryFor(entity),
+    };
+    const source = {
+      transaction: async (fn: (m: typeof manager) => Promise<unknown>) =>
+        fn(manager),
+    };
+    const uploading = new NexusService(source as never, {
+      photoStoragePath: dir,
+      virusScanner: {
+        scanFile: async () => ({
+          isClean: true,
+          scanDate: new Date(),
+          scanner: 'test',
+        }),
+      },
+    });
+    await expect(
+      uploading.uploadInspectionPhoto(tenantId, {
+        projectId,
+        fileName: 'photo.jpg',
+        mimeType: 'image/jpeg',
+        fileBase64: Buffer.from('photo bytes').toString('base64'),
+        capturedAt: '2026-04-01T09:00:00.000Z',
+      })
+    ).rejects.toThrow('PROJECT_STORAGE_FENCED');
+    expect(await fsPromises.readdir(dir)).toEqual([]);
   });
 
   it('fails closed when no virus scanner is configured', async () => {

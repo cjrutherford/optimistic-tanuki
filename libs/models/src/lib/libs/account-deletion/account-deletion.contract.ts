@@ -4,7 +4,6 @@ export const ACCOUNT_DELETION_RUNTIME_CUSTODY_COMMAND =
   'accountDeletion.runtimeCustody';
 export const ACCOUNT_DELETION_RUNTIME_READBACK_COMMAND =
   'accountDeletion.runtimeReadback' as const;
-import { ACCOUNT_EXPORT_RELEASE_OWNERS } from '../account-export/account-export-release-coverage';
 
 /** Shared, transport-safe contract for account deletion orchestration. */
 export const ACCOUNT_DELETION_CONTRACT_VERSION = 1 as const;
@@ -14,9 +13,26 @@ export const ACCOUNT_DELETION_SNAPSHOT_PURGE_COMMAND =
 export const ACCOUNT_DELETION_APP_IDS = Object.freeze([
   'client-interface',
   'local-hub',
+  'forgeofwill',
 ] as const);
 
-export const ACCOUNT_DELETION_OWNERS = ACCOUNT_EXPORT_RELEASE_OWNERS;
+// Deletion owners are registered only with executable fence, erase, and readback handlers.
+export const ACCOUNT_DELETION_OWNERS = Object.freeze([
+  'authentication',
+  'profile',
+  'assets',
+  'videos',
+  'permissions',
+  'social',
+  'forum',
+  'workspace',
+  'app-configurator',
+  'chat-collector',
+  'classifieds',
+  'payments',
+  'directory',
+  'project-planning',
+] as const);
 
 export type AccountDeletionAction = 'fence' | 'erase' | 'readback' | 'finalize';
 export type AccountDeletionState =

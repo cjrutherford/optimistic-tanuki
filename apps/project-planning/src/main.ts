@@ -8,8 +8,10 @@ import { ConfigService } from '@nestjs/config';
 import { NestFactory } from '@nestjs/core';
 import { AppModule } from './app/app.module';
 import { MicroserviceOptions, Transport } from '@nestjs/microservices';
+import { installPayloadFreeLogging } from '@optimistic-tanuki/logger';
 
 async function bootstrap() {
+  installPayloadFreeLogging();
   const configApp = await NestFactory.create(AppModule);
   const config = configApp.get(ConfigService);
   const app = await NestFactory.createMicroservice<MicroserviceOptions>(

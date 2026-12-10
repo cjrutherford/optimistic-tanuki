@@ -20,6 +20,11 @@ export class ProjectController {
     private readonly aiChangeService: AiChangeService
   ) {}
 
+  @MessagePattern({ cmd: ProjectCommands.CHECK_ACCOUNT_DELETION })
+  checkAccountDeletion(@Payload('profileIds') profileIds: string[]) {
+    return this.projectService.checkAccountDeletion(profileIds);
+  }
+
   @MessagePattern({ cmd: ProjectCommands.CREATE })
   async create(@Payload() createProjectDto: CreateProjectDto) {
     return await this.projectService.create(createProjectDto);

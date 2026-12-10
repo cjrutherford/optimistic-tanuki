@@ -13,6 +13,27 @@ import {
   validateE2eEnvironment,
 } from '../validate-e2e-environment.mjs';
 
+test('Forge starts messaging and seeded personas before the browser suite', () => {
+  const target = resolveE2eTarget('forgeofwill-e2e');
+  const services = resolveE2eServices('forgeofwill-e2e');
+  for (const name of [
+    'redis',
+    'chat-collector',
+    'telos-docs-service',
+    'telos-persona-seed',
+  ]) {
+    assert.ok(services.includes(name), `missing Forge dependency ${name}`);
+  }
+  assert.ok(target.completedServices.includes('telos-persona-seed'));
+  const seed = target.lifecycle.phases.findIndex((phase) =>
+    phase.services.includes('telos-persona-seed')
+  );
+  const application = target.lifecycle.phases.findIndex((phase) =>
+    phase.services.includes('forgeofwill')
+  );
+  assert.ok(seed >= 0 && seed < application);
+});
+
 test('the registry exposes the CI microservice and UI suites by kind', () => {
   assert.equal(listE2eTargets('microservice').length, 13);
   assert.equal(listE2eTargets('ui').length, 10);
@@ -79,13 +100,18 @@ test('target resolution returns bounded, purpose-specific service sets for pull 
   // forum and project-planning back the forum-access and project-crud specs.
   assert.deepEqual(resolveE2eServices('forgeofwill-e2e'), [
     'db',
+    'redis',
     'db-setup',
     'authentication',
     'profile',
+    'social',
     'permissions',
     'permissions-seed',
     'forum',
     'project-planning',
+    'chat-collector',
+    'telos-docs-service',
+    'telos-persona-seed',
     'client-interface',
     'oauth-provider',
     'gateway',

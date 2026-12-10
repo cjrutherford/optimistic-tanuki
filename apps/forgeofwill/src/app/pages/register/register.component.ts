@@ -54,12 +54,9 @@ export class RegisterComponent implements OnInit {
   }
 
   onSubmit(event: RegisterSubmitType) {
-    console.log('Registering user with data:', event);
     const request = submitTypeToRegisterRequest(event);
-    console.log('Converted request:', request);
     this.authService.register(request).subscribe({
-      next: (response) => {
-        console.log('Registration successful:', response);
+      next: () => {
         this.messageService.addMessage({
           content: 'Registration successful!',
           type: 'success',
@@ -67,7 +64,7 @@ export class RegisterComponent implements OnInit {
         this.router.navigate(['/login']);
       },
       error: (error) => {
-        console.error('Registration failed:', error);
+        console.error('Forge registration failed.');
         this.messageService.addMessage({
           content: 'Registration failed: ' + (error.message || 'Unknown error'),
           type: 'error',

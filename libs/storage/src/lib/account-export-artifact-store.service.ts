@@ -17,7 +17,7 @@ const FRAME = 64 * 1024;
 const MAX_FRAME_CONTAINER = 128 * 1024;
 const MAX_ARTIFACT = 512 * 1024 * 1024;
 const MAGIC = Buffer.from('OTAS1');
-const APPS = new Set(['client-interface', 'local-hub']);
+const APPS = new Set(['client-interface', 'local-hub', 'forgeofwill']);
 
 export interface ArtifactDescriptor {
   readonly artifactId: string;

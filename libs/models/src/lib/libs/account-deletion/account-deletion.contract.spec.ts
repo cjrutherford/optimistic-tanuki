@@ -32,10 +32,13 @@ describe('account deletion contract', () => {
   });
   it('accepts a well-shaped grant without comparing expiry to wall clock', () => {
     expect(validateDeletionGrantShape(validGrant)).toBe(true);
+    expect(
+      validateDeletionGrantShape({ ...validGrant, appId: 'forgeofwill' })
+    ).toBe(true);
   });
 
   it.each([
-    { ...validGrant, appId: 'forgeofwill' },
+    { ...validGrant, appId: 'video-platform' },
     { ...validGrant, accountId: DELETED_ACCOUNT_ID },
     { ...validGrant, operationId: DELETED_ACCOUNT_ID },
     { ...validGrant, extra: 'not allowed' },

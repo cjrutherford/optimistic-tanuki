@@ -43,6 +43,42 @@ describe('MessageListComponent', () => {
     });
   });
 
+  it('renders assistant Markdown safely while leaving human messages as text', () => {
+    component.messages = [
+      {
+        id: 'ai',
+        conversationId: 'room',
+        senderId: 'coach',
+        recipientId: ['you'],
+        timestamp: new Date(),
+        type: 'chat',
+        assistant: {},
+        content:
+          '**Small step**\n\n- Open the file\n\n<img src=x onerror="alert(1)">\n\n[bad](javascript:alert%281%29)',
+      },
+      {
+        id: 'human',
+        conversationId: 'room',
+        senderId: 'you',
+        recipientId: ['coach'],
+        timestamp: new Date(),
+        type: 'chat',
+        content: '**literal**',
+      },
+    ];
+    fixture.detectChanges();
+    const element: HTMLElement = fixture.nativeElement;
+    expect(
+      element.querySelector('.assistant-markdown strong')?.textContent
+    ).toBe('Small step');
+    expect(element.querySelector('.assistant-markdown li')?.textContent).toBe(
+      'Open the file'
+    );
+    expect(element.querySelector('.assistant-markdown img')).toBeNull();
+    expect(element.querySelector('.assistant-markdown a')).toBeNull();
+    expect(element.textContent).toContain('**literal**');
+  });
+
   describe('getContact', () => {
     it('returns a contact built from the conversation participant profile when present', () => {
       component.conversation = {

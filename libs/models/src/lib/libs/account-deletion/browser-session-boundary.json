@@ -1,6 +1,6 @@
 {
   "contractVersion": 1,
-  "applications": ["client-interface", "local-hub"],
+  "applications": ["client-interface", "local-hub", "forgeofwill"],
   "mode": "session-boundary",
   "currentAccountDeletionEvent": "ot:account-deleted",
   "storagePolicy": "owned-keys-only",

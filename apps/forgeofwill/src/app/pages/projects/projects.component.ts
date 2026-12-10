@@ -1,7 +1,15 @@
 import {
+  SocketChatService,
+  type ChatMessageSubmission,
+} from '@optimistic-tanuki/chat-ui';
+import {
+  BadgeComponent,
   ButtonComponent,
   CardComponent,
   GlassContainerComponent,
+  EmptyStateComponent,
+  ErrorStateComponent,
+  LoadingStateComponent,
   ModalComponent,
   TileComponent,
 } from '@optimistic-tanuki/common-ui';
@@ -47,8 +55,22 @@ import {
   ProjectMembersComponent,
   ProjectConversationComponent,
 } from '@optimistic-tanuki/project-ui';
-import { Component, computed, effect, signal, OnInit } from '@angular/core';
+import {
+  Component,
+  computed,
+  effect,
+  signal,
+  OnInit,
+  inject,
+  DestroyRef,
+} from '@angular/core';
 import { CommonModule } from '@angular/common';
+import { FormsModule } from '@angular/forms';
+import { SelectComponent } from '@optimistic-tanuki/form-ui';
+import { TaskReminderComponent } from './task-reminder/task-reminder.component';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { Subject, takeUntil } from 'rxjs';
 
 import { ChangeService } from '../../change/change.service';
 
@@ -71,6 +93,13 @@ import { ThemeService } from '@optimistic-tanuki/theme-lib';
   selector: 'app-projects',
   imports: [
     CommonModule,
+    RouterLink,
+    FormsModule,
+    SelectComponent,
+    TaskReminderComponent,
+    EmptyStateComponent,
+    ErrorStateComponent,
+    LoadingStateComponent,
     ModalComponent,
     CardComponent,
     SummaryBlockComponent,
@@ -81,6 +110,7 @@ import { ThemeService } from '@optimistic-tanuki/theme-lib';
     TaskCalendarComponent,
     TaskKanbanComponent,
     MindMapComponent,
+    BadgeComponent,
     ButtonComponent,
     TileComponent,
     ProjectSelectorComponent,
@@ -116,6 +146,107 @@ export class ProjectsComponent implements OnInit {
     private readonly messageService: MessageService,
     private readonly themeService: ThemeService
   ) {}
+
+  private readonly route = inject(ActivatedRoute, { optional: true });
+  private readonly router = inject(Router, { optional: true });
+  private readonly destroyRef = inject(DestroyRef);
+  private readonly projectChanged = new Subject<void>();
+  private readonly socketChat = inject(SocketChatService);
+  private readonly requestedProjectId = signal<string | null>(null);
+  readonly requestedTaskId = signal<string | null>(null);
+  readonly projectLoadError = signal(false);
+  readonly projectsLoading = signal(true);
+  readonly linkedProjectUnavailable = computed(
+    () => !!this.requestedProjectId()
+  );
+  readonly pickupDismissed = signal<string[]>([]);
+
+  readonly linkedTask = computed(() =>
+    this.selectedProject()?.tasks.find(
+      (task) => task.id === this.requestedTaskId()
+    )
+  );
+
+  readonly pickupTask = computed(() => {
+    const tasks = this.selectedProject()?.tasks ?? [];
+    const open = tasks.filter(
+      (task) => task.status === 'IN_PROGRESS' || task.status === 'TODO'
+    );
+    const active = open.filter((task) => task.status === 'IN_PROGRESS');
+    return active.length === 1
+      ? active[0]
+      : open.length === 1
+      ? open[0]
+      : undefined;
+  });
+
+  readonly taskStatusOptions: { value: Task['status']; label: string }[] = [
+    { value: 'TODO', label: 'To do' },
+    { value: 'IN_PROGRESS', label: 'In progress' },
+    { value: 'DONE', label: 'Done' },
+    { value: 'ARCHIVED', label: 'Archived' },
+  ];
+
+  taskStatusLabel(status: Task['status']): string {
+    return (
+      this.taskStatusOptions.find((option) => option.value === status)?.label ??
+      status
+    );
+  }
+
+  changeLinkedTaskStatus(task: Task, status: Task['status']): void {
+    if (
+      status !== task.status &&
+      this.taskStatusOptions.some((option) => option.value === status)
+    ) {
+      this.onEditTask({ id: task.id, status });
+    }
+  }
+
+  readonly taskLinks = computed(() => [
+    { value: '', label: 'Choose a task' },
+    ...(this.selectedProject()?.tasks ?? []).map(({ id, title }) => ({
+      value: id,
+      label: title,
+    })),
+  ]);
+
+  selectTaskLink(taskId: string): void {
+    const project = this.selectedProject();
+    if (
+      !project ||
+      (taskId && !project.tasks.some((task) => task.id === taskId))
+    )
+      return;
+    void this.router?.navigate(['/projects'], {
+      queryParams: { project: project.id, task: taskId || null },
+      queryParamsHandling: 'merge',
+    });
+  }
+
+  dismissPickup(projectId: string): void {
+    this.pickupDismissed.update((ids) => [...ids, projectId]);
+  }
+
+  readonly assistantWorking = computed(() => this.assistant.working());
+
+  coachTask(task?: Task): void {
+    const project = this.selectedProject();
+    const references = (project?.tasks ?? []).map(({ id, title }) => ({
+      id,
+      name: title,
+    }));
+    this.assistant.startCoaching(task, references);
+  }
+
+  private restoreProjectSelection(): void {
+    const requested = this.requestedProjectId();
+    const available = this.projects();
+    const project = requested
+      ? available.find((entry) => entry.id === requested) ?? null
+      : available[0] ?? null;
+    if (this.selectedProject()?.id !== project?.id) this.chooseProject(project);
+  }
 
   filterColor = 'rgba(255,255,255,0.4)';
 
@@ -157,6 +288,24 @@ export class ProjectsComponent implements OnInit {
   conversationMessages = signal<ProjectMessage[]>([]);
   conversationUnavailable = signal<string | null>(null);
   people = signal<ProjectPerson[]>([]);
+  readonly assigneeOptions = computed(() => [
+    { value: '', label: 'Unassigned' },
+    ...this.people().map(({ profileId, name }) => ({
+      value: profileId,
+      label: name || 'Project member',
+    })),
+  ]);
+
+  changeLinkedTaskAssignee(task: Task, assignee: string): void {
+    if ((task.assignee ?? '') === assignee) return;
+    if (
+      assignee &&
+      !this.people().some(({ profileId }) => profileId === assignee)
+    )
+      return;
+    this.onEditTask({ id: task.id, assignee: assignee || null });
+  }
+
   invites = signal<ProjectInvite[]>([]);
   inviting = signal(false);
   inviteError = signal<string | null>(null);
@@ -179,7 +328,6 @@ export class ProjectsComponent implements OnInit {
   showDetails(
     details: 'tasks' | 'risks' | 'changes' | 'journal' | 'mindmap'
   ): void {
-    console.log('Showing details:', details);
     this.selectedProjectIndex.set(
       this.projects().findIndex((p) => p.id === this.selectedProject()?.id)
     );
@@ -194,7 +342,6 @@ export class ProjectsComponent implements OnInit {
   }
 
   setTaskViewMode(mode: 'list' | 'calendar' | 'kanban'): void {
-    console.log('Setting task view mode:', mode);
     this.taskViewMode.set(mode);
   }
 
@@ -207,16 +354,13 @@ export class ProjectsComponent implements OnInit {
    */
   private chooseProject(project: Project | null): void {
     const changed = this.selectedProject()?.id !== project?.id;
+    if (changed) this.projectChanged.next();
     this.selectedProject.set(project);
-    // Choosing nothing is a real state here, and asking who is on no project
-    // would answer with somebody else's people.
-    if (project) {
-      this.loadCollaboration(project.id);
-    } else {
-      this.people.set([]);
-      this.invites.set([]);
-    }
     if (changed) {
+      this.askingForSuggestions.set(false);
+      this.successorId.set('');
+      this.conversationId.set(null);
+      this.conversationMessages.set([]);
       this.narrative.set(null);
       this.narrativeLoading.set(false);
       this.aiChanges.set([]);
@@ -227,6 +371,14 @@ export class ProjectsComponent implements OnInit {
       this.noteSavingTaskId.set(null);
       this.projectAnalytics.set(null);
       this.tagAnalytics.set([]);
+    }
+    // Choosing nothing is a real state here, and asking who is on no project
+    // would answer with somebody else's people.
+    if (project) {
+      this.loadCollaboration(project.id);
+    } else {
+      this.people.set([]);
+      this.invites.set([]);
     }
     // The assistant follows whatever is selected, so it can act on this
     // project without being told which one twice.
@@ -248,10 +400,13 @@ export class ProjectsComponent implements OnInit {
    */
   /** Every note on the project, so the panel can show them under their tasks. */
   private loadTaskNotes(projectId: string): void {
-    this.taskNoteService.getTaskNotesForProject(projectId).subscribe({
-      next: (notes) => this.taskNotes.set(notes ?? []),
-      error: () => this.taskNotes.set([]),
-    });
+    this.taskNoteService
+      .getTaskNotesForProject(projectId)
+      .pipe(takeUntil(this.projectChanged), takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (notes) => this.taskNotes.set(notes ?? []),
+        error: () => this.taskNotes.set([]),
+      });
   }
 
   /**
@@ -259,16 +414,19 @@ export class ProjectsComponent implements OnInit {
    * missing panel, not a reason to interrupt somebody working.
    */
   private loadAnalytics(projectId: string): void {
-    this.projectService.getProjectAnalytics(projectId).subscribe({
-      next: (result) => {
-        this.projectAnalytics.set(result?.project ?? null);
-        this.tagAnalytics.set(result?.tags ?? []);
-      },
-      error: () => {
-        this.projectAnalytics.set(null);
-        this.tagAnalytics.set([]);
-      },
-    });
+    this.projectService
+      .getProjectAnalytics(projectId)
+      .pipe(takeUntil(this.projectChanged), takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (result) => {
+          this.projectAnalytics.set(result?.project ?? null);
+          this.tagAnalytics.set(result?.tags ?? []);
+        },
+        error: () => {
+          this.projectAnalytics.set(null);
+          this.tagAnalytics.set([]);
+        },
+      });
   }
 
   onNoteAdded({ taskId, content }: { taskId: string; content: string }): void {
@@ -299,6 +457,7 @@ export class ProjectsComponent implements OnInit {
   private loadTimeEntries(projectId: string): void {
     this.taskTimeEntryService
       .getTaskTimeEntriesForProject(projectId)
+      .pipe(takeUntil(this.projectChanged), takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: (entries) => this.timeEntries.set(entries ?? []),
         error: () => this.timeEntries.set([]),
@@ -306,18 +465,21 @@ export class ProjectsComponent implements OnInit {
   }
 
   private loadAiChanges(projectId: string): void {
-    this.projectService.getAiChanges(projectId).subscribe({
-      next: (changes) => this.aiChanges.set(changes ?? []),
-      // A project with nothing proposed and a project whose proposals could
-      // not be fetched look the same on screen, so say which happened.
-      error: () => {
-        this.aiChanges.set([]);
-        this.messageService.addMessage({
-          content: 'Proposed changes could not be loaded for this project.',
-          type: 'error',
-        });
-      },
-    });
+    this.projectService
+      .getAiChanges(projectId)
+      .pipe(takeUntil(this.projectChanged), takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (changes) => this.aiChanges.set(changes ?? []),
+        // A project with nothing proposed and a project whose proposals could
+        // not be fetched look the same on screen, so say which happened.
+        error: () => {
+          this.aiChanges.set([]);
+          this.messageService.addMessage({
+            content: 'Proposed changes could not be loaded for this project.',
+            type: 'error',
+          });
+        },
+      });
   }
 
   /**
@@ -332,31 +494,34 @@ export class ProjectsComponent implements OnInit {
     if (!project || this.askingForSuggestions()) return;
 
     this.askingForSuggestions.set(true);
-    this.projectService.requestAiProposals(project.id).subscribe({
-      next: (result) => {
-        this.askingForSuggestions.set(false);
-        if (result.changes?.length) {
-          this.aiChanges.update((changes) => [
-            ...(result.changes ?? []),
-            ...changes,
-          ]);
-          return;
-        }
-        this.messageService.addMessage({
-          content:
-            result.unavailable ??
-            'Nothing was suggested for this project just now.',
-          type: 'info',
-        });
-      },
-      error: () => {
-        this.askingForSuggestions.set(false);
-        this.messageService.addMessage({
-          content: 'Suggestions could not be fetched.',
-          type: 'error',
-        });
-      },
-    });
+    this.projectService
+      .requestAiProposals(project.id)
+      .pipe(takeUntil(this.projectChanged), takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (result) => {
+          this.askingForSuggestions.set(false);
+          if (result.changes?.length) {
+            this.aiChanges.update((changes) => [
+              ...(result.changes ?? []),
+              ...changes,
+            ]);
+            return;
+          }
+          this.messageService.addMessage({
+            content:
+              result.unavailable ??
+              'Nothing was suggested for this project just now.',
+            type: 'info',
+          });
+        },
+        error: () => {
+          this.askingForSuggestions.set(false);
+          this.messageService.addMessage({
+            content: 'Suggestions could not be fetched.',
+            type: 'error',
+          });
+        },
+      });
   }
 
   /**
@@ -387,59 +552,65 @@ export class ProjectsComponent implements OnInit {
     if (this.aiChangeBusyId()) return;
     this.aiChangeBusyId.set(decision.id);
 
-    this.projectService.reviewAiChange(decision).subscribe({
-      next: (reviewed) => {
-        this.aiChanges.update((changes) =>
-          changes.map((change) =>
-            change.id === reviewed.id ? reviewed : change
-          )
-        );
-        this.aiChangeBusyId.set(null);
+    this.projectService
+      .reviewAiChange(decision)
+      .pipe(takeUntil(this.projectChanged), takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (reviewed) => {
+          this.aiChanges.update((changes) =>
+            changes.map((change) =>
+              change.id === reviewed.id ? reviewed : change
+            )
+          );
+          this.aiChangeBusyId.set(null);
 
-        if (reviewed.status === 'REJECTED') {
-          this.messageService.addMessage({
-            content: 'Rejected. Nothing was changed.',
-            type: 'info',
-          });
-          return;
-        }
+          if (reviewed.status === 'REJECTED') {
+            this.messageService.addMessage({
+              content: 'Rejected. Nothing was changed.',
+              type: 'info',
+            });
+            return;
+          }
 
-        if (reviewed.applied) {
+          if (reviewed.applied) {
+            this.messageService.addMessage({
+              content: 'Approved and done.',
+              type: 'success',
+            });
+            this.refreshSelectedProject();
+          } else {
+            // Approved but not carried out. Saying "approved" here would tell
+            // the reviewer the board changed when it did not.
+            this.messageService.addMessage({
+              content: `Approved, but it did not go through: ${
+                reviewed.applyError ?? 'no reason was given'
+              }`,
+              type: 'error',
+            });
+          }
+        },
+        error: () => {
+          this.aiChangeBusyId.set(null);
           this.messageService.addMessage({
-            content: 'Approved and done.',
-            type: 'success',
-          });
-          this.refreshSelectedProject();
-        } else {
-          // Approved but not carried out. Saying "approved" here would tell
-          // the reviewer the board changed when it did not.
-          this.messageService.addMessage({
-            content: `Approved, but it did not go through: ${
-              reviewed.applyError ?? 'no reason was given'
-            }`,
+            content: 'That decision could not be recorded.',
             type: 'error',
           });
-        }
-      },
-      error: () => {
-        this.aiChangeBusyId.set(null);
-        this.messageService.addMessage({
-          content: 'That decision could not be recorded.',
-          type: 'error',
-        });
-      },
-    });
+        },
+      });
   }
 
   private refreshSelectedProject(): void {
     const current = this.selectedProject();
     if (!current) return;
-    this.projectService.getProjectById(current.id).subscribe({
-      next: (project) => {
-        this.selectedProject.set(project);
-        this.loadCollaboration(project.id);
-      },
-    });
+    this.projectService
+      .getProjectById(current.id)
+      .pipe(takeUntil(this.projectChanged), takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (project) => {
+          this.selectedProject.set(project);
+          this.loadCollaboration(project.id);
+        },
+      });
   }
 
   onNarrativeRequested(): void {
@@ -447,23 +618,26 @@ export class ProjectsComponent implements OnInit {
     if (!project || this.narrativeLoading()) return;
 
     this.narrativeLoading.set(true);
-    this.projectService.getProjectSummary(project.id).subscribe({
-      next: (narrative) => {
-        this.narrative.set(narrative);
-        this.narrativeLoading.set(false);
-      },
-      error: () => {
-        // The panel says so and the computed figures stay. A failed read is
-        // not a reason to take the rest of the page down with it.
-        this.narrative.set({
-          summary: null,
-          model: null,
-          discarded: 0,
-          unavailable: 'The summary could not be reached just now.',
-        });
-        this.narrativeLoading.set(false);
-      },
-    });
+    this.projectService
+      .getProjectSummary(project.id)
+      .pipe(takeUntil(this.projectChanged), takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (narrative) => {
+          this.narrative.set(narrative);
+          this.narrativeLoading.set(false);
+        },
+        error: () => {
+          // The panel says so and the computed figures stay. A failed read is
+          // not a reason to take the rest of the page down with it.
+          this.narrative.set({
+            summary: null,
+            model: null,
+            discarded: 0,
+            unavailable: 'The summary could not be reached just now.',
+          });
+          this.narrativeLoading.set(false);
+        },
+      });
   }
 
   onSummaryEntitySelected(entity: 'tasks' | 'risks' | 'changes' | 'journal') {
@@ -534,12 +708,20 @@ export class ProjectsComponent implements OnInit {
    */
   private loadCollaboration(projectId: string): void {
     this.projectService.getProjectPeople(projectId).subscribe({
-      next: (people) => this.people.set(people),
-      error: () => this.people.set([]),
+      next: (people) => {
+        if (this.selectedProject()?.id === projectId) this.people.set(people);
+      },
+      error: () => {
+        if (this.selectedProject()?.id === projectId) this.people.set([]);
+      },
     });
     this.projectService.getProjectInvites(projectId).subscribe({
-      next: (invites) => this.invites.set(invites),
-      error: () => this.invites.set([]),
+      next: (invites) => {
+        if (this.selectedProject()?.id === projectId) this.invites.set(invites);
+      },
+      error: () => {
+        if (this.selectedProject()?.id === projectId) this.invites.set([]);
+      },
     });
     this.loadConversation(projectId);
   }
@@ -551,17 +733,21 @@ export class ProjectsComponent implements OnInit {
    * writes the current membership into it, so somebody removed from the
    * project stops being a participant on the next visit by anybody.
    */
+  retryConversation(): void {
+    const project = this.selectedProject();
+    if (project) this.loadConversation(project.id);
+  }
+
   private loadConversation(projectId: string): void {
     this.conversationUnavailable.set(null);
     this.projectService.getProjectConversation(projectId).subscribe({
       next: (conversation) => {
+        if (this.selectedProject()?.id !== projectId) return;
         this.conversationId.set(conversation.id);
-        this.projectService.getConversationMessages(conversation.id).subscribe({
-          next: (messages) => this.conversationMessages.set(messages),
-          error: () => this.conversationMessages.set([]),
-        });
+        this.refreshConversationMessages(conversation.id);
       },
       error: () => {
+        if (this.selectedProject()?.id !== projectId) return;
         this.conversationId.set(null);
         this.conversationMessages.set([]);
         this.conversationUnavailable.set(
@@ -571,21 +757,68 @@ export class ProjectsComponent implements OnInit {
     });
   }
 
-  onSendMessage(content: string): void {
+  private refreshConversationMessages(conversationId: string): void {
+    this.projectService
+      .getConversationMessages(conversationId)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (messages) => {
+          if (this.conversationId() === conversationId)
+            this.conversationMessages.set(messages);
+        },
+        error: () => {
+          if (this.conversationId() !== conversationId) return;
+          this.conversationId.set(null);
+          this.conversationMessages.set([]);
+          this.conversationUnavailable.set(
+            'Project messages could not be loaded.'
+          );
+        },
+      });
+  }
+
+  onSendMessage({ content, settle }: ChatMessageSubmission): void {
     const conversationId = this.conversationId();
-    if (!conversationId || !content.trim()) return;
+    if (!conversationId || !content.trim()) {
+      settle(false);
+      return;
+    }
 
     this.projectService
       .sendConversationMessage(conversationId, content)
       .subscribe({
         // Reloaded rather than appended locally, so what is on screen is what
         // the server actually kept.
-        next: () =>
+        next: () => {
+          settle(true);
+          if (this.conversationId() !== conversationId) return;
           this.projectService
             .getConversationMessages(conversationId)
             .subscribe({
-              next: (messages) => this.conversationMessages.set(messages),
-            }),
+              next: (messages) => {
+                if (this.conversationId() === conversationId)
+                  this.conversationMessages.set(messages);
+              },
+              error: () => {
+                if (this.conversationId() === conversationId) {
+                  this.messageService.addMessage({
+                    content:
+                      'Message sent. Reopen the project to refresh the conversation.',
+                    type: 'error',
+                  });
+                }
+              },
+            });
+        },
+        error: () => {
+          settle(false);
+          if (this.conversationId() === conversationId) {
+            this.messageService.addMessage({
+              content: 'The message could not be sent. Please try again.',
+              type: 'error',
+            });
+          }
+        },
       });
   }
 
@@ -620,6 +853,58 @@ export class ProjectsComponent implements OnInit {
       .subscribe({ next: () => this.loadCollaboration(project.id) });
   }
 
+  readonly successorId = signal('');
+  readonly transferringOwnership = signal(false);
+  readonly successorOptions = computed(() => [
+    { value: '', label: 'Choose a successor' },
+    ...this.people()
+      .filter((person) => !person.isOwner)
+      .map((person) => ({
+        value: person.profileId,
+        label: person.name || 'Project member',
+      })),
+  ]);
+
+  transferOwnership(): void {
+    const project = this.selectedProject();
+    const successorId = this.successorId();
+    if (
+      !project ||
+      !successorId ||
+      !this.viewerIsOwner() ||
+      this.transferringOwnership()
+    )
+      return;
+    this.transferringOwnership.set(true);
+    this.projectService
+      .transferProjectOwnership(project.id, successorId)
+      .subscribe({
+        next: ({ owner }) => {
+          this.successorId.set('');
+          this.transferringOwnership.set(false);
+          this.projects.update((projects) =>
+            projects.map((item) =>
+              item.id === project.id ? { ...item, owner } : item
+            )
+          );
+          if (this.selectedProject()?.id === project.id)
+            this.refreshSelectedProject();
+          this.messageService.addMessage({
+            content: 'Project ownership transferred.',
+            type: 'success',
+          });
+        },
+        error: () => {
+          this.transferringOwnership.set(false);
+          this.messageService.addMessage({
+            content:
+              'Ownership could not be transferred. Reload the project and try again.',
+            type: 'error',
+          });
+        },
+      });
+  }
+
   onRemovePerson(profileId: string): void {
     const project = this.selectedProject();
     if (!project) return;
@@ -644,20 +929,38 @@ export class ProjectsComponent implements OnInit {
     this.viewerProfileId.set(this.projectService.currentProfileId());
 
     console.log('ProjectsComponent initialized');
+    this.destroyRef.onDestroy(
+      this.socketChat.onMessage(({ conversationId }) => {
+        if (this.conversationId() === conversationId)
+          this.refreshConversationMessages(conversationId);
+      })
+    );
+    this.destroyRef.onDestroy(() => this.assistantContext.clear());
+    this.route?.queryParamMap
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe((params) => {
+        this.requestedProjectId.set(params.get('project'));
+        this.requestedTaskId.set(params.get('task'));
+        this.restoreProjectSelection();
+      });
     this.loadProjects();
     const theme = this.themeService.getTheme();
     this.filterColor =
       theme === 'dark' ? 'rgba(0,0,0,0.4)' : 'rgba(255,255,255,0.4)';
   }
 
-  private loadProjects() {
+  loadProjects() {
+    this.projectsLoading.set(true);
+    this.projectLoadError.set(false);
     this.projectService.getProjects().subscribe({
       next: (projects) => {
-        console.log('Projects loaded:', projects);
         this.projects.set(projects);
-        this.chooseProject(projects.length > 0 ? projects[0] : null);
+        this.projectsLoading.set(false);
+        this.restoreProjectSelection();
       },
       error: (error) => {
+        this.projectsLoading.set(false);
+        this.projectLoadError.set(true);
         console.error('Error loading projects:', error);
         this.messageService.addMessage({
           content:
@@ -672,9 +975,8 @@ export class ProjectsComponent implements OnInit {
     if (!projectId) return;
     this.projectService.getProjectById(projectId).subscribe({
       next: (project) => {
-        console.log('Project reloaded:', project);
-        // Update the selected project
-        this.chooseProject(project);
+        if (this.selectedProject()?.id === projectId)
+          this.chooseProject(project);
         // Also update in the projects list
         this.projects.update((projects) =>
           projects.map((p) => (p.id === projectId ? project : p))
@@ -692,11 +994,16 @@ export class ProjectsComponent implements OnInit {
   }
 
   onProjectSelected(projectId: string) {
-    console.log('Selected project ID:', projectId);
     const project = this.projects().find((p) => p.id === projectId);
     if (project) {
       this.chooseProject(project);
-      console.log('Selected project:', project);
+      if (this.route) {
+        void this.router?.navigate(['/projects'], {
+          relativeTo: this.route,
+          queryParams: { project: project.id, task: null },
+          queryParamsHandling: 'merge',
+        });
+      }
     }
   }
 
@@ -733,11 +1040,20 @@ export class ProjectsComponent implements OnInit {
           (currentProject) => currentProject.id !== project.id
         );
         this.projects.set(remainingProjects);
-        this.selectedProject.update((selectedProject) =>
-          selectedProject?.id === project.id
-            ? remainingProjects[0] ?? null
-            : selectedProject
-        );
+        if (this.selectedProject()?.id === project.id) {
+          if (remainingProjects[0]) {
+            this.onProjectSelected(remainingProjects[0].id);
+          } else {
+            this.chooseProject(null);
+            if (this.route) {
+              void this.router?.navigate(['/projects'], {
+                relativeTo: this.route,
+                queryParams: { project: null, task: null },
+                queryParamsHandling: 'merge',
+              });
+            }
+          }
+        }
         this.showDeleteModal.set(false);
         this.messageService.addMessage({
           content: 'Project deleted successfully',
@@ -755,21 +1071,29 @@ export class ProjectsComponent implements OnInit {
     });
   }
 
+  private updateKnownTask(
+    taskId: string,
+    update: (tasks: Task[]) => Task[]
+  ): void {
+    const apply = (project: Project) =>
+      project.tasks.some((task) => task.id === taskId)
+        ? { ...project, tasks: update(project.tasks) }
+        : project;
+    this.projects.update((projects) => projects.map(apply));
+    this.selectedProject.update((project) =>
+      project ? apply(project) : project
+    );
+  }
+
   onDeleteTask(taskId: string) {
-    console.log('Delete task with ID:', taskId);
     this.taskService.deleteTask(taskId).subscribe({
       next: () => {
-        console.log('Task deleted successfully');
-        this.selectedProject.update((project) => {
-          if (!project) return project;
-          this.messageService.addMessage({
-            content: 'Task deleted successfully',
-            type: 'success',
-          });
-          return {
-            ...project,
-            tasks: project.tasks.filter((t) => t.id !== taskId),
-          };
+        this.updateKnownTask(taskId, (tasks) =>
+          tasks.filter(({ id }) => id !== taskId)
+        );
+        this.messageService.addMessage({
+          content: 'Task deleted successfully',
+          type: 'success',
         });
       },
       error: (error) => {
@@ -783,29 +1107,22 @@ export class ProjectsComponent implements OnInit {
   }
 
   onCreateTask(task: CreateTask) {
-    console.log('Create task:', task);
     const currentProject = this.selectedProject();
     if (!currentProject) {
       console.error('No project selected for task creation');
       return;
     }
-    console.log('Current project for task creation:', currentProject);
     task.projectId = currentProject.id;
     this.taskService.createTask(task).subscribe({
       next: (createdTask) => {
-        console.log('Task created successfully:', createdTask);
-        const currentProject = this.selectedProject();
-        if (!currentProject) {
-          console.error('No project selected to update with new task');
-          this.messageService.addMessage({
-            content: 'No project selected to update with new task',
-            type: 'error',
-          });
-          return;
-        }
-        currentProject.tasks = [...(currentProject.tasks || []), createdTask];
-        this.selectedProject.set(currentProject);
-        console.log('Updated project with new task:', currentProject);
+        const addTask = (project: Project) =>
+          project.id === currentProject.id
+            ? { ...project, tasks: [...project.tasks, createdTask] }
+            : project;
+        this.projects.update((projects) => projects.map(addTask));
+        this.selectedProject.update((project) =>
+          project ? addTask(project) : project
+        );
         this.messageService.addMessage({
           content: 'Task created successfully',
           type: 'success',
@@ -822,26 +1139,22 @@ export class ProjectsComponent implements OnInit {
   }
 
   onEditTask(task: UpdateTask) {
-    console.log('Edit task:', task);
     this.taskService.updateTask(task).subscribe({
       next: (updatedTask) => {
-        console.log('Task updated successfully:', updatedTask);
         this.messageService.addMessage({
           content: 'Task updated successfully',
           type: 'success',
         });
-        this.selectedProject.update((project) => {
-          if (!project) return project;
-          return {
-            ...project,
-            tasks: project.tasks.map((t) =>
-              t.id === updatedTask.id ? updatedTask : t
-            ),
-          };
-        });
+        this.updateKnownTask(updatedTask.id, (tasks) =>
+          tasks.map((task) => (task.id === updatedTask.id ? updatedTask : task))
+        );
       },
       error: (error) => {
         console.error('Error updating task:', error);
+        this.messageService.addMessage({
+          content: 'Task changes could not be saved. Try again.',
+          type: 'error',
+        });
         this.messageService.addMessage({
           content: 'Error updating task: ' + (error.message || 'Unknown error'),
           type: 'error',
@@ -851,27 +1164,23 @@ export class ProjectsComponent implements OnInit {
   }
 
   onTaskDateChanged(event: { taskId: string; dueDate: Date }): void {
+    const projectId = this.selectedProject()?.id;
     this.taskService
       .updateTask({ id: event.taskId, dueDate: event.dueDate })
       .subscribe({
         next: (updatedTask) => {
-          this.selectedProject.update((project) => {
-            if (!project) return project;
-            return {
-              ...project,
-              tasks: project.tasks.map((task) =>
-                task.id === updatedTask.id ? updatedTask : task
-              ),
-            };
-          });
+          this.updateKnownTask(updatedTask.id, (tasks) =>
+            tasks.map((task) =>
+              task.id === updatedTask.id ? updatedTask : task
+            )
+          );
           this.messageService.addMessage({
             content: 'Task due date updated successfully',
             type: 'success',
           });
         },
         error: () => {
-          const project = this.selectedProject();
-          if (project) this.loadProject(project.id);
+          if (projectId) this.loadProject(projectId);
           this.messageService.addMessage({
             content:
               'Unable to update the task due date. The calendar was reset.',
@@ -882,13 +1191,11 @@ export class ProjectsComponent implements OnInit {
   }
 
   onCreateRisk(risk: CreateRisk) {
-    console.log('Create risk:', risk);
     const currentProject = this.selectedProject();
     if (!currentProject) {
       console.error('No project selected for risk creation');
       return;
     }
-    console.log('Current project for risk creation:', currentProject);
     risk.projectId = currentProject.id;
     this.riskService.createRisk(risk).subscribe({
       next: (createdRisk) => {
@@ -896,10 +1203,8 @@ export class ProjectsComponent implements OnInit {
           content: 'Risk created successfully',
           type: 'success',
         });
-        console.log('Risk created successfully:', createdRisk);
         currentProject.risks = [...(currentProject.risks || []), createdRisk];
         this.selectedProject.set(currentProject);
-        console.log('Updated project with new risk:', currentProject);
       },
       error: (error) => {
         console.error('Error creating risk:', error);
@@ -912,10 +1217,8 @@ export class ProjectsComponent implements OnInit {
   }
 
   onEditRisk(risk: Risk) {
-    console.log('Edit risk:', risk);
     this.riskService.updateRisk(risk.id, risk).subscribe({
       next: (updatedRisk) => {
-        console.log('Risk updated successfully:', updatedRisk);
         this.messageService.addMessage({
           content: 'Risk updated successfully',
           type: 'success',
@@ -941,7 +1244,6 @@ export class ProjectsComponent implements OnInit {
   }
 
   onDeleteRisk(riskId: string) {
-    console.log('Delete risk with ID:', riskId);
     this.riskService.deleteRisk(riskId).subscribe({
       next: () => {
         this.messageService.addMessage({
@@ -969,19 +1271,23 @@ export class ProjectsComponent implements OnInit {
 
   onProjectCreated(project: CreateProject) {
     const newProject: CreateProject = project;
-    console.log('Project created:', newProject);
     this.projectService.createProject(newProject).subscribe({
       next: (createdProject) => {
         this.messageService.addMessage({
           content: 'New project created successfully',
           type: 'success',
         });
-        console.log('New project created:', createdProject);
         this.projects.update((currentProjects) => [
           ...currentProjects,
-          createdProject,
+          {
+            ...createdProject,
+            tasks: createdProject.tasks ?? [],
+            risks: createdProject.risks ?? [],
+            changes: createdProject.changes ?? [],
+            journalEntries: createdProject.journalEntries ?? [],
+          },
         ]);
-        this.loadProjects();
+        this.onProjectSelected(createdProject.id);
         this.showCreateModal.set(false);
       },
       error: (error) => {
@@ -1011,7 +1317,6 @@ export class ProjectsComponent implements OnInit {
         : {}),
       status: updatedProject.status,
     };
-    console.log('Project updated:', updatedProject);
 
     this.projectService.updateProject(updateRequest as Project).subscribe({
       next: (systemUpdatedProject) => {
@@ -1019,7 +1324,6 @@ export class ProjectsComponent implements OnInit {
           content: 'Project updated successfully',
           type: 'success',
         });
-        console.log('Project updated successfully:', systemUpdatedProject);
         this.projects.update((currentProjects) =>
           currentProjects.map((p) =>
             p.id === systemUpdatedProject.id
@@ -1046,13 +1350,11 @@ export class ProjectsComponent implements OnInit {
   }
 
   onCreateChange(change: CreateChange) {
-    console.log('Create change:', change);
     const currentProject = this.selectedProject();
     if (!currentProject) {
       console.error('No project selected for change creation');
       return;
     }
-    console.log('Current project for change creation:', currentProject);
     change.projectId = currentProject.id;
     this.changeService.createChange(change).subscribe({
       next: (createdChange) => {
@@ -1060,13 +1362,11 @@ export class ProjectsComponent implements OnInit {
           content: 'Change created successfully',
           type: 'success',
         });
-        console.log('Change created successfully:', createdChange);
         currentProject.changes = [
           ...(currentProject.changes || []),
           createdChange,
         ];
         this.selectedProject.set(currentProject);
-        console.log('Updated project with new change:', currentProject);
       },
       error: (error) => {
         console.error('Error creating change:', error);
@@ -1080,14 +1380,12 @@ export class ProjectsComponent implements OnInit {
   }
 
   onEditChange(change: Change) {
-    console.log('Edit change:', change);
     this.changeService.updateChange(change).subscribe({
       next: (updatedChange) => {
         this.messageService.addMessage({
           content: 'Change updated successfully',
           type: 'success',
         });
-        console.log('Change updated successfully:', updatedChange);
         this.selectedProject.update((project) => {
           if (!project) return project;
           return {
@@ -1110,7 +1408,6 @@ export class ProjectsComponent implements OnInit {
   }
 
   onDeleteChange(changeId: string) {
-    console.log('Delete change with ID:', changeId);
     this.changeService.deleteChange(changeId).subscribe({
       next: () => {
         console.log('Change deleted successfully');
@@ -1138,13 +1435,11 @@ export class ProjectsComponent implements OnInit {
   }
 
   onCreateJournalEntry(entry: CreateProjectJournal) {
-    console.log('Create journal entry:', entry);
     const currentProject = this.selectedProject();
     if (!currentProject) {
       console.error('No project selected for journal entry creation');
       return;
     }
-    console.log('Current project for journal entry creation:', currentProject);
     entry.projectId = currentProject.id;
     entry.profileId = currentProject.owner;
     this.journalService.createJournalEntry(entry).subscribe({
@@ -1153,13 +1448,11 @@ export class ProjectsComponent implements OnInit {
           content: 'Journal entry created successfully',
           type: 'success',
         });
-        console.log('Journal entry created successfully:', createdEntry);
         currentProject.journalEntries = [
           ...(currentProject.journalEntries || []),
           createdEntry,
         ];
         this.selectedProject.set(currentProject);
-        console.log('Updated project with new journal entry:', currentProject);
       },
       error: (error) => {
         console.error('Error creating journal entry:', error);
@@ -1174,14 +1467,12 @@ export class ProjectsComponent implements OnInit {
   }
 
   onUpdateJournalEntry(entry: ProjectJournal) {
-    console.log('Update journal entry:', entry);
     this.journalService.updateJournalEntry(entry).subscribe({
       next: (updatedEntry) => {
         this.messageService.addMessage({
           content: 'Journal entry updated successfully',
           type: 'success',
         });
-        console.log('Journal entry updated successfully:', updatedEntry);
         this.selectedProject.update((project) => {
           if (!project) return project;
           return {
@@ -1205,7 +1496,6 @@ export class ProjectsComponent implements OnInit {
   }
 
   onDeleteJournalEntry(entryId: string) {
-    console.log('Delete journal entry with ID:', entryId);
     this.journalService.deleteJournalEntry(entryId).subscribe({
       next: () => {
         console.log('Journal entry deleted successfully');

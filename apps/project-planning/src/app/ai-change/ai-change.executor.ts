@@ -6,6 +6,15 @@ import { ProjectJournalService } from '../project-journal/project-journal.servic
 import { TaskNoteService } from '../task-note/task-note.service';
 import { ProjectService } from '../project/project.service';
 
+import { EntityManager } from 'typeorm';
+import { Task } from '../entities/task.entity';
+import { TaskTag } from '../entities/task-tag.entity';
+import { Project } from '../entities/project.entity';
+import { Risk } from '../entities/risk.entity';
+import { Change } from '../entities/change.entity';
+import { ProjectJournal } from '../entities/project-journal.entity';
+import { TaskNote } from '../entities/task-note.entity';
+
 /**
  * Performs a change a human has approved.
  *
@@ -70,6 +79,12 @@ export interface ApplyResult {
   error?: string;
 }
 
+class ApprovalApplyFailed extends Error {
+  constructor(readonly result: ApplyResult) {
+    super(result.error);
+  }
+}
+
 @Injectable()
 export class AiChangeExecutor {
   private readonly logger = new Logger(AiChangeExecutor.name);
@@ -85,6 +100,45 @@ export class AiChangeExecutor {
 
   canApply(operation: string): operation is ApplicableOperation {
     return (APPLICABLE_OPERATIONS as string[]).includes(operation);
+  }
+
+  async applyInTransaction(
+    manager: EntityManager,
+    operation: string,
+    payload: Record<string, unknown>,
+    projectId: string,
+    approvedBy: string
+  ): Promise<ApplyResult> {
+    try {
+      // A savepoint rolls back an unsuccessful proposal while still letting
+      // the outer transaction record the approval and its failure.
+      return await manager.transaction(async (savepoint) => {
+        const project = savepoint.getRepository(Project);
+        const task = savepoint.getRepository(Task);
+        const executor = new AiChangeExecutor(
+          new TaskService(task, project, savepoint.getRepository(TaskTag)),
+          new RiskService(savepoint.getRepository(Risk), project),
+          new ChangeService(savepoint.getRepository(Change), project),
+          new ProjectJournalService(
+            savepoint.getRepository(ProjectJournal),
+            project
+          ),
+          new TaskNoteService(savepoint.getRepository(TaskNote), task, project),
+          new ProjectService(project)
+        );
+        const result = await executor.apply(
+          operation,
+          payload,
+          projectId,
+          approvedBy
+        );
+        if (!result.applied) throw new ApprovalApplyFailed(result);
+        return result;
+      });
+    } catch (error) {
+      if (error instanceof ApprovalApplyFailed) return error.result;
+      throw error;
+    }
   }
 
   async apply(
@@ -172,31 +226,60 @@ export class AiChangeExecutor {
         return await this.tasks.create(payload as never, approvedBy);
       case 'task.update': {
         const { id, rest } = this.idAnd(payload, 'task.update');
-        return await this.tasks.update(id, rest as never, approvedBy);
+        return await this.tasks.update(
+          id,
+          rest as never,
+          approvedBy,
+          projectId
+        );
       }
       case 'risk.create':
         return await this.risks.create(payload as never, approvedBy);
       case 'risk.update': {
         const { id, rest } = this.idAnd(payload, 'risk.update');
-        return await this.risks.update(id, rest as never, approvedBy);
+        return await this.risks.update(
+          id,
+          rest as never,
+          approvedBy,
+          projectId
+        );
       }
       case 'change.create':
         return await this.changes.create(payload as never, approvedBy);
       case 'change.update': {
         const { id, rest } = this.idAnd(payload, 'change.update');
-        return await this.changes.update(id, rest as never, approvedBy);
+        return await this.changes.update(
+          id,
+          rest as never,
+          approvedBy,
+          projectId
+        );
       }
       case 'projectJournal.create':
         return await this.journals.create(payload as never, approvedBy);
       case 'projectJournal.update': {
         const { id, rest } = this.idAnd(payload, 'projectJournal.update');
-        return await this.journals.update(id, rest as never, approvedBy);
+        return await this.journals.update(
+          id,
+          rest as never,
+          approvedBy,
+          projectId
+        );
       }
       case 'taskNote.create':
-        return await this.taskNotes.create(payload as never, approvedBy);
+        return await this.taskNotes.create(
+          payload as never,
+          approvedBy,
+          projectId
+        );
       case 'taskNote.update': {
         const { id, rest } = this.idAnd(payload, 'taskNote.update');
-        return await this.taskNotes.update(id, rest as never, approvedBy);
+        return await this.taskNotes.update(
+          id,
+          rest as never,
+          approvedBy,
+          projectId
+        );
       }
       case 'project.update': {
         // The project being changed is the one the change was filed against,

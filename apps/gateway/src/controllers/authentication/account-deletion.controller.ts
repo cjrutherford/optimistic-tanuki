@@ -143,7 +143,9 @@ export class AccountDeletionHttpController {
     if (
       !user ||
       !req.credential ||
-      !['client-interface', 'local-hub'].includes(user.appId ?? '')
+      !['client-interface', 'local-hub', 'forgeofwill'].includes(
+        user.appId ?? ''
+      )
     )
       throw new ForbiddenException('Account deletion unavailable');
     if (typeof expected !== 'string' || !UUID.test(expected))
@@ -160,7 +162,7 @@ export class AccountDeletionHttpController {
   ): { receipt: string; appId: string } {
     if (
       typeof appId !== 'string' ||
-      !['client-interface', 'local-hub'].includes(appId) ||
+      !['client-interface', 'local-hub', 'forgeofwill'].includes(appId) ||
       typeof receipt !== 'string' ||
       receipt.length > 2048 ||
       !/^[-A-Za-z0-9_]+\.[0-9a-f]{64}$/.test(receipt)
@@ -200,6 +202,27 @@ export class AccountDeletionHttpController {
       );
     } catch (error) {
       const status = Number((error as { statusCode?: unknown })?.statusCode);
+      const successor = error as { code?: string; projectTitles?: unknown };
+      if (
+        status === 409 &&
+        successor.code === 'PROJECT_SUCCESSOR_REQUIRED' &&
+        Array.isArray(successor.projectTitles) &&
+        successor.projectTitles.length > 0 &&
+        successor.projectTitles.length <= 3 &&
+        successor.projectTitles.every(
+          (title) => typeof title === 'string' && title.length <= 200
+        )
+      ) {
+        throw new HttpException(
+          {
+            code: 'PROJECT_SUCCESSOR_REQUIRED',
+            message: `Choose a successor in Forge’s People section for ${successor.projectTitles
+              .map((title) => `“${title}”`)
+              .join(', ')} before deleting your account.`,
+          },
+          409
+        );
+      }
       throw new HttpException(
         status === 401
           ? 'Your receipt or session is unavailable.'

@@ -50,7 +50,6 @@ export class LoginComponent implements OnInit {
   }
 
   async onLoginSubmit(event: LoginType) {
-    console.log('Logging in user with data:', event);
     try {
       await this.authState.login(event);
       if (!(await this.authState.restoreSession())) {
@@ -62,7 +61,7 @@ export class LoginComponent implements OnInit {
       }
       await this.handlePostLogin();
     } catch (error) {
-      console.error('Login failed:', error);
+      console.error('Forge sign-in failed.');
     }
   }
 

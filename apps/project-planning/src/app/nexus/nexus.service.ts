@@ -1,3 +1,7 @@
+import {
+  assertProjectStorageWritable,
+  registerProjectStorageWrite,
+} from './project-storage-fence';
 import { Inject, Injectable, Logger, Optional } from '@nestjs/common';
 import { RpcException } from '@nestjs/microservices';
 import { plainToInstance } from 'class-transformer';
@@ -320,18 +324,35 @@ export class NexusService {
     const digest = sha256Hex(bytes);
     const gps = extractExifGps(bytes);
     const storageKey = `${tenant}/${project}/${Date.now()}-${crypto.randomUUID()}-${fileName}`;
-    await this.storePhotoBytes(storageKey, bytes);
-    return this.recordInspectionPhoto({
-      tenantId: tenant,
-      projectId: project,
-      fileName,
-      storageKey,
-      sha256: digest,
-      gpsLatitude: gps?.latitude ?? null,
-      gpsLongitude: gps?.longitude ?? null,
-      antivirusStatus: scan,
-      capturedAt: upload.capturedAt ?? new Date().toISOString(),
-    });
+    await registerProjectStorageWrite(
+      this.dataSource,
+      tenant,
+      project,
+      storageKey
+    );
+    return withTenantRlsTransaction(
+      this.dataSource,
+      tenant,
+      async (manager) => {
+        await assertProjectStorageWritable(
+          manager as unknown as import('typeorm').EntityManager,
+          project
+        );
+        await this.storePhotoBytes(storageKey, bytes);
+        const row = this.photos(manager).create({
+          tenantId: tenant,
+          projectId: project,
+          fileName,
+          storageKey,
+          sha256: digest,
+          gpsLatitude: gps?.latitude ?? null,
+          gpsLongitude: gps?.longitude ?? null,
+          antivirusStatus: scan,
+          capturedAt: new Date(upload.capturedAt ?? new Date().toISOString()),
+        });
+        return this.toPhotoDto(await this.photos(manager).save(row));
+      }
+    );
   }
 
   async assertDrawingStreamable(
@@ -453,6 +474,30 @@ export class NexusService {
     if (!Object.prototype.hasOwnProperty.call(allowed, target)) {
       this.fail(400, 'Unknown change order status.');
     }
+    let documentProject: string | undefined;
+    if (target === NexusChangeOrderStatus.APPROVED) {
+      documentProject = await withTenantRlsTransaction(
+        this.dataSource,
+        tenant,
+        async (manager) => {
+          const row = await this.changeOrders(manager).findOne({
+            where: { tenantId: tenant, id: orderId },
+          });
+          if (!row)
+            this.fail(
+              404,
+              'Change order not found for this project and tenant.'
+            );
+          return row.projectId;
+        }
+      );
+      await registerProjectStorageWrite(
+        this.dataSource,
+        tenant,
+        documentProject,
+        `${tenant}/${documentProject}/change-orders/${orderId}.pdf`
+      );
+    }
     return withTenantRlsTransaction(
       this.dataSource,
       tenant,
@@ -463,6 +508,14 @@ export class NexusService {
         });
         if (!row) {
           this.fail(404, 'Change order not found for this project and tenant.');
+        }
+        if (documentProject) {
+          if (row.projectId !== documentProject)
+            throw Error('PROJECT_STORAGE_SCOPE_CHANGED');
+          await assertProjectStorageWritable(
+            manager as unknown as import('typeorm').EntityManager,
+            documentProject
+          );
         }
         if (!allowed[row.status].includes(target)) {
           this.fail(
