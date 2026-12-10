@@ -268,6 +268,7 @@ jobs:
         run: |
           node --test \
             scripts/tests/e2e-environment-manifest.test.mjs \
+            scripts/tests/forge-socket-proxy.test.mjs \
             scripts/tests/wait-for-e2e-readiness.test.mjs \
             scripts/tests/resolve-e2e-images.test.mjs \
             scripts/tests/ui-e2e-ci-contract.test.mjs \

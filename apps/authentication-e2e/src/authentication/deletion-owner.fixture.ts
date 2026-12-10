@@ -1,5 +1,6 @@
 /** Private synthetic fixtures only; no schema creation, migration execution, or shared-stack access. */
 import { randomBytes, randomUUID } from 'node:crypto';
+import { createIsolatedAccountDeletionAuthority } from './account-deletion-authority.fixture';
 import { createServer } from 'node:net';
 import { Test } from '@nestjs/testing';
 import { ClientProxyFactory, Transport } from '@nestjs/microservices';
@@ -92,10 +93,7 @@ export class DeletionOwnerFixture {
         expect(
           (await db.query(`SELECT count(*)::text n FROM "${t.tablename}"`))[0].n
         ).toBe('0');
-    this.authority = new AccountDeletionAuthorityService(
-      this.authDb.getRepository(AccountDeletionOperationEntity),
-      this.authDb
-    );
+    this.authority = createIsolatedAccountDeletionAuthority(this.authDb);
     const auth = await this.serve(
       [AccountDeletionController],
       [

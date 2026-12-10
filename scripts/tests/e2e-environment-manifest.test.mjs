@@ -104,6 +104,7 @@ test('target resolution returns bounded, purpose-specific service sets for pull 
     'db-setup',
     'authentication',
     'profile',
+    'social',
     'permissions',
     'permissions-seed',
     'forum',

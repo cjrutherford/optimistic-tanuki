@@ -381,6 +381,8 @@ const UI_ENVIRONMENTS = [
       'db-setup',
       'authentication',
       'profile',
+      // Messaging enforces blocks through the social service.
+      'social',
       'permissions',
       'permissions-seed',
       // forum-access.spec.ts reads /api/forum/topics and project-crud.spec.ts

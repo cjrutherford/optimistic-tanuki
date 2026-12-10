@@ -8,7 +8,7 @@ describe('createApiProxyOptions', () => {
     expect(createApiProxyOptions('http://gateway:3000')).toEqual(
       expect.objectContaining({
         target: 'http://gateway:3000/api',
-        ws: true,
+        ws: false,
         changeOrigin: false,
         xfwd: true,
       })
@@ -20,7 +20,7 @@ describe('createSocketIoProxyOptions', () => {
   it('preserves the socket.io engine path when proxying browser websocket traffic', () => {
     expect(createSocketIoProxyOptions('http://gateway:3300')).toEqual(
       expect.objectContaining({
-        target: 'http://gateway:3300/socket.io',
+        target: 'http://gateway:3300',
         ws: true,
         changeOrigin: true,
         xfwd: true,

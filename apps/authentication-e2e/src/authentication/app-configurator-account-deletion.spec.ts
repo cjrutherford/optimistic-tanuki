@@ -1,4 +1,5 @@
 import { randomBytes, randomUUID } from 'node:crypto';
+import { createIsolatedAccountDeletionAuthority } from './account-deletion-authority.fixture';
 import { createServer } from 'node:net';
 import { Logger } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
@@ -186,10 +187,7 @@ const gated = process.env['D00_PRIVATE_FIXTURE'] === 'd00-private-fixture';
         `SELECT count(*)::text AS n FROM pg_constraint WHERE contype='f' AND confrelid='app_instances'::regclass AND cardinality(conkey)=3`
       );
       expect(parents[0].n).toBe('2');
-      authority = new AccountDeletionAuthorityService(
-        authDb.getRepository(AccountDeletionOperationEntity),
-        authDb
-      );
+      authority = createIsolatedAccountDeletionAuthority(authDb);
       const a = await serve(
         [AccountDeletionController],
         [
