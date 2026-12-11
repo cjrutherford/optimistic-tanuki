@@ -40,6 +40,7 @@ const METHODS = [
   'overrides',
   'pipelineDashboard',
   'pipelineHealth',
+  'refreshSources',
   'rejectOfficialCandidate',
   'request',
   'requests',
@@ -83,6 +84,18 @@ describe('generated civic client', () => {
       .expectOne('/api/local-hub/editions/adel-ga/briefings/latest')
       .flush({ data: { slug: 'adel-ga' } });
     expect(await reply).toEqual({ data: { slug: 'adel-ga' } });
+  });
+
+  it('posts the operator reason to the source refresh route', async () => {
+    const body = { reason: 'Reload repaired municipal source data' };
+    const reply = firstValueFrom(api.refreshSources('nashville-ga', body));
+    const request = http.expectOne(
+      '/api/local-hub/operations/sources/nashville-ga/refresh'
+    );
+    expect(request.request.method).toBe('POST');
+    expect(request.request.body).toEqual(body);
+    request.flush({ data: [] });
+    expect(await reply).toEqual({ data: [] });
   });
 
   it('submits the form as multipart, the submission as one JSON part', async () => {
