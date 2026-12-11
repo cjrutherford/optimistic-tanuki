@@ -16,6 +16,7 @@ import {
   loadLocalityRegistry,
 } from '../../src/locality-registry.js';
 import { registerAdapter } from '../../src/registry.js';
+import { PublicationBusyError } from '../../src/publication.js';
 import { failingSourceAdapter } from '../fixtures/runner/failing-source.js';
 import {
   CanonicalStorySchema,
@@ -226,7 +227,7 @@ describe('unified pipeline runner', () => {
       },
       {
         title: 'Daily community update',
-        body: 'Daily community reporting for the exact edition interval.',
+        body: 'Daily community reporting for Adel, GA, within the exact edition interval.',
         kind: 'news',
         publishedAt: '2026-09-12T15:00:00.000Z',
         topics: ['community'],
@@ -534,6 +535,69 @@ describe('unified pipeline runner', () => {
       expect(await ds.getRepository('PipelineRunLease').count()).toBe(0);
     } finally {
       await ds.destroy();
+    }
+  });
+
+  it('persists publication contention as deferred on the run and brief stage', async () => {
+    const root = mkdtempSync(join(tmpdir(), 'civic-runner-publication-busy-'));
+    const ds = await dataSource();
+    const busy = new PublicationBusyError(join(root, 'publication.lock'));
+    const busyRegistry: LocalityRegistry = {
+      ...registry,
+      sourcesForRun: (slug) =>
+        slug === locality.slug
+          ? [
+              {
+                sourceKey: 'publication-busy-source',
+                ownerSlug: locality.slug,
+                coverage: 'all',
+                adapter: 'rss',
+                name: 'Fixture feed',
+                url: 'https://example.test/feed',
+                kind: 'news',
+              },
+            ]
+          : [],
+    };
+    try {
+      const result = await runPipeline({
+        registry: busyRegistry,
+        localitySlug: locality.slug,
+        cadence: 'daily',
+        dataSource: ds,
+        summarizer,
+        fromStored: true,
+        now: new Date('2026-09-13T12:00:00.000Z'),
+        outputRoot: join(root, 'artifacts'),
+        publicationLockPath: join(root, 'publication.lock'),
+        stages: {
+          brief: async () => {
+            throw busy;
+          },
+        },
+      });
+
+      expect(result.status).toBe('deferred');
+      expect(
+        result.stages.find((stage) => stage.stage === 'brief')
+      ).toMatchObject({
+        status: 'deferred',
+        error: expect.stringContaining('publication lock busy'),
+      });
+      const run = await ds.getRepository('PipelineRun').findOneBy({
+        id: result.runId,
+      });
+      expect(run?.['status']).toBe('deferred');
+      expect(run?.['error']).toContain('publication lock busy');
+      const briefStage = await ds
+        .getRepository('PipelineStageRun')
+        .findOneBy({ runId: result.runId, stage: 'brief' });
+      expect(briefStage?.['status']).toBe('deferred');
+      expect(briefStage?.['error']).toContain('publication lock busy');
+      expect(await ds.getRepository('PipelineRunLease').count()).toBe(0);
+    } finally {
+      await ds.destroy();
+      rmSync(root, { recursive: true, force: true });
     }
   });
 
@@ -869,7 +933,7 @@ describe('unified pipeline runner', () => {
           {
             kind: 'news',
             title: 'Project diagnostic item',
-            body: 'Details',
+            body: 'Adel, GA: public project details.',
             topics: ['general'],
           },
         ];

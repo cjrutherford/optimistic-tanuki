@@ -68,6 +68,19 @@
       Don't see your town? <a routerLink="/contact">Tell us.</a>
     </p>
     } @else {
+    <div class="picker-location">
+      <otui-button
+        class="location-action"
+        [disabled]="locationPhase() === 'locating'"
+        (action)="useMyLocation()"
+        >Use my location</otui-button
+      >
+      <otui-state-message
+        [headline]="locationHeadline()"
+        [body]="locationBody()"
+        [hideIcon]="true"
+      />
+    </div>
     <div class="picker-tools">
       <div class="picker-search">
         <label class="picker-label" for="town-search">
@@ -135,7 +148,7 @@
               <span class="town-name">{{ city.name }}</span>
               <span class="town-area">{{ city.adminArea }}</span>
             </a>
-            @if (city.localitySlug) {
+            @if (publishedSlugs().has(city.slug)) {
             <span class="town-badge">Daylight</span>
             }
             <div class="town-links">
@@ -145,7 +158,7 @@
               <a [routerLink]="['/city', city.slug, 'businesses']">
                 Businesses<span class="sr-only"> in {{ city.name }}</span>
               </a>
-              @if (city.localitySlug) {
+              @if (publishedSlugs().has(city.slug)) {
               <a [routerLink]="['/city', city.slug, 'briefing']">
                 Daylight briefing<span class="sr-only">
                   for {{ city.name }}</span
@@ -200,15 +213,31 @@
         </button>
       </article>
       <article class="door">
-        <p class="door-tag">Preview · a few towns for now</p>
+        <p class="door-tag">Published local briefings</p>
         <h3>Know what's happening</h3>
         <p>
           Daylight turns public meeting records and local news into a short
           briefing on what your town is deciding.
         </p>
-        @if (daylightCities().length) {
+        @if (daylightPhase() === 'loading') {
+        <otui-state-message
+          kind="loading"
+          headline="Loading published briefings…"
+        />
+        } @else if (daylightPhase() === 'failed') {
+        <otui-state-message
+          kind="error"
+          headline="Briefing availability could not be loaded"
+          body="Town search is still available. Try again later for published editions."
+        />
+        } @else if (daylightCities().length) {
+        <p class="fine-print">
+          Showing {{ visibleDaylightCities().length }} of
+          {{ daylightCities().length }} towns with published editions. Use the
+          town search above to find another.
+        </p>
         <ul class="door-links" aria-label="Towns with a Daylight briefing">
-          @for (city of daylightCities(); track city.id) {
+          @for (city of visibleDaylightCities(); track city.id) {
           <li>
             <a [routerLink]="['/city', city.slug, 'briefing']"
               >{{ city.name }}, {{ city.adminArea }}</a

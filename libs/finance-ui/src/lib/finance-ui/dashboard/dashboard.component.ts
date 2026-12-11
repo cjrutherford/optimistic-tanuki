@@ -61,7 +61,7 @@ import { isAbortLikeHttpError } from '@optimistic-tanuki/finance-data-access';
             </p>
           </div>
           <div class="card">
-            <h3>Monthly Spend</h3>
+            <h3>Recorded Spending</h3>
             <p class="count">
               {{ formatCurrency(summary()?.metrics?.monthlySpend) }}
             </p>

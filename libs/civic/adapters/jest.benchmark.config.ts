@@ -1,4 +1,4 @@
-import base from './jest.config';
+import base from './jest.config.ts';
 
 /** Live discovery benchmark (P1.7): network-bound, run on demand only. */
 export default {

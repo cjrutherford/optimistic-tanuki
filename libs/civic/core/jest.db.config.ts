@@ -1,4 +1,4 @@
-import base from './jest.config';
+import base from './jest.config.ts';
 
 /** Database tests: need CIVIC_TEST_DATABASE_URL (a Postgres database). */
 export default {

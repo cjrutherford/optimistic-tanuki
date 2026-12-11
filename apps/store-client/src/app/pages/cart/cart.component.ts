@@ -1,6 +1,7 @@
-import { Component } from '@angular/core';
+import { Component, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
-import { ShoppingCartComponent, CartItem } from '@optimistic-tanuki/store-ui';
+import { ShoppingCartComponent } from '@optimistic-tanuki/store-ui';
+import { CartService } from '../../services/cart.service';
 import { Router } from '@angular/router';
 
 @Component({
@@ -11,37 +12,22 @@ import { Router } from '@angular/router';
   styleUrls: ['./cart.component.scss'],
 })
 export class CartComponent {
-  items: CartItem[] = [
-    {
-      productId: '1',
-      name: 'Premium Coffee Beans',
-      priceCents: 2499,
-      quantity: 2,
-      imageUrl: '/assets/products/coffee.jpg',
-    },
-    {
-      productId: '4',
-      name: 'Handcrafted Mug',
-      priceCents: 1499,
-      quantity: 1,
-      imageUrl: '/assets/products/mug.jpg',
-    },
-  ];
+  private readonly cart = inject(CartService);
+  get items() {
+    return this.cart.items();
+  }
 
   constructor(private router: Router) {}
 
   onUpdateQuantity(event: { productId: string; quantity: number }): void {
-    const item = this.items.find((i) => i.productId === event.productId);
-    if (item) {
-      item.quantity = event.quantity;
-    }
+    this.cart.updateQuantity(event.productId, event.quantity);
   }
 
   onRemoveItem(productId: string): void {
-    this.items = this.items.filter((i) => i.productId !== productId);
+    this.cart.remove(productId);
   }
 
   onCheckout(): void {
-    this.router.navigate(['/checkout']);
+    this.router.navigate(['/checkout'], { queryParamsHandling: 'preserve' });
   }
 }

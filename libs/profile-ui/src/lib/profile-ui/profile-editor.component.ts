@@ -3,6 +3,7 @@ import {
   EventEmitter,
   Input,
   OnChanges,
+  OnDestroy,
   Output,
   SimpleChanges,
 } from '@angular/core';
@@ -41,7 +42,7 @@ import { ProfilePhotoComponent } from './profile-photo/profile-photo.component';
   templateUrl: './profile-editor.component.html',
   styleUrls: ['./profile-editor.component.scss'],
 })
-export class ProfileEditorComponent implements OnChanges {
+export class ProfileEditorComponent implements OnChanges, OnDestroy {
   @Input() open = false;
   @Input() profile: ProfileDto | null = null;
   @Input() defaultName = '';
@@ -55,6 +56,8 @@ export class ProfileEditorComponent implements OnChanges {
   profileForm!: FormGroup;
   isSaving = false;
   private pendingSave = false;
+  private closeGeneration = 0;
+  private destroyed = false;
 
   constructor(private fb: FormBuilder) {
     this.profileForm = this.fb.group({
@@ -71,6 +74,7 @@ export class ProfileEditorComponent implements OnChanges {
   }
 
   ngOnChanges(changes: SimpleChanges) {
+    if (changes['open'] && !this.open) this.closeGeneration++;
     if (changes['externalSaveState'] && this.externalSaveState) {
       if (this.externalSaveState === 'saving') this.isSaving = true;
       if (this.externalSaveState === 'failed') {
@@ -80,7 +84,7 @@ export class ProfileEditorComponent implements OnChanges {
       if (this.externalSaveState === 'saved') {
         this.isSaving = false;
         this.pendingSave = false;
-        this.close();
+        this.closeAfterInputCheck();
       }
     }
     if (changes['open'] && this.open) {
@@ -93,7 +97,7 @@ export class ProfileEditorComponent implements OnChanges {
       if (this.pendingSave) {
         this.pendingSave = false;
         this.isSaving = false;
-        this.close();
+        this.closeAfterInputCheck();
       }
     }
   }
@@ -166,8 +170,21 @@ export class ProfileEditorComponent implements OnChanges {
   }
 
   close() {
+    this.closeGeneration++;
     this.pendingSave = false;
     this.isSaving = false;
     this.closeEditor.emit();
+  }
+
+  private closeAfterInputCheck(): void {
+    const generation = ++this.closeGeneration;
+    queueMicrotask(() => {
+      if (!this.destroyed && generation === this.closeGeneration) this.close();
+    });
+  }
+
+  ngOnDestroy(): void {
+    this.destroyed = true;
+    this.closeGeneration++;
   }
 }

@@ -247,6 +247,8 @@ export class SetupService {
   }
 
   private resolveGoBin(): string {
+    const explicit = process.env['SETUP_CONSOLE_COMPILER_PATH'];
+    if (explicit) return path.resolve(explicit);
     const localBin = path.join(
       this.workspaceRoot,
       'tools',
@@ -335,28 +337,10 @@ export class SetupService {
       message: gwRunning ? 'Gateway is running' : 'Gateway not detected',
     });
 
-    if (gwRunning && hasDeployment && !this.isReconfigureMode()) {
-      try {
-        const res = await fetch(
-          'http://localhost:3000/api/users?scope=owner-console',
-          { signal: this.timeoutSignal(3000) }
-        );
-        if (res.ok) {
-          const users = await res.json();
-          if (Array.isArray(users) && users.length > 0) {
-            fs.writeFileSync(
-              this.setupCompletePath,
-              new Date().toISOString(),
-              'utf-8'
-            );
-            return { configured: true, phase: 'ready', checks, wizardStep: 6 };
-          }
-        }
-      } catch {}
-    }
-
+    // Only explicit owner activation may complete this installation. A different
+    // gateway on the host must never mark a fresh workspace as configured.
     if (!hasDeployment || !hasSecrets) {
-      return { configured: false, phase: 'setup', checks };
+      return { configured: false, phase: 'setup', checks, wizardStep: 0 };
     }
 
     try {
@@ -577,10 +561,9 @@ export class SetupService {
     secrets: Record<string, string>,
     environmentName?: string
   ): Promise<void> {
-    fs.writeFileSync(
+    this.writePrivateFile(
       this.resolveSecretsPath(environmentName),
-      this.serializeEnv(secrets),
-      'utf-8'
+      this.serializeEnv(secrets)
     );
   }
 
@@ -1212,77 +1195,75 @@ export class SetupService {
   }
 
   async initDatabases(): Promise<{ success: boolean; message: string }> {
-    const goBin = this.resolveGoBin();
-    const deploymentPath = this.resolveDeploymentPath();
-    const secretsPath = this.resolveSecretsPath();
     this.startDeployProgress(
       'db',
       'prepare-db',
-      'Preparing database bootstrap plan...'
+      'Preparing database initialization...'
     );
+    if (!fs.existsSync(path.join(this.workspaceRoot, 'docker-compose.yaml'))) {
+      this.failDeployProgress(
+        'db',
+        'prepare-db',
+        'docker-compose.yaml not found'
+      );
+      return { success: false, message: 'docker-compose.yaml not found' };
+    }
     this.completeDeploySubstep('db', 'prepare-db');
-    this.startDeployProgress('db', 'run-migrations', 'Running migrations...');
-
-    if (fs.existsSync(goBin) && fs.existsSync(deploymentPath)) {
-      try {
-        await execFileAsync(
-          goBin,
-          [
-            'validate',
-            '-deployment',
-            deploymentPath,
-            '-secrets',
-            secretsPath,
-            '--json',
-          ],
-          {
-            cwd: this.workspaceRoot,
-            maxBuffer: 10 * 1024 * 1024,
-          }
-        );
-      } catch (error) {
-        // Advisory pre-check: a validation failure here is reported but does
-        // not stop the migration, which has its own error handling below.
-        const msg = error instanceof Error ? error.message : String(error);
-        this.appendDeployLog(`Deployment validation reported: ${msg}`);
-      }
-    }
-
-    const migrateScript = path.join(
-      this.workspaceRoot,
-      'scripts',
-      'setup-and-migrate.sh'
+    this.startDeployProgress(
+      'db',
+      'run-migrations',
+      'Running migrations in the deployment database container...'
     );
-    if (fs.existsSync(migrateScript)) {
-      try {
-        await execFileAsync(migrateScript, [], {
+    try {
+      // The Compose service owns DB host, credentials and selected database list.
+      // Never invoke a host-default migration script against localhost.
+      await execFileAsync(
+        'docker',
+        this.composeArgs('run', '--rm', '--no-deps', 'db-setup'),
+        {
           cwd: this.workspaceRoot,
+          timeout: 900000,
           maxBuffer: 10 * 1024 * 1024,
-        });
-      } catch (error) {
-        // A failed migration must stop the deployment: deployAll would
-        // otherwise start every service against an unmigrated database.
-        const msg = error instanceof Error ? error.message : String(error);
-        this.failDeployProgress(
-          'db',
-          'run-migrations',
-          `Database migration failed: ${msg}`
-        );
-        return {
-          success: false,
-          message: `Database migration failed: ${msg}`,
-        };
-      }
+        }
+      );
+    } catch (error) {
+      const message =
+        'Database migration failed: ' +
+        (error instanceof Error ? error.message : String(error));
+      this.failDeployProgress('db', 'run-migrations', message);
+      return { success: false, message };
     }
-
     this.completeDeploySubstep('db', 'run-migrations');
     this.startDeployProgress(
       'db',
       'seed-data',
-      'Running seed and bootstrap tasks...'
+      'Seeding required initial permissions...'
     );
+    try {
+      await execFileAsync(
+        'docker',
+        this.composeArgs(
+          'run',
+          '--rm',
+          '--no-deps',
+          'permissions',
+          'node',
+          'seed-permissions.js'
+        ),
+        {
+          cwd: this.workspaceRoot,
+          timeout: 120000,
+          maxBuffer: 10 * 1024 * 1024,
+        }
+      );
+    } catch (error) {
+      const message =
+        'Permission seed failed: ' +
+        (error instanceof Error ? error.message : String(error));
+      this.failDeployProgress('db', 'seed-data', message);
+      return { success: false, message };
+    }
     this.completeDeploySubstep('db', 'seed-data');
-
     return { success: true, message: 'Databases initialized' };
   }
 
@@ -1302,6 +1283,7 @@ export class SetupService {
       return { success: false, message: 'docker-compose.yaml not found' };
     }
 
+    let activeSubstep = 'apply-services';
     try {
       const config = this.loadDeploymentConfig() as BootstrapConfig;
       const enabledServices = (config.services || [])
@@ -1375,7 +1357,12 @@ export class SetupService {
         'verify-startup',
         'Verifying gateway and service startup...'
       );
-      this.appendDeployLog('Service rollout command completed.', true);
+      activeSubstep = 'verify-startup';
+      await this.waitForBootstrapServices(enabledServices);
+      this.appendDeployLog(
+        'Service rollout and bootstrap readiness checks completed.',
+        true
+      );
       this.completeDeploySubstep('deploying', 'verify-startup');
       return {
         success: true,
@@ -1388,11 +1375,54 @@ export class SetupService {
       const msg = error instanceof Error ? error.message : String(error);
       this.failDeployProgress(
         'deploying',
-        'apply-services',
+        activeSubstep,
         `Deployment failed: ${msg}`
       );
       return { success: false, message: `Deployment failed: ${msg}` };
     }
+  }
+
+  private async waitForBootstrapServices(
+    enabledServices: string[]
+  ): Promise<void> {
+    if (
+      !['gateway', 'authentication', 'profile', 'permissions'].every((id) =>
+        enabledServices.includes(id)
+      )
+    )
+      return;
+    const probe = `
+      const net = require('node:net');
+      const endpoints = [
+        ['127.0.0.1', Number(process.env.PORT || 3000)],
+        [process.env.AUTHENTICATION_HOST || 'authentication', Number(process.env.AUTHENTICATION_PORT || 3001)],
+        [process.env.PROFILE_HOST || 'profile', Number(process.env.PROFILE_PORT || 3002)],
+        [process.env.PERMISSIONS_HOST || 'permissions', Number(process.env.PERMISSIONS_PORT || 3012)]
+      ];
+      const check = ([host, port]) => new Promise(resolve => {
+        const socket = net.createConnection({host, port});
+        const finish = ok => { socket.destroy(); resolve(ok); };
+        socket.setTimeout(1000); socket.once('connect', () => finish(true));
+        socket.once('error', () => finish(false)); socket.once('timeout', () => finish(false));
+      });
+      (async () => {
+        const deadline = Date.now() + 30000;
+        while (Date.now() < deadline) {
+          if ((await Promise.all(endpoints.map(check))).every(Boolean)) return;
+          await new Promise(resolve => setTimeout(resolve, 250));
+        }
+        throw new Error('Bootstrap readiness timeout');
+      })().catch(error => { console.error(error.message); process.exitCode = 1; });
+    `;
+    await execFileAsync(
+      'docker',
+      this.composeArgs('exec', '-T', 'gateway', 'node', '-e', probe),
+      {
+        cwd: this.workspaceRoot,
+        timeout: 45000,
+        maxBuffer: 1024 * 1024,
+      }
+    );
   }
 
   async deployAll(): Promise<{
@@ -1473,10 +1503,9 @@ export class SetupService {
     email: string,
     password: string
   ): Promise<void> {
-    fs.writeFileSync(
+    this.writePrivateFile(
       this.operatorInfoPath,
-      JSON.stringify({ name, email, password }),
-      'utf-8'
+      JSON.stringify({ name, email, password })
     );
   }
 
@@ -1713,7 +1742,7 @@ export class SetupService {
     const existingSecrets = this.loadSecretsFile(environmentName);
     existingSecrets[clientIdKey] = opts.clientId;
     existingSecrets[clientSecretKey] = opts.clientSecret;
-    fs.writeFileSync(secretsPath, this.serializeEnv(existingSecrets), 'utf-8');
+    this.writePrivateFile(secretsPath, this.serializeEnv(existingSecrets));
 
     if (fs.existsSync(deploymentPath)) {
       const content = fs.readFileSync(deploymentPath, 'utf-8');
@@ -2609,6 +2638,18 @@ export class SetupService {
       }
     }
     return secrets;
+  }
+
+  private writePrivateFile(filePath: string, content: string): void {
+    // Restrict existing files before writing new credentials, not afterwards.
+    const fd = fs.openSync(filePath, 'a', 0o600);
+    try {
+      fs.fchmodSync(fd, 0o600);
+      fs.ftruncateSync(fd, 0);
+      fs.writeFileSync(fd, content, 'utf-8');
+    } finally {
+      fs.closeSync(fd);
+    }
   }
 
   private serializeEnv(secrets: Record<string, string>): string {

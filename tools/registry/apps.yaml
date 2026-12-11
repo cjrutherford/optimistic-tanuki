@@ -175,7 +175,7 @@ apps:
     sortOrder: 18
 
   - appId: business-site
-    name: Signal Foundry
+    name: Open for Business
     domain: localhost
     uiBaseUrl: http://localhost:8094
     apiBaseUrl: http://localhost:3300

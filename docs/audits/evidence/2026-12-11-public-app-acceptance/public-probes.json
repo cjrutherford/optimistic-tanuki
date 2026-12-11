@@ -1,0 +1,93 @@
+{
+  "checked_at": "2026-12-11T14:47:00.569674+00:00",
+  "origin_source": "tools/registry/apps.production.sample.yaml; candidate mapping, not operator-confirmed",
+  "requests": [
+    {
+      "app": "forgeofwill",
+      "url": "https://forgeofwill.com/",
+      "curl_exit": 0,
+      "error": "",
+      "headers": [
+        "HTTP/2 200 ",
+        "content-type: text/html;charset=UTF-8",
+        "x-frame-options: SAMEORIGIN",
+        "x-content-type-options: nosniff"
+      ],
+      "bytes": 133504,
+      "sha256": "b694cb50d1fbf420ce967d463a7000a4f8d37c5cdb9fa7634445d9a201172bc8"
+    },
+    {
+      "app": "forgeofwill",
+      "url": "https://forgeofwill.com/deployment-manifest.json",
+      "curl_exit": 0,
+      "error": "",
+      "headers": [
+        "HTTP/2 302 ",
+        "location: /",
+        "x-frame-options: SAMEORIGIN",
+        "x-content-type-options: nosniff"
+      ],
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "app": "client-interface",
+      "url": "https://optimistic-tanuki.com/",
+      "curl_exit": 0,
+      "error": "",
+      "headers": [
+        "HTTP/2 200 ",
+        "content-type: text/html; charset=UTF-8",
+        "cache-control: public, max-age=31536000",
+        "x-frame-options: SAMEORIGIN",
+        "x-content-type-options: nosniff"
+      ],
+      "bytes": 139138,
+      "sha256": "2e45c836739a489f9533bd3fc6e0bfa8134aea1ce566b832aa3b6a4b3512021e"
+    },
+    {
+      "app": "client-interface",
+      "url": "https://optimistic-tanuki.com/deployment-manifest.json",
+      "curl_exit": 0,
+      "error": "",
+      "headers": [
+        "HTTP/2 200 ",
+        "content-type: application/json; charset=UTF-8",
+        "cache-control: public, max-age=31536000",
+        "x-frame-options: SAMEORIGIN",
+        "x-content-type-options: nosniff"
+      ],
+      "bytes": 13592,
+      "sha256": "483fc3c112af16f16cd8a1561e9ba07e88d6031dcd97dcf70385c62e459129ee"
+    },
+    {
+      "app": "local-hub",
+      "url": "https://towne-square.com/",
+      "curl_exit": 0,
+      "error": "",
+      "headers": [
+        "HTTP/2 200 ",
+        "content-type: text/html; charset=utf-8",
+        "x-frame-options: SAMEORIGIN",
+        "x-content-type-options: nosniff"
+      ],
+      "bytes": 123976,
+      "sha256": "a89a83e3b12ecc3bbcaca325177330f4a02115f921c04d371b0110f2262bdafb"
+    },
+    {
+      "app": "local-hub",
+      "url": "https://towne-square.com/deployment-manifest.json",
+      "curl_exit": 0,
+      "error": "",
+      "headers": [
+        "HTTP/2 200 ",
+        "content-type: application/json; charset=UTF-8",
+        "cache-control: public, max-age=31536000",
+        "x-frame-options: SAMEORIGIN",
+        "x-content-type-options: nosniff"
+      ],
+      "bytes": 15088,
+      "sha256": "90729aaa02d3cccffc2f07f10f768690859af228584e79c718453db3e5b972ab"
+    }
+  ]
+}

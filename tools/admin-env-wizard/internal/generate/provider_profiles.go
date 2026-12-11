@@ -34,6 +34,15 @@ func workloadTuningForProfile(profile providerProfile, presetID string, category
 
 func profileFor(provider domain.Provider) providerProfile {
 	switch provider {
+	case domain.ProviderLocal:
+		return providerProfile{
+			Name: "local",
+			Workloads: map[string]providerWorkloadTuning{
+				"_service": {Replicas: 1, LimitCPU: "1000m", LimitMemory: "1024M", RequestCPU: "100m", RequestMemory: "128M", ReservationMemory: "128M", RestartPolicy: "unless-stopped"},
+				"_infra":   {Replicas: 1, LimitCPU: "1000m", LimitMemory: "1024M", RequestCPU: "100m", RequestMemory: "128M", ReservationMemory: "128M", RestartPolicy: "unless-stopped"},
+			},
+		}
+
 	case domain.ProviderAWS:
 		return providerProfile{
 			Name:             "aws",

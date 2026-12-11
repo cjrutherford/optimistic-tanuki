@@ -229,6 +229,25 @@ test('rollback of a long mutable artifact uses a bounded temporary and restores 
   ]);
 });
 
+test('a busy publication lock defers its contender without disturbing the owner', async () => {
+  const root = await mkdtemp(join(tmpdir(), 'civic-publication-busy-'));
+  const lockPath = join(root, 'publication.lock');
+  const owner = await acquirePublicationLock(lockPath);
+  try {
+    await expect(
+      acquirePublicationLock(lockPath, { waitMs: 0 })
+    ).rejects.toMatchObject({
+      name: 'PublicationBusyError',
+      code: 'PUBLICATION_BUSY',
+    });
+    expect(await owner.renew()).toBe(true);
+  } finally {
+    await owner.release();
+  }
+  const next = await acquirePublicationLock(lockPath, { waitMs: 0 });
+  await next.release();
+});
+
 test('publication lock releases after errors and recovers stale owners', async () => {
   const root = await mkdtemp(join(tmpdir(), 'civic-publication-lock-'));
   const lockPath = join(root, 'publication.lock');

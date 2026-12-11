@@ -537,6 +537,7 @@ export class DaylightOperationsComponent {
       partial_success: 'Published, with gaps',
       failed: 'Failed',
       blocked: 'Blocked',
+      deferred: 'Deferred (publisher busy)',
       running: 'Running',
       'skipped-overlap': 'Skipped (another run was going)',
     };

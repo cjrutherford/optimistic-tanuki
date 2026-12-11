@@ -73,7 +73,7 @@ export async function createDeploymentManifest({
   runId = null,
   runAttempt = null,
 }) {
-  if (!['client-interface', 'local-hub'].includes(app)) {
+  if (!['client-interface', 'local-hub', 'forgeofwill'].includes(app)) {
     throw new Error(`Unsupported RR12 public app: ${String(app)}`);
   }
   if (sourceRevision !== 'unknown' && !fullSha.test(sourceRevision)) {

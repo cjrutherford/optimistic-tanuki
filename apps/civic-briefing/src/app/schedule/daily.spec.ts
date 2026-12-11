@@ -7,7 +7,7 @@ import type {
 } from '@optimistic-tanuki/civic-core';
 import type { DataSource } from 'typeorm';
 import { LocalityRegistrySource } from '../registry/locality-registry.source';
-import { DailySchedule } from './daily';
+import { countsAsRunFailure, DailySchedule } from './daily';
 import { loadScheduleConfig, type ScheduleConfig } from './schedule.config';
 
 const NOW = new Date('2026-11-05T12:00:00Z');
@@ -77,6 +77,7 @@ class TestSchedule extends DailySchedule {
   maxInFlight = 0;
   lasts = new Map<string, Last>();
   searched = new Map<string, string>();
+  retries = new Map<string, string>();
   holdMs = 0;
 
   constructor(config: ScheduleConfig, registry: LocalityRegistrySource) {
@@ -92,6 +93,11 @@ class TestSchedule extends DailySchedule {
   protected override async lastSearched(slug: string): Promise<string | null> {
     return this.searched.get(slug) ?? null;
   }
+  protected override async nextSourcingAt(
+    slug: string
+  ): Promise<string | null> {
+    return this.retries.get(slug) ?? null;
+  }
   protected override async source(target: LocalityConfig): Promise<string> {
     this.sourced.push(target.slug);
     return 'sourced';
@@ -106,6 +112,32 @@ class TestSchedule extends DailySchedule {
   }
   refreshForTest(): Promise<void> {
     return this.refreshRegistry();
+  }
+}
+
+class BackfillSchedule extends DailySchedule {
+  private next = 0;
+  constructor(
+    config: ScheduleConfig,
+    registry: LocalityRegistrySource,
+    private readonly outcomes: string[]
+  ) {
+    super(
+      config,
+      {
+        getRepository: () => ({
+          find: async () => [{ periodEnd: '2026-11-02', cadence: 'daily' }],
+        }),
+      } as unknown as DataSource,
+      {} as PipelineStages,
+      registry
+    );
+  }
+  protected override async recentItems(): Promise<number> {
+    return 100;
+  }
+  protected override async run(): Promise<string> {
+    return this.outcomes[this.next++] ?? 'succeeded';
   }
 }
 
@@ -128,6 +160,26 @@ function established(schedule: TestSchedule, slugs: string[]): void {
 }
 
 describe('DailySchedule.tick', () => {
+  it('honors persisted retry times instead of treating incomplete searches as a thirty-day no-result', async () => {
+    const schedule = new TestSchedule(
+      config(),
+      new FakeSource(registryWith(['waiting'], 'waiting'))
+    );
+    schedule.searched.set('waiting', TODAY);
+    schedule.retries.set('waiting', '2026-11-05T13:00:00.000Z');
+    await schedule.tick(NOW);
+    expect(schedule.sourced).toEqual([]);
+    await schedule.tick(new Date('2026-11-05T13:00:00.000Z'));
+    expect(schedule.sourced).toEqual(['waiting']);
+  });
+
+  it('does not count deferred or overlapping runs as failed attempts', () => {
+    expect(countsAsRunFailure('deferred')).toBe(false);
+    expect(countsAsRunFailure('skipped-overlap')).toBe(false);
+    expect(countsAsRunFailure('failed')).toBe(true);
+    expect(countsAsRunFailure('blocked')).toBe(true);
+  });
+
   it('runs the least recently published towns first, never-run towns before all', async () => {
     const schedule = new TestSchedule(
       config({ SOURCING_MAX_PER_TICK: '10' }),
@@ -322,5 +374,22 @@ describe('DailySchedule.tick', () => {
       log.mockRestore();
       expect(said).toHaveLength(1);
     });
+  });
+});
+
+describe('DailySchedule.backfill', () => {
+  it('reports a failed day even when later days publish successfully', async () => {
+    const schedule = new BackfillSchedule(
+      config(),
+      new FakeSource(registryOf('a')),
+      ['failed', 'succeeded', 'succeeded']
+    );
+
+    const result = await schedule.backfill(['a'], 2, NOW);
+
+    expect(result).toHaveLength(1);
+    expect(result[0]?.action).toMatch(
+      /backfill failed: 1 due day\(s\) not published; 2 edition\(s\) written/u
+    );
   });
 });

@@ -3,6 +3,7 @@ import { CommonModule, isPlatformBrowser } from '@angular/common';
 import { ProductListComponent, Product } from '@optimistic-tanuki/store-ui';
 import { ActivatedRoute, Router } from '@angular/router';
 import { StoreService } from '../../services/store.service';
+import { CartService } from '../../services/cart.service';
 
 @Component({
   selector: 'store-catalog',
@@ -14,6 +15,7 @@ import { StoreService } from '../../services/store.service';
 export class CatalogComponent implements OnInit {
   private readonly platformId = inject(PLATFORM_ID);
   private readonly route = inject(ActivatedRoute);
+  private readonly cart = inject(CartService);
   products: Product[] = [];
   loading = false;
   error: string | null = null;
@@ -47,9 +49,11 @@ export class CatalogComponent implements OnInit {
   }
 
   onAddToCart(product: Product): void {
-    // For now, just navigate to cart
-    // In a real app, this would add to a cart service
-    console.log('Adding to cart:', product);
-    this.router.navigate(['/cart']);
+    this.cart.add(product);
+    const catalogId = this.route.snapshot.queryParamMap.get('catalogId');
+    this.router.navigate(
+      ['/cart'],
+      catalogId ? { queryParams: { catalogId } } : undefined
+    );
   }
 }

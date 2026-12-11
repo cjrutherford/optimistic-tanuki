@@ -2,6 +2,7 @@ import { Route } from '@angular/router';
 import { oauthCallbackRoutes } from '@optimistic-tanuki/auth-ui';
 import { CatalogComponent } from './pages/catalog/catalog.component';
 import { CartComponent } from './pages/cart/cart.component';
+import { CheckoutComponent } from './pages/checkout/checkout.component';
 import { DonationsComponent } from './pages/donations/donations.component';
 import { BookingsComponent } from './pages/bookings/bookings.component';
 
@@ -10,6 +11,7 @@ export const appRoutes: Route[] = [
   { path: '', redirectTo: '/catalog', pathMatch: 'full' },
   { path: 'catalog', component: CatalogComponent },
   { path: 'cart', component: CartComponent },
+  { path: 'checkout', component: CheckoutComponent },
   { path: 'donations', component: DonationsComponent },
   { path: 'bookings', component: BookingsComponent },
   {
@@ -17,14 +19,9 @@ export const appRoutes: Route[] = [
     loadChildren: () =>
       import('@optimistic-tanuki/forum-ui').then((m) =>
         m.provideForumRoutes(
-          () =>
-            Promise.resolve([
-              'forum.topic.create',
-              'forum.thread.create',
-              'forum.post.create',
-            ]),
-          () => true,
-          () => 'store-guest'
+          () => Promise.resolve([]),
+          () => false,
+          () => ''
         )
       ),
   },

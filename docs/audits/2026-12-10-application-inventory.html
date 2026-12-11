@@ -1,0 +1,151 @@
+<!DOCTYPE html>
+<html lang="en">
+  <meta charset="utf-8" /><meta
+    name="viewport"
+    content="width=device-width,initial-scale=1"
+  /><title>Application release boundaries</title
+  ><style>
+    :root {
+      font-family: var(--font-sans);
+      color: var(--foreground);
+    }
+    body {
+      margin: 0;
+    }
+    h2 {
+      font-size: 20px;
+      margin: 0 0 8px;
+    }
+    p {
+      line-height: 1.5;
+      margin: 8px 0 18px;
+      color: var(--muted-foreground);
+    }
+    details {
+      border-bottom: 1px solid var(--border);
+      padding: 12px 0;
+    }
+    summary {
+      display: grid;
+      grid-template-columns: minmax(130px, 1fr) minmax(80px, 1fr) 24px;
+      gap: 12px;
+      align-items: center;
+      cursor: pointer;
+      font-size: 14px;
+    }
+    summary:focus-visible {
+      outline: 2px solid var(--ring);
+      outline-offset: 4px;
+    }
+    .track {
+      height: 16px;
+      display: block;
+      background: var(--secondary);
+      border-radius: var(--radius);
+      overflow: hidden;
+    }
+    .bar {
+      display: block;
+      height: 16px;
+      border-radius: var(--radius);
+    }
+    strong {
+      text-align: right;
+    }
+    .names {
+      font-family: var(--font-mono);
+      font-size: 12px;
+      overflow-wrap: anywhere;
+      margin: 12px 0 0;
+    }
+    .note {
+      font-size: 12px;
+      margin-top: 16px;
+    }
+    @media (max-width: 420px) {
+      summary {
+        gap: 8px;
+        font-size: 12px;
+        grid-template-columns: minmax(120px, 1.3fr) minmax(55px, 1fr) 20px;
+      }
+    }
+  </style>
+  <body>
+    <h2>24 frontends, grouped by release role</h2>
+    <p>Recommended product boundaries. Expand a row to see its projects.</p>
+    <details>
+      <summary>
+        <span class="label">Product families</span
+        ><span class="track"
+          ><span
+            class="bar"
+            style="width: 100%; background: var(--chart-1)"
+          ></span></span
+        ><strong>10</strong>
+      </summary>
+      <p class="names">
+        client-interface, local-hub, forgeofwill, fin-commander, video-client,
+        business-site, leads-app, learning, marketing-generator, d6
+      </p>
+    </details>
+    <details>
+      <summary>
+        <span class="label">Customer solution templates</span
+        ><span class="track"
+          ><span
+            class="bar"
+            style="width: 40%; background: var(--chart-2)"
+          ></span></span
+        ><strong>4</strong>
+      </summary>
+      <p class="names">
+        whitebox-civic-core, whitebox-field-flow, whitebox-practice-vault,
+        whitebox-project-nexus
+      </p>
+    </details>
+    <details>
+      <summary>
+        <span class="label">Public websites</span
+        ><span class="track"
+          ><span
+            class="bar"
+            style="width: 30%; background: var(--chart-3)"
+          ></span></span
+        ><strong>3</strong>
+      </summary>
+      <p class="names">hai, christopherrutherford-net, digital-homestead</p>
+    </details>
+    <details>
+      <summary>
+        <span class="label">Companion clients / runtimes</span
+        ><span class="track"
+          ><span
+            class="bar"
+            style="width: 40%; background: var(--chart-4)"
+          ></span></span
+        ><strong>4</strong>
+      </summary>
+      <p class="names">
+        business-configurator, configurable-client, store-client,
+        system-configurator
+      </p>
+    </details>
+    <details>
+      <summary>
+        <span class="label">Platform interfaces</span
+        ><span class="track"
+          ><span
+            class="bar"
+            style="width: 30%; background: var(--chart-5)"
+          ></span></span
+        ><strong>3</strong>
+      </summary>
+      <p class="names">owner-console, setup-console, developer-portal</p>
+    </details>
+    <p class="note">
+      Also inventoried: 36 backend/worker projects, 1 UI playground and 34 E2E
+      projects. Counts describe repository roles, not production readiness.
+      Assessment: 10 December 2026.
+    </p>
+  </body>
+</html>

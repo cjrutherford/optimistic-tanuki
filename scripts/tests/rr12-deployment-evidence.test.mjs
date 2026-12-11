@@ -26,6 +26,7 @@ async function tempDir() {
 }
 
 async function siteFixture({
+  app = 'client-interface',
   missingManifest = false,
   mutateAsset = false,
   externalCritical = false,
@@ -39,7 +40,7 @@ async function siteFixture({
   ]);
   const manifest = {
     schema: 'optimistic-tanuki.browser-deployment.v1',
-    app: 'client-interface',
+    app,
     sourceRevision,
     workflowRunId: '12345',
     workflowRunAttempt: '1',
@@ -461,4 +462,52 @@ test('production deployment and image build pin and propagate the event revision
   assert.match(hubDockerfile, /--app local-hub/);
   assert.match(clientDockerfile, /rr12-deployment-manifest\.mjs/);
   assert.match(hubDockerfile, /rr12-deployment-manifest\.mjs/);
+});
+
+test('Forge public browser assets use the same verifiable manifest contract', async () => {
+  const fixture = await siteFixture({ app: 'forgeofwill' });
+  try {
+    const result = await inspectSite({
+      product: 'FORGE',
+      siteUrl: fixture.url,
+      expectedRevision: REVISION,
+    });
+    assert.equal(result.status, 'verified');
+    assert.equal(result.manifest.app, 'forgeofwill');
+  } finally {
+    await close(fixture.server);
+  }
+});
+
+test('Forge image generates browser provenance during the build', async () => {
+  const source = await fs.readFile(
+    new URL('../../apps/forgeofwill/Dockerfile', import.meta.url),
+    'utf8'
+  );
+  assert.match(source, /COPY scripts\/rr12-deployment-manifest\.mjs/);
+  assert.match(source, /--app forgeofwill/);
+  assert.match(source, /--run-id "\$GITHUB_RUN_ID"/);
+});
+
+test('Forge manifest generator accepts real browser output', async () => {
+  const browserDir = await tempDir();
+  try {
+    await fs.writeFile(
+      path.join(browserDir, 'index.html'),
+      '<title>Forge</title>'
+    );
+    const manifest = await createDeploymentManifest({
+      app: 'forgeofwill',
+      browserDir,
+      sourceRevision: REVISION,
+      runId: '123',
+      runAttempt: '1',
+    });
+    assert.equal(manifest.app, 'forgeofwill');
+    assert.equal(manifest.sourceRevision, REVISION);
+    assert.equal(manifest.files[0].path, 'index.html');
+    validateServedManifest(manifest, 'forgeofwill');
+  } finally {
+    await fs.rm(browserDir, { recursive: true, force: true });
+  }
 });

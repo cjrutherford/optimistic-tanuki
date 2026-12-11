@@ -10,35 +10,58 @@
       />
       <div class="item-details">
         <h3>{{ item.name }}</h3>
-        <p class="item-price">\${{ formatCents(item.priceCents) }}</p>
+        <p class="item-price">${{ formatCents(item.priceCents) }}</p>
       </div>
       <div class="item-quantity">
-        <button (click)="onQuantityChange(item.productId, item.quantity - 1)">
-          -
-        </button>
-        <span>{{ item.quantity }}</span>
-        <button (click)="onQuantityChange(item.productId, item.quantity + 1)">
-          +
-        </button>
+        <otui-button
+          tone="neutral"
+          emphasis="outline"
+          [ariaLabel]="'Decrease quantity of ' + item.name"
+          [disabled]="item.quantity <= 1"
+          (action)="onQuantityChange(item.productId, item.quantity - 1)"
+          >−</otui-button
+        >
+        <output [attr.aria-label]="'Quantity of ' + item.name">{{
+          item.quantity
+        }}</output>
+        <otui-button
+          tone="neutral"
+          emphasis="outline"
+          [ariaLabel]="'Increase quantity of ' + item.name"
+          [disabled]="item.quantity >= 999"
+          (action)="onQuantityChange(item.productId, item.quantity + 1)"
+          >+</otui-button
+        >
       </div>
-      <div class="item-total">\${{ formatCents(itemTotalCents(item)) }}</div>
-      <button class="remove-btn" (click)="onRemoveItem(item.productId)">
-        ×
-      </button>
+      <div class="item-total">${{ formatCents(itemTotalCents(item)) }}</div>
+      <otui-button
+        class="remove-action"
+        tone="danger"
+        emphasis="outline"
+        [ariaLabel]="'Remove ' + item.name + ' from cart'"
+        (action)="onRemoveItem(item.productId)"
+        >Remove</otui-button
+      >
     </div>
   </div>
 
-  <div class="empty-cart" *ngIf="items.length === 0">
-    <p>Your cart is empty</p>
-  </div>
+  <otui-state-message
+    *ngIf="items.length === 0"
+    kind="empty"
+    headline="Your cart is empty"
+  />
 
   <div class="cart-summary" *ngIf="items.length > 0">
     <div class="summary-row">
       <span>Total:</span>
-      <span class="total-amount">\${{ formatCents(totalCents) }}</span>
+      <span class="total-amount">${{ formatCents(totalCents) }}</span>
     </div>
-    <button class="checkout-btn" (click)="onCheckout()">
-      Proceed to Checkout
-    </button>
+    <otui-button
+      class="checkout-action"
+      *ngIf="showCheckout"
+      (action)="onCheckout()"
+    >
+      {{ checkoutLabel }}
+    </otui-button>
   </div>
 </div>

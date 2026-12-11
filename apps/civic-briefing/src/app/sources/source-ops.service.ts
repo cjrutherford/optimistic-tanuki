@@ -137,9 +137,34 @@ export class SourceOpsService {
 
   constructor(
     private readonly dataSource: DataSource,
-    private readonly registry: Pick<LocalityRegistrySource, 'current'>
+    private readonly registry: Pick<
+      LocalityRegistrySource,
+      'current' | 'refresh'
+    >
   ) {
     this.store = new SourcingStore(dataSource);
+  }
+
+  /** Reload the DB-backed registry after an operator's reviewed data repair. */
+  async refreshSources(input: {
+    slug: string;
+    reason: string;
+    actor: string;
+  }): Promise<SourceHealthReport | null> {
+    const reason = requireReason(input.reason);
+    const actor = requireActor(input.actor);
+    if (!this.town(input.slug)) return null;
+    await this.registry.refresh({ sync: false });
+    const health = await this.health(input.slug);
+    if (!health) return null;
+    await this.decisions.insert({
+      slug: input.slug,
+      decision: 'refreshed',
+      via: `operator ${actor}`,
+      reason,
+      decidedAt: new Date(),
+    });
+    return health;
   }
 
   private get decisions() {
@@ -257,7 +282,11 @@ export class SourceOpsService {
       };
       await this.overrideRows.insert(row);
     }
-    await this.store.setDiscoveredEnabled(sourceKey, kind === 'pin');
+    const changed = await this.store.setDiscoveredEnabled(
+      sourceKey,
+      kind === 'pin'
+    );
+    if (changed) await this.registry.refresh({ sync: false });
     await this.logEvent(
       input.slug,
       sourceKey,

@@ -54,7 +54,11 @@ import {
   FetchLedgerSchema,
   type BriefingRow,
 } from './schema.js';
-import { publicationLockPathFor, publishMarkdown } from './publication.js';
+import {
+  PublicationBusyError,
+  publicationLockPathFor,
+  publishMarkdown,
+} from './publication.js';
 import {
   INITIAL_EMPTY_SYNTHESIS_CONTRACT_VERSION,
   QUIET_DAY_SYNTHESIS_CONTRACT_VERSION,
@@ -164,6 +168,7 @@ export interface PipelineRunResult {
   status:
     | 'succeeded'
     | 'partial_success'
+    | 'deferred'
     | 'failed'
     | 'blocked'
     | 'skipped-overlap';
@@ -171,7 +176,7 @@ export interface PipelineRunResult {
   localitySlug: string;
   stages: {
     stage: PipelineStage;
-    status: 'succeeded' | 'partial_success' | 'failed' | 'skipped';
+    status: 'succeeded' | 'partial_success' | 'deferred' | 'failed' | 'skipped';
     counts: Record<string, number>;
     error?: string;
     coverageGaps?: { sourceKey: string; reason: string }[];
@@ -803,7 +808,7 @@ export async function runPipeline(
           acquired.runId
         );
         const metadata = value as T & {
-          __status?: 'succeeded' | 'partial_success' | 'failed';
+          __status?: 'succeeded' | 'partial_success' | 'deferred' | 'failed';
           __coverageGaps?: { sourceKey: string; reason: string }[];
         };
         const status = metadata.__status ?? 'succeeded';
@@ -836,17 +841,18 @@ export async function runPipeline(
         return value;
       } catch (error) {
         const message = error instanceof Error ? error.message : String(error);
+        const deferred = error instanceof PublicationBusyError;
         await options.dataSource.getRepository('PipelineStageRun').update(
           { runId: acquired.runId, stage: name },
           {
             completedAt: new Date().toISOString(),
-            status: 'failed',
+            status: deferred ? 'deferred' : 'failed',
             error: message,
           }
         );
         result.stages.push({
           stage: name,
-          status: 'failed',
+          status: deferred ? 'deferred' : 'failed',
           counts: {},
           error: message,
         });
@@ -1445,7 +1451,9 @@ export async function runPipeline(
     finalized = true;
     return result;
   } catch (error) {
-    result.status = 'failed';
+    const deferred = error instanceof PublicationBusyError;
+    const status = deferred ? 'deferred' : 'failed';
+    result.status = status;
     try {
       await finalizeRunAndRelease(
         options.dataSource,
@@ -1454,7 +1462,7 @@ export async function runPipeline(
         options.cadence,
         acquired.ownerId,
         {
-          status: 'failed',
+          status,
           completedAt: new Date().toISOString(),
           currentStage: null,
           error: error instanceof Error ? error.message : String(error),

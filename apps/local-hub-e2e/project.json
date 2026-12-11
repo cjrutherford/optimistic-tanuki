@@ -35,6 +35,21 @@
     "docker:test": {
       "command": "docker compose -f docker-compose.local-hub-e2e.yaml run --rm e2e-test-runner",
       "dependsOn": ["docker:up"]
+    },
+    "daylight-acceptance": {
+      "executor": "@nx/playwright:playwright",
+      "cache": false,
+      "dependsOn": [
+        {
+          "target": "build",
+          "projects": ["local-hub"]
+        }
+      ],
+      "options": {
+        "config": "apps/local-hub-e2e/daylight-acceptance.config.ts",
+        "skipInstall": true,
+        "passWithNoTests": false
+      }
     }
   },
   "tags": ["type:e2e"]

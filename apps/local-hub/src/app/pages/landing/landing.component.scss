@@ -656,3 +656,16 @@
     transition: none;
   }
 }
+
+.picker-location {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: 1rem;
+  margin-bottom: 1.5rem;
+}
+@media (max-width: 640px) {
+  .picker-location {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

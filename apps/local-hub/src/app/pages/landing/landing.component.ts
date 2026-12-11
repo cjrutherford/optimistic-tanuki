@@ -4,12 +4,18 @@ import {
   ElementRef,
   inject,
   OnInit,
+  PLATFORM_ID,
   signal,
   viewChild,
 } from '@angular/core';
-import { CommonModule } from '@angular/common';
+import { CommonModule, isPlatformBrowser } from '@angular/common';
 import { RouterLink } from '@angular/router';
 import { HaiSisterAppComponent } from '@optimistic-tanuki/hai-ui';
+import {
+  ButtonComponent,
+  StateMessageComponent,
+} from '@optimistic-tanuki/common-ui';
+import { nearestTowns, type GeoPoint } from '@optimistic-tanuki/directory-ui';
 import { CommunityService, City } from '../../services/community.service';
 
 export type PickerMode = 'town' | 'classifieds';
@@ -19,12 +25,55 @@ const MAX_TOWNS = 6;
 @Component({
   selector: 'app-landing',
   standalone: true,
-  imports: [CommonModule, RouterLink, HaiSisterAppComponent],
+  imports: [
+    CommonModule,
+    RouterLink,
+    HaiSisterAppComponent,
+    ButtonComponent,
+    StateMessageComponent,
+  ],
   templateUrl: './landing.component.html',
   styleUrls: ['./landing.component.scss'],
 })
 export class LandingComponent implements OnInit {
   private communityService = inject(CommunityService);
+  private platformId = inject(PLATFORM_ID);
+  private origin = signal<GeoPoint | null>(null);
+  readonly locationPhase = signal<
+    'idle' | 'locating' | 'found' | 'denied' | 'unavailable'
+  >('idle');
+  readonly locationHeadline = computed(
+    () =>
+      ({
+        idle: 'Show nearby towns first',
+        locating: 'Finding your location…',
+        found: 'Closest towns first',
+        denied: 'Location was not shared',
+        unavailable: 'Location is unavailable',
+      }[this.locationPhase()])
+  );
+  readonly locationBody = computed(() =>
+    this.locationPhase() === 'found'
+      ? 'Distance is calculated in this tab. Towns without coordinates appear last.'
+      : 'Use your location to order towns by distance, or search for a town. Your coordinates are not stored or sent to us.'
+  );
+  private publishedCities = signal<City[]>([]);
+  readonly daylightPhase = signal<'loading' | 'ready' | 'failed'>('loading');
+  readonly publishedSlugs = computed(
+    () => new Set(this.publishedCities().map((city) => city.slug))
+  );
+  readonly orderedCities = computed(() => {
+    const cities = this.cities();
+    if (!this.origin()) return cities;
+    const ranked = nearestTowns(this.origin(), cities, {
+      limit: cities.length,
+    });
+    const order = new Map(ranked.map((town, index) => [town.slug, index]));
+    return [...cities].sort(
+      (a, b) =>
+        (order.get(a.slug) ?? Infinity) - (order.get(b.slug) ?? Infinity)
+    );
+  });
 
   readonly searchInput =
     viewChild<ElementRef<HTMLInputElement>>('townSearchInput');
@@ -39,7 +88,7 @@ export class LandingComponent implements OnInit {
   /** Towns matching the query, in the order they were loaded. */
   matchingCities = computed(() => {
     const term = this.query().trim().toLowerCase();
-    const all = this.cities();
+    const all = this.orderedCities();
     if (!term) return all;
     return all.filter((city) =>
       `${city.name} ${city.adminArea}`.toLowerCase().includes(term)
@@ -68,19 +117,81 @@ export class LandingComponent implements OnInit {
   });
 
   daylightCities = computed(() =>
-    this.cities().filter((city) => !!city.localitySlug)
+    this.matchingCities().filter((city) => this.publishedSlugs().has(city.slug))
+  );
+  visibleDaylightCities = computed(() =>
+    this.daylightCities().slice(0, MAX_TOWNS)
   );
 
+  useMyLocation(): void {
+    if (
+      !isPlatformBrowser(this.platformId) ||
+      typeof navigator === 'undefined' ||
+      !navigator.geolocation
+    ) {
+      this.locationPhase.set('unavailable');
+      return;
+    }
+    this.locationPhase.set('locating');
+    navigator.geolocation.getCurrentPosition(
+      (position) => {
+        const { latitude: lat, longitude: lng } = position.coords;
+        if (
+          !Number.isFinite(lat) ||
+          !Number.isFinite(lng) ||
+          Math.abs(lat) > 90 ||
+          Math.abs(lng) > 180
+        ) {
+          this.locationPhase.set('unavailable');
+          return;
+        }
+        this.origin.set({ lat, lng });
+        this.locationPhase.set('found');
+      },
+      (error) => {
+        this.locationPhase.set(error.code === 1 ? 'denied' : 'unavailable');
+      },
+      { enableHighAccuracy: false, timeout: 8000, maximumAge: 60000 }
+    );
+  }
+
+  private async loadPublishedCities(cities: City[]): Promise<void> {
+    try {
+      this.publishedCities.set(
+        await this.communityService.getPublishedCities(cities)
+      );
+      this.daylightPhase.set('ready');
+    } catch {
+      this.publishedCities.set([]);
+      this.daylightPhase.set('failed');
+    }
+  }
+
   async ngOnInit(): Promise<void> {
+    // Reuse a prior browser grant without opening a permission prompt on load.
+    if (
+      isPlatformBrowser(this.platformId) &&
+      typeof navigator !== 'undefined' &&
+      navigator.permissions?.query
+    ) {
+      void navigator.permissions
+        .query({ name: 'geolocation' })
+        .then((permission) => {
+          if (permission.state === 'granted' && this.locationPhase() === 'idle')
+            this.useMyLocation();
+        })
+        .catch(() => undefined);
+    }
     this.loadError.set(false);
 
     try {
       // Fetch communities once and derive cities from that list to avoid a
       // redundant second HTTP request (getCities() calls getCommunities() internally).
       const communitiesData = await this.communityService.getCommunities();
-      this.cities.set(
-        this.communityService.getCitiesFromCommunities(communitiesData)
-      );
+      const cities =
+        this.communityService.getCitiesFromCommunities(communitiesData);
+      this.cities.set(cities);
+      void this.loadPublishedCities(cities);
     } catch (error) {
       this.loadError.set(true);
       console.error('Failed to load landing data:', error);

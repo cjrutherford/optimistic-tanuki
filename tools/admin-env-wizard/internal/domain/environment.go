@@ -22,6 +22,7 @@ const (
 type Provider string
 
 const (
+	ProviderLocal  Provider = "local"
 	ProviderAkamai Provider = "akamai"
 	ProviderVultr  Provider = "vultr"
 	ProviderOCI    Provider = "oci"
@@ -135,12 +136,8 @@ func (e *EnvironmentDefinition) Validate() error {
 	if e.ComposeMode != "" && e.ComposeMode != ComposeModeBuild && e.ComposeMode != ComposeModeImage {
 		return fmt.Errorf("invalid compose mode: must be 'build' or 'image'")
 	}
-	if e.Provider != "" &&
-		e.Provider != ProviderAkamai &&
-		e.Provider != ProviderVultr &&
-		e.Provider != ProviderOCI &&
-		e.Provider != ProviderAWS {
-		return fmt.Errorf("invalid provider: must be 'akamai', 'vultr', 'oci', or 'aws'")
+	if err := ValidateProvider(e.Provider, e.Targets); err != nil {
+		return err
 	}
 	if e.ApplyCompose && !containsTarget(e.Targets, TargetCompose) {
 		return fmt.Errorf("cannot apply compose without selecting compose target")
@@ -187,4 +184,21 @@ func containsTarget(targets []Target, t Target) bool {
 		}
 	}
 	return false
+}
+
+// ValidateProvider is shared by document validation and generation.
+func ValidateProvider(provider Provider, targets []Target) error {
+	switch provider {
+	case "", ProviderAkamai, ProviderVultr, ProviderOCI, ProviderAWS:
+		return nil
+	case ProviderLocal:
+		for _, target := range targets {
+			if target != TargetCompose {
+				return fmt.Errorf("local provider supports only the compose target")
+			}
+		}
+		return nil
+	default:
+		return fmt.Errorf("invalid provider: must be 'local', 'akamai', 'vultr', 'oci', or 'aws'")
+	}
 }

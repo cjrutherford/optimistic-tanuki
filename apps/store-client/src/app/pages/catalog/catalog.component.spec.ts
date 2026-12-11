@@ -3,6 +3,7 @@ import { CatalogComponent } from './catalog.component';
 import { ActivatedRoute, Router, convertToParamMap } from '@angular/router';
 import { StoreService, Product } from '../../services/store.service';
 import { of, throwError } from 'rxjs';
+import { CartService } from '../../services/cart.service';
 
 describe('CatalogComponent', () => {
   let component: CatalogComponent;
@@ -23,6 +24,7 @@ describe('CatalogComponent', () => {
   ];
 
   beforeEach(async () => {
+    localStorage.clear();
     const storeServiceSpy = {
       getProducts: jest.fn(),
     };
@@ -84,6 +86,9 @@ describe('CatalogComponent', () => {
 
     const product = mockProducts[0];
     component.onAddToCart(product);
-    expect(router.navigate).toHaveBeenCalledWith(['/cart']);
+    expect(TestBed.inject(CartService).items()).toEqual([
+      expect.objectContaining({ productId: product.id, quantity: 1 }),
+    ]);
+    expect(router.navigate).toHaveBeenCalledWith(['/cart'], undefined);
   });
 });

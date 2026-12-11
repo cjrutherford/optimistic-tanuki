@@ -3,7 +3,11 @@ import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
 import { of } from 'rxjs';
-import { AuthCommands, ProfileCommands } from '@optimistic-tanuki/constants';
+import {
+  AuthCommands,
+  ProfileCommands,
+  RoleCommands,
+} from '@optimistic-tanuki/constants';
 
 const execFileMock = jest.fn();
 jest.mock('child_process', () => ({
@@ -32,6 +36,25 @@ function mockExecFailure(message: string) {
     callback(new Error(message), { stdout: '', stderr: message });
   });
 }
+
+const seededPermissions = () => ({
+  send: jest.fn((pattern: { cmd: string }, payload: { appScope: string }) =>
+    of(
+      pattern.cmd === RoleCommands.GetByName
+        ? { id: 'seeded-role' }
+        : [
+            {
+              role: {
+                name:
+                  payload.appScope === 'global'
+                    ? 'owner'
+                    : 'owner_console_owner',
+              },
+            },
+          ]
+    )
+  ),
+});
 
 describe('BootstrapService', () => {
   let deploymentPath: string;
@@ -92,7 +115,8 @@ describe('BootstrapService', () => {
       buildConfigService(),
       authClient as any,
       profileClient as any,
-      roleInit as any
+      roleInit as any,
+      seededPermissions() as any
     );
 
     await expect(
@@ -178,7 +202,8 @@ describe('BootstrapService', () => {
       buildConfigService(),
       authClient as any,
       profileClient as any,
-      roleInit as any
+      roleInit as any,
+      seededPermissions() as any
     );
 
     await expect(
@@ -241,13 +266,24 @@ describe('BootstrapService', () => {
 
     const buildService = () => {
       const authClient = { send: jest.fn() };
-      const profileClient = { send: jest.fn() };
+      const profileClient = {
+        send: jest.fn().mockReturnValue(
+          of([
+            {
+              id: 'fixture-owner',
+              userId: 'fixture-user',
+              appScope: 'global',
+            },
+          ])
+        ),
+      };
       const roleInit = { processNow: jest.fn() };
       return new BootstrapService(
         buildWorkspaceConfigService(),
         authClient as any,
         profileClient as any,
-        roleInit as any
+        roleInit as any,
+        seededPermissions() as any
       );
     };
 

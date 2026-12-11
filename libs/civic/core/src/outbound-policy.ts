@@ -414,6 +414,10 @@ export class OutboundPolicy {
     );
     const redirectChain = [current.toString()];
     for (let redirects = 0; redirects <= this.maxRedirects; redirects += 1) {
+      await init.policy?.beforeRequest?.(
+        current.toString(),
+        init.signal ?? undefined
+      );
       const response = await this.enforceSize(
         await this.fetchOnce(current.toString(), {
           ...init,

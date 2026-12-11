@@ -1,0 +1,67 @@
+{
+  "capturedAt": "2026-12-11T15:17:24.705128+00:00",
+  "windowStartUTC": "2026-12-04T00:00:00Z",
+  "notificationTimestamps": 59,
+  "notifiedProblemRows": 106,
+  "daily": [
+    {
+      "date": "2026-12-04",
+      "batches": 4,
+      "notifiedProblems": 4,
+      "distinctKeysThatDay": 2
+    },
+    {
+      "date": "2026-12-05",
+      "batches": 2,
+      "notifiedProblems": 3,
+      "distinctKeysThatDay": 2
+    },
+    {
+      "date": "2026-12-06",
+      "batches": 3,
+      "notifiedProblems": 5,
+      "distinctKeysThatDay": 4
+    },
+    {
+      "date": "2026-12-07",
+      "batches": 14,
+      "notifiedProblems": 18,
+      "distinctKeysThatDay": 11
+    },
+    {
+      "date": "2026-12-08",
+      "batches": 17,
+      "notifiedProblems": 29,
+      "distinctKeysThatDay": 27
+    },
+    {
+      "date": "2026-12-09",
+      "batches": 12,
+      "notifiedProblems": 40,
+      "distinctKeysThatDay": 36
+    },
+    {
+      "date": "2026-12-10",
+      "batches": 2,
+      "notifiedProblems": 2,
+      "distinctKeysThatDay": 2
+    },
+    {
+      "date": "2026-12-11",
+      "batches": 5,
+      "notifiedProblems": 5,
+      "distinctKeysThatDay": 3
+    }
+  ],
+  "runStatuses": {
+    "failed": 90,
+    "partial_success": 122,
+    "running": 1,
+    "succeeded": 501,
+    "skipped-overlap": 3
+  },
+  "recurrenceWithoutSuccessfulRun": 22,
+  "recurrenceKeys": 11,
+  "previousResolvedDuringRunningRetry": 21,
+  "deliveryLimit": "Application notification timestamps indicate accepted email sends, not independently verified inbox delivery. Connected Gmail search returned no matching messages; mailbox coverage is unverified."
+}

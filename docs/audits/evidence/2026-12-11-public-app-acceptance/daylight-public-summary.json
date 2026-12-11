@@ -1,0 +1,59 @@
+{
+  "editionCount": 161,
+  "selectedEditions": [
+    {
+      "slug": "dothan-al",
+      "name": "Dothan",
+      "state": "AL",
+      "latest": "2026-12-11"
+    },
+    {
+      "slug": "tifton-ga",
+      "name": "Tifton",
+      "state": "GA",
+      "latest": "2026-12-10"
+    }
+  ],
+  "sources": [
+    {
+      "slug": "adel-ga",
+      "status": 200,
+      "body": {
+        "slug": "adel-ga",
+        "name": "Adel",
+        "status": "no-sources",
+        "requestCount": 0
+      }
+    },
+    {
+      "slug": "nashville-ga",
+      "status": 200,
+      "body": {
+        "slug": "nashville-ga",
+        "name": "Nashville",
+        "status": "no-sources",
+        "requestCount": 0
+      }
+    },
+    {
+      "slug": "tifton-ga",
+      "status": 200,
+      "body": {
+        "slug": "tifton-ga",
+        "name": "Tifton",
+        "status": "has-sources",
+        "requestCount": 0
+      }
+    },
+    {
+      "slug": "dothan-al",
+      "status": 200,
+      "body": {
+        "slug": "dothan-al",
+        "name": "Dothan",
+        "status": "has-sources",
+        "requestCount": 0
+      }
+    }
+  ]
+}

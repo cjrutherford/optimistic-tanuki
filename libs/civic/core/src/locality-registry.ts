@@ -16,6 +16,8 @@ export type ResolvedSource = SourceConfig;
 export const INCLUSION_RULES_VERSION = 'inclusion.v1';
 
 export interface LocalityRegistry {
+  /** DB-backed snapshots must never write their cached configuration back over operator changes. */
+  sourceOfTruth?: 'database';
   rootDirectory: string;
   get(slug: string): LocalityConfig;
   all(): readonly LocalityConfig[];

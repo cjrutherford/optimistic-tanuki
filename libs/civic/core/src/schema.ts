@@ -181,6 +181,7 @@ export type PipelineRunStatus =
   | 'running'
   | 'succeeded'
   | 'partial_success'
+  | 'deferred'
   | 'failed'
   | 'blocked'
   | 'skipped-overlap';
@@ -188,6 +189,7 @@ export type PipelineStageStatus =
   | 'running'
   | 'succeeded'
   | 'partial_success'
+  | 'deferred'
   | 'failed'
   | 'skipped';
 

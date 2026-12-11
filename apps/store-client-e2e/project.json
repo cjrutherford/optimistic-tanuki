@@ -41,6 +41,20 @@
         ],
         "parallel": false
       }
+    },
+    "cart-acceptance": {
+      "executor": "@nx/playwright:playwright",
+      "cache": false,
+      "dependsOn": [
+        {
+          "target": "build",
+          "projects": ["store-client"]
+        }
+      ],
+      "options": {
+        "config": "apps/store-client-e2e/cart-acceptance.config.ts",
+        "skipInstall": true
+      }
     }
   },
   "tags": ["type:e2e"]

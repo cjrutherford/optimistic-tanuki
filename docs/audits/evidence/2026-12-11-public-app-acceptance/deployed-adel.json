@@ -1,0 +1,80 @@
+{
+  "url": "https://towne-square.com/city/adel-ga/briefing",
+  "screenshot": "deployed-adel.png",
+  "observed": "No-sources notice renders; no published edition.",
+  "consoleEntries": [
+    {
+      "level": "error",
+      "text": "Failed to load resource: the server responded with a status of 401 ()",
+      "timestamp": "2026-12-11T14:54:31.541Z"
+    },
+    {
+      "level": "error",
+      "text": "Failed to load resource: the server responded with a status of 404 ()",
+      "timestamp": "2026-12-11T14:54:56.180Z"
+    }
+  ],
+  "apiRequests": [
+    {
+      "url": "https://towne-square.com/api/authentication/session",
+      "method": "GET",
+      "status": 401,
+      "failed": false
+    },
+    {
+      "url": "https://towne-square.com/api/registry/apps",
+      "method": "GET",
+      "status": 200,
+      "failed": false
+    },
+    {
+      "url": "https://towne-square.com/api/communities",
+      "method": "GET",
+      "status": 200,
+      "failed": false
+    },
+    {
+      "url": "https://towne-square.com/api/social/community/slug/adel-ga",
+      "method": "GET",
+      "status": 200,
+      "failed": false
+    },
+    {
+      "url": "https://towne-square.com/api/social/community/slug/adel-ga",
+      "method": "GET",
+      "status": 200,
+      "failed": false
+    },
+    {
+      "url": "https://towne-square.com/api/communities",
+      "method": "GET",
+      "status": 200,
+      "failed": false
+    },
+    {
+      "url": "https://towne-square.com/api/local-hub/editions/adel-ga/community",
+      "method": "GET",
+      "status": 200,
+      "failed": false
+    },
+    {
+      "url": "https://towne-square.com/api/local-hub/editions/adel-ga",
+      "method": "GET",
+      "status": 404,
+      "failed": false
+    },
+    {
+      "url": "https://towne-square.com/api/local-hub/editions/adel-ga/briefings/latest",
+      "method": "GET",
+      "status": null,
+      "failed": true,
+      "errorText": "net::ERR_ABORTED"
+    },
+    {
+      "url": "https://towne-square.com/api/local-hub/localities/adel-ga/source-status",
+      "method": "GET",
+      "status": 200,
+      "failed": false
+    }
+  ]
+}

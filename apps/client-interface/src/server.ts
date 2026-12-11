@@ -1,3 +1,4 @@
+import { browserAssetCacheControl } from '@optimistic-tanuki/common-ui/ssr-config';
 import { installPayloadFreeLogging } from '@optimistic-tanuki/logger';
 import { APP_BASE_HREF } from '@angular/common';
 import { CommonEngine, isMainModule } from '@angular/ssr/node';
@@ -74,6 +75,12 @@ app.use(
 );
 app.use('/api', createProxyMiddleware(createApiProxyOptions(gatewayUrl)));
 
+// Dynamic documents and session redirects must not be retained by caches.
+app.use((_req, res, next) => {
+  res.setHeader('Cache-Control', 'no-store');
+  next();
+});
+
 /**
  * Serve static files from /browser
  */
@@ -81,6 +88,9 @@ app.get(
   '**',
   express.static(browserDistFolder, {
     maxAge: '1y',
+    setHeaders: (res, assetPath) => {
+      res.setHeader('Cache-Control', browserAssetCacheControl(assetPath));
+    },
     index: 'index.html',
   })
 );

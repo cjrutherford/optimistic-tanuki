@@ -1,0 +1,46 @@
+[
+  {
+    "step": "save_configuration",
+    "result": "PASS"
+  },
+  {
+    "step": "save_fixture_secrets",
+    "result": "PASS"
+  },
+  {
+    "step": "installer_validation",
+    "result": "PASS",
+    "status": 200,
+    "issues": []
+  },
+  {
+    "step": "deployment_artifact_generation",
+    "result": "FAIL",
+    "status": 200,
+    "message": "Build failed: Command failed: [disposable-workspace]/tools/admin-env-wizard/admin-env generate -deployment [disposable-workspace]/ops/deployments/production.yaml -secrets [disposable-workspace]/.secrets --json\ngeneration failed: invalid provider: must be 'akamai', 'vultr', 'oci', or 'aws'\n"
+  },
+  {
+    "step": "save_operator",
+    "result": "PASS"
+  },
+  {
+    "step": "create_and_activate_real_operator",
+    "result": "PASS",
+    "status": 200,
+    "error": ""
+  },
+  {
+    "step": "operator_password_file_removed",
+    "result": "PASS"
+  },
+  {
+    "step": "setup_marker_created",
+    "result": "PASS"
+  },
+  {
+    "step": "operator_gateway_login",
+    "result": "FAIL",
+    "status": 403,
+    "error": "This account is not authorized for Owner Console access."
+  }
+]

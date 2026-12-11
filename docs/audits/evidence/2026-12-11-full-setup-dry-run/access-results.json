@@ -1,0 +1,29 @@
+[
+  {
+    "name": "owner_console_page",
+    "status": 200,
+    "result": "PASS"
+  },
+  {
+    "name": "anonymous_session_denied",
+    "status": 401,
+    "result": "PASS"
+  },
+  {
+    "name": "operator_session_restored",
+    "status": 200,
+    "result": "PASS",
+    "principal_present": true
+  },
+  {
+    "name": "operator_session_through_console_proxy",
+    "status": 200,
+    "result": "PASS",
+    "principal_present": true
+  },
+  {
+    "name": "anonymous_admin_access_denied",
+    "status": 401,
+    "result": "PASS"
+  }
+]

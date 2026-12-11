@@ -81,6 +81,58 @@ describe('SetupService.provisionInfra', () => {
     fs.rmSync(workspaceRoot, { recursive: true, force: true });
   });
 
+  it('runs the canonical permission seed in the selected Compose workspace', async () => {
+    writeComposeFile();
+    succeedWith('seed complete');
+    const result = await new SetupService().initDatabases();
+    expect(result.success).toBe(true);
+    expect(mockExecFile).toHaveBeenCalledWith(
+      'docker',
+      [
+        'compose',
+        '-f',
+        path.join(workspaceRoot, 'docker-compose.yaml'),
+        'run',
+        '--rm',
+        '--no-deps',
+        'permissions',
+        'node',
+        'seed-permissions.js',
+      ],
+      expect.objectContaining({ cwd: workspaceRoot }),
+      expect.any(Function)
+    );
+  });
+
+  it('fails the seed phase instead of reporting successful database initialization', async () => {
+    writeComposeFile();
+    mockExecFile.mockImplementation((_command, args, _options, callback) =>
+      callback(
+        args.includes('seed-permissions.js')
+          ? new Error('permission seed failed')
+          : null,
+        { stdout: '', stderr: '' }
+      )
+    );
+    const service = new SetupService();
+    expect((await service.initDatabases()).success).toBe(false);
+    expect(service.getDeployProgress().error).toContain('seed');
+  });
+
+  it('stops before seeding if deployment migrations fail', async () => {
+    writeComposeFile();
+    failWith('migration failed');
+    const service = new SetupService();
+    expect((await service.initDatabases()).success).toBe(false);
+    expect(service.getDeployProgress().error).toContain('migration');
+    expect(mockExecFile).toHaveBeenCalledTimes(1);
+  });
+
+  it('refuses database initialization without a deployment Compose file', async () => {
+    expect((await new SetupService().initDatabases()).success).toBe(false);
+    expect(mockExecFile).not.toHaveBeenCalled();
+  });
+
   it('refuses to provision without a compose file and never calls docker', async () => {
     const service = new SetupService();
 
@@ -92,6 +144,26 @@ describe('SetupService.provisionInfra', () => {
     expect(service.getDeployProgress().error).toBe(
       'docker-compose.yaml not found'
     );
+  });
+
+  it('does not accept a full core rollout before bootstrap services are ready', async () => {
+    writeComposeFile();
+    fs.writeFileSync(
+      path.join(workspaceRoot, 'ops/deployments/production.yaml'),
+      'environment:\n  name: production\n  composeMode: build\nservices:\n' +
+        ['gateway', 'authentication', 'profile', 'permissions']
+          .map(
+            (serviceId) => `  - serviceId: ${serviceId}\n    enabled: true\n`
+          )
+          .join('')
+    );
+    const service = new SetupService();
+    jest
+      .spyOn(service as any, 'runStreamingCommand')
+      .mockResolvedValue(undefined);
+    failWith('bootstrap readiness timeout');
+    expect((await service.deployServices()).success).toBe(false);
+    expect(service.getDeployProgress().error).toContain('readiness');
   });
 
   it('brings up the shared infrastructure services and returns the docker output', async () => {

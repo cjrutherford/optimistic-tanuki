@@ -232,14 +232,17 @@ export function decideEdition(
   }
 
   const owner = source.ownerSlug;
-  if (owner === editionSlug)
+  // Ownership identifies where a feed was discovered, not where every
+  // regional news item happened. Mentions-only news still needs evidence.
+  const appliesByOwnership = item.kind !== 'news' || source.coverage === 'all';
+  if (owner === editionSlug && appliesByOwnership)
     return {
       decision: 'include',
       confidence: 'high',
       matchedSlugs: [owner],
       reason: 'source owned by edition',
     };
-  if (insideSlugs.has(owner))
+  if (insideSlugs.has(owner) && appliesByOwnership)
     return {
       decision: 'include',
       confidence: 'high',

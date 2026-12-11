@@ -1,4 +1,4 @@
-import { mkdtempSync, rmSync } from 'node:fs';
+import { existsSync, mkdtempSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { createHash } from 'node:crypto';
@@ -552,6 +552,96 @@ describe('document payload contract', () => {
     }
   });
 
+  it('passes the trial abort signal into OCR and stops the parse after cancellation', async () => {
+    const bytes = shortTextPdf();
+    const ref = {
+      store: 'injected',
+      key: 'sha256/aa/' + 'a'.repeat(64),
+      sha256: 'a'.repeat(64),
+      bytes: bytes.length,
+      contentType: 'application/pdf',
+    };
+    const store = {
+      async put() {
+        return ref;
+      },
+      async has() {
+        return true;
+      },
+      async get() {
+        return bytes;
+      },
+    };
+    const controller = new AbortController();
+    let ocrSignal: AbortSignal | undefined;
+    const adapter = createDocumentAdapter(store, async (_bytes, options) => {
+      ocrSignal = options?.signal;
+      controller.abort(new Error('trial expired'));
+      return 'Cancelled OCR output';
+    });
+
+    await expect(
+      adapter.parse(
+        {
+          url: 'https://example.test/scan.pdf',
+          contentType: 'application/pdf',
+          payload: { kind: 'blob-ref', ref },
+          fetchedAt: '2026-09-12T00:00:00Z',
+        },
+        source,
+        { blobStore: store, signal: controller.signal }
+      )
+    ).rejects.toBeDefined();
+    expect(ocrSignal).toBe(controller.signal);
+  });
+
+  it('keeps successful ephemeral OCR results out of the durable cache', async () => {
+    const bytes = shortTextPdf();
+    const ref = {
+      store: 'injected',
+      key: 'sha256/aa/' + 'a'.repeat(64),
+      sha256: 'a'.repeat(64),
+      bytes: bytes.length,
+      contentType: 'application/pdf',
+    };
+    const store = {
+      async put() {
+        return ref;
+      },
+      async has() {
+        return true;
+      },
+      async get() {
+        return bytes;
+      },
+    };
+    const cacheDir = mkdtempSync(join(tmpdir(), 'civic-ocr-trial-cache-'));
+    const adapter = createDocumentAdapter(
+      store,
+      async (_bytes, options) => {
+        expect(options?.cache).toBe(false);
+        return 'CITY OF RIVERTON\nCOUNCIL MEETING\nAGENDA\nSeptember 14, 2026';
+      },
+      { ocrCacheDir: cacheDir }
+    );
+    try {
+      const items = await adapter.parse(
+        {
+          url: 'https://example.test/agenda-09-14-2026.pdf',
+          contentType: 'application/pdf',
+          payload: { kind: 'blob-ref', ref },
+          fetchedAt: '2026-09-12T00:00:00Z',
+        },
+        source,
+        { blobStore: store, ephemeral: true }
+      );
+      expect(items).toHaveLength(1);
+      expect(existsSync(join(cacheDir, 'sha256'))).toBe(false);
+    } finally {
+      rmSync(cacheDir, { recursive: true, force: true });
+    }
+  });
+
   it('derives a grounded meeting title, date, and editorial topics from OCR text', async () => {
     const bytes = shortTextPdf();
     const ref = {
@@ -596,6 +686,101 @@ describe('document payload contract', () => {
 });
 
 describe('two-level document index', () => {
+  it('applies trial document and byte limits before downloading files', async () => {
+    const requested: { url: string; maxBytes?: number }[] = [];
+    const pages: Record<string, string> = {
+      'https://portal.test/index':
+        '<a href="/one.pdf">one</a><a href="/two.pdf">two</a><a href="/three.pdf">three</a>',
+    };
+    const httpClient = {
+      fetch: async (url: string, init?: { maxBytes?: number }) => {
+        requested.push({ url, maxBytes: init?.maxBytes });
+        const isIndex = url.endsWith('/index');
+        return Object.assign(
+          new Response(
+            isIndex ? pages[url] : '%PDF-1.4 test',
+            isIndex
+              ? { status: 200, headers: { 'content-type': 'text/html' } }
+              : {
+                  status: 200,
+                  headers: {
+                    'content-type': 'application/pdf',
+                    'content-length': '12',
+                  },
+                }
+          ),
+          { finalUrl: url, redirectChain: [url] }
+        );
+      },
+      validate: async (value: string) => new URL(value),
+    };
+    const adapter = createDocumentAdapter({
+      async put(input, contentType) {
+        return {
+          store: 'test',
+          key: 'sha256/aa/' + 'a'.repeat(64),
+          sha256: 'a'.repeat(64),
+          bytes: input.byteLength,
+          contentType,
+        };
+      },
+      async get() {
+        throw new Error('unused');
+      },
+      async has() {
+        return false;
+      },
+    });
+
+    await adapter.fetch(
+      {
+        ...source,
+        url: 'https://portal.test/index',
+        config: { linkPattern: '\\.pdf$' },
+      },
+      {
+        locality: {} as never,
+        httpClient: httpClient as never,
+        documentTrial: { maxDocuments: 2, maxBytes: 20, maxIndexPages: 1 },
+      }
+    );
+
+    const downloads = requested.filter((request) =>
+      request.url.endsWith('.pdf')
+    );
+    expect(downloads).toHaveLength(2);
+    expect(downloads.map((request) => request.maxBytes)).toStrictEqual([20, 7]);
+  });
+
+  it('does not request an index page after the trial signal is aborted', async () => {
+    const controller = new AbortController();
+    controller.abort(new Error('trial expired'));
+    const requested: string[] = [];
+    const httpClient = {
+      fetch: async (url: string) => {
+        requested.push(url);
+        return Object.assign(new Response('<html></html>'), {
+          finalUrl: url,
+          redirectChain: [url],
+        });
+      },
+      validate: async (value: string) => new URL(value),
+    };
+    const adapter = createDocumentAdapter();
+
+    await adapter.fetch(
+      { ...source, url: 'https://portal.test/index' },
+      {
+        locality: {} as never,
+        httpClient: httpClient as never,
+        signal: controller.signal,
+        documentTrial: { maxDocuments: 6, maxBytes: 20, maxIndexPages: 1 },
+      }
+    );
+
+    expect(requested).toHaveLength(0);
+  });
+
   it('follows meeting pages from an index and collects their documents', async () => {
     const pages: Record<string, string> = {
       'https://portal.test/iip/town/meeting/list':

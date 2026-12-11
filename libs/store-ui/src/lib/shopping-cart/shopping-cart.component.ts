@@ -1,6 +1,10 @@
 import { Component, Input, Output, EventEmitter } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import {
+  ButtonComponent,
+  StateMessageComponent,
+} from '@optimistic-tanuki/common-ui';
+import {
   ThemeHostBindingsDirective,
   Themeable,
   ThemeColors,
@@ -17,13 +21,15 @@ export interface CartItem {
 @Component({
   selector: 'store-shopping-cart',
   standalone: true,
-  imports: [CommonModule],
+  imports: [CommonModule, ButtonComponent, StateMessageComponent],
   templateUrl: './shopping-cart.component.html',
   styleUrls: ['./shopping-cart.component.scss'],
   hostDirectives: [ThemeHostBindingsDirective],
 })
 export class ShoppingCartComponent extends Themeable {
   @Input() items: CartItem[] = [];
+  @Input() showCheckout = true;
+  @Input() checkoutLabel = 'Proceed to Checkout';
   @Output() updateQuantity = new EventEmitter<{
     productId: string;
     quantity: number;
@@ -58,7 +64,7 @@ export class ShoppingCartComponent extends Themeable {
   }
 
   onCheckout(): void {
-    this.checkout.emit();
+    if (this.showCheckout) this.checkout.emit();
   }
   // Implement Themeable
   applyTheme(colors: ThemeColors): void {

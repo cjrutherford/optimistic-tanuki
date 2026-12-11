@@ -7,6 +7,7 @@ import { ClientProxy } from '@nestjs/microservices';
 import {
   AuthCommands,
   ProfileCommands,
+  RoleCommands,
   ServiceTokens,
 } from '@optimistic-tanuki/constants';
 import {
@@ -14,7 +15,7 @@ import {
   RoleInitService,
 } from '@optimistic-tanuki/permission-lib';
 import { CreateProfileDto } from '@optimistic-tanuki/models';
-import { firstValueFrom } from 'rxjs';
+import { firstValueFrom, timeout } from 'rxjs';
 import { promisify } from 'util';
 import { dump, load } from 'js-yaml';
 
@@ -108,7 +109,9 @@ export class BootstrapService {
     private readonly authClient: ClientProxy,
     @Inject(ServiceTokens.PROFILE_SERVICE)
     private readonly profileClient: ClientProxy,
-    private readonly roleInit: RoleInitService
+    private readonly roleInit: RoleInitService,
+    @Inject(ServiceTokens.PERMISSIONS_SERVICE)
+    private readonly permissionsClient: ClientProxy
   ) {
     this.workspaceRoot =
       this.configService.get<string>('admin-api.workspaceRoot') || '.';
@@ -574,6 +577,21 @@ export class BootstrapService {
     email: string;
     name: string;
   }> {
+    // Missing seeds must fail before account creation, not leave an unusable owner.
+    for (const [appScope, name] of [
+      ['global', 'owner'],
+      ['owner-console', 'owner_console_owner'],
+    ]) {
+      const role = await firstValueFrom(
+        this.permissionsClient
+          .send({ cmd: RoleCommands.GetByName }, { name, appScope })
+          .pipe(timeout(10000))
+      ).catch(() => null);
+      if (!role?.id)
+        throw new Error(
+          'Initial owner permissions are missing; run the canonical permissions seed before bootstrap'
+        );
+    }
     const normalizedEmail = email.trim().toLowerCase();
     const [firstName, ...lastParts] = name.trim().split(/\s+/);
     const lastName = lastParts.join(' ') || firstName;
@@ -667,6 +685,7 @@ export class BootstrapService {
         .addOwnerScopeDefaults()
         .build()
     );
+    await this.assertOwnerPermissions(profileId);
   }
 
   async configureOAuthProvider(
@@ -706,8 +725,55 @@ export class BootstrapService {
     }
   }
 
+  private async assertOwnerPermissions(profileId: string): Promise<void> {
+    for (const [appScope, name] of [
+      ['global', 'owner'],
+      ['owner-console', 'owner_console_owner'],
+    ]) {
+      const assignments = await firstValueFrom(
+        this.permissionsClient
+          .send({ cmd: RoleCommands.GetUserRoles }, { profileId, appScope })
+          .pipe(timeout(10000))
+      );
+      if (
+        !Array.isArray(assignments) ||
+        !assignments.some((assignment) => assignment.role?.name === name)
+      ) {
+        throw new Error(
+          'Operator permissions were not persisted; setup cannot be activated'
+        );
+      }
+    }
+  }
+
   async completeSetup(): Promise<void> {
-    fs.writeFileSync(this.setupCompletePath, new Date().toISOString(), 'utf-8');
+    const profiles = (await firstValueFrom(
+      this.profileClient
+        .send(
+          { cmd: ProfileCommands.GetAll },
+          { where: [{ appScope: 'global' }, { appScope: null }] }
+        )
+        .pipe(timeout(10000))
+    )) as Array<{ id: string; userId?: string; appScope?: string }>;
+    for (const profile of profiles || []) {
+      if (
+        !profile.userId ||
+        (profile.appScope && profile.appScope !== 'global')
+      )
+        continue;
+      try {
+        await this.assertOwnerPermissions(profile.id);
+      } catch {
+        continue;
+      }
+      fs.writeFileSync(
+        this.setupCompletePath,
+        new Date().toISOString(),
+        'utf-8'
+      );
+      return;
+    }
+    throw new Error('No authorized operator exists; setup cannot be activated');
   }
 
   private resolveDeploymentPath(): string {

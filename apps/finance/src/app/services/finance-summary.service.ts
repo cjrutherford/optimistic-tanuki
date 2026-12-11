@@ -18,6 +18,7 @@ import { RecurringItemService } from './recurring-item.service';
 import { TransactionService } from './transaction.service';
 import { FinanceScope } from './finance-scope';
 import { FinanceTenantService } from './finance-tenant.service';
+import { moneyAtLeastPercent, sumMoney } from './exact-money';
 
 type FinanceRecord = { workspace?: FinanceWorkspace | null };
 type CoachCategory = 'data-hygiene' | 'cash-pressure' | 'boundary-drift';
@@ -77,19 +78,21 @@ export class FinanceSummaryService {
       return 0;
     }
 
-    return transactions
-      .filter((transaction) => {
-        return (
-          transaction.type === 'debit' &&
-          this.matchesWorkspace(transaction, budget.workspace ?? 'personal') &&
-          this.normalizeCategory(transaction.category) ===
-            normalizedBudgetCategory
-        );
-      })
-      .reduce(
-        (sum, transaction) => sum + this.numberValue(transaction.amount),
-        0
-      );
+    return sumMoney(
+      transactions
+        .filter((transaction) => {
+          return (
+            transaction.type === 'debit' &&
+            this.matchesWorkspace(
+              transaction,
+              budget.workspace ?? 'personal'
+            ) &&
+            this.normalizeCategory(transaction.category) ===
+              normalizedBudgetCategory
+          );
+        })
+        .map((transaction) => transaction.amount)
+    );
   }
 
   private pushRule(
@@ -289,7 +292,11 @@ export class FinanceSummaryService {
     const nearLimitBudgets = activeBudgets.filter((budget) => {
       const limit = this.numberValue(budget.limit);
       const spent = this.budgetSpentFromTransactions(budget, transactions);
-      return limit > 0 && spent / limit >= 0.8 && spent / limit < 1;
+      return (
+        limit > 0 &&
+        moneyAtLeastPercent(spent, limit, 80) &&
+        !moneyAtLeastPercent(spent, limit, 100)
+      );
     });
     this.pushRule(
       items,
@@ -316,7 +323,7 @@ export class FinanceSummaryService {
     const overLimitBudgets = activeBudgets.filter((budget) => {
       const limit = this.numberValue(budget.limit);
       const spent = this.budgetSpentFromTransactions(budget, transactions);
-      return limit > 0 && spent / limit >= 1;
+      return limit > 0 && moneyAtLeastPercent(spent, limit, 100);
     });
     this.pushRule(
       items,
@@ -445,38 +452,36 @@ export class FinanceSummaryService {
       this.matchesWorkspace(record, workspace)
     );
 
-    const totalBalance = scopedAccounts.reduce(
-      (sum, account) => sum + this.numberValue(account.balance),
-      0
+    const totalBalance = sumMoney(
+      scopedAccounts.map((account) => account.balance)
     );
-    const assetValue = scopedInventoryItems.reduce(
-      (sum, item) => sum + this.numberValue(item.totalValue),
-      0
+    const assetValue = sumMoney(
+      scopedInventoryItems.map((item) => item.totalValue)
     );
-    const liabilityValue = scopedAccounts
-      .filter((account) => this.numberValue(account.balance) < 0)
-      .reduce(
-        (sum, account) => sum + Math.abs(this.numberValue(account.balance)),
-        0
-      );
-    const monthlySpend = scopedTransactions
-      .filter((transaction) => transaction.type === 'debit')
-      .reduce(
-        (sum, transaction) => sum + this.numberValue(transaction.amount),
-        0
-      );
+    const liabilityValue = Math.abs(
+      sumMoney(
+        scopedAccounts
+          .filter((account) => this.numberValue(account.balance) < 0)
+          .map((account) => account.balance)
+      )
+    );
+    const monthlySpend = sumMoney(
+      scopedTransactions
+        .filter((transaction) => transaction.type === 'debit')
+        .map((transaction) => transaction.amount)
+    );
     const budgetsAtRiskCount = scopedBudgets.filter((budget) => {
       const spent = this.budgetSpentFromTransactions(
         budget,
         scopedTransactions
       );
       const limit = this.numberValue(budget.limit);
-      return limit > 0 && spent / limit >= 0.8;
+      return limit > 0 && moneyAtLeastPercent(spent, limit, 80);
     }).length;
     const upcomingRecurringCount = recurringItems.filter(
       (item) => item.isActive && item.workspace === workspace
     ).length;
-    const netWorth = totalBalance + assetValue;
+    const netWorth = sumMoney([totalBalance, assetValue]);
 
     return {
       workspace,

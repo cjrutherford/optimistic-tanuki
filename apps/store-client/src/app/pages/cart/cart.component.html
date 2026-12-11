@@ -5,6 +5,7 @@
 
   <store-shopping-cart
     [items]="items"
+    checkoutLabel="Review checkout availability"
     (updateQuantity)="onUpdateQuantity($event)"
     (removeItem)="onRemoveItem($event)"
     (checkout)="onCheckout()"

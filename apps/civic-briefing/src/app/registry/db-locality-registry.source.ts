@@ -145,6 +145,7 @@ export class DbLocalityRegistrySource extends LocalityRegistrySource {
       );
     writeLocalityRegistry(this.generatedDir, files);
     const registry = await this.load();
+    registry.sourceOfTruth = 'database';
     this.registry = registry;
     if (sync) await this.officialCandidates?.pull(registry);
     this.logger.log(

@@ -273,3 +273,14 @@ func TestComposeGeneratorIncludesBusinessAndVideoApps(t *testing.T) {
 		t.Fatal("expected compose output to reference video transcoder worker")
 	}
 }
+
+func TestLocalComposeUsesSingleInstanceWithoutCloudStorage(t *testing.T) {
+	profile := profileFor(domain.ProviderLocal)
+	if profile.Name != "local" || profile.StorageClassName != "" || len(profile.GatewayServiceAnnotations) != 0 {
+		t.Fatal("local Compose must not inherit a cloud storage or load balancer profile")
+	}
+	fragment := composeProviderServiceFragment(profile, "gateway", "service")
+	if fragment["deploy"].(map[string]any)["replicas"] != 1 {
+		t.Fatal("local gateway must be a single instance when it publishes fixed ports")
+	}
+}

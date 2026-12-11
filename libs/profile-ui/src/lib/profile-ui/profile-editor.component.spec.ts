@@ -257,7 +257,7 @@ describe('ProfileEditorComponent', () => {
   });
 
   describe('async save lifecycle', () => {
-    it('should close after a profile refresh arrives for a pending update', () => {
+    it('should close after a profile refresh arrives for a pending update', async () => {
       jest.spyOn(component, 'close');
       component.open = true;
       component.profile = mockProfileDto;
@@ -279,6 +279,8 @@ describe('ProfileEditorComponent', () => {
       component.ngOnChanges({
         profile: new SimpleChange(mockProfileDto, refreshedProfile, false),
       });
+
+      await Promise.resolve();
 
       expect(component.close).toHaveBeenCalled();
       expect(component.isSaving).toBe(false);

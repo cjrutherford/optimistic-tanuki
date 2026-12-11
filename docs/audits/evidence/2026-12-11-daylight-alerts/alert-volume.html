@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="en">
+  <meta charset="utf-8" /><meta
+    name="viewport"
+    content="width=device-width,initial-scale=1"
+  /><style>
+    body {
+      margin: 0;
+      font-family: var(--font-sans, system-ui);
+      color: var(--foreground);
+      font-size: 14px;
+    }
+    h3 {
+      font-size: 17px;
+      margin: 0 0 5px;
+    }
+    p {
+      margin: 6px 0 14px;
+      color: var(--muted-foreground, inherit);
+    }
+    .chart {
+      display: grid;
+      gap: 9px;
+      height: 254px;
+      align-content: center;
+    }
+    .row {
+      display: grid;
+      grid-template-columns: 50px minmax(0, 1fr) 25px;
+      align-items: center;
+      gap: 9px;
+    }
+    .track {
+      height: 20px;
+      background: var(--secondary, transparent);
+      border-radius: 3px;
+    }
+    .bar {
+      height: 20px;
+      background: var(--chart-1, currentColor);
+      border-radius: 3px;
+    }
+    .note {
+      font-size: 12px;
+      line-height: 1.5;
+      margin-top: 12px;
+    }
+  </style>
+  <h3>Recorded Daylight alert batches</h3>
+  <p>December 4–11, 2026 · UTC days · December 11 is partial</p>
+  <div
+    class="chart"
+    role="img"
+    aria-label="Daily notification batches: December 4, 4; December 5, 2; December 6, 3; December 7, 14; December 8, 17; December 9, 12; December 10, 2; December 11, 5."
+  >
+    <div class="row">
+      <span>12-04</span>
+      <div class="track"><div class="bar" style="width: 23.53%"></div></div>
+      <strong>4</strong>
+    </div>
+    <div class="row">
+      <span>12-05</span>
+      <div class="track"><div class="bar" style="width: 11.76%"></div></div>
+      <strong>2</strong>
+    </div>
+    <div class="row">
+      <span>12-06</span>
+      <div class="track"><div class="bar" style="width: 17.65%"></div></div>
+      <strong>3</strong>
+    </div>
+    <div class="row">
+      <span>12-07</span>
+      <div class="track"><div class="bar" style="width: 82.35%"></div></div>
+      <strong>14</strong>
+    </div>
+    <div class="row">
+      <span>12-08</span>
+      <div class="track"><div class="bar" style="width: 100%"></div></div>
+      <strong>17</strong>
+    </div>
+    <div class="row">
+      <span>12-09</span>
+      <div class="track"><div class="bar" style="width: 70.59%"></div></div>
+      <strong>12</strong>
+    </div>
+    <div class="row">
+      <span>12-10</span>
+      <div class="track"><div class="bar" style="width: 11.76%"></div></div>
+      <strong>2</strong>
+    </div>
+    <div class="row">
+      <span>12-11</span>
+      <div class="track"><div class="bar" style="width: 29.41%"></div></div>
+      <strong>5</strong>
+    </div>
+  </div>
+  <p class="note">
+    59 notification timestamps cover 106 problem rows. These are application
+    send records, not independently verified inbox deliveries. Separate evidence
+    shows 22 run alerts reopened without a successful run in between.
+  </p>
+</html>

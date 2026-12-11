@@ -643,6 +643,28 @@ export class CommunityService {
       });
   }
 
+  /** Published editions are authoritative; a configured pilot link is not publication. */
+  async getPublishedCities(cities: City[]): Promise<City[]> {
+    const reply = await firstValueFrom(
+      this.http.get<{
+        data: Array<{ slug: string; latest: string | null }>;
+      }>(`${this.apiBaseUrl}/local-hub/editions`)
+    );
+    if (!Array.isArray(reply?.data))
+      throw new Error('Invalid published-editions response');
+    const published = new Set(
+      reply.data
+        .filter((edition) => !!edition.latest)
+        .map((edition) => edition.slug)
+    );
+    return cities.flatMap((city) => {
+      // Sync uses the explicit mapping, otherwise the exact community slug.
+      // Never join by town name: Nashville GA and Nashville TN are distinct.
+      const localitySlug = city.localitySlug || city.slug;
+      return published.has(localitySlug) ? [{ ...city, localitySlug }] : [];
+    });
+  }
+
   async getCities(): Promise<City[]> {
     try {
       const communities = await this.getCommunities();
@@ -666,7 +688,14 @@ export class CommunityService {
         (c) => c.parentId === community.id
       ).length;
 
-      return this.toRootLocalityCard(community, 1 + directChildrenCount);
+      const city = this.toRootLocalityCard(community, 1 + directChildrenCount);
+      if (city.localitySlug) return city;
+      try {
+        return (await this.getPublishedCities([city]))[0] ?? city;
+      } catch {
+        // Edition availability must not make the town itself disappear.
+        return city;
+      }
     } catch (error) {
       console.error('Failed to fetch city:', error);
       return undefined;

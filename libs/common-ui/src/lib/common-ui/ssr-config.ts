@@ -220,3 +220,11 @@ export function getSsrEngineOptions(
     trustProxyHeaders: trustProxy ? [...SSR_TRUSTED_PROXY_HEADERS] : false,
   };
 }
+
+/** Stable entry points and provenance must revalidate across deployments. */
+export function browserAssetCacheControl(assetPath: string): string {
+  const name = assetPath.split(/[\\/]/).pop() ?? '';
+  return /-[A-Za-z0-9_-]{8,}\.(?:js|mjs|css)$/.test(name)
+    ? 'public, max-age=31536000, immutable'
+    : 'no-cache';
+}

@@ -82,6 +82,19 @@ describe('publisher robots.txt', () => {
     expect(robotsAllows(mixed, '/news/local/a')).toBe(true);
     expect(robotsAllows(mixed, '/news/state/a')).toBe(false);
   });
+
+  it('selects the most restrictive valid Crawl-delay only from honored groups', () => {
+    const robots = parseRobots(
+      'User-agent: anthropic-ai\nCrawl-delay: 2\nUser-agent: *\nCrawl-delay: 7\nUser-agent: civic-pipeline\nCrawl-delay: 3\nUser-agent: GPTBot\nCrawl-delay: invalid',
+      'https://paper.example/robots.txt'
+    );
+    expect(robots.crawlDelayMs).toBe(3000);
+    const defaults = parseRobots(
+      'User-agent: *\nCrawl-delay: 7\nUser-agent: GPTBot\nCrawl-delay: 4',
+      'https://paper.example/robots.txt'
+    );
+    expect(defaults.crawlDelayMs).toBe(7000);
+  });
 });
 
 describe('publisher listings and headline matching', () => {

@@ -50,7 +50,7 @@ export function searxngSearch(
   const base = baseUrl.replace(/\/+$/u, '');
   return {
     name: 'searxng',
-    async search(query: string) {
+    async search(query: string, signal?: AbortSignal) {
       const url = new URL(`${base}/search`);
       url.searchParams.set('q', query);
       url.searchParams.set('format', 'json');
@@ -59,7 +59,9 @@ export function searxngSearch(
       url.searchParams.set('safesearch', '0');
       const response = await fetcher(url, {
         headers: { Accept: 'application/json' },
-        signal: AbortSignal.timeout(30_000),
+        signal: signal
+          ? AbortSignal.any([signal, AbortSignal.timeout(30_000)])
+          : AbortSignal.timeout(30_000),
       });
       if (!response.ok)
         throw new Error(`search failed: HTTP ${response.status}`);
@@ -82,14 +84,16 @@ export function braveSearch(
 ): SearchProvider {
   return {
     name: 'brave',
-    async search(query: string) {
+    async search(query: string, signal?: AbortSignal) {
       const url = new URL('https://api.search.brave.com/res/v1/web/search');
       url.searchParams.set('q', query);
       url.searchParams.set('count', '10');
       url.searchParams.set('country', 'us');
       const response = await fetcher(url, {
         headers: { Accept: 'application/json', 'X-Subscription-Token': apiKey },
-        signal: AbortSignal.timeout(15_000),
+        signal: signal
+          ? AbortSignal.any([signal, AbortSignal.timeout(15_000)])
+          : AbortSignal.timeout(15_000),
       });
       if (!response.ok)
         throw new Error(`search failed: HTTP ${response.status}`);

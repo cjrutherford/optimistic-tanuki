@@ -36,6 +36,7 @@ describe('SourceOpsController', () => {
     ['setOverride', 'sources.manage'],
     ['clearOverride', 'sources.manage'],
     ['decide', 'sources.manage'],
+    ['refreshSources', 'sources.manage'],
   ] as const)('guards %s with %s', (handler, name) => {
     expect(permission(handler)).toMatchObject({ permissions: [name] });
   });
@@ -55,6 +56,26 @@ describe('SourceOpsController', () => {
     await expect(
       controller.decisions('groton-ny', '-1')
     ).rejects.toBeInstanceOf(BadRequestException);
+  });
+
+  it('refreshes using the authenticated operator and a required audit reason', async () => {
+    const health = { slug: 'nashville-ga', sources: [] };
+    const { controller, sent } = fixture(() => of(health));
+    expect(
+      await controller.refreshSources(operator, 'nashville-ga', {
+        reason: 'Reviewed source repair',
+      })
+    ).toEqual({ data: health });
+    expect(sent).toEqual([
+      {
+        cmd: CivicBriefingCommands.SOURCE_REFRESH,
+        payload: {
+          slug: 'nashville-ga',
+          actor: operator.userId,
+          reason: 'Reviewed source repair',
+        },
+      },
+    ]);
   });
 
   it('records the operator on an override and passes the reason through', async () => {

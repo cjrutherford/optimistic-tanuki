@@ -25,6 +25,53 @@ describe('CommunityService', () => {
     httpMock.verify();
   });
 
+  it('finds published towns beyond the pilot links without advertising empty towns', async () => {
+    const cities = service.getCitiesFromCommunities([
+      {
+        id: 'n',
+        slug: 'nashville-ga',
+        name: 'Nashville',
+        city: 'Nashville',
+        localityType: 'city',
+        countryCode: 'US',
+        adminArea: 'GA',
+        localitySlug: 'nashville-ga',
+      },
+      {
+        id: 't',
+        slug: 'tifton-ga',
+        name: 'Tifton',
+        city: 'Tifton',
+        localityType: 'city',
+        countryCode: 'US',
+        adminArea: 'GA',
+        localitySlug: 'tifton-ga',
+      },
+      {
+        id: 'd',
+        slug: 'dothan-al',
+        name: 'Dothan',
+        city: 'Dothan',
+        localityType: 'city',
+        countryCode: 'US',
+        adminArea: 'AL',
+      },
+    ] as LocalCommunity[]);
+    const pending = service.getPublishedCities(cities);
+    httpMock.expectOne('/api/local-hub/editions').flush({
+      data: [
+        { slug: 'tifton-ga', latest: '2026-12-10' },
+        { slug: 'dothan-al', latest: '2026-12-11' },
+      ],
+    });
+    expect(
+      (await pending).map((city) => [city.slug, city.localitySlug])
+    ).toEqual([
+      ['dothan-al', 'dothan-al'],
+      ['tifton-ga', 'tifton-ga'],
+    ]);
+  });
+
   it('loads local evaluation directory listings for the requested town', async () => {
     const pending = service.getLocalDirectoryListings('town-id');
     const request = httpMock.expectOne(
@@ -804,7 +851,12 @@ describe('CommunityService', () => {
         }),
       ]);
 
+      await tick();
+      httpMock
+        .expectOne('/api/local-hub/editions')
+        .flush({ data: [{ slug: 'savannah-ga', latest: '2026-12-11' }] });
       await expect(promise).resolves.toMatchObject({
+        localitySlug: 'savannah-ga',
         id: 'savannah',
         name: 'Savannah',
         communities: 2,

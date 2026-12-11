@@ -46,6 +46,8 @@ export const CivicBriefingCommands = {
   SOURCE_OVERRIDE_CLEAR: 'civic-briefing.sources.override-clear',
   /** Per-source health for a town; `{ slug }` (SD.6). */
   SOURCE_HEALTH: 'civic-briefing.sources.health',
+  /** Reload repaired source data without social synchronization; `{ slug, reason, actor }`. */
+  SOURCE_REFRESH: 'civic-briefing.sources.refresh',
   /** Readers' requests for sources; `{ slug?, status?, limit?, offset? }`, pending by default (SD.6). */
   SOURCE_REQUESTS: 'civic-briefing.sources.requests',
   /** Approve or reject a request; `{ id, decision, reason, actor }` (SD.6). */

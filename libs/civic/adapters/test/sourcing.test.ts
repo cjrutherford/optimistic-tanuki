@@ -1,5 +1,7 @@
 import {
   discoverSources,
+  getAdapter,
+  registerAdapter,
   type HttpClient,
   type HttpRequestInit,
   type HttpResponse,
@@ -38,6 +40,116 @@ function fakeWeb(
 }
 
 const today = new Date('2026-09-22T12:00:00Z');
+
+test('the overall deadline bounds a hung search and prevents subsequent queries', async () => {
+  jest.useFakeTimers();
+  let release!: () => void;
+  let calls = 0;
+  const blocked = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  const work = discoverSources({
+    locality: { ...town, websites: [] },
+    ancestors: [],
+    existing: [],
+    httpClient: fakeWeb({}),
+    deadlineMs: 100,
+    search: {
+      name: 'search',
+      search: async () => {
+        if (++calls === 1) await blocked;
+        return [];
+      },
+    },
+  });
+  let settled = false;
+  void work.then(() => {
+    settled = true;
+  });
+  try {
+    await jest.advanceTimersByTimeAsync(101);
+    expect(settled).toBe(true);
+    expect((await work).incomplete).toBe(true);
+    expect(calls).toBe(1);
+  } finally {
+    release();
+    await work;
+    jest.useRealTimers();
+  }
+});
+
+test('the overall deadline also bounds a pending adapter parse', async () => {
+  jest.useFakeTimers();
+  const original = getAdapter('rss');
+  let release!: () => void;
+  let parsing = false;
+  const blocked = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  registerAdapter({
+    ...original,
+    async parse() {
+      parsing = true;
+      await blocked;
+      return [];
+    },
+  });
+  const work = discoverSources({
+    locality: town,
+    ancestors: [],
+    existing: [],
+    now: today,
+    httpClient: fakeWeb({
+      'https://riverton.example.gov/': {
+        body: '<link rel="alternate" type="application/rss+xml" href="/feed/">',
+      },
+      'https://riverton.example.gov/feed/': {
+        body: rss([
+          {
+            title: 'Riverton council',
+            date: '2026-09-15',
+            body: 'Riverton public record.',
+          },
+        ]),
+        type: 'application/rss+xml',
+      },
+    }),
+    deadlineMs: 100,
+  });
+  let settled = false;
+  void work.then(() => {
+    settled = true;
+  });
+  try {
+    await jest.advanceTimersByTimeAsync(1);
+    expect(parsing).toBe(true);
+    await jest.advanceTimersByTimeAsync(100);
+    expect(settled).toBe(true);
+    expect((await work).incomplete).toBe(true);
+  } finally {
+    release();
+    await work;
+    registerAdapter(original);
+    jest.useRealTimers();
+  }
+});
+
+test('reports search-provider failure as incomplete instead of a successful empty search', async () => {
+  const result = await discoverSources({
+    locality: { ...town, websites: [] },
+    ancestors: [],
+    existing: [],
+    httpClient: fakeWeb({}),
+    search: {
+      name: 'search',
+      search: async () => {
+        throw new Error('upstream unavailable');
+      },
+    },
+  });
+  expect(result.incomplete).toBe(true);
+  expect(result.incompleteReason).toMatch(/search.*unavailable/iu);
+});
 const town: LocalityConfig = {
   slug: 'riverton-ga',
   name: 'Riverton',
@@ -206,6 +318,96 @@ describe('the sourcing engine', () => {
     expect(
       !web.requested.includes('https://riverton.example.gov/')
     ).toBeTruthy();
+  });
+
+  it('counts failed host alternatives against the crawl page-attempt budget', async () => {
+    const web = fakeWeb({});
+    const result = await discoverSources({
+      locality: { ...town, websites: [] },
+      ancestors: [],
+      existing: [],
+      httpClient: web,
+      now: today,
+      pageBudget: 1,
+      officialSites: [
+        {
+          url: 'https://missing.example.gov/',
+          ownerSlug: town.slug,
+          via: 'fixture',
+        },
+      ],
+    });
+
+    expect(result.pagesRead).toBe(0);
+    expect(result.incomplete).toBe(true);
+    expect(result.incompleteReason).toMatch(/page-attempt budget/u);
+    expect(web.requested).toContain('https://missing.example.gov/');
+    expect(web.requested).not.toContain('https://www.missing.example.gov/');
+  });
+
+  it('returns total request-budget exhaustion instead of empty success', async () => {
+    const result = await discoverSources({
+      locality: town,
+      ancestors: [],
+      existing: [],
+      httpClient: fakeWeb({
+        'https://riverton.example.gov/robots.txt': {
+          body: 'User-agent: *\nAllow: /',
+          type: 'text/plain',
+        },
+      }),
+      now: today,
+      requestBudget: 1,
+    });
+
+    expect(result).toMatchObject({
+      requestCount: 1,
+      requestBudget: 1,
+      incomplete: true,
+    });
+    expect(result.incompleteReason).toMatch(/total HTTP request budget/u);
+  });
+
+  it('continues trialing an early candidate after the crawl allowance expires', async () => {
+    let clock = 0;
+    const waits: number[] = [];
+    const web = fakeWeb({
+      'https://riverton.example.gov/robots.txt': {
+        body: 'User-agent: *\nAllow: /\nCrawl-delay: 1',
+        type: 'text/plain',
+      },
+      'https://riverton.example.gov/': {
+        body: '<html><head><link rel="alternate" type="application/rss+xml" href="/feed/"></head></html>',
+      },
+      'https://riverton.example.gov/feed/': {
+        body: rss([
+          {
+            title: 'Council publishes Riverton agenda',
+            date: '2026-09-20',
+            body: 'Riverton council meeting.',
+          },
+        ]),
+        type: 'application/rss+xml',
+      },
+    });
+
+    const result = await discoverSources({
+      locality: town,
+      ancestors: [],
+      existing: [],
+      httpClient: web,
+      now: today,
+      crawlDeadlineMs: 1,
+      requestClock: () => clock,
+      requestWait: async (milliseconds) => {
+        waits.push(milliseconds);
+        clock += milliseconds;
+      },
+    });
+
+    expect(result.incompleteReason).toMatch(/crawl-phase allowance/u);
+    expect(result.decisions.some((decision) => decision.adopted)).toBe(true);
+    expect(waits.length).toBeGreaterThanOrEqual(2);
   });
 
   it('honours rules written for AI crawlers', async () => {
@@ -1103,15 +1305,28 @@ describe('the sourcing engine', () => {
     ).toBe('Planning & Zoning Commission (rivertonga.gov)');
   });
 
-  it('proposes an agenda centre as a document source', async () => {
-    const web = fakeWeb({
-      'https://riverton.example.gov/': {
-        body: '<html><a href="/AgendaCenter/City-Council-3">Agendas</a></html>',
-      },
-      'https://riverton.example.gov/AgendaCenter/City-Council-3': {
-        body: '<html><a href="/AgendaCenter/ViewFile/Agenda/_09142026-1">Agenda 09/14/2026</a></html>',
-      },
-    });
+  const agendaTrialWeb = () =>
+    Object.assign(
+      fakeWeb({
+        'https://riverton.example.gov/': {
+          body: '<html><a href="/AgendaCenter/City-Council-3">Agendas</a></html>',
+        },
+        'https://riverton.example.gov/AgendaCenter/City-Council-3': {
+          body: '<html><a href="/AgendaCenter/ViewFile/Agenda/_09142026-1.pdf">Agenda 09/14/2026</a></html>',
+        },
+        'https://riverton.example.gov/AgendaCenter/ViewFile/Agenda/_09142026-1.pdf':
+          {
+            body: '%PDF-1.4 agenda',
+            type: 'application/pdf',
+          },
+      }),
+      {
+        validate: async (value: string) => new URL(value),
+      }
+    );
+
+  it('refuses a document trial when the production scanner is not configured', async () => {
+    const web = agendaTrialWeb();
     const { decisions } = await discoverSources({
       locality: town,
       ancestors: [],
@@ -1123,8 +1338,88 @@ describe('the sourcing engine', () => {
       (decision) => decision.source.adapter === 'document'
     );
     expect(agendas).toBeTruthy();
-    expect((agendas!.source.config as { indexUrl: string }).indexUrl).toBe(
-      'https://riverton.example.gov/AgendaCenter/City-Council-3'
+    expect(agendas!.adopted).toBe(false);
+    expect(agendas!.reasons[0]).toMatch(/virus scanner is unavailable/u);
+  });
+
+  it('refuses infected trial documents before parsing them', async () => {
+    let scans = 0;
+    const { decisions } = await discoverSources({
+      locality: town,
+      ancestors: [],
+      existing: [],
+      httpClient: agendaTrialWeb(),
+      now: today,
+      trialScanner: {
+        scan: async () => {
+          scans++;
+          return { clean: false, threats: ['Eicar-Test'], scanner: 'clamav' };
+        },
+      },
+    });
+
+    const agenda = decisions.find(
+      (decision) => decision.source.adapter === 'document'
     );
+    expect(scans).toBe(1);
+    expect(agenda?.adopted).toBe(false);
+    expect(agenda?.reasons[0]).toMatch(/Eicar-Test/u);
+  });
+
+  it('applies robots path rules to document trial requests', async () => {
+    let scans = 0;
+    const web = fakeWeb({
+      'https://riverton.example.gov/robots.txt': {
+        body: 'User-agent: *\nAllow: /\nDisallow: /AgendaCenter/ViewFile/',
+        type: 'text/plain',
+      },
+      'https://riverton.example.gov/': {
+        body: '<html><a href="/AgendaCenter/City-Council-3">Agendas</a></html>',
+      },
+      'https://riverton.example.gov/AgendaCenter/City-Council-3': {
+        body: '<html><a href="/AgendaCenter/ViewFile/Agenda/_09142026-1.pdf">Agenda 09/14/2026</a></html>',
+      },
+    });
+
+    await discoverSources({
+      locality: town,
+      ancestors: [],
+      existing: [],
+      httpClient: web,
+      now: today,
+      trialScanner: {
+        scan: async () => {
+          scans += 1;
+          return { clean: true, threats: [], scanner: 'clamav' };
+        },
+      },
+    });
+
+    expect(web.requested).toContain('https://riverton.example.gov/robots.txt');
+    expect(web.requested).not.toContain(
+      'https://riverton.example.gov/AgendaCenter/ViewFile/Agenda/_09142026-1.pdf'
+    );
+    expect(scans).toBe(0);
+  });
+
+  it('refuses trial documents when the scanner is unavailable', async () => {
+    const { decisions } = await discoverSources({
+      locality: town,
+      ancestors: [],
+      existing: [],
+      httpClient: agendaTrialWeb(),
+      now: today,
+      trialScanner: {
+        scan: async () => {
+          throw new Error('clamd unavailable');
+        },
+      },
+    });
+
+    const agenda = decisions.find(
+      (decision) => decision.source.adapter === 'document'
+    );
+    expect(agenda?.adopted).toBe(false);
+    expect(agenda?.reasons[0]).toMatch(/virus scan unavailable/u);
   });
 });

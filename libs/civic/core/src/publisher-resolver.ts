@@ -30,6 +30,7 @@ interface RobotsRule {
 interface RobotsGroup {
   agents: string[];
   rules: RobotsRule[];
+  crawlDelayMs: number | null;
 }
 
 export interface PublisherRobots {
@@ -37,6 +38,8 @@ export interface PublisherRobots {
   sitemaps: string[];
   /** Rules that apply to this pipeline: AI-crawler groups when present, else the default group. */
   rules: RobotsRule[];
+  /** Most restrictive valid Crawl-delay from the selected groups, in milliseconds. */
+  crawlDelayMs?: number;
   /** True when the applicable rules came from a group naming an AI crawler or this pipeline. */
   namedGroup: boolean;
 }
@@ -58,7 +61,7 @@ export function parseRobots(text: string, robotsUrl: string): PublisherRobots {
     }
     if (field === 'user-agent') {
       if (!current || !lastWasAgent) {
-        current = { agents: [], rules: [] };
+        current = { agents: [], rules: [], crawlDelayMs: null };
         groups.push(current);
       }
       current.agents.push(value.toLowerCase());
@@ -66,7 +69,17 @@ export function parseRobots(text: string, robotsUrl: string): PublisherRobots {
       continue;
     }
     lastWasAgent = false;
-    if (!current || (field !== 'allow' && field !== 'disallow')) continue;
+    if (!current) continue;
+    if (field === 'crawl-delay') {
+      const seconds = Number(value);
+      if (Number.isFinite(seconds) && seconds >= 0)
+        current.crawlDelayMs = Math.max(
+          current.crawlDelayMs ?? 0,
+          seconds * 1000
+        );
+      continue;
+    }
+    if (field !== 'allow' && field !== 'disallow') continue;
     // An empty Disallow allows everything; it adds no rule.
     if (value) current.rules.push({ allow: field === 'allow', path: value });
   }
@@ -84,6 +97,10 @@ export function parseRobots(text: string, robotsUrl: string): PublisherRobots {
     url: robotsUrl,
     sitemaps,
     rules: chosen.flatMap((group) => group.rules),
+    crawlDelayMs: chosen.reduce(
+      (max, group) => Math.max(max, group.crawlDelayMs ?? 0),
+      0
+    ),
     namedGroup: named.length > 0,
   };
 }

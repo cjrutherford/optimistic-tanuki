@@ -30,6 +30,7 @@ export const DEFAULT_LOCALITY_SYNC_INTERVAL_MS = 60 * 60 * 1000;
 const SYNCED_FIELDS = [
   'name',
   'state',
+  'state',
   'timezone',
   'kind',
   'parents',
@@ -48,6 +49,27 @@ function changes(
 ): Partial<LocalityRow> {
   const diff: Record<string, unknown> = {};
   for (const field of SYNCED_FIELDS) {
+    // Social supplies a state, not geographic county/district membership.
+    // Its default state edge must not erase operator-configured ancestry.
+    // Moving states resets that edge so old-state coverage is not inherited.
+    if (field === 'parents' && existing.state === next.state) {
+      try {
+        const parents: unknown = JSON.parse(existing.parents ?? 'null');
+        if (
+          Array.isArray(parents) &&
+          parents.length > 0 &&
+          parents.every(
+            (parent) =>
+              typeof parent === 'string' &&
+              parent.length > 0 &&
+              parent !== existing.slug
+          )
+        )
+          continue;
+      } catch {
+        /* Replace malformed ancestry with the mapped state edge. */
+      }
+    }
     if ((existing[field] ?? null) !== (next[field] ?? null)) {
       diff[field] = next[field] ?? null;
     }

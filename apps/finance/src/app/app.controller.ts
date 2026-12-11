@@ -1,5 +1,5 @@
-import { Controller } from '@nestjs/common';
-import { MessagePattern, Payload } from '@nestjs/microservices';
+import { Controller, NotFoundException } from '@nestjs/common';
+import { MessagePattern, Payload, RpcException } from '@nestjs/microservices';
 import {
   AccountCommands,
   TransactionCommands,
@@ -206,6 +206,22 @@ export class AppController {
   }
 
   // Account endpoints
+  private async accountOperation<T>(work: () => Promise<T>): Promise<T> {
+    try {
+      const result = await work();
+      if (result === null) throw new NotFoundException();
+      return result;
+    } catch (error) {
+      if (error instanceof NotFoundException)
+        throw new RpcException({
+          statusCode: 404,
+          message: 'Account not found',
+          error: 'Not Found',
+        });
+      throw error;
+    }
+  }
+
   @MessagePattern({ cmd: AccountCommands.CREATE })
   async createAccount(@Payload() data: CreateAccountDto) {
     return await this.accountService.create(
@@ -225,9 +241,11 @@ export class AppController {
 
   @MessagePattern({ cmd: AccountCommands.FIND })
   async findOneAccount(@Payload() payload: { id: string } & FinanceScope) {
-    return await this.accountService.findOne(
-      payload.id,
-      await this.resolveScope(payload as Record<string, unknown>)
+    return this.accountOperation(async () =>
+      this.accountService.findOne(
+        payload.id,
+        await this.resolveScope(payload as Record<string, unknown>)
+      )
     );
   }
 
@@ -235,18 +253,22 @@ export class AppController {
   async updateAccount(
     @Payload() payload: { id: string; data: UpdateAccountDto } & FinanceScope
   ) {
-    return await this.accountService.update(
-      payload.id,
-      payload.data,
-      await this.resolveScope(payload as Record<string, unknown>)
+    return this.accountOperation(async () =>
+      this.accountService.update(
+        payload.id,
+        payload.data,
+        await this.resolveScope(payload as Record<string, unknown>)
+      )
     );
   }
 
   @MessagePattern({ cmd: AccountCommands.DELETE })
   async removeAccount(@Payload() payload: { id: string } & FinanceScope) {
-    return await this.accountService.remove(
-      payload.id,
-      await this.resolveScope(payload as Record<string, unknown>)
+    return this.accountOperation(async () =>
+      this.accountService.remove(
+        payload.id,
+        await this.resolveScope(payload as Record<string, unknown>)
+      )
     );
   }
 

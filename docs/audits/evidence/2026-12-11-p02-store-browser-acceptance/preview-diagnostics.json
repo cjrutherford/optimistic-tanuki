@@ -1,0 +1,74 @@
+{
+  "scope": "Manual preview diagnostic history; fixture API, including harness timeout shutdown",
+  "consoleEntries": [
+    {
+      "level": "log",
+      "text": "[ThemeService] Theme initialization complete",
+      "timestamp": "2026-12-11T14:25:08.136Z"
+    },
+    {
+      "level": "error",
+      "text": "Failed to load resource: the server responded with a status of 404 (Not Found)",
+      "timestamp": "2026-12-11T14:25:18.127Z"
+    },
+    {
+      "level": "error",
+      "text": "Failed to load resource: the server responded with a status of 404 (Not Found)",
+      "timestamp": "2026-12-11T14:25:48.125Z"
+    },
+    {
+      "level": "log",
+      "text": "[ThemeService] Theme initialization complete",
+      "timestamp": "2026-12-11T14:29:55.151Z"
+    },
+    {
+      "level": "error",
+      "text": "Failed to load resource: the server responded with a status of 404 (Not Found)",
+      "timestamp": "2026-12-11T14:30:05.148Z"
+    },
+    {
+      "level": "error",
+      "text": "Failed to load resource: the server responded with a status of 404 (Not Found)",
+      "timestamp": "2026-12-11T14:30:25.144Z"
+    }
+  ],
+  "failedRequests": [
+    {
+      "url": "http://127.0.0.1:19185/api/performance/rum",
+      "method": "POST",
+      "status": 404,
+      "failed": false,
+      "timestamp": "2026-12-11T14:25:18.127Z"
+    },
+    {
+      "url": "http://127.0.0.1:19185/api/performance/rum",
+      "method": "POST",
+      "status": 404,
+      "failed": false,
+      "timestamp": "2026-12-11T14:25:48.125Z"
+    },
+    {
+      "url": "http://127.0.0.1:19185/api/performance/rum",
+      "method": "POST",
+      "status": 404,
+      "failed": false,
+      "timestamp": "2026-12-11T14:30:05.148Z"
+    },
+    {
+      "url": "http://127.0.0.1:19185/api/performance/rum",
+      "method": "POST",
+      "status": 404,
+      "failed": false,
+      "timestamp": "2026-12-11T14:30:25.144Z"
+    },
+    {
+      "url": "http://127.0.0.1:19185/checkout?catalogId=p02-fixture",
+      "method": "GET",
+      "status": null,
+      "failed": true,
+      "errorText": "net::ERR_CONNECTION_REFUSED",
+      "timestamp": "2026-12-11T14:32:51.183Z"
+    }
+  ],
+  "interpretation": "The fixture intentionally returns 404 for optional /api/performance/rum. ERR_CONNECTION_REFUSED occurred after the bounded preview server stopped, not during the passing acceptance run. No claim of a clean full-platform telemetry integration."
+}
