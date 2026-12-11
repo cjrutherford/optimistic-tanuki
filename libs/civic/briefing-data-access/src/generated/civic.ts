@@ -1738,6 +1738,61 @@ export class OptomisitcTanukiAPIService {
   }
 
   /**
+   * @summary Reload repaired source data and report the loaded sources
+   */
+  refreshSources<TData = SourceHealthReply>(
+    slug: string,
+    clearSourceOverrideBody: ClearSourceOverrideBody,
+    options?: HttpClientBodyOptions
+  ): Observable<TData>;
+  refreshSources<TData = SourceHealthReply>(
+    slug: string,
+    clearSourceOverrideBody: ClearSourceOverrideBody,
+    options?: HttpClientEventOptions
+  ): Observable<HttpEvent<TData>>;
+  refreshSources<TData = SourceHealthReply>(
+    slug: string,
+    clearSourceOverrideBody: ClearSourceOverrideBody,
+    options?: HttpClientResponseOptions
+  ): Observable<AngularHttpResponse<TData>>;
+  refreshSources<TData = SourceHealthReply>(
+    slug: string,
+    clearSourceOverrideBody: ClearSourceOverrideBody,
+    options?: HttpClientObserveOptions
+  ): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
+    if (options?.observe === 'events') {
+      return this.http.post<TData>(
+        `/api/local-hub/operations/sources/${slug}/refresh`,
+        clearSourceOverrideBody,
+        {
+          ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+          observe: 'events',
+        }
+      );
+    }
+
+    if (options?.observe === 'response') {
+      return this.http.post<TData>(
+        `/api/local-hub/operations/sources/${slug}/refresh`,
+        clearSourceOverrideBody,
+        {
+          ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+          observe: 'response',
+        }
+      );
+    }
+
+    return this.http.post<TData>(
+      `/api/local-hub/operations/sources/${slug}/refresh`,
+      clearSourceOverrideBody,
+      {
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'body',
+      }
+    );
+  }
+
+  /**
    * @summary How each of a town's sources is doing
    */
   health<TData = SourceHealthReply>(
