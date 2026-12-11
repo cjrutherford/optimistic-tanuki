@@ -273,6 +273,7 @@ jobs:
             scripts/tests/resolve-e2e-images.test.mjs \
             scripts/tests/ui-e2e-ci-contract.test.mjs \
             scripts/tests/registry-workflow-contract.test.mjs \
+            scripts/tests/ci-docker-login.test.mjs \
             scripts/tests/pull-progress.test.mjs \
             scripts/tests/pull-images.test.mjs
           for target in \
@@ -542,6 +543,8 @@ jobs:
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@v3
         with:
+          # Bootstrap happens before buildkitd registry mirrors apply.
+          driver-opts: image=mirror.gcr.io/moby/buildkit:buildx-stable-1
           buildkitd-config-inline: |
             [worker.oci]
               max-parallelism = 2
@@ -560,10 +563,11 @@ jobs:
       # rather than buried in a document.
       - name: Log in to Docker Hub
         if: needs.plan.outputs.publish_images == 'true' || needs.plan.outputs.push_e2e_images == 'true'
-        uses: docker/login-action@v4
-        with:
-          username: ${{ secrets.DOCKERHUB_USERNAME }}
-          password: ${{ secrets.DOCKERHUB_TOKEN }}
+        timeout-minutes: 6
+        run: bash scripts/ci-docker-login.sh
+        env:
+          DOCKERHUB_USERNAME: ${{ secrets.DOCKERHUB_USERNAME }}
+          DOCKERHUB_TOKEN: ${{ secrets.DOCKERHUB_TOKEN }}
 
       - name: Build image check
         uses: docker/build-push-action@v6
@@ -587,6 +591,10 @@ jobs:
           # push nothing remain read-only consumers of the existing GHA cache.
           cache-to: ${{ (needs.plan.outputs.publish_images == 'true' || needs.plan.outputs.push_e2e_images == 'true') && 'type=inline' || '' }}
 
+      - name: Log out of Docker Hub
+        if: always()
+        run: docker logout docker.io
+
   publish_images:
     name: Publish Images - ${{ matrix.app }}
     runs-on: ubuntu-24.04
@@ -604,15 +612,18 @@ jobs:
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@v3
         with:
+          # Bootstrap happens before buildkitd registry mirrors apply.
+          driver-opts: image=mirror.gcr.io/moby/buildkit:buildx-stable-1
           buildkitd-config-inline: |
             [registry."docker.io"]
               mirrors = ["mirror.gcr.io"]
 
       - name: Log in to Docker Hub
-        uses: docker/login-action@v4
-        with:
-          username: ${{ secrets.DOCKERHUB_USERNAME }}
-          password: ${{ secrets.DOCKERHUB_TOKEN }}
+        timeout-minutes: 6
+        run: bash scripts/ci-docker-login.sh
+        env:
+          DOCKERHUB_USERNAME: ${{ secrets.DOCKERHUB_USERNAME }}
+          DOCKERHUB_TOKEN: ${{ secrets.DOCKERHUB_TOKEN }}
 
       - name: Promote verified Docker image
         run: |
@@ -622,6 +633,10 @@ jobs:
             TARGETS+=(--tag "${{ env.IMAGE_NAME }}/optimistic_tanuki_${{ matrix.app }}:latest")
           fi
           docker buildx imagetools create "${TARGETS[@]}" "$SOURCE"
+
+      - name: Log out of Docker Hub
+        if: always()
+        run: docker logout docker.io
 
   microservices_e2e:
     name: Microservices E2E - ${{ matrix.app }}
@@ -658,10 +673,11 @@ jobs:
 
       - name: Log in to Docker Hub
         if: needs.plan.outputs.publish_images == 'true'
-        uses: docker/login-action@v4
-        with:
-          username: ${{ secrets.DOCKERHUB_USERNAME }}
-          password: ${{ secrets.DOCKERHUB_TOKEN }}
+        timeout-minutes: 6
+        run: bash scripts/ci-docker-login.sh
+        env:
+          DOCKERHUB_USERNAME: ${{ secrets.DOCKERHUB_USERNAME }}
+          DOCKERHUB_TOKEN: ${{ secrets.DOCKERHUB_TOKEN }}
 
       - name: Prepare runner Docker capacity
         run: node scripts/wait-for-e2e-readiness.mjs --prepare-runner
@@ -736,6 +752,10 @@ jobs:
         if: always()
         run: ./scripts/docker-image-cleanup.sh --keep-tag "${{ needs.plan.outputs.e2e_image_tag }}"
 
+      - name: Log out of Docker Hub
+        if: always()
+        run: docker logout docker.io
+
   ui_e2e:
     name: UI E2E - ${{ matrix.app }}
     runs-on: ubuntu-24.04
@@ -767,10 +787,11 @@ jobs:
 
       - name: Log in to Docker Hub
         if: needs.plan.outputs.publish_images == 'true'
-        uses: docker/login-action@v4
-        with:
-          username: ${{ secrets.DOCKERHUB_USERNAME }}
-          password: ${{ secrets.DOCKERHUB_TOKEN }}
+        timeout-minutes: 6
+        run: bash scripts/ci-docker-login.sh
+        env:
+          DOCKERHUB_USERNAME: ${{ secrets.DOCKERHUB_USERNAME }}
+          DOCKERHUB_TOKEN: ${{ secrets.DOCKERHUB_TOKEN }}
 
       - name: Prepare runner Docker capacity
         run: node scripts/wait-for-e2e-readiness.mjs --prepare-runner
@@ -859,6 +880,10 @@ jobs:
         if: always()
         run: ./scripts/docker-image-cleanup.sh --keep-tag "${{ needs.plan.outputs.e2e_image_tag }}"
 
+      - name: Log out of Docker Hub
+        if: always()
+        run: docker logout docker.io
+
   lighthouse_performance:
     name: Lighthouse Performance - ${{ matrix.app }}
     runs-on: ubuntu-24.04
@@ -895,6 +920,8 @@ jobs:
 
       - name: Setup Docker Buildx
         uses: docker/setup-buildx-action@v3
+        with:
+          driver-opts: image=mirror.gcr.io/moby/buildkit:buildx-stable-1
 
       - name: Start application
         run: |
@@ -961,10 +988,11 @@ jobs:
 
       - name: Log in to Docker Hub
         if: needs.plan.outputs.publish_images == 'true'
-        uses: docker/login-action@v4
-        with:
-          username: ${{ secrets.DOCKERHUB_USERNAME }}
-          password: ${{ secrets.DOCKERHUB_TOKEN }}
+        timeout-minutes: 6
+        run: bash scripts/ci-docker-login.sh
+        env:
+          DOCKERHUB_USERNAME: ${{ secrets.DOCKERHUB_USERNAME }}
+          DOCKERHUB_TOKEN: ${{ secrets.DOCKERHUB_TOKEN }}
 
       - name: Prepare runner Docker capacity
         run: node scripts/wait-for-e2e-readiness.mjs --prepare-runner
@@ -1074,6 +1102,10 @@ jobs:
           else
             echo "Load test results not found." >> $GITHUB_STEP_SUMMARY
           fi
+
+      - name: Log out of Docker Hub
+        if: always()
+        run: docker logout docker.io
 
   update_staging_overlay:
     name: Update Staging Overlay

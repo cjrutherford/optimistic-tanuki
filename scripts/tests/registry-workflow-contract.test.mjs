@@ -35,3 +35,30 @@ test('registry jobs limit fanout while preserving failure and downstream gates',
   assert.match(publish.if, /needs\.image_check\.result == 'success'/);
   assert.match(e2e.if, /needs\.image_check\.result == 'success'/);
 });
+
+test('BuildKit bootstrap and bounded login cover every registry job', () => {
+  for (const job of Object.values(workflow.jobs)) {
+    for (const step of job.steps ?? []) {
+      if (step.uses?.startsWith('docker/setup-buildx-action@')) {
+        assert.equal(
+          step.with['driver-opts'],
+          'image=mirror.gcr.io/moby/buildkit:buildx-stable-1'
+        );
+      }
+      assert.ok(!step.uses?.startsWith('docker/login-action@'));
+      if (step.run === 'bash scripts/ci-docker-login.sh') {
+        assert.equal(step['timeout-minutes'], 6);
+        assert.ok(step.env.DOCKERHUB_USERNAME);
+        assert.ok(step.env.DOCKERHUB_TOKEN);
+        assert.ok(!step['continue-on-error']);
+        assert.ok(
+          job.steps.some(
+            (cleanup) =>
+              cleanup.if === 'always()' &&
+              cleanup.run === 'docker logout docker.io'
+          )
+        );
+      }
+    }
+  }
+});
