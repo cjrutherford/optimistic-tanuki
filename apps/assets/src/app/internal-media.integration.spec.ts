@@ -157,7 +157,11 @@ describe('RR10-I01 authenticated media HTTP integration', () => {
   });
 
   it('serves authenticated >25MiB plaintext with exact full and byte-range lengths', async () => {
+    // Shared CI workers can spend over 30 s verifying/spooling this payload.
+    // Abort before Jest's deadline so a stalled request cannot outlive the test.
+    const signal = AbortSignal.timeout(80_000);
     const full = await fetch(`${origin}/internal/media/rr10-large`, {
+      signal,
       headers: { 'x-internal-media-token': token },
     });
     expect(full.status).toBe(200);
@@ -170,6 +174,7 @@ describe('RR10-I01 authenticated media HTTP integration', () => {
     expect(fullBytes.includes(Buffer.from('OTENV1:'))).toBe(false);
 
     const range = await fetch(`${origin}/internal/media/rr10-large`, {
+      signal,
       headers: {
         'x-internal-media-token': token,
         range: 'bytes=1048576-1049599',
@@ -183,7 +188,7 @@ describe('RR10-I01 authenticated media HTTP integration', () => {
     const rangeBytes = Buffer.from(await range.arrayBuffer());
     expect(rangeBytes.length).toBe(1024);
     expect(rangeBytes.every((value) => value === 0x5a)).toBe(true);
-  });
+  }, 90_000);
 
   it('denies missing gateway authorization with no response body', async () => {
     const denied = await fetch(`${origin}/internal/media/rr10-large`);
