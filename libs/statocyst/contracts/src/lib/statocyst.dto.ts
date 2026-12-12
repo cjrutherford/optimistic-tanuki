@@ -247,3 +247,15 @@ export interface StatocystAdminAccountPayload {
 export interface StatocystAdminRevokeDevicePayload {
   deviceId: string;
 }
+
+export interface StatocystPlaylist {
+  id: string;
+  name: string;
+  createdAt: number;
+  trackIds: string[];
+}
+
+export interface PlaylistSnapshot {
+  revision: number;
+  playlists: StatocystPlaylist[];
+}

@@ -2,6 +2,8 @@ import { Controller } from '@nestjs/common';
 import { MessagePattern, Payload } from '@nestjs/microservices';
 import { StatocystCommands } from '@optimistic-tanuki/constants';
 import {
+  PlaylistSnapshot,
+  StatocystActor,
   StatocystAdminAccountDetailDto,
   StatocystAdminAccountListDto,
   StatocystAdminAccountPayload,
@@ -33,6 +35,13 @@ export class AppController {
     private readonly libraries: LibraryService,
     private readonly admin: AdminService
   ) {}
+
+  @MessagePattern({ cmd: StatocystCommands.PLAYLISTS })
+  playlists(
+    @Payload() payload: { actor: StatocystActor; snapshot?: PlaylistSnapshot }
+  ) {
+    return this.accounts.playlists(payload.actor, payload.snapshot);
+  }
 
   @MessagePattern({ cmd: StatocystCommands.GET_OR_CREATE_ACCOUNT })
   async session(

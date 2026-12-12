@@ -387,6 +387,26 @@ describe('OAuthServerService', () => {
   });
 
   describe('jwks and access token', () => {
+    it('binds playlist requests to an active Statocyst user with a valid access token', async () => {
+      const s = setup();
+      const res: any = await exchange(s, await authorize(s));
+      const token = res.body.access_token;
+      expect(await s.service.statocystActor(token)).toEqual({
+        userId: s.user.id,
+        email: s.user.email,
+      });
+      expect(await s.service.statocystActor(token + 'invalid')).toBeNull();
+      s.fence.assertActiveAccount.mockRejectedValueOnce(new Error('deleted'));
+      expect(await s.service.statocystActor(token)).toBeNull();
+      const clock = jest
+        .spyOn(Date, 'now')
+        .mockReturnValue(Date.now() + 86400000);
+      try {
+        expect(await s.service.statocystActor(token)).toBeNull();
+      } finally {
+        clock.mockRestore();
+      }
+    });
     it('publishes one Ed25519 OKP key', () => {
       const { service, key } = setup();
       const { keys } = service.jwks();

@@ -72,6 +72,11 @@ export class OAuthServerController {
     return { ok: true };
   }
 
+  @MessagePattern({ cmd: AuthCommands.OAuthStatocystActor })
+  statocystActor(@Payload() data: { token: string }) {
+    return this.oauth.statocystActor(data.token);
+  }
+
   @MessagePattern({ cmd: AuthCommands.OAuthServerJwks })
   jwks() {
     return this.oauth.jwks();

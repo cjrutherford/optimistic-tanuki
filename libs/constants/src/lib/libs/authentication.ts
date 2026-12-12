@@ -81,6 +81,7 @@ const AuthCommands = {
   OAuthServerToken: 'OAuthServerToken',
   OAuthServerRevoke: 'OAuthServerRevoke',
   OAuthServerJwks: 'OAuthServerJwks',
+  OAuthStatocystActor: 'OAuthStatocystActor',
   OAuthServerDeviceCode: 'OAuthServerDeviceCode',
   OAuthServerDeviceLookup: 'OAuthServerDeviceLookup',
   OAuthServerDeviceDecide: 'OAuthServerDeviceDecide',

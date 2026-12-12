@@ -2,7 +2,7 @@ import type { NextFunction, Request, Response } from 'express';
 import { statocystWebOrigins } from '@optimistic-tanuki/constants';
 
 const PUBLIC_OAUTH_PATH =
-  /^\/api\/oauth\/(token|revoke|jwks\.json|device\/code)\/?$/;
+  /^\/api\/oauth\/(playlists|token|revoke|jwks\.json|device\/code)\/?$/;
 
 /** Set on requests this middleware has already given CORS treatment. */
 export const STATOCYST_CORS_HANDLED = Symbol.for('ot.statocyst.cors.handled');
@@ -14,7 +14,7 @@ export const isStatocystCorsHandled = (request: Request): boolean =>
 /**
  * The web player and relay dashboard call `/api/oauth/{token,revoke,jwks.json}`
  * from the browser. Those origins are not trusted for the rest of the gateway,
- * so this opens CORS for exactly those three paths and only for the origins of
+ * so this opens CORS for the listed OAuth and account paths and only for the origins of
  * the registered redirect URIs. No credentials are allowed.
  */
 export const statocystOAuthCors =
@@ -34,8 +34,15 @@ export const statocystOAuthCors =
     response.setHeader('Access-Control-Allow-Origin', origin);
     response.vary('Origin');
     if (request.method.toUpperCase() === 'OPTIONS') {
-      response.setHeader('Access-Control-Allow-Methods', 'GET,POST,OPTIONS');
-      response.setHeader('Access-Control-Allow-Headers', 'Content-Type');
+      const playlists = request.path.replace(/\/$/, '').endsWith('/playlists');
+      response.setHeader(
+        'Access-Control-Allow-Methods',
+        playlists ? 'GET,PUT,OPTIONS' : 'GET,POST,OPTIONS'
+      );
+      response.setHeader(
+        'Access-Control-Allow-Headers',
+        playlists ? 'Authorization, Content-Type' : 'Content-Type'
+      );
       response.setHeader('Access-Control-Max-Age', '600');
       response.status(204).end();
       return;
