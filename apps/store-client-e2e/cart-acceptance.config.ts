@@ -3,7 +3,7 @@ import { workspaceRoot } from '@nx/devkit';
 const port = Number(process.env['STORE_ACCEPTANCE_PORT'] || 18185);
 const baseURL = `http://127.0.0.1:${port}`;
 export default defineConfig({
-  testDir: './src',
+  testDir: './acceptance',
   testMatch: 'cart-acceptance.spec.ts',
   fullyParallel: false,
   workers: 1,
