@@ -6,15 +6,15 @@
 
 Use an isolated finance database. Synthetic balances and transaction history appear in ordinary workspace summaries, so keep sandbox identities separate from real ledgers. Supply settings to the finance service through a private runtime secret store. Never put bank credentials or tokens into source control or client configuration.
 
-| Finance setting                     | Meaning                                                                                                                    |
-| ----------------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
-| FINANCE_BANKING_MODE                | Set to sandbox for the isolated test. Any other value leaves linking disabled.                                             |
-| PLAID_ENV                           | Use sandbox. Production and development hosts are blocked.                                                                 |
-| PLAID_CLIENT_ID and PLAID_SECRET    | Use the developer's Plaid sandbox credentials.                                                                             |
-| FINANCE_BANK_ACTIVE_KEY             | Key identifier using 1–32 uppercase letters, digits or underscores.                                                        |
-| FINANCE*BANK_KEY*&lt;identifier&gt; | Supply 32 random bytes encoded as 64 hexadecimal characters, independently of the Plaid credentials.                       |
-| PLAID_WEBHOOK_URL                   | For notification testing, register the externally reachable HTTPS gateway route ending in /api/finance/bank/webhook/plaid. |
-| PLAID_REDIRECT_URI                  | Optional registered redirect for OAuth testing. Browser handoff and return still need qualification.                       |
+| Finance setting                  | Meaning                                                                                                                    |
+| -------------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
+| FINANCE_BANKING_MODE             | Set to sandbox for the isolated test. Any other value leaves linking disabled.                                             |
+| PLAID_ENV                        | Use sandbox. Production and development hosts are blocked.                                                                 |
+| PLAID_CLIENT_ID and PLAID_SECRET | Use the developer's Plaid sandbox credentials.                                                                             |
+| FINANCE_BANK_ACTIVE_KEY          | Key identifier using 1–32 uppercase letters, digits or underscores.                                                        |
+| `FINANCE_BANK_KEY_<identifier>`  | Supply 32 random bytes encoded as 64 hexadecimal characters, independently of the Plaid credentials.                       |
+| PLAID_WEBHOOK_URL                | For notification testing, register the externally reachable HTTPS gateway route ending in /api/finance/bank/webhook/plaid. |
+| PLAID_REDIRECT_URI               | Optional registered redirect for OAuth testing. Browser handoff and return still need qualification.                       |
 
 The authenticated capabilities endpoint returns a boolean. When banking is unavailable, the manual account list still loads. The client can request a new Link session or an update session for an existing scoped connection. The server chooses the redirect and webhook destinations. The sandbox flow requests Transactions and filters for checking and savings accounts.
 
