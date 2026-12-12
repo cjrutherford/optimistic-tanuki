@@ -30,6 +30,7 @@ export class ContentReport {
     | 'profile'
     | 'community'
     | 'message'
+    | 'video'
     | 'classified'
     | 'seller';
 

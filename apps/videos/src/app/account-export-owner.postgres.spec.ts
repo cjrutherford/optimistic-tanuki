@@ -1,3 +1,5 @@
+import { AccountDeletionWriteFence1792932755812 } from '../../migrations/1792932755812-AccountDeletionWriteFence';
+import { VideosAccountDeletionOwnerService } from './account-deletion-owner.service';
 import loadDatabase from './loadDatabase';
 import { ConfigService } from '@nestjs/config';
 import { ClientProxy } from '@nestjs/microservices';
@@ -507,5 +509,86 @@ pgDescribe('Videos owner real PostgreSQL component', () => {
       await occupied.destroy();
     }
     await resources();
+  });
+  it('fences and erases an isolated creator, retaining a foreign viewer and an inert placeholder', async () => {
+    // The legacy export fixture includes the all-zero profile reserved by the fence.
+    const runner = db.createQueryRunner();
+    const migration = new AccountDeletionWriteFence1792932755812();
+    await runner.connect();
+    try {
+      await migration.up(runner);
+      const accountId = randomUUID(),
+        profileId = randomUUID(),
+        channel = randomUUID(),
+        video = randomUUID(),
+        operationId = randomUUID();
+      const scope = { currentProfileIds: [profileId], legacyProfileIds: [] };
+      const worker = { fenceVideo: jest.fn().mockResolvedValue(undefined) };
+      const service = new VideosAccountDeletionOwnerService(
+        db,
+        { validate: async () => ({ scope }) } as never,
+        worker as never,
+        { purgeDeletionStaging: async () => undefined } as never
+      );
+      await db.query(
+        `INSERT INTO channel(id,name,"profileId","userId","communityId") VALUES($1,'creator',$2,$3,$4)`,
+        [channel, profileId, accountId, randomUUID()]
+      );
+      await db.query(
+        `INSERT INTO video(id,title,"assetId","channelId","sourceAssetId","playbackAssetId") VALUES($1,'private title',$2,$3,$4,$5)`,
+        [video, randomUUID(), channel, randomUUID(), randomUUID()]
+      );
+      await db.query(
+        'INSERT INTO video_view("videoId","userId","profileId") VALUES($1,$2,$3),($1,$4,$5)',
+        [video, accountId, profileId, B, PB]
+      );
+      // This is an owner component check using a supported platform grant.
+      // Signal House itself is not in ACCOUNT_DELETION_APP_IDS.
+      for (const action of ['fence', 'erase', 'readback'] as const) {
+        await expect(
+          service.execute(
+            {
+              contractVersion: 1,
+              operationId,
+              accountId,
+              appId: 'local-hub',
+              owner: 'videos',
+              action,
+              attempt: 1,
+              leaseOwner: randomUUID(),
+              expiresAt: new Date(Date.now() + 30000).toISOString(),
+              signature: 'a'.repeat(64),
+            },
+            action
+          )
+        ).resolves.toEqual({ verified: true });
+      }
+      expect(worker.fenceVideo).toHaveBeenCalledWith(video, operationId);
+      expect(
+        await db.query(
+          'SELECT title,visibility,"sourceAssetId","playbackAssetId" FROM video WHERE id=$1',
+          [video]
+        )
+      ).toEqual([
+        {
+          title: 'Deleted account',
+          visibility: 'private',
+          sourceAssetId: null,
+          playbackAssetId: null,
+        },
+      ]);
+      expect(
+        await db.query(
+          'SELECT "profileId" FROM video_view WHERE "videoId"=$1',
+          [video]
+        )
+      ).toEqual([{ profileId: PB }]);
+    } finally {
+      try {
+        await migration.down(runner);
+      } finally {
+        await runner.release();
+      }
+    }
   });
 });

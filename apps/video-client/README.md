@@ -398,6 +398,10 @@ When adding new features:
 5. Write tests
 6. Update this README
 
+## Uploads and reporting
+
+Uploads are limited to 25 MiB and ten minutes. Signed-in viewers can report a video on its watch page. A reviewer can hide a video and revoke saved media links. A successful appeal restores the video privately. See the [launch gates and operator guide](../../docs/audits/evidence/2026-12-12-signal-house-operations/README.md).
+
 ## License
 
 Part of the Optimistic Tanuki project.

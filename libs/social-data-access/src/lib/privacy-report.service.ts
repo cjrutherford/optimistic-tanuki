@@ -3,7 +3,13 @@ import { HttpClient } from '@angular/common/http';
 import { Observable } from 'rxjs';
 
 export interface ReportContentDto {
-  contentType: 'post' | 'comment' | 'profile' | 'community' | 'message';
+  contentType:
+    | 'post'
+    | 'comment'
+    | 'profile'
+    | 'community'
+    | 'message'
+    | 'video';
   contentId: string;
   reason: string;
   description?: string;

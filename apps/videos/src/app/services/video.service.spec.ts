@@ -17,6 +17,7 @@ describe('VideoService processing lifecycle', () => {
     videoRepository = {
       create: jest.fn(),
       save: jest.fn(),
+      exists: jest.fn().mockResolvedValue(false),
       count: jest.fn().mockResolvedValue(0),
       manager: {
         transaction: jest.fn((callback) =>

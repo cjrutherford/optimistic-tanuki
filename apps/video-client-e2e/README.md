@@ -23,6 +23,8 @@ pnpm nx run video-client-e2e:e2e:journey
 pnpm nx run video-client-e2e:e2e:visibility
 # Only in this disposable project. The recovery suite interrupts running containers.
 SIGNAL_HOUSE_RECOVERY_PROJECT="$E2E_IMAGE_TAG" pnpm nx run video-client-e2e:e2e:recovery
+# Uses the isolated Videos container to run the operator CLI against test reports.
+SIGNAL_HOUSE_RECOVERY_PROJECT="$E2E_IMAGE_TAG" pnpm nx run video-client-e2e:e2e:operations
 # After collecting results, discard only the disposable project created above.
 video_stack down --volumes
 ```

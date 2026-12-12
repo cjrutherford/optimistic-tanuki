@@ -1369,3 +1369,7 @@ COMPLETE locally for [processing capacity and retention](../audits/evidence/2026
 ## 2026-12-12 Signal House V5
 
 COMPLETE locally for [viewing and accessibility checks](../audits/evidence/2026-12-12-signal-house-viewing/README.md). Chrome, Firefox and WebKit passed keyboard, playback and retry checks. Live Chrome covered 375-pixel layouts, profile subscriptions and opt-in tab history. Captions must be included in the video. Comments remain deferred. V6 covers launch and operations.
+
+## 2026-12-12 Signal House V6
+
+VERIFY before launch. The [operations report](../audits/evidence/2026-12-12-signal-house-operations/README.md) records local reporting, reversible holds, a cold restore, failure detection and configuration rollback. Chris is the initial reviewer. Confirm an independent appeals contact, incident coverage, storage and delivery budget, full account export and erasure, production alert delivery, off-host recovery and release rollback.

@@ -231,7 +231,11 @@ export class VideosController {
           processingStatus: VideoProcessingStatus.PENDING,
         }
       )
-    );
+    ).catch((error) => {
+      if (error?.code === 'VIDEO_SOURCE_HELD')
+        throw new ForbiddenException('Source unavailable');
+      throw error;
+    });
     if (!created)
       throw new ServiceUnavailableException(
         'Video processing queue is full. Try again later.'

@@ -26,6 +26,7 @@ import {
   CommunityCommands,
   PostCommands,
   PrivacyCommands,
+  VideoCommands,
   ClassifiedCommands,
   ProfileCommands,
   ServiceTokens,
@@ -60,6 +61,7 @@ export interface ReportContentDto {
     | 'profile'
     | 'community'
     | 'message'
+    | 'video'
     | 'classified'
     | 'seller';
   contentId: string;
@@ -95,6 +97,7 @@ const REPORT_CONTENT_TYPES = new Set([
   'community',
   'message',
   'classified',
+  'video',
   'seller',
 ]);
 const REPORT_REASONS = new Set([
@@ -136,7 +139,10 @@ export class PrivacyController {
     private readonly classifiedsClient?: ClientProxy,
     @Optional()
     @Inject(ServiceTokens.PROFILE_SERVICE)
-    private readonly profileClient?: ClientProxy
+    private readonly profileClient?: ClientProxy,
+    @Optional()
+    @Inject(ServiceTokens.VIDEOS_SERVICE)
+    private readonly videosClient?: ClientProxy
   ) {}
 
   private invalidateSocialContent(): void {
@@ -410,7 +416,8 @@ export class PrivacyController {
       typeof dto.contentId !== 'string' ||
       dto.contentId.trim().length === 0 ||
       !REPORT_REASONS.has(dto.reason) ||
-      (dto.description !== undefined && dto.description.length > 2000)
+      (dto.description !== undefined &&
+        (typeof dto.description !== 'string' || dto.description.length > 2000))
     ) {
       throw new BadRequestException('Invalid content report request.');
     }
@@ -418,6 +425,27 @@ export class PrivacyController {
       throw new BadRequestException(
         'Message reports are unavailable until conversation access can be verified.'
       );
+    }
+    if (dto.contentType === 'video') {
+      if (
+        !user.profileId ||
+        user.appId !== 'video-platform' ||
+        appScope !== 'video-client' ||
+        !this.videosClient ||
+        !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/.test(
+          dto.contentId
+        ) ||
+        (dto.description !== undefined && typeof dto.description !== 'string')
+      )
+        throw new BadRequestException('Invalid video report');
+      const video = await firstValueFrom(
+        this.videosClient.send(
+          { cmd: VideoCommands.FIND_ONE_VIDEO },
+          { id: dto.contentId, viewerProfileId: user.profileId }
+        )
+      );
+      if (!video || video.id !== dto.contentId)
+        throw new NotFoundException('Video not found');
     }
     const workspaceId = await this.resolveReportWorkspaceId(
       dto,

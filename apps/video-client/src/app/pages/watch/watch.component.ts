@@ -1,6 +1,11 @@
 import { WatchHistory } from '../../state/watch-history';
 import { ChannelMembership } from '../../state/channel-membership';
-import { StateMessageComponent } from '@optimistic-tanuki/common-ui';
+import { AuthStateService } from '../../state/auth-state.service';
+import { ReportDialogComponent } from '@optimistic-tanuki/social-ui';
+import {
+  ButtonComponent,
+  StateMessageComponent,
+} from '@optimistic-tanuki/common-ui';
 import { Component, DestroyRef, inject, OnInit } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { catchError, distinctUntilChanged, map, of, switchMap } from 'rxjs';
@@ -19,6 +24,8 @@ import { GlassFogComponent } from '@optimistic-tanuki/motion-ui';
   standalone: true,
   providers: [ChannelMembership],
   imports: [
+    ButtonComponent,
+    ReportDialogComponent,
     StateMessageComponent,
     CommonModule,
     RouterLink,
@@ -34,6 +41,12 @@ import { GlassFogComponent } from '@optimistic-tanuki/motion-ui';
 
       <div class="watch-content">
         <div class="video-container" *ngIf="video">
+          <lib-report-dialog
+            *ngIf="reporting"
+            contentType="video"
+            [contentId]="video.id"
+            (closeDialog)="reporting = false"
+          />
           <video-player
             [videoUrl]="getVideoUrl(video.playbackAssetId)"
             [hlsUrl]="getHlsUrl(video.hlsManifestAssetId)"
@@ -50,6 +63,15 @@ import { GlassFogComponent } from '@optimistic-tanuki/motion-ui';
             </div>
 
             <div class="video-actions">
+              <otui-button
+                *ngIf="auth.isAuthenticated; else signIn"
+                variant="text"
+                (action)="reporting = true"
+                >Report video</otui-button
+              >
+              <ng-template #signIn
+                ><a routerLink="/login">Sign in to report</a></ng-template
+              >
               <button
                 class="action-button"
                 aria-label="Like video"
@@ -215,6 +237,8 @@ import { GlassFogComponent } from '@optimistic-tanuki/motion-ui';
   ],
 })
 export class WatchComponent implements OnInit {
+  readonly auth = inject(AuthStateService);
+  reporting = false;
   private readonly destroyRef = inject(DestroyRef);
   video: (VideoDto & { playbackAssetId: string }) | null = null;
   videoId: string | null = null;
@@ -236,6 +260,7 @@ export class WatchComponent implements OnInit {
         map((params) => params.get('id')),
         distinctUntilChanged(),
         switchMap((id) => {
+          this.reporting = false;
           this.videoId = id;
           this.video = null;
           this.viewRecorded = this.isLiked = false;

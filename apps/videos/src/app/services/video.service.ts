@@ -1,6 +1,7 @@
+import { RpcException } from '@nestjs/microservices';
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository, MoreThan, And, IsNull, Not } from 'typeorm';
+import { In, Repository, MoreThan, And, IsNull, Not } from 'typeorm';
 import {
   CreateVideoDto,
   UpdateVideoDto,
@@ -56,7 +57,22 @@ export class VideoService {
         createVideoDto.processingStatus ?? VideoProcessingStatus.PENDING,
       communityId: createVideoDto.communityId ?? channel?.communityId,
     });
-    const savedVideo = await this.admit((repo) => repo.save(video));
+    const savedVideo = await this.admit(async (repo) => {
+      if (
+        await repo.exists({
+          where: {
+            visibility: 'held',
+            sourceAssetId: video.sourceAssetId ?? createVideoDto.assetId,
+          },
+        })
+      ) {
+        throw new RpcException({
+          code: 'VIDEO_SOURCE_HELD',
+          message: 'Source unavailable',
+        });
+      }
+      return repo.save(video);
+    });
     if (!savedVideo) return null;
     this.videoProcessingService?.enqueue(savedVideo.id);
     return savedVideo;
@@ -102,7 +118,11 @@ export class VideoService {
     return (
       matches.length > 0 &&
       matches.every((video) => {
-        if (video.channel?.profileId !== profileId) return false;
+        if (
+          video.visibility === 'held' ||
+          video.channel?.profileId !== profileId
+        )
+          return false;
         const owner = profileId === viewerProfileId;
         if (
           video.sourceAssetId === assetId ||
@@ -164,8 +184,9 @@ export class VideoService {
     }
 
     if (
-      !['public', 'unlisted'].includes(video.visibility) &&
-      (!viewerProfileId || video.channel?.profileId !== viewerProfileId)
+      video.visibility === 'held' ||
+      (!['public', 'unlisted'].includes(video.visibility) &&
+        (!viewerProfileId || video.channel?.profileId !== viewerProfileId))
     ) {
       return null;
     }
@@ -185,6 +206,7 @@ export class VideoService {
             {
               channelId,
               channel: { profileId: viewerProfileId },
+              visibility: In(['private', 'unlisted']),
               processingStatus: VideoProcessingStatus.READY,
               playbackAssetId: listed.playbackAssetId,
             },
@@ -236,11 +258,11 @@ export class VideoService {
     const video = await this.videoRepository.findOne({
       where: { id, channel: { profileId } },
     });
-    if (!video) return null;
+    if (!video || video.visibility === 'held') return null;
     const { title, description, visibility, publishedAt, thumbnailAssetId } =
       dto;
-    await this.videoRepository.update(
-      { id, channelId: video.channelId },
+    const result = await this.videoRepository.update(
+      { id, channelId: video.channelId, visibility: Not('held') },
       {
         title,
         description,
@@ -250,7 +272,7 @@ export class VideoService {
         updatedAt: new Date(),
       }
     );
-    return this.findOne(id);
+    return result.affected === 1 ? this.findOne(id) : null;
   }
 
   private publicReadyVideoWhere() {
