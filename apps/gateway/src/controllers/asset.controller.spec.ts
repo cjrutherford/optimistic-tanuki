@@ -521,6 +521,28 @@ describe('AssetController', () => {
     );
   });
 
+  it('returns the Signal House quota rejection to the creator', async () => {
+    const message = 'Signal House upload storage limit reached';
+    assetService.send.mockReturnValue(
+      throwError(() => ({ error: { statusCode: 413, message } }))
+    );
+    await expect(
+      controller.createAsset(
+        { name: 'clip.mp4', profileId: 'profile-1' } as any,
+        {
+          userId: 'user-1',
+          profileId: 'profile-1',
+          appId: 'video-platform',
+        } as any,
+        'video-client'
+      )
+    ).rejects.toMatchObject({ status: 413, response: { message } });
+    expect(assetService.send).toHaveBeenCalledWith(
+      { cmd: AssetCommands.CREATE_VIDEO_MEDIA },
+      expect.objectContaining({ profileId: 'profile-1' })
+    );
+  });
+
   it('maps structured asset creation failures to an http exception with status code', async () => {
     assetService.send.mockImplementation(() => {
       throw {

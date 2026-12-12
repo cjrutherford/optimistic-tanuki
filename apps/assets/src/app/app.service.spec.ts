@@ -120,6 +120,49 @@ describe('AppService', () => {
     (assetRepo as any).delete = jest.fn().mockResolvedValue({ affected: 1 });
   });
 
+  it('charges decoded upload bytes before storage, including custom thumbnails', async () => {
+    const manager = assetRepo.manager;
+    manager.transaction = jest.fn((...args: any[]) =>
+      args.at(-1)(manager)
+    ) as any;
+    manager.query = jest.fn().mockResolvedValue([{ used: '1999999995' }]);
+    const profileId = 'creator';
+    const asset = {
+      name: 'cover.png',
+      type: 'image',
+      fileExtension: 'png',
+      content: Buffer.from('12345').toString('base64'),
+      profileId,
+    } as any;
+    (storageAdapter.create as jest.Mock).mockResolvedValue({
+      storagePath: 'cover',
+    });
+    const saved = await appService.createAsset(asset, {
+      type: 'video',
+      profileId,
+    });
+    expect(saved.audienceRestrictions).toEqual([
+      { type: 'video', profileId, uploadBytes: 5 },
+    ]);
+    expect(manager.query).toHaveBeenCalledWith(
+      expect.stringContaining('pg_advisory_xact_lock'),
+      [profileId]
+    );
+    await expect(
+      appService.createAsset(
+        { ...asset, content: Buffer.from('123456') },
+        { type: 'video', profileId }
+      )
+    ).rejects.toThrow('Signal House upload storage limit reached');
+    expect(storageAdapter.create).toHaveBeenCalledTimes(1);
+    await appService.createAsset(asset, {
+      type: 'video',
+      profileId,
+      videoId: 'derived',
+    });
+    expect(manager.query).toHaveBeenCalledTimes(4);
+  });
+
   it('always delegates authenticated media opening through the read fence', async () => {
     const asset = { id: 'asset-1' } as AssetEntity;
     const handle = { cleanup: jest.fn() };

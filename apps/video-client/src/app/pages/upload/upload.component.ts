@@ -1,10 +1,17 @@
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { retry, throwError, timer, switchMap, timeout } from 'rxjs';
+import {
+  firstValueFrom,
+  retry,
+  throwError,
+  timer,
+  switchMap,
+  timeout,
+} from 'rxjs';
 import { Component, DestroyRef, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
-import { HttpClient } from '@angular/common/http';
+import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { VideoService } from '../../services/video.service';
 import { ProfileService } from '../../services/profile.service';
 import { CreateVideoDto } from '@optimistic-tanuki/ui-models';
@@ -39,7 +46,8 @@ import { PulseRingsComponent } from '@optimistic-tanuki/motion-ui';
               </div>
             </div>
             <small class="form-hint"
-              >MP4, WebM or MOV up to 25 MiB and 10 minutes</small
+              >MP4, WebM or MOV up to 25 MiB and 10 minutes. Each profile has 2
+              GB for original uploads and custom thumbnails.</small
             >
           </div>
 
@@ -515,10 +523,11 @@ export class UploadComponent {
     this.error = null;
     this.uploadProgress = 0;
 
+    let videoAssetId: string | undefined;
     try {
       // Step 1: Upload video file to asset service
       this.uploadProgress = 10;
-      const videoAssetId = await this.uploadFile(this.videoFile, 'video');
+      videoAssetId = await this.uploadFile(this.videoFile, 'video');
 
       this.uploadProgress = 50;
 
@@ -600,7 +609,26 @@ export class UploadComponent {
         },
       });
     } catch (err) {
-      this.error = 'Failed to upload file';
+      const overQuota =
+        err instanceof HttpErrorResponse &&
+        err.status === 413 &&
+        err.error?.message === 'Signal House upload storage limit reached';
+      this.error = overQuota
+        ? 'This upload would exceed your profile’s 2 GB storage limit. Original videos and custom thumbnails count toward this limit.'
+        : 'Failed to upload file';
+      // The thumbnail was refused before we submitted a video record.
+      if (overQuota && videoAssetId) {
+        try {
+          await firstValueFrom(
+            this.http
+              .delete('/api/asset/' + encodeURIComponent(videoAssetId))
+              .pipe(timeout(10000))
+          );
+        } catch {
+          this.error +=
+            ' The original file may still count toward your limit. Contact support before retrying.';
+        }
+      }
       this.uploading = false;
       console.error('Upload error:', err);
     }

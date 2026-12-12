@@ -478,4 +478,4 @@ COMPLETE locally for [viewing and accessibility checks](../audits/evidence/2026-
 
 ## 2026-12-12 Signal House V6
 
-VERIFY before launch. The [operations report](../audits/evidence/2026-12-12-signal-house-operations/README.md) records local reporting, reversible holds, a cold restore, failure detection and configuration rollback. Chris is the initial reviewer. Confirm an independent appeals contact, incident coverage, storage and delivery budget, full account export and erasure, production alert delivery, off-host recovery and release rollback.
+VERIFY before launch. The [operations report](../audits/evidence/2026-12-12-signal-house-operations/README.md) records local reporting, reversible holds, a cold restore, failure detection and configuration rollback. Chris is the initial reviewer. Self-hosting assumes sufficient local disk. A 2 GB upload quota per profile passed concurrent PostgreSQL checks. Confirm an independent appeals contact, incident coverage, full account export and erasure, production alert delivery, off-host recovery and release rollback.

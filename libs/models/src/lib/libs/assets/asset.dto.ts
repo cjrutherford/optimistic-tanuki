@@ -39,6 +39,8 @@ export type VideoMediaRestriction = {
   profileId: string;
   videoId?: string;
   segmentOf?: string;
+  /** Decoded bytes measured by Assets for creator uploads only. */
+  uploadBytes?: number;
 };
 
 export type AssetAudienceRestriction =

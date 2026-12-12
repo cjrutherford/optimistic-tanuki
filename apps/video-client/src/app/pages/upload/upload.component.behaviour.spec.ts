@@ -322,6 +322,38 @@ describe('UploadComponent behaviour', () => {
       expect(router.navigate).toHaveBeenCalledWith(['/watch', 'video-1']);
     });
 
+    it('removes the unlinked source when the thumbnail exceeds quota', async () => {
+      const component = createComponent();
+      component.videoFile = fileWith('tour.mp4', 'video-bytes');
+      component.thumbnailFile = fileWith('thumb.png', 'png-bytes');
+      const submission = component.onSubmit();
+      (await awaitRequest('/api/asset')).flush({ id: 'asset-video' });
+      (await awaitRequest('/api/asset')).flush(
+        { message: 'Signal House upload storage limit reached' },
+        { status: 413, statusText: 'Payload Too Large' }
+      );
+      const cleanup = await awaitRequest('/api/asset/asset-video');
+      expect(cleanup.request.method).toBe('DELETE');
+      cleanup.flush({});
+      await submission;
+      expect(component.error).toContain('2 GB');
+      expect(videoService.createVideo).not.toHaveBeenCalled();
+    });
+
+    it('explains the profile quota without creating a video', async () => {
+      const component = createComponent();
+      component.videoFile = fileWith('tour.mp4', 'video-bytes');
+      const submission = component.onSubmit();
+      (await awaitRequest('/api/asset')).flush(
+        { message: 'Signal House upload storage limit reached' },
+        { status: 413, statusText: 'Payload Too Large' }
+      );
+      await submission;
+      expect(component.error).toContain('2 GB');
+      expect(component.uploading).toBe(false);
+      expect(videoService.createVideo).not.toHaveBeenCalled();
+    });
+
     it('surfaces an asset upload failure and stops uploading', async () => {
       const component = createComponent();
       component.videoFile = fileWith('tour.mp4', 'video-bytes');

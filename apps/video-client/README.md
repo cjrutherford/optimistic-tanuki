@@ -400,7 +400,7 @@ When adding new features:
 
 ## Uploads and reporting
 
-Uploads are limited to 25 MiB and ten minutes. Signed-in viewers can report a video on its watch page. A reviewer can hide a video and revoke saved media links. A successful appeal restores the video privately. See the [launch gates and operator guide](../../docs/audits/evidence/2026-12-12-signal-house-operations/README.md).
+Each creator profile can store 2 GB of original uploads and custom thumbnails across all channels. Individual videos are limited to 25 MiB and ten minutes. Generated playback files are excluded. Space returns when stored assets are removed. Deleting a listing alone leaves its assets in storage. Signed-in viewers can report a video on its watch page. A reviewer can hide a video and revoke saved media links. A successful appeal restores the video privately. See the [launch gates and operator guide](../../docs/audits/evidence/2026-12-12-signal-house-operations/README.md).
 
 ## License
 
