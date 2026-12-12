@@ -463,3 +463,7 @@ COMPLETE locally for the [creator-to-viewer journey](../audits/evidence/2026-12-
 ## 2026-12-12 Signal House V2
 
 COMPLETE locally for [processing and recovery](../audits/evidence/2026-12-12-signal-house-recovery/README.md). The upload journey and four recovery cases passed with zero skips. Signal House keeps the existing video-client project and video-platform registry ID. VERIFY remains open for production. Next is V3 access control for metadata, source files, playback assets, thumbnails, HLS and mutations.
+
+## 2026-12-12 Signal House V3
+
+COMPLETE locally for [visibility and mutation boundaries](../audits/evidence/2026-12-12-signal-house-visibility/README.md). Three sessions verified direct media access, visibility changes and deletion. Legacy HLS requires a verified parent link or reprocessing. Physical erasure remains open. Next is V4 processing scale and resource limits.

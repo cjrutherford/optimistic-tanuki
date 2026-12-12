@@ -133,7 +133,7 @@ describe('VideoProcessingService', () => {
           });
         }
 
-        if (pattern.cmd === AssetCommands.CREATE) {
+        if (pattern.cmd === AssetCommands.CREATE_VIDEO_MEDIA) {
           return of({
             id: `created-${(payload as { name: string }).name}`,
           });
@@ -162,7 +162,11 @@ describe('VideoProcessingService', () => {
     expect(fetchSource).toHaveBeenCalledWith(
       new URL('http://assets:3006/internal/media/source-asset'),
       expect.objectContaining({
-        headers: { 'X-Internal-Media-Token': 'test-only' },
+        headers: expect.objectContaining({
+          'X-Internal-Media-Token': 'test-only',
+          'X-Internal-Media-Viewer': 'profile-1',
+          'X-Internal-Media-Signature': expect.any(String),
+        }),
         redirect: 'error',
       })
     );
@@ -174,7 +178,7 @@ describe('VideoProcessingService', () => {
       sourcePath: expect.stringContaining('.video-processing-imports'),
     });
     expect(assetsClient.send).toHaveBeenCalledWith(
-      { cmd: AssetCommands.CREATE },
+      { cmd: AssetCommands.CREATE_VIDEO_MEDIA },
       expect.objectContaining({
         name: 'playback.mp4',
         type: 'video',
@@ -186,14 +190,14 @@ describe('VideoProcessingService', () => {
       })
     );
     expect(assetsClient.send).toHaveBeenCalledWith(
-      { cmd: AssetCommands.CREATE },
+      { cmd: AssetCommands.CREATE_VIDEO_MEDIA },
       expect.not.objectContaining({
         name: 'playback.mp4',
         content: expect.any(String),
       })
     );
     expect(assetsClient.send).toHaveBeenCalledWith(
-      { cmd: AssetCommands.CREATE },
+      { cmd: AssetCommands.CREATE_VIDEO_MEDIA },
       expect.objectContaining({
         name: 'stream.m3u8',
         type: 'video',

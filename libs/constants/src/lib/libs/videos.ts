@@ -6,6 +6,7 @@ export const VideoCommands = {
   OPEN_ACCOUNT_EXPORT_CAPTURE: 'video.export.open',
   READ_ACCOUNT_EXPORT_CAPTURE: 'video.export.read',
   RELEASE_ACCOUNT_EXPORT_CAPTURE: 'video.export.release',
+  AUTHORIZE_MEDIA: 'video.authorize-media',
   // Video commands
   CREATE_VIDEO: 'create-video',
   FIND_ALL_VIDEOS: 'find-all-videos',

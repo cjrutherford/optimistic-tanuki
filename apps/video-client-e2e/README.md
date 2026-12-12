@@ -20,6 +20,7 @@ video_stack() {
 video_stack up -d --build video-client
 curl --retry-all-errors --retry 30 --retry-delay 1 -fsS -o /dev/null http://localhost:8093/api/videos/channels
 pnpm nx run video-client-e2e:e2e:journey
+pnpm nx run video-client-e2e:e2e:visibility
 # Only in this disposable project. The recovery suite interrupts running containers.
 SIGNAL_HOUSE_RECOVERY_PROJECT="$E2E_IMAGE_TAG" pnpm nx run video-client-e2e:e2e:recovery
 # After collecting results, discard only the disposable project created above.
@@ -27,6 +28,8 @@ video_stack down --volumes
 ```
 
 The journey requires successful browser registration, cookie login, channel creation, upload, processing, automatic watch navigation, decoded playback, seeking, reload, anonymous viewing and exact view-count readback. It uses no mocks or conditional skips. The separate `e2e:playback` configuration supplies simulated HTTP responses for isolated player tests.
+
+The visibility suite uses two fresh accounts and a guest. It verifies original and processed files, all HLS segments, listings, scheduling and owner-only changes through deletion.
 
 The recovery suite pauses, stops and starts the video worker and videos service. Run it serially on an isolated local project with the generated name and the video journey overlay. It checks retry authorization, competing retries, automatic recovery, staging cleanup, upload limits and invalid input. The dropped-transfer test aborts one browser request and retries with the same file. It does not test byte-offset resume.
 

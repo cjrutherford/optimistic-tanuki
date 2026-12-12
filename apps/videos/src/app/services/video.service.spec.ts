@@ -40,6 +40,50 @@ describe('VideoService processing lifecycle', () => {
     );
   });
 
+  it('rejects detached, stale and mixed-visibility media bindings', async () => {
+    const current = {
+      channel: { profileId: 'owner' },
+      visibility: 'public',
+      processingStatus: 'ready',
+      playbackAssetId: 'current',
+      hlsManifestAssetId: 'manifest',
+      thumbnailAssetId: 'thumb',
+    } as Video;
+    const segment = {
+      profileId: 'owner',
+      assetId: 'segment',
+      videoId: 'video',
+      segmentOf: 'current',
+    };
+    videoRepository.find.mockResolvedValue([current]);
+    await expect(service.authorizeMedia(segment)).resolves.toBe(true);
+    for (const override of [
+      { profileId: 'other' },
+      { segmentOf: 'stale' },
+      { videoId: undefined },
+      { segmentOf: undefined },
+    ]) {
+      await expect(
+        service.authorizeMedia({ ...segment, ...override })
+      ).resolves.toBe(false);
+    }
+    videoRepository.find.mockResolvedValue([
+      current,
+      { ...current, visibility: 'private' },
+    ]);
+    await expect(
+      service.authorizeMedia({ profileId: 'owner', assetId: 'thumb' })
+    ).resolves.toBe(false);
+    videoRepository.find.mockResolvedValue([
+      { ...current, processingStatus: VideoProcessingStatus.FAILED },
+    ]);
+    await expect(service.authorizeMedia(segment)).resolves.toBe(false);
+    videoRepository.find.mockResolvedValue([]);
+    await expect(
+      service.authorizeMedia({ ...segment, viewerProfileId: 'owner' })
+    ).resolves.toBe(false);
+  });
+
   it('creates uploaded videos in pending status with the source asset retained', async () => {
     channelRepository.findOne.mockResolvedValue({
       id: 'channel-1',

@@ -11,7 +11,10 @@ import {
 
 function container(service: 'videos' | 'video-transcoder-worker') {
   const project = process.env['SIGNAL_HOUSE_RECOVERY_PROJECT'];
-  if (!project || !/^(video-journey-[0-9]+|signal-v2-test)$/.test(project))
+  if (
+    !project ||
+    !/^(video-journey-[0-9]+|signal-v2-test|signal-v3-test)$/.test(project)
+  )
     throw new Error('Use an isolated video journey project');
   const name = project + '-' + service + '-1';
   const labels = JSON.parse(

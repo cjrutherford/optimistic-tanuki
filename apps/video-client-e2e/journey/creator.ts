@@ -75,7 +75,7 @@ export async function registerCreator(page: Page, baseURL: string | undefined) {
   expect(channel.id).toBeTruthy();
   return { channel, key };
 }
-export function fixture(info: TestInfo) {
+export function fixture(info: TestInfo, seconds = 6) {
   const file = info.outputPath('sample.mp4');
   execFileSync('ffmpeg', [
     '-loglevel',
@@ -85,7 +85,7 @@ export function fixture(info: TestInfo) {
     '-i',
     'testsrc2=size=320x180:rate=24',
     '-t',
-    '6',
+    String(seconds),
     '-an',
     '-c:v',
     'libx264',
@@ -99,13 +99,14 @@ export async function upload(
   page: Page,
   channelId: string,
   file: string,
-  key: string
+  key: string,
+  visibility: 'public' | 'unlisted' | 'private' = 'public'
 ) {
   await page.goto('/upload');
   await page.locator('#videoFile').setInputFiles(file);
   await page.locator('[name=title]').fill('Journey ' + key);
   await page.locator('[name=channelId]').selectOption(channelId);
-  await page.locator('[name=visibility]').selectOption('public');
+  await page.locator('[name=visibility]').selectOption(visibility);
   const uploaded = await (
     await post(page, '/api/videos', () =>
       page.getByRole('button', { name: 'Upload Video', exact: true }).click()

@@ -42,7 +42,7 @@ describe('ChannelService', () => {
 
     expect(repository.findOne).toHaveBeenCalledWith({
       where: { communitySlug: 'ot-live' },
-      relations: ['videos', 'subscriptions', 'feed'],
+      relations: ['feed'],
     });
     expect(result).toBe(channel);
   });
@@ -63,11 +63,11 @@ describe('ChannelService', () => {
 
     expect(repository.findOne).toHaveBeenNthCalledWith(1, {
       where: { communitySlug: 'channel-1' },
-      relations: ['videos', 'subscriptions', 'feed'],
+      relations: ['feed'],
     });
     expect(repository.findOne).toHaveBeenNthCalledWith(2, {
       where: { id: 'channel-1' },
-      relations: ['videos', 'subscriptions', 'feed'],
+      relations: ['feed'],
     });
     expect(result).toBe(channel);
   });

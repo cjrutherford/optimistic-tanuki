@@ -9,6 +9,7 @@ import { ClientProxy } from '@nestjs/microservices';
 import { firstValueFrom } from 'rxjs';
 import { Repository } from 'typeorm';
 import * as path from 'node:path';
+import { createHmac } from 'node:crypto';
 import { pipeline } from 'node:stream/promises';
 import { Readable } from 'node:stream';
 import { createWriteStream, promises as fs } from 'node:fs';
@@ -30,6 +31,13 @@ type AssetRecord = {
   name: string;
   profileId: string;
   storagePath: string;
+  audienceCommunityIds?: string[];
+  audienceRestrictions?: {
+    type: string;
+    profileId: string;
+    videoId?: string;
+  }[];
+  originKind?: string;
 };
 
 type ProcessingConfig = {
@@ -162,9 +170,20 @@ export class VideoProcessingService implements OnApplicationBootstrap {
       });
 
       const sourceAsset = await this.retrieveAsset(sourceAssetId);
-      if (sourceAsset.profileId !== profileId)
+      if (
+        sourceAsset.profileId !== profileId ||
+        sourceAsset.audienceCommunityIds?.length ||
+        (sourceAsset.originKind && sourceAsset.originKind !== 'ordinary') ||
+        sourceAsset.audienceRestrictions?.some(
+          (r) => r.type !== 'video' || r.profileId !== profileId || r.videoId
+        )
+      )
         throw new Error('VIDEO_SOURCE_PROFILE_BINDING_INVALID');
-      const result = await this.transcodeSource(videoId, sourceAsset.id);
+      const result = await this.transcodeSource(
+        videoId,
+        sourceAsset.id,
+        profileId
+      );
 
       let publication: Partial<Video>;
       try {
@@ -181,7 +200,8 @@ export class VideoProcessingService implements OnApplicationBootstrap {
               videoId,
               profileId,
               segmentPath,
-              AssetType.VIDEO
+              AssetType.VIDEO,
+              playbackAsset.id
             )
           );
         }
@@ -198,6 +218,7 @@ export class VideoProcessingService implements OnApplicationBootstrap {
               ).id
             : undefined);
         const manifestAsset = await this.createManifestAsset(
+          videoId,
           sourceAsset.profileId,
           result,
           segmentAssets
@@ -236,7 +257,11 @@ export class VideoProcessingService implements OnApplicationBootstrap {
 
   // On-disk assets are encrypted. Only Assets may authenticate and decrypt
   // the source. Stage the bytes under the existing per-video deletion fence.
-  private async transcodeSource(videoId: string, assetId: string) {
+  private async transcodeSource(
+    videoId: string,
+    assetId: string,
+    profileId: string
+  ) {
     const { mediaUrl, mediaToken } = this.config;
     if (!mediaUrl || !mediaToken) throw new Error('VIDEO_MEDIA_UNCONFIGURED');
     const parent = this.importDirectory(videoId);
@@ -257,10 +282,19 @@ export class VideoProcessingService implements OnApplicationBootstrap {
     const dir = await fs.mkdtemp(path.join(parent, 'source-'));
     const sourcePath = path.join(dir, 'input');
     try {
+      const timestamp = String(Date.now());
+      const signature = createHmac('sha256', mediaToken)
+        .update([assetId, profileId, timestamp].join(':'))
+        .digest('hex');
       const response = await fetch(
         new URL('/internal/media/' + encodeURIComponent(assetId), mediaUrl),
         {
-          headers: { 'X-Internal-Media-Token': mediaToken },
+          headers: {
+            'X-Internal-Media-Token': mediaToken,
+            'X-Internal-Media-Viewer': profileId,
+            'X-Internal-Media-Timestamp': timestamp,
+            'X-Internal-Media-Signature': signature,
+          },
           redirect: 'error',
           signal: AbortSignal.timeout(120_000),
         }
@@ -289,7 +323,8 @@ export class VideoProcessingService implements OnApplicationBootstrap {
     videoId: string,
     profileId: string,
     filePath: string,
-    type: AssetType
+    type: AssetType,
+    segmentOf?: string
   ): Promise<{ id: string }> {
     const fileName = path.basename(filePath);
     const extension = path.extname(fileName).slice(1);
@@ -301,13 +336,15 @@ export class VideoProcessingService implements OnApplicationBootstrap {
 
     try {
       const asset = await firstValueFrom(
-        this.assetsClient.send({ cmd: AssetCommands.CREATE }, {
+        this.assetsClient.send({ cmd: AssetCommands.CREATE_VIDEO_MEDIA }, {
+          videoId,
+          segmentOf,
           name: fileName,
           profileId,
           type,
           sourcePath: stagedSourcePath,
           fileExtension: extension,
-        } satisfies CreateAssetDto)
+        } satisfies CreateAssetDto & { videoId: string; segmentOf?: string })
       );
 
       return asset;
@@ -414,6 +451,7 @@ export class VideoProcessingService implements OnApplicationBootstrap {
   }
 
   private async createManifestAsset(
+    videoId: string,
     profileId: string,
     result: VideoTranscodeResult,
     segmentAssets: { id: string }[]
@@ -440,13 +478,14 @@ export class VideoProcessingService implements OnApplicationBootstrap {
       .join('\n');
 
     return firstValueFrom(
-      this.assetsClient.send({ cmd: AssetCommands.CREATE }, {
+      this.assetsClient.send({ cmd: AssetCommands.CREATE_VIDEO_MEDIA }, {
+        videoId,
         name: manifestName,
         profileId,
         type: AssetType.VIDEO,
         content: Buffer.from(rewrittenManifest, 'utf8').toString('base64'),
         fileExtension: path.extname(manifestName).slice(1),
-      } satisfies CreateAssetDto)
+      } satisfies CreateAssetDto & { videoId: string })
     );
   }
 }

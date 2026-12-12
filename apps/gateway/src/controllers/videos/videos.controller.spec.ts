@@ -22,6 +22,19 @@ describe('VideosController', () => {
       controllers: [VideosController],
       providers: [
         {
+          provide: ServiceTokens.ASSETS_SERVICE,
+          useValue: {
+            send: jest.fn(() =>
+              of({
+                type: 'video',
+                profileId: 'profile',
+                originKind: 'ordinary',
+                audienceRestrictions: [{ type: 'video', profileId: 'profile' }],
+              })
+            ),
+          },
+        },
+        {
           provide: ServiceTokens.VIDEOS_SERVICE,
           useValue: videosService,
         },
@@ -120,7 +133,17 @@ describe('VideosController', () => {
   it('forwards the guard-verified viewer profile id on single-video lookup', async () => {
     const req = { user: { profileId: 'viewer-9' } } as any;
 
-    await expect(controller.findOneVideo(req, 'video-1')).resolves.toEqual([]);
+    videosService.send.mockReturnValueOnce(
+      of({
+        id: 'video-1',
+        sourceAssetId: 'original',
+        processingError: 'internal',
+        views: [{}],
+      })
+    );
+    await expect(controller.findOneVideo(req, 'video-1')).resolves.toEqual({
+      id: 'video-1',
+    });
 
     expect(videosService.send).toHaveBeenCalledWith(
       { cmd: VideoCommands.FIND_ONE_VIDEO },
@@ -131,7 +154,17 @@ describe('VideosController', () => {
   it('forwards an undefined viewer id for anonymous single-video lookup', async () => {
     const req = {} as any;
 
-    await expect(controller.findOneVideo(req, 'video-1')).resolves.toEqual([]);
+    videosService.send.mockReturnValueOnce(
+      of({
+        id: 'video-1',
+        sourceAssetId: 'original',
+        processingError: 'internal',
+        views: [{}],
+      })
+    );
+    await expect(controller.findOneVideo(req, 'video-1')).resolves.toEqual({
+      id: 'video-1',
+    });
 
     expect(videosService.send).toHaveBeenCalledWith(
       { cmd: VideoCommands.FIND_ONE_VIDEO },

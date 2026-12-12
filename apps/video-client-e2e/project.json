@@ -21,6 +21,10 @@
       "executor": "@nx/playwright:playwright",
       "options": {},
       "configurations": {
+        "visibility": {
+          "config": "apps/video-client-e2e/playwright.visibility.config.ts",
+          "skipInstall": true
+        },
         "recovery": {
           "config": "apps/video-client-e2e/playwright.recovery.config.ts",
           "skipInstall": true

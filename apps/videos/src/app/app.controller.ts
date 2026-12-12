@@ -66,7 +66,8 @@ export class AppController {
 
   @MessagePattern({ cmd: VideoCommands.DELETE_CHANNEL })
   async deleteChannel(@Payload() id: string) {
-    return this.channelService.remove(id);
+    await this.channelService.remove(id);
+    return { deleted: true };
   }
 
   // Video endpoints
@@ -78,6 +79,13 @@ export class AppController {
   @MessagePattern({ cmd: VideoCommands.FIND_ALL_VIDEOS })
   async findAllVideos() {
     return this.videoService.findAll();
+  }
+
+  @MessagePattern({ cmd: VideoCommands.AUTHORIZE_MEDIA })
+  authorizeMedia(
+    @Payload() input: Parameters<VideoService['authorizeMedia']>[0]
+  ) {
+    return this.videoService.authorizeMedia(input);
   }
 
   @MessagePattern({ cmd: VideoCommands.FIND_ONE_VIDEO })
@@ -92,8 +100,12 @@ export class AppController {
   }
 
   @MessagePattern({ cmd: VideoCommands.FIND_VIDEOS_BY_CHANNEL })
-  async findVideosByChannel(@Payload() channelId: string) {
-    return this.videoService.findByChannel(channelId);
+  async findVideosByChannel(
+    @Payload() data: string | { channelId: string; viewerProfileId?: string }
+  ) {
+    return typeof data === 'string'
+      ? this.videoService.findByChannel(data)
+      : this.videoService.findByChannel(data.channelId, data.viewerProfileId);
   }
 
   @MessagePattern({ cmd: VideoCommands.FIND_RECOMMENDED_VIDEOS })
@@ -110,9 +122,18 @@ export class AppController {
 
   @MessagePattern({ cmd: VideoCommands.UPDATE_VIDEO })
   async updateVideo(
-    @Payload() payload: { id: string; updateVideoDto: UpdateVideoDto }
+    @Payload()
+    payload: {
+      id: string;
+      updateVideoDto: UpdateVideoDto;
+      profileId: string;
+    }
   ) {
-    return this.videoService.update(payload.id, payload.updateVideoDto);
+    return this.videoService.update(
+      payload.id,
+      payload.updateVideoDto,
+      payload.profileId
+    );
   }
 
   @MessagePattern({ cmd: VideoCommands.INCREMENT_VIEW_COUNT })
@@ -133,8 +154,8 @@ export class AppController {
   }
 
   @MessagePattern({ cmd: VideoCommands.DELETE_VIDEO })
-  async deleteVideo(@Payload() id: string) {
-    return this.videoService.remove(id);
+  async deleteVideo(@Payload() data: { id: string; profileId: string }) {
+    return this.videoService.remove(data.id, data.profileId);
   }
 
   @MessagePattern({ cmd: VideoCommands.MARK_VIDEO_PROCESSING })

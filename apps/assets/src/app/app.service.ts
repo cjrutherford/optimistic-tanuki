@@ -16,6 +16,7 @@ import {
   StorageStrategy,
   AssetType,
   AssetAudienceRestriction,
+  VideoMediaRestriction,
 } from '@optimistic-tanuki/models';
 import { RpcException } from '@nestjs/microservices';
 import {
@@ -398,7 +399,10 @@ export class AppService implements OnModuleInit, OnModuleDestroy {
     });
   }
 
-  async createAsset(data: CreateAssetDto): Promise<AssetEntity> {
+  async createAsset(
+    data: CreateAssetDto,
+    video?: VideoMediaRestriction
+  ): Promise<AssetEntity> {
     let reserved: AssetEntity | undefined;
     let stored: AssetEntity | undefined;
     try {
@@ -444,7 +448,10 @@ export class AppService implements OnModuleInit, OnModuleDestroy {
         type: data.type,
         storageStrategy: StorageStrategy.LOCAL_BLOCK_STORAGE,
         audienceCommunityIds: data.communityId ? [data.communityId] : [],
-        audienceRestrictions: data.audienceRestrictions ?? [],
+        audienceRestrictions: [
+          ...(data.audienceRestrictions ?? []),
+          ...(video ? [video] : []),
+        ],
         originKind: 'ordinary',
         originProfileId: null,
         originAppId: null,
