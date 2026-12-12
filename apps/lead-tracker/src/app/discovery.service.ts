@@ -1,3 +1,4 @@
+import { DiscoveryQueue } from './discovery-queue';
 import { discoveryFetch } from './discovery/discovery-http';
 import { Injectable, Logger } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
@@ -54,8 +55,8 @@ const CONTACT_FETCH_TIMEOUT_MS = 5000;
 @Injectable()
 export class DiscoveryService {
   private readonly logger = new Logger(DiscoveryService.name);
-  private readonly queue: { topicId: string; queuedAt: number }[] = [];
-  private readonly pendingTopics = new Set<string>();
+  private wakeup?: NodeJS.Timeout;
+  private stopping = false;
   private readonly latestResults = new Map<
     string,
     LeadTopicDiscoveryResultDto
@@ -67,6 +68,7 @@ export class DiscoveryService {
   private processing = false;
 
   constructor(
+    private readonly jobs: DiscoveryQueue,
     @InjectRepository(Lead)
     private readonly leadRepository: Repository<Lead>,
     @InjectRepository(LeadTopic)
@@ -123,7 +125,12 @@ export class DiscoveryService {
       return null;
     }
 
-    return this.enqueue(topic);
+    await this.jobs.submit(topic.id);
+    const current = this.latestResults.get(topic.id);
+    const result = current?.queued ? current : this.queuedResult(topic);
+    this.latestResults.set(topic.id, result);
+    this.startWorker();
+    return result;
   }
 
   async getStatus(
@@ -137,8 +144,11 @@ export class DiscoveryService {
       return null;
     }
 
+    const current = this.latestResults.get(topicId);
+    if (await this.jobs.pending(topicId))
+      return current?.queued ? current : this.queuedResult(topic);
     return (
-      this.latestResults.get(topicId) || {
+      (!current?.queued && current) || {
         topicId,
         linkedLeadCount: topic.leadCount,
         addedCount: 0,
@@ -167,17 +177,8 @@ export class DiscoveryService {
     );
   }
 
-  enqueue(topic: LeadTopic): LeadTopicDiscoveryResultDto {
-    const current = this.latestResults.get(topic.id);
-    if (current && this.pendingTopics.has(topic.id)) return current;
-    if (!this.pendingTopics.has(topic.id)) {
-      this.pendingTopics.add(topic.id);
-      this.queue.push({ topicId: topic.id, queuedAt: Date.now() });
-      this.logger.log(`Discovery queued depth=${this.queue.length}`);
-      this.startWorker();
-    }
-
-    const queuedResult: LeadTopicDiscoveryResultDto = {
+  private queuedResult(topic: LeadTopic): LeadTopicDiscoveryResultDto {
+    return {
       topicId: topic.id,
       linkedLeadCount: topic.leadCount,
       addedCount: 0,
@@ -197,116 +198,121 @@ export class DiscoveryService {
         providersWithIssues: 0,
       },
     };
-
-    this.latestResults.set(topic.id, queuedResult);
-    return queuedResult;
   }
 
   async runNow(topicId: string): Promise<LeadTopicDiscoveryResultDto | null> {
     return this.processTopicDiscovery(topicId);
   }
 
+  onApplicationBootstrap() {
+    this.startWorker();
+    this.wakeup = setInterval(() => this.startWorker(), 15000);
+    this.wakeup.unref();
+  }
+
+  onModuleDestroy() {
+    this.stopping = true;
+    clearInterval(this.wakeup);
+  }
+
   private startWorker() {
-    if (this.processing) return;
+    if (this.processing || this.stopping) return;
     this.processing = true;
-    setImmediate(() =>
-      this.processLoop().catch((error) => {
-        this.logger.error('Discovery worker failed', error);
-        this.processing = false;
-      })
-    );
+    setImmediate(() => void this.processLoop());
   }
 
   private async processLoop() {
-    while (this.queue.length) {
-      const { topicId, queuedAt } = this.queue.shift()!;
-      const startedAt = Date.now();
-      this.logger.log(
-        `Discovery started depth=${this.queue.length} waitMs=${
-          startedAt - queuedAt
-        }`
-      );
+    try {
+      while (!this.stopping) {
+        const found = await this.jobs.take((job) =>
+          this.processJob(job.topicId, job.queuedAt.getTime())
+        );
+        if (!found) break;
+      }
+    } catch {
+      this.logger.error('oc_discovery_queue_unavailable');
+    } finally {
+      this.processing = false;
+    }
+  }
 
-      try {
-        const topic = await this.leadTopicRepository.findOneBy({ id: topicId });
-        if (topic) {
-          this.latestResults.set(topicId, {
-            topicId,
-            linkedLeadCount: topic.leadCount,
-            addedCount: 0,
-            removedCount: 0,
-            queued: true,
-            status: 'running',
-            lastRun: topic.lastRun?.toISOString(),
-            providerResults:
-              this.latestResults.get(topicId)?.providerResults || [],
-            message: 'Discovery is running for this topic.',
-            severity: 'info',
-            summaryTitle: 'Discovery running',
-            summaryBody: 'Discovery is running for this topic.',
-            actionItems: [],
-            diagnosticCounts: {
-              errors: 0,
-              warnings: 0,
-              providersWithIssues: 0,
-            },
-          });
-        }
-        if (!topic) {
-          this.latestResults.delete(topicId);
-          continue;
-        }
-        await this.processTopicDiscovery(topicId);
-      } catch (error) {
-        this.logger.error(`Discovery failed for topic ${topicId}`, error);
+  private async processJob(topicId: string, queuedAt: number) {
+    const startedAt = Date.now();
+    this.logger.log(`Discovery started waitMs=${startedAt - queuedAt}`);
+    if (startedAt - queuedAt > 60000)
+      this.logger.warn('oc_discovery_wait_over_60s');
+    try {
+      const topic = await this.leadTopicRepository.findOneBy({ id: topicId });
+      if (topic) {
         this.latestResults.set(topicId, {
           topicId,
-          linkedLeadCount: 0,
+          linkedLeadCount: topic.leadCount,
           addedCount: 0,
           removedCount: 0,
-          queued: false,
-          status: 'failed',
-          providerResults: [],
-          message: `Discovery failed: ${
-            error instanceof Error ? error.message : 'Unknown error'
-          }`,
-          severity: 'error',
-          summaryTitle: 'Discovery failed',
-          summaryBody: error instanceof Error ? error.message : 'Unknown error',
-          actionItems: [
-            'Retry discovery after checking the topic configuration and provider settings.',
-          ],
+          queued: true,
+          status: 'running',
+          lastRun: topic.lastRun?.toISOString(),
+          providerResults:
+            this.latestResults.get(topicId)?.providerResults || [],
+          message: 'Discovery is running for this topic.',
+          severity: 'info',
+          summaryTitle: 'Discovery running',
+          summaryBody: 'Discovery is running for this topic.',
+          actionItems: [],
           diagnosticCounts: {
-            errors: 1,
+            errors: 0,
             warnings: 0,
-            providersWithIssues: 1,
+            providersWithIssues: 0,
           },
         });
-      } finally {
-        this.pendingTopics.delete(topicId);
-        const result = this.latestResults.get(topicId);
-        if (result?.status === 'failed' || result?.diagnosticCounts?.errors) {
-          const sources = result.providerResults
-            .filter((p) => p.status === 'error')
-            .map((p) => p.providerName)
-            .join(',');
-          this.logger.warn(
-            `oc_discovery_error status=${result.status} sources=${
-              sources || 'worker'
-            }`
-          );
-        }
-        this.logger.log(
-          `Discovery finished depth=${this.queue.length} durationMs=${
-            Date.now() - startedAt
-          } status=${result?.status ?? 'unknown'} providerErrors=${
-            result?.diagnosticCounts?.errors ?? 0
+      }
+      if (!topic) {
+        this.latestResults.delete(topicId);
+        return;
+      }
+      await this.processTopicDiscovery(topicId);
+    } catch {
+      this.logger.error('Discovery job failed');
+      this.latestResults.set(topicId, {
+        topicId,
+        linkedLeadCount: 0,
+        addedCount: 0,
+        removedCount: 0,
+        queued: false,
+        status: 'failed',
+        providerResults: [],
+        message: 'Discovery failed. Please retry.',
+        severity: 'error',
+        summaryTitle: 'Discovery failed',
+        summaryBody: 'Discovery failed. Please retry.',
+        actionItems: [
+          'Retry discovery after checking the topic configuration and provider settings.',
+        ],
+        diagnosticCounts: {
+          errors: 1,
+          warnings: 0,
+          providersWithIssues: 1,
+        },
+      });
+    } finally {
+      const result = this.latestResults.get(topicId);
+      if (result?.status === 'failed' || result?.diagnosticCounts?.errors) {
+        const sources = result.providerResults
+          .filter((p) => p.status === 'error')
+          .map((p) => p.providerName)
+          .join(',');
+        this.logger.warn(
+          `oc_discovery_error status=${result.status} sources=${
+            sources || 'worker'
           }`
         );
       }
+      this.logger.log(
+        `Discovery finished durationMs=${Date.now() - startedAt} status=${
+          result?.status ?? 'unknown'
+        } providerErrors=${result?.diagnosticCounts?.errors ?? 0}`
+      );
     }
-
-    this.processing = false;
   }
 
   private async processTopicDiscovery(
@@ -476,10 +482,7 @@ export class DiscoveryService {
             result,
           };
         } catch (error) {
-          this.logger.error(
-            `Provider ${provider.providerName} failed for topic ${topic.id}`,
-            error instanceof Error ? error.stack : String(error)
-          );
+          this.logger.error(`Provider ${provider.providerName} failed`);
           return {
             providerName: provider.providerName,
             result: {
@@ -801,11 +804,7 @@ export class DiscoveryService {
           );
         }
       } catch (error) {
-        this.logger.debug(
-          `Contact extraction fetch failed for ${lead.originalPostingUrl}: ${
-            error instanceof Error ? error.message : String(error)
-          }`
-        );
+        this.logger.debug('Contact extraction fetch failed');
       }
     }
 
@@ -983,6 +982,16 @@ export class DiscoveryService {
     warning: string
   ): LeadTopicDiscoveryIssueDto {
     const normalizedWarning = warning.toLowerCase();
+
+    if (normalizedWarning.includes('discovery is disabled')) {
+      return {
+        type: 'provider-failure',
+        severity: 'error',
+        summary: 'Discovery source disabled',
+        detail: 'This source is disabled by the operator.',
+        action: 'Choose another active source or contact the operator.',
+      };
+    }
 
     if (normalizedWarning.includes('api key')) {
       return {

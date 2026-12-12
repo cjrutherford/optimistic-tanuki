@@ -1,3 +1,5 @@
+import { AddDiscoveryJobs1797109767913 } from '../../migrations/1797109767913-add-discovery-jobs';
+import { DiscoveryJob } from './entities/discovery-job.entity';
 import { AddMapsUsage1797109653537 } from '../../migrations/1797109653537-add-maps-usage';
 import { MapsUsage } from './entities/maps-usage.entity';
 import { ConfigService } from '@nestjs/config';
@@ -55,6 +57,7 @@ const loadDatabase = (config: ConfigService) => {
     FlowBookingUpdate,
     LeadNotificationOutbox,
     MapsUsage,
+    DiscoveryJob,
   ];
   const ormConfig: PostgresConnectionOptions = {
     type: 'postgres',
@@ -90,6 +93,7 @@ const loadDatabase = (config: ConfigService) => {
       AddHaiLeadSlaAndNotificationOutbox1790521920248,
       AddHaiHardwareProposalCommit1790555122555,
       AddMapsUsage1797109653537,
+      AddDiscoveryJobs1797109767913,
     ],
     migrationsRun: process.env.OT_RUN_MIGRATIONS_ON_START === 'true',
   };

@@ -1,3 +1,4 @@
+import { DiscoveryQueue } from './discovery-queue';
 import { Test, TestingModule } from '@nestjs/testing';
 import { getRepositoryToken } from '@nestjs/typeorm';
 import {
@@ -33,6 +34,7 @@ import { LeadQualificationService } from './lead-qualification.service';
 describe('DiscoveryService', () => {
   const originalFetch = global.fetch;
   let service: DiscoveryService;
+  let jobs: jest.Mocked<DiscoveryQueue>;
   let leadRepository: jest.Mocked<Repository<Lead>>;
   let topicRepository: jest.Mocked<Repository<LeadTopic>>;
   let linkRepository: jest.Mocked<Repository<LeadTopicLink>>;
@@ -160,6 +162,14 @@ describe('DiscoveryService', () => {
       providers: [
         DiscoveryService,
         {
+          provide: DiscoveryQueue,
+          useValue: {
+            submit: jest.fn().mockResolvedValue(undefined),
+            pending: jest.fn().mockResolvedValue(true),
+            take: jest.fn().mockResolvedValue(false),
+          },
+        },
+        {
           provide: getRepositoryToken(Lead),
           useValue: mockLeadRepository,
         },
@@ -214,6 +224,7 @@ describe('DiscoveryService', () => {
     }).compile();
 
     service = module.get(DiscoveryService);
+    jobs = module.get(DiscoveryQueue);
     leadRepository = module.get(getRepositoryToken(Lead));
     topicRepository = module.get(getRepositoryToken(LeadTopic));
     linkRepository = module.get(getRepositoryToken(LeadTopicLink));
@@ -244,6 +255,7 @@ describe('DiscoveryService', () => {
   });
 
   afterEach(() => {
+    service.onModuleDestroy();
     global.fetch = originalFetch;
     jest.restoreAllMocks();
   });
@@ -522,11 +534,59 @@ describe('DiscoveryService', () => {
     );
   });
 
+  it('does not acknowledge a job when the queue is unavailable', async () => {
+    topicRepository.findOneBy.mockResolvedValue(topic);
+    jobs.submit.mockRejectedValueOnce(new Error('offline'));
+    await expect(service.request(topic.id)).rejects.toThrow('offline');
+    expect(jobs.take).not.toHaveBeenCalled();
+  });
+
+  it('reports pending work after restart and drains it without a new submission', async () => {
+    topicRepository.findOneBy.mockResolvedValue(topic);
+    jobs.take.mockImplementationOnce(async (run) => {
+      await run({ topicId: topic.id, queuedAt: new Date(Date.now() - 61000) });
+      jobs.pending.mockResolvedValue(false);
+      return true;
+    });
+    const warn = jest.spyOn(service['logger'], 'warn');
+    expect((await service.getStatus(topic.id))?.status).toBe('queued');
+    service.onApplicationBootstrap();
+    await new Promise<void>((resolve) => setImmediate(resolve));
+    expect((await service.getStatus(topic.id))?.status).toBe('completed');
+    expect(jobs.submit).not.toHaveBeenCalled();
+    expect(warn).toHaveBeenCalledWith('oc_discovery_wait_over_60s');
+    expect(topicRepository.update).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps prior Maps links when paid discovery is disabled', async () => {
+    topicRepository.findOneBy.mockResolvedValue({
+      ...topic,
+      sources: [LeadDiscoverySource.GOOGLE_MAPS],
+    });
+    linkRepository.find.mockResolvedValue([
+      {
+        leadId: matchingLead.id,
+        topicId: topic.id,
+        linkType: 'auto',
+        sourceProvider: 'google-maps',
+      } as LeadTopicLink,
+    ]);
+    googleMapsProvider.search.mockResolvedValue({
+      candidates: [],
+      warnings: ['Google Maps discovery is disabled.'],
+      queries: [],
+    });
+    const result = await service.runNow(topic.id);
+    expect(result?.removedCount).toBe(0);
+    expect(linkRepository.remove).not.toHaveBeenCalled();
+  });
+
   it('returns queued status when discovery is requested', async () => {
     topicRepository.findOneBy.mockResolvedValue(topic);
 
     const result = await service.request(topic.id);
-    expect(service.enqueue(topic)).toBe(result);
+    expect(await service.request(topic.id)).toBe(result);
+    expect(await service.getStatus(topic.id)).toBe(result);
 
     expect(result).toEqual(
       expect.objectContaining({

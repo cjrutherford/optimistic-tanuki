@@ -180,4 +180,4 @@ R01–R03's bounded reconciliation/repair batch is locally complete; whole-produ
 
 ## 2026-12-12 — R07 Opportunity Compass
 
-[Local R07A–F evidence and remaining gates](../audits/evidence/2026-12-12-opportunity-compass/README.md). The original discovery and recovery checks now include a full text résumé interview, successful local model generation, two-account export and history deletion, provider retirement, date filtering and per-worker limits. Keep release on hold pending production provider and model decisions, personal data lifecycle approval, operational alerts and restart recovery.
+[Local R07A–I evidence and remaining gates](../audits/evidence/2026-12-12-opportunity-compass/README.md). The original discovery and recovery checks now include a full text résumé interview, successful local model generation, two-account export and history deletion, provider retirement, date filtering and per-worker limits. Worker crash recovery, model opt-in and shared Maps request accounting passed local checks. Keep release on hold for production data policy, provider and model approvals, external alerts and capacity testing.

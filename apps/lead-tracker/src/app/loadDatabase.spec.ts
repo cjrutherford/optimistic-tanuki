@@ -24,7 +24,7 @@ describe('lead-tracker loadDatabase', () => {
     const options = loadDatabase(config);
 
     expect(options.migrationsRun).toBe(true);
-    expect(options.migrations).toHaveLength(25);
+    expect(options.migrations).toHaveLength(26);
     expect(options.entities).toContainEqual(expect.any(Function));
   });
 });

@@ -1,6 +1,6 @@
 # Opportunity Compass — R07 readiness
 
-**Hold public launch.** R07A–F establish a local job-search workflow with synthetic profiles, a live public feed and a local model. The original A–C observations below describe the baseline. D–F record what changed. Production provider access, retention policy, cost monitoring and worker restart recovery remain open.
+**Hold public launch.** R07A–I establish local discovery, scoped data controls, opt-in model processing, shared Maps request accounting and worker crash recovery. Production data handling, paid-provider approval, external alerts and staging capacity remain open. Each section records the state at the time of its checks.
 
 ## R07A — Fresh user and return session
 
@@ -49,9 +49,46 @@ Chrome exercised two synthetic accounts, two interview records and two draft ver
 - The [request budget](../../../../apps/lead-tracker/src/app/discovery/discovery-http.ts) allows 30 calls per rolling minute per adapter or lookup category, 10 for Maps. Search, page analysis and posting enrichment have separate buckets. Discovery requests have a 15-second ceiling with shorter existing deadlines preserved. These provisional caps apply per worker across profiles and reset on restart. Multiple replicas multiply capacity. Confirm vendor quotas, attribution and spend alerts before launch. Endpoint availability alone gives no assurance of matching results.
 - Production builds passed for gateway, lead-tracker and leads-app during D–F. Lint passed with warnings. The full local Chrome run passed 22 scenarios with live checks enabled. After the final opt-in and internal-source changes, the interview, Jobicy and source picker scenarios passed again. Focused tests covered retirement, expiry, rolling limits, opt-in and request cancellation. The first Maps suite exhausted a shared budget across independent cases. Each case now receives a fresh budget, with a regression test proving an exhausted budget makes no paid request.
 
+## R07G — Model processing and personal data
+
+Model calls now require `LEAD_TRACKER_MODEL_ENABLED=true` on the worker. A configured Ollama host alone is insufficient. The default keeps the deterministic interview and document paths available. The switch applies to the entire lead-tracker service. Before enabling it, approve the target host, any fallback model, who can access requests, and retention at each hop. Restart the worker after changing settings. Disabling the switch does not erase previous records.
+
+The model and fallback logs now omit raw parser exceptions, supplied filenames and generated topic names. The focused configuration, model, onboarding and document generation run passed 42 tests. Both workers in the restart drill reported deterministic mode. The live model test in D predates this switch. No new production model, privacy policy, log purge or backup lifetime was approved.
+
+## R07H — Paid requests and operational alerts
+
+Maps is off by default. Enable only with an approved key, `LEAD_DISCOVERY_GOOGLE_MAPS_ENABLED=true` and a positive integer `LEAD_MAPS_DAILY_REQUEST_LIMIT`. The [Maps client](../../../../apps/lead-tracker/src/app/discovery/maps-client.ts) covers autocomplete, geocoding, text search and place details. All workers sharing the database must use the same limit. Their local minute limits still apply. The daily counter uses UTC and reserves before sending, including requests that later fail. The counter stores a date and count. A missing cap, exhausted budget or failed reservation prevents sending. Different request types can have different prices. This ceiling does not establish a dollar budget or cover other services using the same key.
+
+Six concurrent calls through separate client instances competed for three slots on disposable PostgreSQL 17. Three reached a simulated transport. A new connection still rejected the seventh call. No paid traffic was sent. Focused tests exercised the two thresholds, denied requests, autocomplete and Maps discovery.
+
+| Worker log signal                                | Operator response                                                                                       |
+| ------------------------------------------------ | ------------------------------------------------------------------------------------------------------- |
+| `oc_maps_budget threshold=80` or `threshold=100` | Check vendor usage and current spend. At 100 percent, wait for UTC rollover or disable Maps.            |
+| `oc_maps_budget_unavailable`                     | Check database reachability and the counter migration before retrying.                                  |
+| `oc_discovery_error`                             | Review the affected provider or worker. Confirm configuration and probe public sources before retrying. |
+| `oc_discovery_wait_over_60s`                     | A job waited over one minute before starting. Check backlog and provider latency.                       |
+| `oc_discovery_queue_unavailable`                 | Check the queue migration and connection pool. Workers recheck every 15 seconds.                        |
+
+These are log events. Configure external notification routing, alert deduplication and an independent worker heartbeat before launch. A stopped worker cannot emit its own alerts.
+
+## R07I — Worker restart recovery
+
+Apply both generated lead-tracker migrations before rolling out the worker. Drain older in-memory workers first. The [queue](../../../../apps/lead-tracker/src/app/discovery-queue.ts) commits one pending row per topic before acknowledging a request. Rows hold only the topic ID and queue time. Workers claim rows with PostgreSQL row locks, skip locked rows and reload topic state. Startup and periodic scans recover interrupted jobs. Deleting a topic leaves no job payload to process. Normal handled failures finish with a retry action. Detailed diagnostics stay in worker memory.
+
+The delivery guarantee is **at least once**. A process loss after writing results and before acknowledging the job can repeat a provider call. The queue transaction holds a database connection during execution, so reserve pool capacity for the worker's other queries. Test long-running requests and pool saturation in staging.
+
+### Local crash drill
+
+1. Generated both migrations with the owning Nx target, reviewed their SQL and ran all 26 migrations on a fresh PostgreSQL 17 database. The repository migration validator and Compose configuration check passed.
+2. Created two synthetic topics with deliberately unmatched Jobicy keywords. Submitted the first twice and the second once through the real queue. Verified two pending rows.
+3. Held topic updates in a separate transaction, started the built lead-tracker process and confirmed a second connection could claim only one of the two queue rows with `SKIP LOCKED`. Killed that worker and released the test transaction. Both jobs remained.
+4. Started a replacement without resubmission. Both topics acquired a last-run timestamp, both jobs completed with zero provider errors and the queue emptied. No matching job was expected. This drill exercised process loss on one database, without database failover.
+
+The production worker build and lint passed. Focused tests also verified that unavailable storage prevents acknowledgement, a pending job is visible after restart, a delayed job emits a warning and disabled Maps retains existing links. The 22-scenario Chrome result belongs to D–F. G–I were verified at service and database level.
+
 ## Reproduction
 
-Use isolated migrated services with seeded permissions, a gateway composition exposing authentication, profiles and leads, and the production app server at its registered origin. The local stack used mounted builds. Profile routing needed the AI orchestration and Telos composition entries. The unrelated forum dependency failed startup and was bypassed for this targeted run. A full clean Compose startup remains unverified. The live tests require Chrome, unzip, outbound Jobicy access, a reachable model configured for interview and application generation, and permission to create disposable users.
+Use isolated migrated services with seeded permissions, a gateway composition exposing authentication, profiles and leads, and the production app server at its registered origin. The local stack used mounted builds. Profile routing needed the AI orchestration and Telos composition entries. The unrelated forum dependency failed startup and was bypassed for this targeted run. A full clean Compose startup remains unverified. The live tests require Chrome, unzip, outbound Jobicy access, a reachable model configured for interview and application generation with `LEAD_TRACKER_MODEL_ENABLED=true` set inside the test worker, and permission to create disposable users.
 
 ```sh
 export NX_DAEMON=false NX_ISOLATE_PLUGINS=false NX_NO_CLOUD=true

@@ -308,11 +308,7 @@ export class GoogleMapsDiscoveryProvider implements TopicDiscoveryProvider {
         queries,
       };
     } catch (error) {
-      this.logger.warn(
-        `Google Maps discovery failed for topic ${topic.id}: ${
-          error instanceof Error ? error.message : String(error)
-        }`
-      );
+      this.logger.warn('Google Maps discovery failed');
       return {
         candidates: [],
         warnings: [
@@ -480,11 +476,7 @@ export class GoogleMapsDiscoveryProvider implements TopicDiscoveryProvider {
       this.geocodeCache.set(location, resolved);
       return resolved;
     } catch (error) {
-      this.logger.warn(
-        `Google Maps geocode failed for "${location}": ${
-          error instanceof Error ? error.message : String(error)
-        }`
-      );
+      this.logger.warn('Google Maps geocode failed');
       throw error;
     }
   }
