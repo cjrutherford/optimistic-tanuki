@@ -705,6 +705,7 @@ services:
       SMTP_USER: ${SMTP_USER:-}
       SMTP_PASS: ${SMTP_PASS:-}
       SMTP_FROM: ${SMTP_FROM:-no-reply@christopherrutherford.net}
+      LEAD_TRACKER_MODEL_ENABLED: ${LEAD_TRACKER_MODEL_ENABLED:-false}
       OLLAMA_HOST: ${OLLAMA_HOST:-prompt-proxy}
       OLLAMA_PORT: ${OLLAMA_PORT:-11434}
       OLLAMA_MODEL: ${OLLAMA_MODEL:-granite4:tiny-h}

@@ -89,9 +89,7 @@ export class ApplicationGenerationService {
         modelGenerated = true;
       } catch (error) {
         this.logger.warn(
-          `Application generation via LLM failed, using deterministic fallback: ${
-            (error as Error).message
-          }`
+          `Application generation via LLM failed, using deterministic fallback`
         );
         resume = this.buildResumeDeterministically(profile, lead);
         coverLetter = this.buildCoverLetterDeterministically(profile, lead);

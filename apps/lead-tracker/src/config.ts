@@ -6,6 +6,7 @@ import 'pg';
 export declare type LeadTrackerConfigType = {
   listenPort: number;
   ollama: {
+    enabled: boolean;
     host: string;
     port: number;
     model: string;
@@ -98,6 +99,7 @@ const loadConfig = () => {
     ...configData,
     listenPort: toNumber(process.env.LISTEN_PORT, configData.listenPort),
     ollama: {
+      enabled: process.env.LEAD_TRACKER_MODEL_ENABLED === 'true',
       host: process.env.OLLAMA_HOST || ollamaConfig?.host || 'prompt-proxy',
       port: toNumber(process.env.OLLAMA_PORT, ollamaConfig?.port ?? 11434),
       // Last-resort default. gemma3 used to sit here and was never on the

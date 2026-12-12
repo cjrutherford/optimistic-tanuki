@@ -195,12 +195,19 @@ export class LlmOnboardingAnalysisService {
   private initializeModel(): void {
     try {
       const ollama = this.config.get<{
+        enabled: boolean;
         host: string;
         port: number;
         model: string;
         temperature: number;
       }>('ollama');
 
+      if (ollama?.enabled !== true) {
+        this.logger.log(
+          'Lead model processing disabled. Using deterministic generation.'
+        );
+        return;
+      }
       if (!ollama?.host || !ollama?.port) {
         this.logger.warn('Ollama config missing, LLM analysis disabled');
         return;
@@ -258,7 +265,7 @@ export class LlmOnboardingAnalysisService {
           ).join(', ')
       );
     } catch (error) {
-      this.logger.error('Failed to initialize LLM model', error);
+      this.logger.error('Failed to initialize LLM model');
       this.llm = null;
     }
   }
@@ -325,11 +332,7 @@ export class LlmOnboardingAnalysisService {
         throw error;
       }
 
-      this.logger.warn(
-        `${chosen.model} topic analysis failed (${
-          (error as Error).message
-        }); ` + `retrying on ${this.fallbackModelName}`
-      );
+      this.logger.warn(`Model topic analysis failed. Retrying with fallback.`);
       response = await ask(this.fallbackLlm);
     }
 
@@ -682,8 +685,8 @@ Excluded Industries: ${
       }
       return parsed;
     } catch (error) {
-      this.logger.error('Failed to parse LLM JSON response', error);
-      throw new Error(`Invalid JSON from LLM: ${(error as Error).message}`);
+      this.logger.error('Failed to parse LLM JSON response');
+      throw new Error('Invalid JSON from LLM');
     }
   }
 
@@ -713,9 +716,7 @@ Excluded Industries: ${
       .filter((s) => VALID_SOURCES.has(s)) as LeadDiscoverySource[];
 
     if (sources.length === 0) {
-      this.logger.warn(
-        `Skipping topic "${topic.name}" - no valid sources after normalization`
-      );
+      this.logger.warn(`Skipping topic - no valid sources after normalization`);
       return null;
     }
 
@@ -899,9 +900,7 @@ Excluded Industries: ${
       // conforms without coaxing costs one more call and saves the caller from
       // dropping to a scripted answer, which is what the user actually notices.
       this.logger.warn(
-        `${chosen.model} returned unusable output (${
-          (error as Error).message
-        }); retrying on ${this.fallbackModelName}`
+        `Model returned unusable output. Retrying with fallback.`
       );
       return ask(this.fallbackLlm, this.fallbackModelName);
     }
