@@ -459,3 +459,7 @@ VERIFY with Plaid Sandbox before any live rollout. Provider approval, consent, c
 ## 2026-12-12 Video Client V1
 
 COMPLETE locally for the [creator-to-viewer journey](../audits/evidence/2026-12-12-video-journey/README.md). A fresh account created a channel and uploaded real media. Chrome decoded and sought through processed video after automatic navigation, reload and a separate anonymous session. The clean-stack repeat passed with zero skips. Keep [isolated player checks](../audits/evidence/2026-12-12-video-playback/README.md) for failure states. VERIFY remains open for production. Next is V2 processing recovery, invalid media and retry behavior.
+
+## 2026-12-12 Signal House V2
+
+COMPLETE locally for [processing and recovery](../audits/evidence/2026-12-12-signal-house-recovery/README.md). The upload journey and four recovery cases passed with zero skips. Signal House keeps the existing video-client project and video-platform registry ID. VERIFY remains open for production. Next is V3 access control for metadata, source files, playback assets, thumbnails, HLS and mutations.

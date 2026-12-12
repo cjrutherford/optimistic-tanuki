@@ -180,18 +180,37 @@ export class VideoService {
     });
   }
 
-  async retryProcessing(id: string): Promise<void> {
-    const video = await this.findOneOrFail(id);
-
-    await this.videoRepository.update(id, {
-      processingStatus: VideoProcessingStatus.PENDING,
-      processingError: null,
-      updatedAt: new Date(),
+  async retryProcessing(
+    id: string,
+    profileId: string
+  ): Promise<{ queued: boolean }> {
+    if (!profileId || !id) return { queued: false };
+    const video = await this.videoRepository.findOne({
+      where: {
+        id,
+        channel: { profileId },
+        processingStatus: VideoProcessingStatus.FAILED,
+      },
     });
-    this.videoProcessingService?.enqueue(video.id);
+    if (!video) return { queued: false };
+    const result = await this.videoRepository.update(
+      {
+        id,
+        channelId: video.channelId,
+        processingStatus: VideoProcessingStatus.FAILED,
+      },
+      {
+        processingStatus: VideoProcessingStatus.PENDING,
+        processingError: null,
+        updatedAt: new Date(),
+      }
+    );
+    if (result.affected !== 1) return { queued: false };
+    this.videoProcessingService?.enqueue(id, true);
+    return { queued: true };
   }
 
-  async getProcessingOverview(): Promise<{
+  async getProcessingOverview(profileId: string): Promise<{
     totals: Record<VideoProcessingStatus, number>;
     queue: {
       activeJobs: number;
@@ -206,7 +225,9 @@ export class VideoService {
       updatedAt: Date;
     }>;
   }> {
+    if (!profileId) throw new Error('Creator profile required');
     const videos = await this.videoRepository.find({
+      where: { channel: { profileId } },
       order: { updatedAt: 'DESC' },
     });
     const totals: Record<VideoProcessingStatus, number> = {
@@ -231,23 +252,31 @@ export class VideoService {
         id: video.id,
         title: video.title,
         processingStatus: video.processingStatus as VideoProcessingStatus,
-        processingError: video.processingError,
+        processingError:
+          video.processingStatus === VideoProcessingStatus.FAILED
+            ? 'Video processing failed'
+            : null,
         updatedAt: video.updatedAt,
       })),
     };
   }
 
-  async retryFailedProcessing(): Promise<{ queued: number }> {
+  async retryFailedProcessing(profileId: string): Promise<{ queued: number }> {
+    if (!profileId) return { queued: 0 };
     const failedVideos = await this.videoRepository.find({
-      where: { processingStatus: VideoProcessingStatus.FAILED },
+      where: {
+        channel: { profileId },
+        processingStatus: VideoProcessingStatus.FAILED,
+      },
       order: { updatedAt: 'ASC' },
     });
 
+    let queued = 0;
     for (const video of failedVideos) {
-      await this.retryProcessing(video.id);
+      if ((await this.retryProcessing(video.id, profileId)).queued) queued++;
     }
 
-    return { queued: failedVideos.length };
+    return { queued };
   }
 
   async completeProcessing(

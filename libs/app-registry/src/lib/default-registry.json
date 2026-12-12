@@ -240,7 +240,7 @@
     },
     {
       "appId": "video-platform",
-      "name": "Video Platform",
+      "name": "Signal House",
       "domain": "localhost",
       "uiBaseUrl": "http://localhost:8093",
       "apiBaseUrl": "http://localhost:3300",

@@ -45,7 +45,7 @@ export class AppComponent implements OnInit, OnDestroy {
   private router = inject(Router);
   private platformId = inject(PLATFORM_ID);
 
-  title = 'video-client';
+  readonly title = 'Signal House';
   background = '';
   foreground = '';
   accent = '';
@@ -53,10 +53,10 @@ export class AppComponent implements OnInit, OnDestroy {
 
   haiAboutConfig = {
     appId: 'video-platform',
-    appName: 'Video Platform',
+    appName: this.title,
     appTagline: 'Share and discover video content with communities.',
     appDescription:
-      'The Video Platform enables creators to share content, build channels, and engage with communities through video.',
+      'Signal House enables creators to share content, build channels, and engage with communities through video.',
     appUrl: '/video-platform',
   };
 

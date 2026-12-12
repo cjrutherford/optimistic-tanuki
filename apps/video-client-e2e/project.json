@@ -21,6 +21,10 @@
       "executor": "@nx/playwright:playwright",
       "options": {},
       "configurations": {
+        "recovery": {
+          "config": "apps/video-client-e2e/playwright.recovery.config.ts",
+          "skipInstall": true
+        },
         "journey": {
           "config": "apps/video-client-e2e/playwright.journey.config.ts",
           "skipInstall": true

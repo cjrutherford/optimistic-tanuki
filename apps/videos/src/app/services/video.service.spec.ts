@@ -72,16 +72,29 @@ describe('VideoService processing lifecycle', () => {
       processingStatus: VideoProcessingStatus.FAILED,
     } as Video);
 
-    await service.retryProcessing('video-1');
+    videoRepository.update.mockResolvedValue({ affected: 1 } as never);
+    await service.retryProcessing('video-1', 'mine');
+    expect(videoRepository.findOne).toHaveBeenCalledWith({
+      where: {
+        id: 'video-1',
+        channel: { profileId: 'mine' },
+        processingStatus: 'failed',
+      },
+    });
 
     expect(videoRepository.update).toHaveBeenCalledWith(
-      'video-1',
+      expect.objectContaining({ id: 'video-1', processingStatus: 'failed' }),
       expect.objectContaining({
         processingStatus: VideoProcessingStatus.PENDING,
         processingError: null,
       })
     );
-    expect(processingService.enqueue).toHaveBeenCalledWith('video-1');
+    expect(processingService.enqueue).toHaveBeenCalledWith('video-1', true);
+    videoRepository.update.mockResolvedValue({ affected: 0 } as never);
+    expect(await service.retryProcessing('video-1', 'mine')).toEqual({
+      queued: false,
+    });
+    expect(processingService.enqueue).toHaveBeenCalledTimes(1);
   });
 
   it('summarizes processing jobs for operators', async () => {
@@ -107,14 +120,14 @@ describe('VideoService processing lifecycle', () => {
       },
     ] as Video[]);
 
-    await expect(service.getProcessingOverview()).resolves.toEqual(
+    await expect(service.getProcessingOverview('mine')).resolves.toEqual(
       expect.objectContaining({
         totals: expect.objectContaining({ ready: 1, processing: 1, failed: 1 }),
         queue: { activeJobs: 1, queuedJobs: 2, maxConcurrentJobs: 2 },
         jobs: expect.arrayContaining([
           expect.objectContaining({
             id: 'failed-1',
-            processingError: 'ffmpeg exited 1',
+            processingError: 'Video processing failed',
           }),
         ]),
       })

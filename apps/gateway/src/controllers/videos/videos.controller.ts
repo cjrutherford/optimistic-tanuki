@@ -25,7 +25,6 @@ import {
   CreateProgramBlockDto,
   StartLiveSessionDto,
   StopLiveSessionDto,
-  CompleteVideoProcessingResultDto,
   VideoProcessingStatus,
 } from '@optimistic-tanuki/models';
 import { firstValueFrom } from 'rxjs';
@@ -195,14 +194,20 @@ export class VideosController {
     );
   }
 
+  private processingProfile(req: CreatorRequest) {
+    if (!req.user?.profileId)
+      throw new ForbiddenException('Select a creator profile');
+    return req.user.profileId;
+  }
+
   @RequirePermissions('videos.video.update')
   @UseGuards(AuthGuard, PermissionsGuard)
   @Get('processing/overview')
-  async getProcessingOverview() {
+  async getProcessingOverview(@Req() req: CreatorRequest) {
     return await firstValueFrom(
       this.videosService.send(
         { cmd: VideoCommands.GET_VIDEO_PROCESSING_OVERVIEW },
-        {}
+        { profileId: this.processingProfile(req) }
       )
     );
   }
@@ -210,11 +215,11 @@ export class VideosController {
   @RequirePermissions('videos.video.update')
   @UseGuards(AuthGuard, PermissionsGuard)
   @Post('processing/retry-failed')
-  async retryFailedProcessing() {
+  async retryFailedProcessing(@Req() req: CreatorRequest) {
     return await firstValueFrom(
       this.videosService.send(
         { cmd: VideoCommands.RETRY_FAILED_VIDEO_PROCESSING },
-        {}
+        { profileId: this.processingProfile(req) }
       )
     );
   }
@@ -222,9 +227,12 @@ export class VideosController {
   @RequirePermissions('videos.video.update')
   @UseGuards(AuthGuard, PermissionsGuard)
   @Post(':id/retry-processing')
-  async retryProcessing(@Param('id') id: string) {
+  async retryProcessing(@Param('id') id: string, @Req() req: CreatorRequest) {
     return await firstValueFrom(
-      this.videosService.send({ cmd: VideoCommands.RETRY_VIDEO_PROCESSING }, id)
+      this.videosService.send(
+        { cmd: VideoCommands.RETRY_VIDEO_PROCESSING },
+        { id, profileId: this.processingProfile(req) }
+      )
     );
   }
 
@@ -314,24 +322,8 @@ export class VideosController {
     );
   }
 
-  @Post(':id/processing/complete')
-  async completeVideoProcessing(
-    @Param('id') id: string,
-    @Body() result: Omit<CompleteVideoProcessingResultDto, 'processingStatus'>
-  ) {
-    return await firstValueFrom(
-      this.videosService.send(
-        { cmd: VideoCommands.COMPLETE_VIDEO_PROCESSING },
-        {
-          id,
-          result: {
-            ...result,
-            processingStatus: VideoProcessingStatus.READY,
-          },
-        }
-      )
-    );
-  }
+  // The Videos service publishes processed assets after importing worker output.
+  // HTTP callers must not be able to assert a completed job.
 
   // ===== Subscription Endpoints =====
 

@@ -44,7 +44,7 @@ func TestNewUsesDefaultOutputRoot(t *testing.T) {
 	}
 }
 
-func TestProcessCreatesOutputDirBeforeTranscode(t *testing.T) {
+func TestProcessRemovesIncompleteOutput(t *testing.T) {
 	tempDir := t.TempDir()
 	sourcePath := filepath.Join(tempDir, "input.mp4")
 	if err := os.WriteFile(sourcePath, []byte("not-a-real-video"), 0o644); err != nil {
@@ -52,13 +52,16 @@ func TestProcessCreatesOutputDirBeforeTranscode(t *testing.T) {
 	}
 
 	worker := New(tempDir)
-	_, _ = worker.Process(context.Background(), protocol.TranscodeJob{
+	_, failure := worker.Process(context.Background(), protocol.TranscodeJob{
 		VideoID:    "00000000-0000-4000-8000-000000000001",
 		SourcePath: sourcePath,
 	})
 
-	if _, err := os.Stat(filepath.Join(tempDir, "00000000-0000-4000-8000-000000000001")); err != nil {
-		t.Fatalf("expected output dir to exist: %v", err)
+	if failure == nil {
+		t.Fatal("invalid video was accepted")
+	}
+	if _, err := os.Stat(filepath.Join(tempDir, "00000000-0000-4000-8000-000000000001")); !os.IsNotExist(err) {
+		t.Fatalf("incomplete output left behind: %v", err)
 	}
 }
 

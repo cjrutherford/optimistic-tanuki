@@ -15,6 +15,8 @@ import {
   StartLiveSessionDto,
 } from '@optimistic-tanuki/ui-models';
 
+export type ProcessingJob = Pick<VideoDto, 'id' | 'title' | 'processingStatus'>;
+
 @Injectable({
   providedIn: 'root',
 })
@@ -22,6 +24,19 @@ export class VideoService {
   private readonly API_URL = '/api/videos';
 
   constructor(private http: HttpClient) {}
+
+  getProcessingJobs() {
+    return this.http.get<{ jobs: ProcessingJob[] }>(
+      this.API_URL + '/processing/overview'
+    );
+  }
+
+  retryProcessing(id: string) {
+    return this.http.post<{ queued: boolean }>(
+      this.API_URL + '/' + id + '/retry-processing',
+      {}
+    );
+  }
 
   // Video operations
   getVideos(): Observable<VideoDto[]> {

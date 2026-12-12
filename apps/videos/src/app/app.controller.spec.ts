@@ -131,32 +131,39 @@ describe('AppController video limit handling', () => {
     const overview = { processing: 2, ready: 4, failed: 1 };
     videoService.getProcessingOverview.mockResolvedValue(overview);
 
-    await expect(controller.getVideoProcessingOverview()).resolves.toEqual(
-      overview
-    );
+    await expect(
+      controller.getVideoProcessingOverview({ profileId: 'mine' })
+    ).resolves.toEqual(overview);
 
-    expect(videoService.getProcessingOverview).toHaveBeenCalledWith();
+    expect(videoService.getProcessingOverview).toHaveBeenCalledWith('mine');
   });
 
   it('retries processing for the supplied video id', async () => {
     const { controller, videoService } = createController();
     videoService.retryProcessing.mockResolvedValue({ id: 'video-1' });
 
-    await expect(controller.retryVideoProcessing('video-1')).resolves.toEqual({
+    await expect(
+      controller.retryVideoProcessing({ id: 'video-1', profileId: 'mine' })
+    ).resolves.toEqual({
       id: 'video-1',
     });
 
-    expect(videoService.retryProcessing).toHaveBeenCalledWith('video-1');
+    expect(videoService.retryProcessing).toHaveBeenCalledWith(
+      'video-1',
+      'mine'
+    );
   });
 
   it('retries all failed processing jobs', async () => {
     const { controller, videoService } = createController();
     videoService.retryFailedProcessing.mockResolvedValue({ queued: 3 });
 
-    await expect(controller.retryFailedVideoProcessing()).resolves.toEqual({
+    await expect(
+      controller.retryFailedVideoProcessing({ profileId: 'mine' })
+    ).resolves.toEqual({
       queued: 3,
     });
 
-    expect(videoService.retryFailedProcessing).toHaveBeenCalledWith();
+    expect(videoService.retryFailedProcessing).toHaveBeenCalledWith('mine');
   });
 });

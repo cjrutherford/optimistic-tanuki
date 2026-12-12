@@ -8,6 +8,7 @@ export interface VideoTranscodeRequest {
 }
 
 export interface VideoTranscodeResult {
+  thumbnailPath?: string;
   playbackPath: string;
   hlsManifestPath: string;
   hlsSegmentPaths: string[];

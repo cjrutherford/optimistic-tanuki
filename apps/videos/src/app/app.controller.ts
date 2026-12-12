@@ -159,18 +159,20 @@ export class AppController {
   }
 
   @MessagePattern({ cmd: VideoCommands.GET_VIDEO_PROCESSING_OVERVIEW })
-  async getVideoProcessingOverview() {
-    return this.videoService.getProcessingOverview();
+  async getVideoProcessingOverview(@Payload() data: { profileId: string }) {
+    return this.videoService.getProcessingOverview(data.profileId);
   }
 
   @MessagePattern({ cmd: VideoCommands.RETRY_VIDEO_PROCESSING })
-  async retryVideoProcessing(@Payload() id: string) {
-    return this.videoService.retryProcessing(id);
+  async retryVideoProcessing(
+    @Payload() data: { id: string; profileId: string }
+  ) {
+    return this.videoService.retryProcessing(data.id, data.profileId);
   }
 
   @MessagePattern({ cmd: VideoCommands.RETRY_FAILED_VIDEO_PROCESSING })
-  async retryFailedVideoProcessing() {
-    return this.videoService.retryFailedProcessing();
+  async retryFailedVideoProcessing(@Payload() data: { profileId: string }) {
+    return this.videoService.retryFailedProcessing(data.profileId);
   }
 
   // Subscription endpoints

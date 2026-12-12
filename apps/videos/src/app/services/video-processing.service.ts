@@ -96,8 +96,11 @@ export class VideoProcessingService implements OnApplicationBootstrap {
     };
   }
 
-  enqueue(videoId: string): void {
+  private readonly retries = new Set<string>();
+
+  enqueue(videoId: string, retry = false): void {
     if (this.queuedVideoIds.has(videoId)) {
+      if (retry) this.retries.add(videoId);
       return;
     }
 
@@ -119,6 +122,7 @@ export class VideoProcessingService implements OnApplicationBootstrap {
         .finally(() => {
           this.activeJobs -= 1;
           this.queuedVideoIds.delete(videoId);
+          if (this.retries.delete(videoId)) this.enqueue(videoId);
           this.drainQueue();
         });
     }
@@ -138,7 +142,13 @@ export class VideoProcessingService implements OnApplicationBootstrap {
       where: { id: videoId },
     });
 
-    if (!video) {
+    if (
+      !video ||
+      ![
+        VideoProcessingStatus.PENDING,
+        VideoProcessingStatus.PROCESSING,
+      ].includes(video.processingStatus as VideoProcessingStatus)
+    ) {
       return;
     }
 
@@ -156,39 +166,64 @@ export class VideoProcessingService implements OnApplicationBootstrap {
         throw new Error('VIDEO_SOURCE_PROFILE_BINDING_INVALID');
       const result = await this.transcodeSource(videoId, sourceAsset.id);
 
-      const playbackAsset = await this.createFileAsset(
-        videoId,
-        sourceAsset.profileId,
-        result.playbackPath,
-        AssetType.VIDEO
-      );
-      const segmentAssets = await Promise.all(
-        result.hlsSegmentPaths.map((segmentPath) =>
-          this.createFileAsset(
-            videoId,
-            sourceAsset.profileId,
-            segmentPath,
-            AssetType.VIDEO
-          )
-        )
-      );
-      const manifestAsset = await this.createManifestAsset(
-        sourceAsset.profileId,
-        result,
-        segmentAssets
-      );
+      let publication: Partial<Video>;
+      try {
+        const playbackAsset = await this.createFileAsset(
+          videoId,
+          sourceAsset.profileId,
+          result.playbackPath,
+          AssetType.VIDEO
+        );
+        const segmentAssets: { id: string }[] = [];
+        for (const segmentPath of result.hlsSegmentPaths) {
+          segmentAssets.push(
+            await this.createFileAsset(
+              videoId,
+              profileId,
+              segmentPath,
+              AssetType.VIDEO
+            )
+          );
+        }
+        const thumbnailAssetId =
+          video.thumbnailAssetId ||
+          (result.thumbnailPath
+            ? (
+                await this.createFileAsset(
+                  videoId,
+                  profileId,
+                  result.thumbnailPath,
+                  AssetType.IMAGE
+                )
+              ).id
+            : undefined);
+        const manifestAsset = await this.createManifestAsset(
+          sourceAsset.profileId,
+          result,
+          segmentAssets
+        );
 
-      await this.videoRepository.update(videoId, {
-        assetId: playbackAsset.id,
-        playbackAssetId: playbackAsset.id,
-        hlsManifestAssetId: manifestAsset.id,
-        durationSeconds: result.durationSeconds ?? video.durationSeconds,
-        resolution: result.resolution ?? video.resolution,
-        encoding: result.encoding ?? video.encoding,
-        processingStatus: VideoProcessingStatus.READY,
-        processingError: null,
-        updatedAt: new Date(),
-      });
+        publication = {
+          assetId: playbackAsset.id,
+          playbackAssetId: playbackAsset.id,
+          thumbnailAssetId,
+          hlsManifestAssetId: manifestAsset.id,
+          durationSeconds: result.durationSeconds ?? video.durationSeconds,
+          resolution: result.resolution ?? video.resolution,
+          encoding: result.encoding ?? video.encoding,
+          processingStatus: VideoProcessingStatus.READY,
+          processingError: null,
+          updatedAt: new Date(),
+        };
+      } finally {
+        // Only remove the fixed job directory, never a path supplied by a worker.
+        const output = path.join('/tmp/video-processing', videoId);
+        if (path.dirname(result.playbackPath) === output)
+          await fs.rm(output, { recursive: true, force: true });
+      }
+      // Publish only after removing plaintext output so restart recovery can
+      // still find the job if the process exits during cleanup.
+      await this.videoRepository.update(videoId, publication);
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
       await this.videoRepository.update(videoId, {
@@ -207,6 +242,18 @@ export class VideoProcessingService implements OnApplicationBootstrap {
     const parent = this.importDirectory(videoId);
     await fs.mkdir(parent, { recursive: true, mode: 0o700 });
     await this.assertImportDirectory(parent);
+    // The per-video admission lock excludes any active import for this job.
+    for (const entry of await fs.readdir(parent, { withFileTypes: true })) {
+      if (
+        entry.isDirectory() &&
+        /^(source|attempt)-[a-zA-Z0-9]{6}$/.test(entry.name)
+      ) {
+        await fs.rm(path.join(parent, entry.name), {
+          recursive: true,
+          force: true,
+        });
+      }
+    }
     const dir = await fs.mkdtemp(path.join(parent, 'source-'));
     const sourcePath = path.join(dir, 'input');
     try {

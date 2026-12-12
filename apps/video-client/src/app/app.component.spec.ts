@@ -19,10 +19,10 @@ describe('AppComponent', () => {
     expect(app).toBeTruthy();
   });
 
-  it(`should have as title 'video-client'`, () => {
+  it(`should have as title 'Signal House'`, () => {
     const fixture = TestBed.createComponent(AppComponent);
     const app = fixture.componentInstance;
-    expect(app.title).toEqual('video-client');
+    expect(app.title).toEqual('Signal House');
   });
 
   it('leaves the personality to the app theme defaults', () => {

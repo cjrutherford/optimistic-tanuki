@@ -84,6 +84,18 @@ describe('VideoProcessingService', () => {
     expect(service.processVideo).toHaveBeenCalledTimes(3);
   });
 
+  it('ignores duplicate work after a video reaches a terminal state', async () => {
+    const { service, videoRepository, assetsClient, transcodeClient } =
+      createService();
+    for (const processingStatus of ['ready', 'failed'] as const) {
+      videoRepository.findOne.mockResolvedValue({ processingStatus } as Video);
+      await service.processVideo('a7f11775-b96d-4fc3-848d-86bd37d88488');
+    }
+    expect(videoRepository.update).not.toHaveBeenCalled();
+    expect(assetsClient.send).not.toHaveBeenCalled();
+    expect(transcodeClient.transcode).not.toHaveBeenCalled();
+  });
+
   it('transcodes a source asset and persists mp4 plus hls playback assets', async () => {
     const workingDir = await fs.mkdtemp(
       path.join(os.tmpdir(), 'video-processing-spec-')
@@ -106,6 +118,7 @@ describe('VideoProcessingService', () => {
     videoRepository.findOne.mockResolvedValue({
       id: 'a7f11775-b96d-4fc3-848d-86bd37d88488',
       title: 'Demo',
+      processingStatus: 'pending',
       assetId: 'source-asset',
       sourceAssetId: 'source-asset',
     } as Video);
@@ -205,6 +218,7 @@ describe('VideoProcessingService', () => {
     const id = 'a7f11775-b96d-4fc3-848d-86bd37d88488';
     videoRepository.findOne.mockResolvedValue({
       id,
+      processingStatus: 'pending',
       assetId: 'source',
     } as Video);
     assetsClient.send.mockReturnValue(
@@ -236,6 +250,7 @@ describe('VideoProcessingService', () => {
 
     videoRepository.findOne.mockResolvedValue({
       id: 'a7f11775-b96d-4fc3-848d-86bd37d88488',
+      processingStatus: 'pending',
       assetId: 'source-asset',
       sourceAssetId: 'source-asset',
     } as Video);

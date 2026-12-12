@@ -26,7 +26,7 @@ import { ProfileService } from '../services/profile.service';
   template: `
     <section class="auth-shell" [style]="themeStyles">
       <div class="auth-story">
-        <p class="eyebrow">Video Client</p>
+        <p class="eyebrow">Signal House</p>
         <h1>Step back into your channels, uploads, and watch queue.</h1>
         <p class="lede">
           Sign in to publish, subscribe, and keep your viewing flow synced with
@@ -36,10 +36,10 @@ import { ProfileService } from '../services/profile.service';
       <div class="login-content">
         <lib-login-block
           appId="video-platform"
-          title="Sign in to Video Client"
+          title="Sign in to Signal House"
           description="Watch, upload, schedule, and manage your channel in one place."
           heroSrc="assets/login-splash.png"
-          heroAlt="Video Client studio splash"
+          heroAlt="Signal House studio splash"
           (submitEvent)="onSubmit($event)"
           (oauthProviderSelected)="onOAuthProvider($event)"
           [errorMessage]="oauthError"

@@ -21,7 +21,7 @@ import { ProfileService } from '../services/profile.service';
   template: `
     <section class="auth-shell">
       <div class="auth-story">
-        <p class="eyebrow">Video Client</p>
+        <p class="eyebrow">Signal House</p>
         <h1>Build your account before you build your channel.</h1>
         <p class="lede">
           Register to upload, schedule, and grow a channel with a profile that
@@ -30,7 +30,7 @@ import { ProfileService } from '../services/profile.service';
       </div>
       <div class="register-content">
         <lib-register-block
-          registerHeader="Create your Video Client account"
+          registerHeader="Create your Signal House account"
           callToAction="Start with an account, then launch your channel."
           heroSource="assets/register-splash.png"
           (submitEvent)="onSubmit($event)"

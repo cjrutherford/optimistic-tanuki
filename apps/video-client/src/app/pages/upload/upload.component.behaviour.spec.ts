@@ -18,6 +18,7 @@ import { ProfileService } from '../../services/profile.service';
  */
 interface VideoServiceStub {
   getUserChannels: jest.Mock<Observable<ChannelDto[]>, []>;
+  getProcessingJobs: jest.Mock;
   getVideo: jest.Mock;
   createVideo: jest.Mock<Observable<VideoDto>, [unknown]>;
 }
@@ -81,6 +82,7 @@ describe('UploadComponent behaviour', () => {
       getUserChannels: jest.fn(() =>
         of([channelFixture, { ...channelFixture, profileId: 'other' }])
       ),
+      getProcessingJobs: jest.fn(() => of({ jobs: [] })),
       getVideo: jest.fn(() =>
         of({
           ...videoFixture,

@@ -64,6 +64,20 @@ func (w *Worker) Process(ctx context.Context, job protocol.TranscodeJob) (*proto
 	if err := validateOutputDir(root, job.VideoID); err != nil {
 		return nil, errors.New("output unavailable")
 	}
+	// A retry must never import stale segments from a previous attempt.
+	if err := os.RemoveAll(outputDir); err != nil {
+		return nil, errors.New("output unavailable")
+	}
+	if err := os.Mkdir(outputDir, 0o700); err != nil {
+		return nil, errors.New("output unavailable")
+	}
+	complete := false
+	defer func() {
+		if !complete {
+			_ = os.RemoveAll(outputDir)
+		}
+	}()
+	thumbnailPath := filepath.Join(outputDir, "thumbnail.jpg")
 	playbackPath := filepath.Join(outputDir, "playback.mp4")
 	manifestPath := filepath.Join(outputDir, "stream.m3u8")
 	segmentPattern := filepath.Join(outputDir, "segment-%03d.ts")
@@ -81,7 +95,11 @@ func (w *Worker) Process(ctx context.Context, job protocol.TranscodeJob) (*proto
 	if err != nil {
 		return nil, errors.New("transcode failed")
 	}
-	return &protocol.TranscodeResult{PlaybackPath: playbackPath, HLSManifestPath: manifestPath, HLSSegmentPaths: segmentPaths, DurationSeconds: metadata.DurationSeconds, Resolution: metadata.Resolution, Encoding: metadata.Encoding}, nil
+	if err := run(ctx, lock, "ffmpeg", "-y", "-i", playbackPath, "-frames:v", "1", "-vf", "scale=min(640\\,iw):-2", "-q:v", "3", thumbnailPath); err != nil {
+		return nil, errors.New("thumbnail failed")
+	}
+	complete = true
+	return &protocol.TranscodeResult{ThumbnailPath: thumbnailPath, PlaybackPath: playbackPath, HLSManifestPath: manifestPath, HLSSegmentPaths: segmentPaths, DurationSeconds: metadata.DurationSeconds, Resolution: metadata.Resolution, Encoding: metadata.Encoding}, nil
 }
 
 func (w *Worker) Fence(ctx context.Context, request protocol.FenceVideoRequest) (*protocol.DeletionFenceResult, error) {

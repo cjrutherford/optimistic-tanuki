@@ -3,7 +3,7 @@ import { retry, throwError, timer, switchMap, timeout } from 'rxjs';
 import { Component, DestroyRef, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
-import { Router } from '@angular/router';
+import { Router, RouterLink } from '@angular/router';
 import { HttpClient } from '@angular/common/http';
 import { VideoService } from '../../services/video.service';
 import { ProfileService } from '../../services/profile.service';
@@ -13,7 +13,7 @@ import { PulseRingsComponent } from '@optimistic-tanuki/motion-ui';
 @Component({
   selector: 'video-upload',
   standalone: true,
-  imports: [CommonModule, FormsModule, PulseRingsComponent],
+  imports: [CommonModule, RouterLink, FormsModule, PulseRingsComponent],
   template: `
     <div class="upload-page">
       <div class="upload-container">
@@ -38,7 +38,7 @@ import { PulseRingsComponent } from '@optimistic-tanuki/motion-ui';
                 }}</span>
               </div>
             </div>
-            <small class="form-hint">Supported: MP4, WebM, MOV</small>
+            <small class="form-hint">MP4, WebM or MOV up to 25 MiB</small>
           </div>
 
           <!-- Thumbnail -->
@@ -135,6 +135,9 @@ import { PulseRingsComponent } from '@optimistic-tanuki/motion-ui';
           <!-- Error Message -->
           <div *ngIf="error" class="error-message">
             {{ error }}
+            <a *ngIf="savedUpload" routerLink="/my-channel"
+              >Check processing or retry on My Channel</a
+            >
           </div>
 
           <!-- Success Message -->
@@ -156,7 +159,7 @@ import { PulseRingsComponent } from '@optimistic-tanuki/motion-ui';
               type="submit"
               class="btn btn-primary"
               [disabled]="
-                !uploadForm.valid || !videoFile || uploading || success
+                !uploadForm.valid || !videoFile || uploading || savedUpload
               "
             >
               {{ uploading ? 'Uploading...' : 'Upload Video' }}
@@ -428,13 +431,9 @@ import { PulseRingsComponent } from '@optimistic-tanuki/motion-ui';
   ],
 })
 export class UploadComponent {
-  /**
-   * Client-side upload ceiling. A guard here gives immediate feedback and
-   * avoids starting a doomed multi-hundred-megabyte upload; it is a UX
-   * convenience, not a security boundary (a server-side limit must still be
-   * enforced independently at the ingest path — see the video-domain audit).
-   */
-  static readonly MAX_VIDEO_FILE_SIZE_BYTES = 2 * 1024 * 1024 * 1024; // 2 GB
+  // Match the scanner limit in FileValidationService.
+  static readonly MAX_VIDEO_FILE_SIZE_BYTES = 25 * 1024 * 1024;
+  savedUpload = false;
 
   videoFile: File | null = null;
   thumbnailFile: File | null = null;
@@ -482,11 +481,10 @@ export class UploadComponent {
     if (file) {
       if (file.size > UploadComponent.MAX_VIDEO_FILE_SIZE_BYTES) {
         this.videoFile = null;
-        const limitGb =
-          UploadComponent.MAX_VIDEO_FILE_SIZE_BYTES / (1024 * 1024 * 1024);
-        this.error = `Video file is too large. The maximum size is ${limitGb} GB.`;
+        this.error = 'Video file is too large. The maximum size is 25 MiB.';
         return;
       }
+      this.savedUpload = false;
       this.videoFile = file;
       this.error = null;
     }
@@ -500,7 +498,7 @@ export class UploadComponent {
   }
 
   async onSubmit() {
-    if (this.uploading || this.success) return;
+    if (this.uploading || this.savedUpload) return;
     if (!this.videoFile) {
       this.error = 'Please select a video file';
       return;
@@ -537,6 +535,7 @@ export class UploadComponent {
 
       this.videoService.createVideo(createVideoDto).subscribe({
         next: (video) => {
+          this.savedUpload = true;
           this.uploadProgress = 100;
           this.success = true;
           this.uploading = false;
@@ -550,7 +549,21 @@ export class UploadComponent {
                     count: 29,
                     delay: (error) =>
                       error.status === 404
-                        ? timer(2000)
+                        ? this.videoService
+                            .getProcessingJobs()
+                            .pipe(
+                              switchMap(({ jobs }) =>
+                                jobs.some(
+                                  (job) =>
+                                    job.id === video.id &&
+                                    job.processingStatus === 'failed'
+                                )
+                                  ? throwError(
+                                      () => new Error('Processing failed')
+                                    )
+                                  : timer(2000)
+                              )
+                            )
                         : throwError(() => error),
                   })
                 )
