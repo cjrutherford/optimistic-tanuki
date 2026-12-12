@@ -6,5 +6,15 @@ export default defineConfig({
   workers: 1,
   retries: 0,
   reporter: 'list',
-  use: { channel: process.env['PLAYWRIGHT_CHANNEL'] || 'chrome' },
+  projects: [
+    {
+      name: 'chrome',
+      use: {
+        browserName: 'chromium',
+        channel: process.env['PLAYWRIGHT_CHANNEL'] || 'chrome',
+      },
+    },
+    { name: 'firefox', use: { browserName: 'firefox' } },
+    { name: 'webkit', use: { browserName: 'webkit' } },
+  ],
 });

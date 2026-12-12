@@ -27,11 +27,8 @@ import { ProfileService } from '../services/profile.service';
     <section class="auth-shell" [style]="themeStyles">
       <div class="auth-story">
         <p class="eyebrow">Signal House</p>
-        <h1>Step back into your channels, uploads, and watch queue.</h1>
-        <p class="lede">
-          Sign in to publish, subscribe, and keep your viewing flow synced with
-          your video profile.
-        </p>
+        <h1>Welcome back to Signal House.</h1>
+        <p class="lede">Sign in to publish videos and subscribe to channels.</p>
       </div>
       <div class="login-content">
         <lib-login-block

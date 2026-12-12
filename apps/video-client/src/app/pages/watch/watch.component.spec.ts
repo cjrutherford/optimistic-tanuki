@@ -1,3 +1,4 @@
+import { AuthStateService } from '../../state/auth-state.service';
 import { TestBed } from '@angular/core/testing';
 import { ActivatedRoute, convertToParamMap, ParamMap } from '@angular/router';
 import { Subject } from 'rxjs';
@@ -22,6 +23,10 @@ describe('WatchComponent playback state', () => {
     TestBed.configureTestingModule({
       imports: [WatchComponent],
       providers: [
+        {
+          provide: AuthStateService,
+          useValue: { getDecodedTokenValue: () => null },
+        },
         { provide: ActivatedRoute, useValue: { paramMap: params } },
         { provide: VideoService, useValue: service },
       ],

@@ -1,3 +1,4 @@
+import { AuthStateService } from '../../state/auth-state.service';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { convertToParamMap, ActivatedRoute } from '@angular/router';
 import { of } from 'rxjs';
@@ -20,6 +21,13 @@ describe('ChannelComponent', () => {
     await TestBed.configureTestingModule({
       imports: [ChannelComponent],
       providers: [
+        {
+          provide: AuthStateService,
+          useValue: {
+            ensureSession: async () => undefined,
+            getDecodedTokenValue: () => null,
+          },
+        },
         {
           provide: VideoService,
           useValue: videoServiceSpy,

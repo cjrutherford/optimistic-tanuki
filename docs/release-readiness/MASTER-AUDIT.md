@@ -1365,3 +1365,7 @@ COMPLETE locally for [visibility and mutation boundaries](../audits/evidence/202
 ## 2026-12-12 Signal House V4
 
 COMPLETE locally for [processing capacity and retention](../audits/evidence/2026-12-12-signal-house-capacity/README.md). Two Videos processes contended for the same jobs on one worker. Admission, playback, restart recovery and temporary cleanup passed. Keep one worker pending load testing. V5 covers viewing and accessibility. V6 retains operational storage and deletion work.
+
+## 2026-12-12 Signal House V5
+
+COMPLETE locally for [viewing and accessibility checks](../audits/evidence/2026-12-12-signal-house-viewing/README.md). Chrome, Firefox and WebKit passed keyboard, playback and retry checks. Live Chrome covered 375-pixel layouts, profile subscriptions and opt-in tab history. Captions must be included in the video. Comments remain deferred. V6 covers launch and operations.

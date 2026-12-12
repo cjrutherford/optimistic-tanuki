@@ -7,7 +7,12 @@ const root = resolve(__dirname, '../../../dist/apps/video-client/browser');
 const origin = 'https://video.test';
 const watch = origin + '/watch/sample';
 
-async function serve(context: BrowserContext, media: Buffer, status = 'ready') {
+async function serve(
+  context: BrowserContext,
+  media: Buffer,
+  status = 'ready',
+  guard?: () => Promise<boolean>
+) {
   const calls = { views: 0, originals: 0 };
   await context.route('**/*', async (route) => {
     const request = route.request();
@@ -33,6 +38,7 @@ async function serve(context: BrowserContext, media: Buffer, status = 'ready') {
     }
     if (path === '/api/asset/original') calls.originals++;
     if (path === '/api/asset/processed') {
+      if (guard && !(await guard())) return route.fulfill({ status: 503 });
       const range = /^bytes=(\d+)-(\d*)$/.exec(
         request.headers()['range'] || ''
       );
@@ -155,3 +161,76 @@ for (const status of ['processing', 'failed']) {
     }
   );
 }
+
+test('keyboard playback recovers after a failed file and a delayed retry', async ({
+  page,
+}, info) => {
+  const file = info.outputPath('keyboard.mp4');
+  execFileSync('ffmpeg', [
+    '-y',
+    '-loglevel',
+    'error',
+    '-f',
+    'lavfi',
+    '-i',
+    'testsrc2=size=320x180:rate=24',
+    '-t',
+    '12',
+    '-an',
+    '-c:v',
+    'libx264',
+    '-pix_fmt',
+    'yuv420p',
+    '-movflags',
+    '+faststart',
+    file,
+  ]);
+  let retry = false;
+  let permit!: () => void;
+  const waiting = new Promise<void>((resolve) => (permit = resolve));
+  const calls = await serve(
+    page.context(),
+    readFileSync(file),
+    'ready',
+    async () => {
+      if (!retry) return false;
+      await waiting;
+      return true;
+    }
+  );
+  await page.setViewportSize({ width: 375, height: 812 });
+  await page.goto(watch);
+  await expect(page.getByText('Playback interrupted')).toBeVisible();
+  const video = page.getByLabel('Playback fixture', { exact: true });
+  await expect(video).toBeVisible();
+  retry = true;
+  await video.evaluate((v: HTMLVideoElement) => {
+    v.muted = true;
+  });
+  await page.getByRole('button', { name: 'Retry playback' }).press('Enter');
+  await expect(page.getByText('Buffering video…')).toBeVisible();
+  permit();
+  await expect
+    .poll(() => video.evaluate((v: HTMLVideoElement) => v.currentTime))
+    .toBeGreaterThan(0.1);
+  await expect(page.getByText('Buffering video…')).toHaveCount(0);
+  await video.focus();
+  await page.keyboard.press('k');
+  await expect(video).toHaveJSProperty('paused', true);
+  await page.keyboard.press('l');
+  await expect
+    .poll(() => video.evaluate((v: HTMLVideoElement) => v.currentTime))
+    .toBeGreaterThan(5);
+  await page.keyboard.press('j');
+  await expect
+    .poll(() => video.evaluate((v: HTMLVideoElement) => v.currentTime))
+    .toBeLessThan(5);
+  await page.keyboard.press('m');
+  await expect(video).toHaveJSProperty('muted', false);
+  await page.keyboard.press('k');
+  await expect(video).toHaveJSProperty('paused', false);
+  expect(
+    await page.evaluate(() => document.documentElement.scrollWidth)
+  ).toBeLessThanOrEqual(375);
+  expect(calls.originals).toBe(0);
+});

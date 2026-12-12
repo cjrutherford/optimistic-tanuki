@@ -38,7 +38,9 @@ import { PulseRingsComponent } from '@optimistic-tanuki/motion-ui';
                 }}</span>
               </div>
             </div>
-            <small class="form-hint">MP4, WebM or MOV up to 25 MiB</small>
+            <small class="form-hint"
+              >MP4, WebM or MOV up to 25 MiB and 10 minutes</small
+            >
           </div>
 
           <!-- Thumbnail -->
@@ -79,6 +81,11 @@ import { PulseRingsComponent } from '@optimistic-tanuki/motion-ui';
 
           <!-- Description -->
           <div class="form-group">
+            <p class="form-hint">
+              For speech and important sounds, include captions in the video
+              itself. Signal House does not generate captions or retain separate
+              subtitle tracks. You can also add a transcript below.
+            </p>
             <label for="description">Description</label>
             <textarea
               id="description"
@@ -133,7 +140,7 @@ import { PulseRingsComponent } from '@optimistic-tanuki/motion-ui';
           </div>
 
           <!-- Error Message -->
-          <div *ngIf="error" class="error-message">
+          <div *ngIf="error" class="error-message" role="alert">
             {{ error }}
             <a *ngIf="savedUpload" routerLink="/my-channel"
               >Check processing or retry on My Channel</a
@@ -141,7 +148,7 @@ import { PulseRingsComponent } from '@optimistic-tanuki/motion-ui';
           </div>
 
           <!-- Success Message -->
-          <div *ngIf="success" class="success-message">
+          <div *ngIf="success" class="success-message" role="status">
             Upload complete. Preparing your video for playback…
           </div>
 
@@ -584,7 +591,10 @@ export class UploadComponent {
             });
         },
         error: (err) => {
-          this.error = 'Failed to create video record';
+          this.error =
+            err.status === 503
+              ? 'Processing is full. Wait a few minutes, then try again.'
+              : 'Failed to create video record';
           this.uploading = false;
           console.error('Error creating video:', err);
         },

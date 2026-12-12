@@ -1,4 +1,4 @@
-# Video Client
+# Signal House
 
 `video-client` is the frontend for the workspace video platform. Its source lives under `apps/video-client/src/app` and it consumes the gateway plus video-oriented backend services.
 
@@ -54,20 +54,21 @@ pnpm exec nx test video-client
 
 #### Watch Page (`/watch/:id`)
 
-- HTML5 video player with full controls
+- Native video controls and inline playback. Focus the player and press K to play or pause, J or L to seek five seconds and M to toggle mute.
+- A failed media request offers a retry. A buffering message appears while playback waits for data.
 - Video metadata (views, date, likes)
 - Like/unlike functionality
 - Share video link (copy to clipboard)
-- Channel information with subscribe button
+- Signed-in viewers can subscribe to another creator’s channel
 - View tracking (increments on play)
-- Public access
+- Anyone may watch public and unlisted links. Only the owner may watch private videos.
 
 #### Channel Page (`/channel/:id`)
 
 - Channel header with banner and avatar
-- Subscribe/unsubscribe button
-- Grid of all channel videos
-- Channel description and subscriber count
+- Signed-in viewers can subscribe and unsubscribe. The server saves subscriptions per profile.
+- Public videos appear in the grid. The owner also sees their unlisted and private videos.
+- Channel description. The channel owner can see the subscriber count in Analytics.
 - Public access
 
 #### My Channel Page (`/my-channel`) - Protected
@@ -80,7 +81,8 @@ pnpm exec nx test video-client
 
 #### Upload Page (`/upload`) - Protected
 
-- Video file upload (MP4, WebM, MOV up to 500MB)
+- Video file upload (MP4, WebM, MOV up to 25 MiB and 10 minutes)
+- Include visible captions in the video for speech and important sounds. The service does not generate captions or preserve separate subtitle tracks. A transcript can go in the description.
 - Thumbnail upload (optional)
 - Video metadata form (title, description)
 - Channel selection
@@ -97,9 +99,9 @@ pnpm exec nx test video-client
 
 #### Watch History (`/history`) - Protected
 
-- View all previously watched videos
-- Watch timestamps
-- Continue watching from where you left off
+- History is off by default. Turn it on to keep up to 20 distinct videos for the signed-in profile in this tab.
+- Browser session storage holds video IDs and timestamps. The page checks current viewing access before showing titles and thumbnails.
+- Turn history off to clear it. Opening a video starts playback from the beginning. History does not sync across devices.
 - Requires authentication
 
 #### Login Page (`/login`)
@@ -358,7 +360,7 @@ The app integrates with:
 - [ ] Search functionality
 - [ ] Comments section (integrate with social service)
 - [ ] Playlists
-- [ ] Watch history
+- [ ] Cross-device history and playback position, subject to consent and retention review
 - [ ] Video editing (title, description, thumbnail)
 - [ ] Analytics dashboard for creators
 - [ ] Live streaming support

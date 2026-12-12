@@ -438,12 +438,30 @@ export class VideosController {
   @UseGuards(AuthGuard)
   @Post('subscriptions')
   async subscribeToChannel(
-    @Body() createSubscriptionDto: CreateChannelSubscriptionDto
+    @Body() dto: CreateChannelSubscriptionDto,
+    @Req() req: CreatorRequest
   ) {
-    return await firstValueFrom(
+    const { userId, profileId } = req.user ?? {};
+    if (
+      !userId ||
+      !profileId ||
+      dto.userId !== userId ||
+      dto.profileId !== profileId
+    )
+      throw new ForbiddenException();
+    const channel = await firstValueFrom(
+      this.videosService.send(
+        { cmd: VideoCommands.FIND_ONE_CHANNEL },
+        dto.channelId
+      )
+    );
+    if (!channel) throw new NotFoundException();
+    if (channel.userId === userId)
+      throw new ForbiddenException('Cannot subscribe to your own channel');
+    return firstValueFrom(
       this.videosService.send(
         { cmd: VideoCommands.SUBSCRIBE_TO_CHANNEL },
-        createSubscriptionDto
+        { channelId: channel.id, userId, profileId }
       )
     );
   }
@@ -452,31 +470,52 @@ export class VideosController {
   @Delete('subscriptions/:channelId')
   async unsubscribeFromChannel(
     @Param('channelId') channelId: string,
-    @Body() body: { userId: string }
+    @Req() req: CreatorRequest
   ) {
-    return await firstValueFrom(
+    const { userId, profileId } = req.user ?? {};
+    if (!userId || !profileId) throw new ForbiddenException();
+    return firstValueFrom(
       this.videosService.send(
         { cmd: VideoCommands.UNSUBSCRIBE_FROM_CHANNEL },
-        { channelId, userId: body.userId }
+        { channelId, userId, profileId }
       )
     );
   }
 
   @UseGuards(AuthGuard)
+  @Header('Cache-Control', 'private, no-store')
   @Get('subscriptions/user/:userId')
-  async findUserSubscriptions(@Param('userId') userId: string) {
-    return await firstValueFrom(
+  async findUserSubscriptions(
+    @Param('userId') userId: string,
+    @Req() req: CreatorRequest
+  ) {
+    if (!req.user?.profileId || req.user.userId !== userId)
+      throw new ForbiddenException();
+    return firstValueFrom(
       this.videosService.send(
         { cmd: VideoCommands.FIND_USER_SUBSCRIPTIONS },
-        userId
+        { userId, profileId: req.user.profileId }
       )
     );
   }
 
-  @Public()
+  @UseGuards(AuthGuard)
+  @Header('Cache-Control', 'private, no-store')
   @Get('subscriptions/channel/:channelId')
-  async findChannelSubscribers(@Param('channelId') channelId: string) {
-    return await firstValueFrom(
+  async findChannelSubscribers(
+    @Param('channelId') channelId: string,
+    @Req() req: CreatorRequest
+  ) {
+    this.assertChannelOwner(
+      await firstValueFrom(
+        this.videosService.send(
+          { cmd: VideoCommands.FIND_ONE_CHANNEL },
+          channelId
+        )
+      ),
+      req
+    );
+    return firstValueFrom(
       this.videosService.send(
         { cmd: VideoCommands.FIND_CHANNEL_SUBSCRIBERS },
         channelId

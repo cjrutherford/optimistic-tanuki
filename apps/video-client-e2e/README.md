@@ -35,6 +35,18 @@ The capacity case in the recovery suite requires the video-journey project name 
 
 The recovery suite pauses, stops and starts the video worker and videos service. Run it serially on an isolated local project with the generated name and the video journey overlay. It checks retry authorization, competing retries, automatic recovery, staging cleanup, upload limits and invalid input. The dropped-transfer test aborts one browser request and retries with the same file. It does not test byte-offset resume.
 
+## Viewing and keyboard checks
+
+The journey target also registers an independent viewer. At 375 pixels wide it checks the homepage, watch page, channel and history. It exercises subscriptions, owner analytics, history opt-in and clearing, and denied requests for another profile.
+
+Run the following from the repository root with system Chrome, Playwright Firefox and WebKit, FFmpeg, and working H.264 codecs for each engine. Linux WebKit needs the GStreamer libav and video parser plugins. The playback suite serves a generated clip and the built browser app through Playwright request interception. It does not need Docker.
+
+```bash
+export NX_DAEMON=false NX_ISOLATE_PLUGINS=false NX_NO_CLOUD=true
+pnpm nx build video-client --configuration=development
+pnpm nx run video-client-e2e:e2e:playback
+```
+
 ## Legacy suite
 
 The following older configuration uses a different stack. It can skip downstream scenarios and cannot establish release acceptance.

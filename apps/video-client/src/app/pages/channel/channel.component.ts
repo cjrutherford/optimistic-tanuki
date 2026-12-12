@@ -1,4 +1,6 @@
-import { Component, OnInit } from '@angular/core';
+import { ChannelMembership } from '../../state/channel-membership';
+import { StateMessageComponent } from '@optimistic-tanuki/common-ui';
+import { Component, inject, OnInit } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { VideoService } from '../../services/video.service';
@@ -17,7 +19,9 @@ import { ParticleVeilComponent } from '@optimistic-tanuki/motion-ui';
 @Component({
   selector: 'video-channel',
   standalone: true,
+  providers: [ChannelMembership],
   imports: [
+    StateMessageComponent,
     CommonModule,
     RouterLink,
     ChannelHeaderComponent,
@@ -39,10 +43,17 @@ import { ParticleVeilComponent } from '@optimistic-tanuki/motion-ui';
         <div *ngIf="channel">
           <channel-header
             [channel]="channel"
-            [isSubscribed]="isSubscribed"
-            (subscribe)="onSubscribe($event)"
-            (unsubscribe)="onUnsubscribe($event)"
-          ></channel-header>
+            [showSubscription]="membership.visible()"
+            [subscribing]="membership.busy()"
+            [isSubscribed]="membership.subscribed()"
+            (subscribe)="membership.change(true)"
+            (unsubscribe)="membership.change(false)"
+          ></channel-header
+          ><otui-state-message
+            *ngIf="membership.error()"
+            kind="error"
+            [headline]="membership.error()"
+          />
 
           <div class="channel-content">
             <nav class="channel-nav">
@@ -186,6 +197,15 @@ import { ParticleVeilComponent } from '@optimistic-tanuki/motion-ui';
         border-radius: 999px;
         border: 1px solid rgba(255, 255, 255, 0.06);
         width: fit-content;
+        max-width: 100%;
+        box-sizing: border-box;
+        flex-wrap: wrap;
+        @media (max-width: 480px) {
+          display: grid;
+          grid-template-columns: repeat(2, minmax(0, 1fr));
+          width: 100%;
+          border-radius: 1rem;
+        }
       }
 
       .nav-tab {
@@ -302,7 +322,7 @@ export class ChannelComponent implements OnInit {
   schedule: ProgramBlockDto[] = [];
   loading = false;
   error: string | null = null;
-  isSubscribed = false;
+  readonly membership = inject(ChannelMembership);
   activeTab: 'feed' | 'videos' | 'schedule' | 'about' = 'feed';
 
   constructor(
@@ -328,6 +348,7 @@ export class ChannelComponent implements OnInit {
     this.videoService.getChannel(id).subscribe({
       next: (channel) => {
         this.channel = channel;
+        void this.membership.load(channel);
         this.loading = false;
         this.loadChannelVideos(channel.id);
       },
@@ -372,15 +393,5 @@ export class ChannelComponent implements OnInit {
 
   navigateToVideo(video: VideoDto) {
     window.location.href = `/watch/${video.id}`;
-  }
-
-  onSubscribe(channelId: string) {
-    console.log('Subscribe to channel:', channelId);
-    this.isSubscribed = true;
-  }
-
-  onUnsubscribe(channelId: string) {
-    console.log('Unsubscribe from channel:', channelId);
-    this.isSubscribed = false;
   }
 }

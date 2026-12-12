@@ -34,8 +34,7 @@ import {
       <div class="channel-header-section" *ngIf="channel">
         <channel-header
           [channel]="channel"
-          [isSubscribed]="false"
-          (subscribe)="onSubscribe($event)"
+          [showSubscription]="false"
         ></channel-header>
       </div>
 
@@ -120,7 +119,7 @@ import {
               <div class="stat-card">
                 <h3>Subscribers</h3>
                 <p class="stat-value">
-                  {{ channel?.subscriberCount || 0 | number }}
+                  {{ channel?.subscriberCount ?? '—' }}
                 </p>
               </div>
             </div>
@@ -342,6 +341,10 @@ export class MyChannelComponent implements OnInit {
         );
         if (owned) {
           this.channel = owned;
+          this.videoService.getChannelSubscribers(owned.id).subscribe({
+            next: (rows) => (owned.subscriberCount = rows.length),
+            error: () => (owned.subscriberCount = undefined),
+          });
           await this.refreshJobs();
           const slugOrId = this.channel.communitySlug ?? this.channel.id;
           this.feed = await firstValueFrom(
@@ -394,10 +397,6 @@ export class MyChannelComponent implements OnInit {
 
   goToUpload() {
     this.router.navigate(['/upload']);
-  }
-
-  onSubscribe(channelId: string) {
-    // User can't subscribe to their own channel
   }
 
   async scheduleFeaturedVideo() {

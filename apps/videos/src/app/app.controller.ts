@@ -206,17 +206,24 @@ export class AppController {
 
   @MessagePattern({ cmd: VideoCommands.UNSUBSCRIBE_FROM_CHANNEL })
   async unsubscribeFromChannel(
-    @Payload() payload: { channelId: string; userId: string }
+    @Payload() payload: { channelId: string; userId: string; profileId: string }
   ) {
-    return this.subscriptionService.unsubscribe(
+    await this.subscriptionService.unsubscribe(
       payload.channelId,
-      payload.userId
+      payload.userId,
+      payload.profileId
     );
+    return { subscribed: false };
   }
 
   @MessagePattern({ cmd: VideoCommands.FIND_USER_SUBSCRIPTIONS })
-  async findUserSubscriptions(@Payload() userId: string) {
-    return this.subscriptionService.findUserSubscriptions(userId);
+  async findUserSubscriptions(
+    @Payload() data: { userId: string; profileId: string }
+  ) {
+    return this.subscriptionService.findUserSubscriptions(
+      data.userId,
+      data.profileId
+    );
   }
 
   @MessagePattern({ cmd: VideoCommands.FIND_CHANNEL_SUBSCRIBERS })
