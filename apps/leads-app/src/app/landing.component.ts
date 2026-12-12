@@ -10,7 +10,7 @@ import { AuthStateService } from './auth-state.service';
   standalone: true,
   imports: [CommonModule, RouterLink],
   template: `
-    <main class="compass-landing">
+    <div class="compass-landing">
       <section class="hero" aria-labelledby="landing-title">
         <p class="eyebrow">Opportunity Compass</p>
         <h1 id="landing-title">Opportunities worth pursuing.</h1>
@@ -30,7 +30,7 @@ import { AuthStateService } from './auth-state.service';
           <li><span>03</span> Choose and track the next action</li>
         </ol>
       </section>
-    </main>
+    </div>
   `,
   styles: [
     `

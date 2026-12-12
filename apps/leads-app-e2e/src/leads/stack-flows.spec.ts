@@ -1,3 +1,4 @@
+import { auditLayout } from './audit-layout';
 import { readFile } from 'node:fs/promises';
 import { execFileSync } from 'node:child_process';
 import { expect, Page, test } from '@playwright/test';
@@ -533,6 +534,13 @@ test.describe('leads-app against the docker stack', () => {
           entry === 'content.xml' ? '<office:body>' : '<w:body>'
         );
         if (label.startsWith('Resume')) expect(xml).toContain('TypeScript');
+        else
+          expect(
+            draft.coverLetter.opening || draft.coverLetter.body.join(' ')
+          ).toBeTruthy();
+        expect(xml).not.toMatch(
+          /\b[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}\b/i
+        );
         await file.delete();
       }
       const removed = await page.request.delete(path, { headers });
@@ -569,6 +577,18 @@ test.describe('leads-app against the docker stack', () => {
         `Topic seeding failed: ${await response.text()}`
       ).toBe(201);
     };
+
+    test('release layout for signed-in screens', async ({ page }) => {
+      test.setTimeout(120000);
+      await seedTopic(page);
+      for (const route of ['/topics', '/settings', '/leads'])
+        await auditLayout(page, route);
+    });
+    test('release layout for onboarding', async ({ page }) => {
+      test.setTimeout(90000);
+      await registerUser(page);
+      await auditLayout(page, '/onboarding');
+    });
 
     test('the topics page offers only usable sources', async ({ page }) => {
       await seedTopic(page);

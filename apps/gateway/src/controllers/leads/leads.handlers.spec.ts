@@ -488,7 +488,7 @@ describe('Gateway LeadsController handlers', () => {
         const response = makeResponse();
 
         await controller.exportApplication(
-          user,
+          { ...user, name: 'Ada Lovelace' },
           appScope,
           'lead-1',
           'resume',
@@ -501,7 +501,7 @@ describe('Gateway LeadsController handlers', () => {
           leadId: 'lead-1',
           kind: 'resume',
           format: 'odt',
-          candidateName: 'user-1',
+          candidateName: 'Ada Lovelace',
           context,
         });
         expect(response.setHeader).toHaveBeenCalledWith(

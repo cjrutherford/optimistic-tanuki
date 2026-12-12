@@ -1,6 +1,6 @@
 # Opportunity Compass — R07 readiness
 
-**Hold public launch.** R07A–I establish local discovery, scoped data controls, opt-in model processing, shared Maps request accounting and worker crash recovery. Production data handling, paid-provider approval, external alerts and staging capacity remain open. Each section records the state at the time of its checks.
+**Ready for controlled staging with synthetic data. Hold public launch.** R07A–L cover the local job-seeking workflow, data controls, restart recovery, monitoring, a small concurrent workload and release rehearsal. Approval for production data handling, external alert delivery, target-host capacity and staging with release images remain open.
 
 ## R07A — Fresh user and return session
 
@@ -69,7 +69,7 @@ Six concurrent calls through separate client instances competed for three slots 
 | `oc_discovery_wait_over_60s`                     | A job waited over one minute before starting. Check backlog and provider latency.                       |
 | `oc_discovery_queue_unavailable`                 | Check the queue migration and connection pool. Workers recheck every 15 seconds.                        |
 
-These are log events. Configure external notification routing, alert deduplication and an independent worker heartbeat before launch. A stopped worker cannot emit its own alerts.
+These are log events. R07J adds independent polling and deduplicated webhook delivery for aggregate health signals. Configure production notification routing before launch. A stopped worker cannot emit its own alerts.
 
 ## R07I — Worker restart recovery
 
@@ -85,6 +85,44 @@ The delivery guarantee is **at least once**. A process loss after writing result
 4. Started a replacement without resubmission. Both topics acquired a last-run timestamp, both jobs completed with zero provider errors and the queue emptied. No matching job was expected. This drill exercised process loss on one database, without database failover.
 
 The production worker build and lint passed. Focused tests also verified that unavailable storage prevents acknowledgement, a pending job is visible after restart, a delayed job emits a warning and disabled Maps retains existing links. The 22-scenario Chrome result belongs to D–F. G–I were verified at service and database level.
+
+## R07J — Independent monitoring
+
+The opt-in [Compose overlay](../../../../docker-compose.oc-monitor.yaml) publishes the discovery health endpoint on host loopback at port 19126. It reports pending rows including active claims, oldest age, daily Maps usage percentage and failures in the last five minutes, capped at 100. The recent failure count is per process and resets on restart. It contains no profile or posting details.
+
+Run the [monitor](../../../../tools/opportunity-compass/monitor.mjs) independently of the worker. It checks every 30 seconds and confirms a change twice before sending a JSON POST. The default backlog thresholds are 50 rows or 60 seconds. Any recent discovery failure, 80 or 100 percent Maps usage, or a failed health request also triggers an incident. The request and delivery deadlines are five seconds. The monitor retains the last delivered state across restarts and retries failed delivery. It sends a recovery when all signals clear. Normal retries can repeat a delivery if the receiver accepted it but the response was lost.
+
+For a Linux staging host, use Node 22 or 24, install the script at `/opt/oc-monitor/monitor.mjs` and the [unit](../../../../tools/opportunity-compass/oc-monitor.service) in the system service directory. Set `OC_ALERT_WEBHOOK` to an approved HTTPS JSON receiver in a root-only `/etc/oc-monitor.env`. Configure the worker with the overlay, verify `/health` returns 200 and start the unit. Confirm test receipt before relying on it. Route monitor failures separately. A monitor on the same host cannot detect loss of that host.
+
+Local validation included Compose configuration, systemd unit verification and a receiver test covering failed delivery, retry, suppression and recovery. Stopping and restarting the actual test worker produced exactly one outage POST and one recovery POST with repeated samples. Samples were invoked directly to avoid the 30-second interval. The receiver was local. No operator was contacted.
+
+## R07K — Bounded capacity and generation
+
+Three simultaneous Chrome journeys registered separate users, discovered the same live Jobicy posting, retried discovery, generated applications through local Granite, verified a second account's isolation and opened the exported files. Initially all three failed. The model rewrote the candidate's skill and the fact guard removed every substantive section, leaving an almost empty document. The worker now constrains the model's skill vocabulary and restores verified candidate material when the guard empties a section. When neither document retains substantive model material it records deterministic fallback. Removed claims still appear in the evidence. Review drafts before using them.
+
+The repeat passed in 21.2 seconds with journey durations of 13.4, 18.4 and 20.7 seconds. Nine discovery jobs reported no provider errors. The longest observed queue wait was 679 ms and the slowest job took 841 ms. These are end-to-end observations on this machine, including model work. They do not establish sustained throughput or a production concurrency limit.
+
+The new `lead-tracker:probe-pool` target is restricted to an explicitly disposable loopback database. The probe used the worker connection configuration with two pool slots and held both. A third checkout failed after 4,001 ms and a query succeeded after one slot was released. The worker now bounds checkout at four seconds. This does not cancel a long-running SQL statement.
+
+With the isolated database settings exported and the test stack running, use the following commands.
+
+```sh
+OC_DISPOSABLE_DB=true POSTGRES_HOST=127.0.0.1 pnpm nx run lead-tracker:probe-pool
+PW_CHANNEL=chrome BASE_URL=http://localhost:8095 SKIP_SETUP=true OC_LIVE_DISCOVERY=true OC_REQUIRE_MODEL=true pnpm nx run leads-app-e2e:e2e -- --project=chromium --workers=3 --repeat-each=3 --grep='live Jobicy'
+```
+
+## R07L — Local release qualification
+
+- Started a new isolated Compose project with PostgreSQL 19 and Redis. Database setup completed all 26 lead-tracker migrations and permission seeding exited successfully. Ran authentication, profiles, permissions, app configuration, social, gateway, worker and the production SSR app. Existing container images hosted mounted local bundles, with the scoped gateway started independently of unrelated services. This was a fresh application database and local rollout. A complete platform image installation and a production rollout were outside the drill.
+- Built the gateway, app and worker. Focused gateway, UI and worker runs passed 37, 61 and 49 tests respectively. Lint passed with warnings. The shared checkout contained unrelated in-progress gateway and authentication work. Rebuild from the release commit in CI before promotion.
+- Verified a rollback to the previous local worker bundle and a return to the candidate. SHA-256 prefixes read inside the running containers were `a1a7539991a0` and `701005f2ca90`. Both passed the TCP health check. Compared counts and ordered row hashes for nine tables before, during and after. The manifests were identical at `4bf06afa9a82e703825bda7586285a8c8aa4005acfff9ae7953dcd73804a2788`. The candidate returned HTTP 200 with an empty queue. The rollout kept the same schema. No destructive migration reversal was exercised.
+- Tested landing, login, registration, onboarding, topics, settings and leads at 375, 768, 1024, 1280 and 1536 CSS pixels. Fixed a nested main landmark, unnamed dialog and switch, low contrast in paused topics, tablet navigation overflow and an offscreen editor exposed to keyboard and assistive technology. The leads table can be scrolled with a keyboard. The export gateway now uses the session name with an editable placeholder when absent, keeping internal account identifiers out of documents.
+- All 35 route and width combinations passed overflow checks. Axe reported no violations in the 14 scans at 375 and 1280 pixels. The checks include keyboard focus entry. They do not cover screen reader usability, every dialog state or physical mobile devices.
+- The full 27-scenario Chrome suite passed with live interview, Jobicy and required model output enabled. A focused rerun passed after correcting the assertion that rejects account UUIDs in all four exported files.
+
+### Release decision
+
+Proceed to controlled staging with synthetic data. Keep real personal data on hold until model handling, retention and deletion policies are approved. Keep Maps disabled until explicitly funded. Route alerts to an approved destination and test that receiver. Repeat the workload at expected traffic on the intended host and deploy immutable CI images in staging before public release.
 
 ## Reproduction
 

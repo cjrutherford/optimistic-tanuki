@@ -440,7 +440,7 @@
       >
         <div class="topic-header">
           <div class="topic-info">
-            <h3 class="topic-name">{{ topic.name }}</h3>
+            <h2 class="topic-name">{{ topic.name }}</h2>
             <p class="topic-description">{{ topic.description }}</p>
             <p class="topic-strategy">
               {{ getTopicStrategySummary(topic) }}
@@ -527,6 +527,7 @@
           <label class="toggle-switch">
             <input
               type="checkbox"
+              [attr.aria-label]="'Enable discovery for ' + topic.name"
               [checked]="topic.enabled"
               (change)="toggleTopic(topic)"
               [disabled]="

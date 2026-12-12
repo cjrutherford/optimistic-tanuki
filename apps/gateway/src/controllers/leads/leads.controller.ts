@@ -668,7 +668,7 @@ export class LeadsController {
           leadId: id,
           kind: kind || 'resume',
           format: format || 'docx',
-          candidateName: user?.userId || 'application',
+          candidateName: user?.name?.trim() || 'Your name',
           context: this.getContext(user, appScope),
         }
       )
