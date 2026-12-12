@@ -37,6 +37,7 @@ describe('AccountListComponent', () => {
                 workspace: 'personal',
               },
             ]),
+            bankSandboxEnabled: jest.fn().mockResolvedValue(false),
             getBankConnections: jest.fn().mockResolvedValue([]),
           },
         },

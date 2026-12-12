@@ -83,7 +83,7 @@ import { FinanceWorkspaceScreenComponent } from '../finance-workspace-screen/fin
 
         <form class="workspace-form" (ngSubmit)="saveTransaction()">
           <select [(ngModel)]="draft.accountId" name="accountId" required>
-            @for (account of accounts(); track account.id) {
+            @for (account of manualAccounts(); track account.id) {
             <option [value]="account.id">{{ account.name }}</option>
             }
           </select>
@@ -203,6 +203,10 @@ export class TransactionListComponent implements OnInit {
     isRecurring: boolean;
   } = this.emptyDraft();
 
+  manualAccounts() {
+    return this.accounts().filter((a) => !a.providerConnectionId);
+  }
+
   filteredTransactions(): Transaction[] {
     return this.transactions().filter((transaction) => {
       if (
@@ -320,6 +324,7 @@ export class TransactionListComponent implements OnInit {
           return '';
         }
 
+        if (data.sourceType === 'bank-sync') return 'Bank feed';
         const wrapper = document.createElement('div');
         wrapper.className = 'grid-actions';
         wrapper.append(
@@ -438,7 +443,7 @@ export class TransactionListComponent implements OnInit {
       this.transactions.set(transactions);
       this.accounts.set(accounts);
       this.categoryOptions.set(categoryOptions);
-      this.draft.accountId = accounts[0]?.id ?? '';
+      this.draft.accountId = this.manualAccounts()[0]?.id ?? '';
     } catch (error) {
       if (isAbortLikeHttpError(error)) {
         return;

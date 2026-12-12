@@ -315,7 +315,9 @@ export class FinCommanderImportWorkbenchComponent implements OnInit {
     this.accountId = '';
     const workspace = this.workspace;
     try {
-      const accounts = await this.financeService.getAccounts(this.workspace);
+      const accounts = (
+        await this.financeService.getAccounts(this.workspace)
+      ).filter((a) => !a.providerConnectionId);
       if (workspace !== this.workspace) return;
       this.accounts.set(accounts);
       this.accountId = accounts[0]?.id ?? '';

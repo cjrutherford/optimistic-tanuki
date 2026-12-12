@@ -292,6 +292,7 @@ export interface UpdateTransactionDto {
 }
 
 export interface BankConnectionLinkTokenDto {
+  connectionId?: string;
   provider: string;
   redirectUri?: string;
 }
@@ -900,6 +901,10 @@ export type FinanceControllerGetAllAccountsParams = {
   workspace?: string;
 };
 
+export type FinanceControllerBankCapabilities200 = {
+  sandbox: boolean;
+};
+
 export type FinanceControllerGetTransactionsByAccountParams = {
   workspace?: string;
 };
@@ -1326,6 +1331,42 @@ export class OptomisitcTanukiAPIService {
         observe: 'body',
       }
     );
+  }
+
+  financeControllerBankCapabilities<
+    TData = FinanceControllerBankCapabilities200
+  >(options?: HttpClientBodyOptions): Observable<TData>;
+  financeControllerBankCapabilities<
+    TData = FinanceControllerBankCapabilities200
+  >(options?: HttpClientEventOptions): Observable<HttpEvent<TData>>;
+  financeControllerBankCapabilities<
+    TData = FinanceControllerBankCapabilities200
+  >(
+    options?: HttpClientResponseOptions
+  ): Observable<AngularHttpResponse<TData>>;
+  financeControllerBankCapabilities<
+    TData = FinanceControllerBankCapabilities200
+  >(
+    options?: HttpClientObserveOptions
+  ): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
+    if (options?.observe === 'events') {
+      return this.http.get<TData>(`/api/finance/bank/capabilities`, {
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'events',
+      });
+    }
+
+    if (options?.observe === 'response') {
+      return this.http.get<TData>(`/api/finance/bank/capabilities`, {
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'response',
+      });
+    }
+
+    return this.http.get<TData>(`/api/finance/bank/capabilities`, {
+      ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+      observe: 'body',
+    });
   }
 
   /**

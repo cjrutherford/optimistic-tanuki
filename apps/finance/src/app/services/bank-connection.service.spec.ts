@@ -1,3 +1,5 @@
+import { FinanceTenantService } from './finance-tenant.service';
+import { sealToken } from './bank-token';
 import { Test, TestingModule } from '@nestjs/testing';
 import { getRepositoryToken } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
@@ -25,6 +27,7 @@ describe('BankConnectionService', () => {
     createLinkToken: jest.Mock;
     exchangePublicToken: jest.Mock;
     syncTransactions: jest.Mock;
+    removeItem: jest.Mock;
     mapWebhookStatus: jest.Mock;
   };
 
@@ -36,7 +39,27 @@ describe('BankConnectionService', () => {
     update: jest.fn(),
   });
 
+  const originalEnv = process.env;
+  afterEach(() => {
+    process.env = originalEnv;
+  });
+  const owner = {
+    userId: 'user-1',
+    profileId: 'profile-1',
+    tenantId: 'tenant-1',
+    appScope: 'finance',
+    itemId: 'item-1',
+  };
   beforeEach(async () => {
+    process.env = {
+      ...originalEnv,
+      PLAID_ENV: 'sandbox',
+      PLAID_CLIENT_ID: 'fixture',
+      PLAID_SECRET: 'fixture',
+      FINANCE_BANKING_MODE: 'sandbox',
+      FINANCE_BANK_ACTIVE_KEY: 'A',
+      FINANCE_BANK_KEY_A: 'ab'.repeat(32),
+    };
     accountService = {
       create: jest.fn(),
     };
@@ -47,12 +70,17 @@ describe('BankConnectionService', () => {
       createLinkToken: jest.fn(),
       exchangePublicToken: jest.fn(),
       syncTransactions: jest.fn(),
+      removeItem: jest.fn(),
       mapWebhookStatus: jest.fn(),
     };
 
     const module: TestingModule = await Test.createTestingModule({
       providers: [
         BankConnectionService,
+        {
+          provide: FinanceTenantService,
+          useValue: { assertTenantAccess: jest.fn() },
+        },
         {
           provide: getRepositoryToken(BankConnection),
           useFactory: mockRepoFactory,
@@ -84,6 +112,21 @@ describe('BankConnectionService', () => {
     connectionRepo = module.get(getRepositoryToken(BankConnection));
     linkedAccountRepo = module.get(getRepositoryToken(LinkedBankAccount));
     accountRepo = module.get(getRepositoryToken(Account));
+    Object.assign(accountService, { forManager: () => accountService });
+    Object.assign(connectionRepo, {
+      manager: {
+        transaction: (work: Function) =>
+          work({
+            query: jest.fn(),
+            getRepository: (entity: unknown) =>
+              entity === Account
+                ? accountRepo
+                : entity === BankConnection
+                ? connectionRepo
+                : linkedAccountRepo,
+          }),
+      },
+    });
   });
 
   it('creates a scoped connection, linked accounts, and missing finance accounts from provider metadata', async () => {
@@ -166,13 +209,8 @@ describe('BankConnectionService', () => {
         }),
       ])
     );
-    expect(transactionService.syncBankFeed).toHaveBeenCalledWith(
-      'connection-1',
-      expect.objectContaining({
-        userId: 'user-1',
-        tenantId: 'tenant-1',
-      }),
-      []
+    expect(connectionRepo.create).toHaveBeenCalledWith(
+      expect.objectContaining({ accessToken: expect.stringMatching(/^v1\./) })
     );
     expect(result).toMatchObject({ id: savedConnection.id, provider: 'plaid' });
     expect(result).not.toHaveProperty('accessToken');
@@ -182,6 +220,9 @@ describe('BankConnectionService', () => {
     const existing = {
       id: 'connection-1',
       status: 'healthy',
+      ...owner,
+      isActive: true,
+      accessToken: sealToken('fixture', owner),
     } as BankConnection;
     connectionRepo.findOne.mockResolvedValue(existing);
     connectionRepo.update.mockResolvedValue({
@@ -211,6 +252,7 @@ describe('BankConnectionService', () => {
       lastCursor: null,
       lastError: null,
     });
+    expect(plaidProvider.removeItem).toHaveBeenCalledWith('fixture');
     expect(result?.status).toBe('disconnected');
   });
 
@@ -240,8 +282,22 @@ describe('BankConnectionService', () => {
         accessToken: 'access-1',
         institutionId: 'ins-1',
         institutionName: 'Test Bank',
-        accounts: [],
+        accounts: [
+          {
+            providerAccountId: 'account',
+            name: 'Checking',
+            currency: 'USD',
+            balance: 1,
+          },
+        ],
       });
+      jest
+        .spyOn(service, 'syncConnection')
+        .mockResolvedValue({ added: 0, modified: 0, removed: 0 });
+      accountService.create.mockResolvedValue({ id: 'local' });
+      linkedAccountRepo.create.mockImplementation(
+        (value) => value as LinkedBankAccount
+      );
       const saved = { id: 'connection-1' } as BankConnection;
       connectionRepo.create.mockReturnValue(saved);
       connectionRepo.save.mockResolvedValue(saved);
@@ -260,7 +316,7 @@ describe('BankConnectionService', () => {
       expect(connectionRepo.create).toHaveBeenCalledWith(
         expect.objectContaining({
           itemId: 'item-1',
-          accessToken: 'access-1',
+          accessToken: expect.stringMatching(/^v1\./),
           institutionName: 'Test Bank',
           status: 'healthy',
         })
@@ -298,7 +354,8 @@ describe('BankConnectionService', () => {
     it('records a sanitized failure without advancing the provider cursor', async () => {
       connectionRepo.findOne.mockResolvedValue({
         isActive: true,
-        accessToken: 'fixture',
+        ...owner,
+        accessToken: sealToken('fixture', owner),
       } as BankConnection);
       linkedAccountRepo.find.mockResolvedValue([]);
       plaidProvider.syncTransactions.mockRejectedValue(new Error('sensitive'));
@@ -306,7 +363,7 @@ describe('BankConnectionService', () => {
         'Bank sync failed. Please retry.'
       );
       expect(connectionRepo.update).toHaveBeenLastCalledWith(
-        { id: 'c', isActive: true },
+        { id: 'c', isActive: true, accessToken: expect.any(String) },
         { status: 'sync-error', lastError: 'Bank sync failed. Please retry.' }
       );
       expect(JSON.stringify(connectionRepo.update.mock.calls)).not.toMatch(

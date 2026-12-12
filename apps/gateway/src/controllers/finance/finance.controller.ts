@@ -1,6 +1,9 @@
 import {
   BadRequestException,
   Body,
+  Req,
+  HttpCode,
+  UnauthorizedException,
   Controller,
   Delete,
   Get,
@@ -335,6 +338,23 @@ export class FinanceController {
     );
   }
 
+  @UseGuards(AuthGuard, PermissionsGuard)
+  @RequirePermissions('finance.bank.manage')
+  @Get('bank/capabilities')
+  @ApiResponse({
+    status: 200,
+    schema: {
+      type: 'object',
+      required: ['sandbox'],
+      properties: { sandbox: { type: 'boolean' } },
+    },
+  })
+  async bankCapabilities() {
+    return firstValueFrom(
+      this.financeClient.send({ cmd: FinanceBankingCommands.CAPABILITIES }, {})
+    );
+  }
+
   // Transaction endpoints
   @UseGuards(AuthGuard, PermissionsGuard)
   @ApiTags('transaction')
@@ -633,7 +653,25 @@ export class FinanceController {
     description: 'The webhook has been accepted.',
   })
   @Post('bank/webhook/plaid')
-  async receivePlaidWebhook(@Body() payload: Record<string, unknown>) {
+  @HttpCode(202)
+  @Throttle({ default: { limit: 60, ttl: 60000 } })
+  async receivePlaidWebhook(
+    @Req()
+    req: {
+      rawBody?: Buffer;
+      headers: Record<string, string | string[] | undefined>;
+    }
+  ) {
+    const signature = req.headers['plaid-verification'];
+    if (
+      typeof signature !== 'string' ||
+      !signature ||
+      signature.length > 4096 ||
+      !req.rawBody?.length ||
+      req.rawBody.length > 65536
+    )
+      throw new UnauthorizedException();
+    const payload = { signature, raw: req.rawBody.toString('utf8') };
     return await firstValueFrom(
       this.financeClient.send(
         { cmd: FinanceBankingCommands.PROCESS_WEBHOOK },

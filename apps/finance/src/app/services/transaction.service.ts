@@ -7,7 +7,13 @@ import {
 } from '@nestjs/common';
 import { getRepositoryToken } from '@nestjs/typeorm';
 import { Transaction } from '../../entities/transaction.entity';
-import { In, Repository, FindOneOptions, FindManyOptions } from 'typeorm';
+import {
+  EntityManager,
+  In,
+  Repository,
+  FindOneOptions,
+  FindManyOptions,
+} from 'typeorm';
 import {
   BankSyncResultDto,
   BankSyncSourceType,
@@ -34,16 +40,18 @@ export class TransactionService {
     private readonly accountService: AccountService
   ) {}
 
+  forManager(manager: EntityManager) {
+    return new TransactionService(
+      manager.getRepository(Transaction),
+      this.accountService.forManager(manager)
+    );
+  }
+
   private write<T>(
     operation: (ledger: TransactionService) => Promise<T>
   ): Promise<T> {
     return this.transactionRepo.manager.transaction((manager) =>
-      operation(
-        new TransactionService(
-          manager.getRepository(Transaction),
-          this.accountService.forManager(manager)
-        )
-      )
+      operation(this.forManager(manager))
     );
   }
 
@@ -87,7 +95,8 @@ export class TransactionService {
   }
 
   private async insertEntry(
-    createTransactionDto: CreateTransactionDto
+    createTransactionDto: CreateTransactionDto,
+    snapshot = false
   ): Promise<Transaction> {
     const amount = this.signedAmount(
       createTransactionDto.amount,
@@ -124,11 +133,12 @@ export class TransactionService {
         BankTransactionReviewStatus.NEEDS_REVIEW,
     });
 
-    await this.accountService.updateBalance(
-      createTransactionDto.accountId,
-      amount,
-      this.toScope(createTransactionDto)
-    );
+    if (!snapshot)
+      await this.accountService.updateBalance(
+        createTransactionDto.accountId,
+        amount,
+        this.toScope(createTransactionDto)
+      );
 
     return this.transactionRepo.save(transaction);
   }
@@ -165,7 +175,8 @@ export class TransactionService {
   private async editEntry(
     id: string,
     updateTransactionDto: UpdateTransactionDto,
-    scope?: FinanceScope
+    scope?: FinanceScope,
+    mode: 'manual' | 'feed' | 'snapshot' = 'manual'
   ): Promise<Transaction> {
     const transaction = await this.findOne(id, scope, {
       lock: { mode: 'pessimistic_write' },
@@ -174,6 +185,32 @@ export class TransactionService {
       throw new NotFoundException(`Transaction with ID ${id} not found`);
     }
 
+    if (
+      mode === 'manual' &&
+      transaction.sourceType === BankSyncSourceType.BANK_SYNC
+    ) {
+      const immutable = [
+        'accountId',
+        'type',
+        'externalTransactionId',
+        'sourceType',
+        'sourceProvider',
+        'workspace',
+      ] as const;
+      if (
+        immutable.some(
+          (key) =>
+            updateTransactionDto[key] !== undefined &&
+            updateTransactionDto[key] !== transaction[key]
+        ) ||
+        (updateTransactionDto.amount !== undefined &&
+          Number(updateTransactionDto.amount) !== Number(transaction.amount))
+      ) {
+        throw new BadRequestException(
+          'Provider transaction values are read-only.'
+        );
+      }
+    }
     const updatedData: Partial<Transaction> = {};
     if (updateTransactionDto.amount !== undefined) {
       updatedData.amount = updateTransactionDto.amount;
@@ -242,7 +279,7 @@ export class TransactionService {
     );
     const nextSignedAmount = this.signedAmount(nextAmount, nextType);
 
-    if (transaction.accountId !== nextAccountId) {
+    if (mode !== 'snapshot' && transaction.accountId !== nextAccountId) {
       // Opposite moves must take account locks in the same order.
       const changes: [string, number][] = [
         [transaction.accountId, -previousSignedAmount],
@@ -253,7 +290,10 @@ export class TransactionService {
       )) {
         await this.accountService.updateBalance(accountId, delta, scope);
       }
-    } else if (previousSignedAmount !== nextSignedAmount) {
+    } else if (
+      mode !== 'snapshot' &&
+      previousSignedAmount !== nextSignedAmount
+    ) {
       await this.accountService.updateBalance(
         transaction.accountId,
         sumMoney([nextSignedAmount, -previousSignedAmount]),
@@ -269,7 +309,11 @@ export class TransactionService {
     return this.write((ledger) => ledger.deleteEntry(id, scope));
   }
 
-  private async deleteEntry(id: string, scope?: FinanceScope): Promise<void> {
+  private async deleteEntry(
+    id: string,
+    scope?: FinanceScope,
+    snapshot = false
+  ): Promise<void> {
     const transaction = await this.findOne(id, scope, {
       lock: { mode: 'pessimistic_write' },
     });
@@ -281,11 +325,12 @@ export class TransactionService {
       Number(transaction.amount),
       transaction.type
     );
-    await this.accountService.updateBalance(
-      transaction.accountId,
-      amount,
-      scope
-    );
+    if (!snapshot)
+      await this.accountService.updateBalance(
+        transaction.accountId,
+        amount,
+        scope
+      );
 
     await this.transactionRepo.delete(id);
   }
@@ -387,7 +432,11 @@ export class TransactionService {
     _connectionId: string,
     scope: FinanceScope,
     transactions: CreateTransactionDto[],
-    changes?: { accountIds: string[]; removedIds: string[] }
+    changes?: {
+      accountIds: string[];
+      removedIds: string[];
+      useProviderBalances?: boolean;
+    }
   ): Promise<BankSyncResultDto> {
     if (!transactions.length && !changes?.removedIds.length)
       return { added: 0, modified: 0, removed: 0 };
@@ -430,10 +479,15 @@ export class TransactionService {
             lock: { mode: 'pessimistic_write' },
           }));
         if (existing) {
-          await ledger.editEntry(existing.id, entry, scope);
+          await ledger.editEntry(
+            existing.id,
+            entry,
+            scope,
+            changes?.useProviderBalances ? 'snapshot' : 'feed'
+          );
           modified++;
         } else {
-          await ledger.insertEntry(entry);
+          await ledger.insertEntry(entry, changes?.useProviderBalances);
           added++;
         }
       }
@@ -445,7 +499,11 @@ export class TransactionService {
           lock: { mode: 'pessimistic_write' },
         });
         if (existing) {
-          await ledger.deleteEntry(existing.id, scope);
+          await ledger.deleteEntry(
+            existing.id,
+            scope,
+            changes?.useProviderBalances
+          );
           removed++;
         }
       }

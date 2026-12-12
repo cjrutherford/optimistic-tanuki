@@ -235,7 +235,15 @@ export class FinanceService {
     );
   }
 
+  async bankSandboxEnabled(): Promise<boolean> {
+    const result = await firstValueFrom(
+      this.finance.financeControllerBankCapabilities<{ sandbox: boolean }>()
+    );
+    return result.sandbox === true;
+  }
+
   async createBankLinkToken(input: {
+    connectionId?: string;
     provider: string;
     redirectUri?: string;
   }): Promise<BankLinkTokenResponse> {

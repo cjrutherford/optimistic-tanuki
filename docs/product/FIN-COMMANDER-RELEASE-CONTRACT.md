@@ -19,3 +19,9 @@ Operator decision: separate totals by currency for the first release; no currenc
 Each transaction write and its balance effects commit together. Credit and debit specify direction and amounts are nonnegative. Cash-flow forecasts are estimates grouped by the currency of the active funding or recurring account within the plan workspace. Unresolved inputs are excluded and counted. The current implementation supports two decimal places.
 
 CSV import accepts a reviewed batch of 1–500 rows for one active account and its currency. An identical ordered batch replay skips rows still present with their import identifiers. Users should review overlapping files separately. The demo feed only supports preview. Bank synchronization remains unqualified for release pending provider and operational evidence.
+
+## 2026-12-12 FinCommander banking pause
+
+COMPLETE locally for [sandbox hardening](../audits/evidence/2026-12-12-fincommander-bank-hardening/README.md). Banking defaults off. The sandbox path encrypts credentials, verifies signed callbacks and reconciles imported history against provider snapshots. Six local browser tests passed with banking off.
+
+VERIFY with Plaid Sandbox before any live rollout. Provider approval, consent, callback delivery, recovery and operational checks remain open. Live banking is excluded from this release.

@@ -449,3 +449,9 @@ F2/F3 overall remain VERIFY. Multi-write ledger atomicity and currency-safe fore
 COMPLETE locally for atomic transaction and balance writes, grouped cash-flow forecasts, scoped ledger object access, checked CSV batch imports, bank response filtering and a synthetic PostgreSQL restore. Business setup no longer creates an invented asset. Six Chrome journeys passed on an isolated stack, including the extended role matrix, forecast opening balance, malformed file rejection and identical statement replay. See the [evidence and F1–F6 follow-up](../audits/evidence/2026-12-12-fincommander-ledger/README.md).
 
 VERIFY for production. Prioritize opening bank balance reconciliation, sandbox consent and reconnect, credential storage and rotation, business workspace persistence, funding history, historical drift and operational recovery. No live bank or production deployment was exercised.
+
+## 2026-12-12 FinCommander banking pause
+
+COMPLETE locally for [sandbox hardening](../audits/evidence/2026-12-12-fincommander-bank-hardening/README.md). Banking defaults off. The sandbox path encrypts credentials, verifies signed callbacks and reconciles imported history against provider snapshots. Six local browser tests passed with banking off.
+
+VERIFY with Plaid Sandbox before any live rollout. Provider approval, consent, callback delivery, recovery and operational checks remain open. Live banking is excluded from this release.

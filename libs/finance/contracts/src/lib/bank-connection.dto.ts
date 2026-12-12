@@ -33,6 +33,11 @@ export enum BankTransactionReviewStatus {
 }
 
 export class BankConnectionLinkTokenDto {
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsUUID()
+  connectionId?: string;
+
   @ApiProperty({ default: 'plaid' })
   @IsString()
   @IsNotEmpty()

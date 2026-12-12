@@ -7,6 +7,7 @@ import { OptomisitcTanukiAPIService } from './generated/finance';
  * directory on every run.
  */
 const METHODS = [
+  'financeControllerBankCapabilities',
   'financeControllerApproveFinCommanderFundingDirective',
   'financeControllerBootstrapWorkspaces',
   'financeControllerCancelFinCommanderFundingDirective',
@@ -84,7 +85,7 @@ const METHODS = [
 
 describe('generated finance client operations', () => {
   it('exposes all finance operations', () => {
-    expect(METHODS).toHaveLength(73);
+    expect(METHODS).toHaveLength(74);
     for (const method of METHODS) {
       expect(typeof OptomisitcTanukiAPIService.prototype[method]).toBe(
         'function'

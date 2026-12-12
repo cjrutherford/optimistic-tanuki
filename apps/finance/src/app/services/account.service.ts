@@ -1,4 +1,9 @@
-import { Inject, Injectable, NotFoundException } from '@nestjs/common';
+import {
+  BadRequestException,
+  Inject,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
 import { getRepositoryToken } from '@nestjs/typeorm';
 import { Account } from '../../entities/account.entity';
 import {
@@ -75,6 +80,8 @@ export class AccountService {
       throw new NotFoundException(`Account with ID ${id} not found`);
     }
 
+    if (account.providerConnectionId)
+      throw new BadRequestException('Provider accounts are read-only.');
     const updatedData: Partial<Account> = {};
     if (updateAccountDto.name) {
       updatedData.name = this.sanitizeContent(updateAccountDto.name);
@@ -119,6 +126,8 @@ export class AccountService {
       throw new NotFoundException(`Account with ID ${id} not found`);
     }
 
+    if (account.providerConnectionId)
+      throw new BadRequestException('Provider accounts are read-only.');
     await this.accountRepo.delete(id);
   }
 
@@ -132,6 +141,8 @@ export class AccountService {
       throw new NotFoundException(`Account with ID ${id} not found`);
     }
 
+    if (account.providerConnectionId)
+      throw new BadRequestException('Provider accounts are read-only.');
     // PostgreSQL adds the exact decimal delta atomically; never overwrite a
     // balance calculated from a possibly stale read.
     const result = await this.accountRepo.increment(

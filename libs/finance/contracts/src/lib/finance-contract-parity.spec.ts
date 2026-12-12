@@ -220,6 +220,7 @@ const SCALAR_OR_EMPTY: string[] = [
   FinanceTenantCommands.LIST_TENANT_MEMBERS,
   FinanceTenantCommands.UPDATE_TENANT_MEMBER,
   FinanceTenantCommands.REMOVE_TENANT_MEMBER,
+  FinanceBankingCommands.CAPABILITIES,
   FinanceBankingCommands.LIST_CONNECTIONS,
   FinanceBankingCommands.SYNC_CONNECTION,
   FinanceBankingCommands.DISCONNECT_CONNECTION,

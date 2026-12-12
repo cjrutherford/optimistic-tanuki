@@ -232,13 +232,14 @@ describe('Gateway FinanceController handlers', () => {
       payload: { connectionId: 'conn-1', ...SCOPE },
     },
     {
-      // The provider webhook is unauthenticated, so there is no caller scope to
-      // stamp on: the raw body is forwarded verbatim.
-      name: 'receivePlaidWebhook forwards the raw provider body with no scope',
+      name: 'receivePlaidWebhook passes original bytes and signature for verification',
       call: (c) =>
-        c.receivePlaidWebhook({ webhook_type: 'TRANSACTIONS', item_id: 'i-1' }),
+        c.receivePlaidWebhook({
+          rawBody: Buffer.from('{ "item_id": "i-1" }'),
+          headers: { 'plaid-verification': 'signed' },
+        }),
       cmd: FinanceBankingCommands.PROCESS_WEBHOOK,
-      payload: { webhook_type: 'TRANSACTIONS', item_id: 'i-1' },
+      payload: { raw: '{ "item_id": "i-1" }', signature: 'signed' },
     },
 
     // ── Inventory ───────────────────────────────────────────────────────────

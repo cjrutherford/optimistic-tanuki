@@ -29,26 +29,30 @@ import { FinanceWorkspaceScreenComponent } from '../finance-workspace-screen/fin
   template: `
     <ot-finance-workspace-screen
       eyebrow="Accounts"
-      title="Linked institutions and manual ledgers"
-      lede="Manage your ledger without leaving the workspace. Connected institutions stay visible above the same grid pattern used across budgets and transactions."
+      title="Manage accounts"
+      lede="Manage your ledger without leaving the workspace. Use manual accounts for your own records."
       [status]="status()"
     >
       <button
         screen-actions
+        [hidden]="!sandbox()"
         type="button"
         class="workspace-button-primary"
         (click)="connectBankAccount()"
       >
-        Connect bank account
+        Connect sandbox bank
       </button>
 
-      <section class="workspace-panel linked-section" screen-toolbar>
+      <section
+        class="workspace-panel linked-section"
+        screen-toolbar
+        [hidden]="!sandbox()"
+      >
         <div class="section-heading">
           <div>
             <h3 class="workspace-panel-title">Linked accounts</h3>
             <p class="workspace-panel-copy">
-              Bank feeds stay connected here. Use sync, reconnect, or disconnect
-              without leaving finance.
+              Sandbox connections use simulated bank data.
             </p>
           </div>
         </div>
@@ -56,10 +60,7 @@ import { FinanceWorkspaceScreenComponent } from '../finance-workspace-screen/fin
         @if (loading()) {
         <p class="workspace-panel-copy">Loading accounts...</p>
         } @else if (connections().length === 0) {
-        <p class="workspace-panel-copy">
-          No linked bank accounts yet. Connect Plaid to start importing live
-          transactions.
-        </p>
+        <p class="workspace-panel-copy">No sandbox accounts linked.</p>
         } @else {
         <div class="connection-grid">
           @for (connection of connections(); track connection.id) {
@@ -99,8 +100,7 @@ import { FinanceWorkspaceScreenComponent } from '../finance-workspace-screen/fin
             </p>
             @if (connection.lastError) {
             <p class="error-copy">{{ connection.lastError }}</p>
-            }
-
+            } @if(connection.isActive){
             <div class="card-actions">
               <button
                 type="button"
@@ -109,7 +109,7 @@ import { FinanceWorkspaceScreenComponent } from '../finance-workspace-screen/fin
               >
                 Sync now
               </button>
-              <button type="button" (click)="connectBankAccount()">
+              <button type="button" (click)="connectBankAccount(connection.id)">
                 Reconnect
               </button>
               <button
@@ -120,6 +120,7 @@ import { FinanceWorkspaceScreenComponent } from '../finance-workspace-screen/fin
                 Disconnect
               </button>
             </div>
+            }
           </article>
           }
         </div>
@@ -379,6 +380,7 @@ export class AccountListComponent implements OnInit {
     await this.loadAccounts();
   }
 
+  readonly sandbox = signal(false);
   async loadAccounts() {
     const workspace = (this.route.snapshot.paramMap.get('workspace') ??
       'personal') as FinanceWorkspace;
@@ -390,7 +392,7 @@ export class AccountListComponent implements OnInit {
     try {
       const [accounts, connections] = await Promise.all([
         this.financeService.getAccounts(workspace),
-        this.financeService.getBankConnections(),
+        this.loadConnections(),
       ]);
       this.accounts.set(accounts);
       this.connections.set(connections);
@@ -401,6 +403,18 @@ export class AccountListComponent implements OnInit {
       console.error('Error loading accounts:', error);
     } finally {
       this.loading.set(false);
+    }
+  }
+
+  private async loadConnections() {
+    this.sandbox.set(false);
+    try {
+      if (!(await this.financeService.bankSandboxEnabled())) return [];
+      this.sandbox.set(true);
+      return await this.financeService.getBankConnections();
+    } catch {
+      this.sandbox.set(false);
+      return [];
     }
   }
 
@@ -501,13 +515,17 @@ export class AccountListComponent implements OnInit {
     }
   }
 
-  async connectBankAccount() {
+  async connectBankAccount(connectionId?: string) {
     try {
       this.status.set('Requesting secure bank link…');
       const linkToken = await this.financeService.createBankLinkToken({
         provider: 'plaid',
+        ...(connectionId ? { connectionId } : {}),
       });
-      const handler = await this.getPlaidHandler(linkToken.linkToken);
+      const handler = await this.getPlaidHandler(
+        linkToken.linkToken,
+        connectionId
+      );
       this.status.set('Opening Plaid Link…');
       handler.open();
     } catch (error) {
@@ -521,7 +539,8 @@ export class AccountListComponent implements OnInit {
   }
 
   private async getPlaidHandler(
-    linkToken: string
+    linkToken: string,
+    connectionId?: string
   ): Promise<{ open: () => void }> {
     await this.ensurePlaidScript();
     return window.Plaid.create({
@@ -531,8 +550,12 @@ export class AccountListComponent implements OnInit {
         metadata: { institution?: { institution_id?: string; name?: string } }
       ) => {
         try {
+          if (connectionId) {
+            await this.syncConnection(connectionId);
+            return;
+          }
           this.status.set('Linking bank account and requesting first sync…');
-          await this.financeService.connectBankProvider({
+          const linked = await this.financeService.connectBankProvider({
             provider: 'plaid',
             publicToken,
             institutionId: metadata.institution?.institution_id,
@@ -540,7 +563,8 @@ export class AccountListComponent implements OnInit {
             workspace: this.workspace(),
           });
           this.status.set(
-            'Connected Plaid institution. Initial sync requested.'
+            linked.lastError ||
+              'Connected Plaid institution. Initial sync requested.'
           );
           await this.loadAccounts();
         } catch (error) {

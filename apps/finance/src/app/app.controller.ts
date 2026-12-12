@@ -90,6 +90,7 @@ import {
 import { extractFinanceScope, FinanceScope } from './services/finance-scope';
 import { RecurringItemService } from './services/recurring-item.service';
 import { FinanceTenantService } from './services/finance-tenant.service';
+import { bankEnabled } from './services/bank-token';
 import { BankConnectionService } from './services/bank-connection.service';
 import { FinancialUtilitiesService } from './services/financial-utilities.service';
 import { FinCommanderPlanService } from './services/fin-commander-plan.service';
@@ -346,6 +347,11 @@ export class AppController {
         await this.resolveScope(payload as Record<string, unknown>)
       )
     );
+  }
+
+  @MessagePattern({ cmd: FinanceBankingCommands.CAPABILITIES })
+  bankCapabilities() {
+    return { sandbox: bankEnabled() };
   }
 
   @MessagePattern({ cmd: FinanceBankingCommands.CREATE_CONNECTION })
