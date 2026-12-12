@@ -48,7 +48,10 @@ import {
   SendLeadResponseDto,
   UserOnboardingProfile,
 } from '@optimistic-tanuki/models/leads-contracts';
-import type { AspirationalCompany } from '@optimistic-tanuki/leads-contracts';
+import {
+  getLeadSourceDescriptor,
+  type AspirationalCompany,
+} from '@optimistic-tanuki/leads-contracts';
 import { LeadQualificationService } from './lead-qualification.service';
 import { LeadNotificationOutbox } from './entities/lead-notification-outbox.entity';
 import { addBusinessHoursForLeadAcknowledgment } from './hai-lead-sla.util';
@@ -899,6 +902,14 @@ export class LeadsService implements OnModuleInit, OnModuleDestroy {
     sources?: LeadDiscoverySource[]
   ): LeadDiscoverySource[] {
     const normalized = Array.from(new Set((sources || []).filter(Boolean)));
+    if (
+      normalized.some(
+        (source) => getLeadSourceDescriptor(source)?.status !== 'active'
+      )
+    )
+      throw new BadRequestException(
+        'Select active discovery sources before saving this topic.'
+      );
     return normalized.length ? normalized : [...DEFAULT_LEAD_DISCOVERY_SOURCES];
   }
 

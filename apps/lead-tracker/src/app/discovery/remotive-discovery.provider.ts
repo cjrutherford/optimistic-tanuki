@@ -1,3 +1,4 @@
+import { discoveryFetch } from './discovery-http';
 import { Injectable, Logger } from '@nestjs/common';
 import { LeadTopic } from '@optimistic-tanuki/models/leads-entities';
 import {
@@ -16,9 +17,11 @@ import {
   normalizeExcludedTerms,
   normalizeTopicKeywords,
   stripHtml,
+  isRecentPublication,
 } from './source-provider.util';
 
 type RemotiveJob = {
+  publication_date?: string | number;
   id?: number;
   url?: string;
   title?: string;
@@ -50,7 +53,7 @@ export class RemotiveDiscoveryProvider implements TopicDiscoveryProvider {
       : 'https://remotive.com/api/remote-jobs?limit=100';
 
     try {
-      const response = await fetch(queryUrl, {
+      const response = await discoveryFetch(this.providerName, queryUrl, {
         headers: { accept: 'application/json' },
       });
       const payloadResult = await readJsonResponse<{ jobs?: RemotiveJob[] }>(
@@ -71,6 +74,7 @@ export class RemotiveDiscoveryProvider implements TopicDiscoveryProvider {
       let excludedCount = 0;
 
       const candidates = jobs
+        .filter((job) => isRecentPublication(job.publication_date))
         .map((job) => {
           const text = stripHtml(
             `${job.title || ''} ${job.company_name || ''} ${

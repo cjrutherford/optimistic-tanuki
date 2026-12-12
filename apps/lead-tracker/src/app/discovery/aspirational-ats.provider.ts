@@ -1,3 +1,4 @@
+import { discoveryFetch } from './discovery-http';
 import { Injectable, Logger } from '@nestjs/common';
 import { LeadTopic } from '@optimistic-tanuki/models/leads-entities';
 import {
@@ -71,7 +72,7 @@ abstract class AspirationalAtsDiscoveryProvider
       queries.push(url);
 
       try {
-        const response = await fetch(url, {
+        const response = await discoveryFetch(this.providerName, url, {
           headers: { accept: 'application/json' },
         });
 
@@ -143,7 +144,7 @@ abstract class AspirationalAtsDiscoveryProvider
           }`
         );
         warnings.push(
-          `Could not reach ${this.displayName} for ${company.label}.`
+          `${this.displayName} request failed for ${company.label}.`
         );
       }
     }

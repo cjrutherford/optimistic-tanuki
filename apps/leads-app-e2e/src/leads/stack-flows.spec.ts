@@ -579,13 +579,19 @@ test.describe('leads-app against the docker stack', () => {
       await expect(sources).toBeVisible({ timeout: 15000 });
 
       // Retired sources must not be offerable for a new topic.
-      for (const retired of ['Indeed', 'Clutch', 'JustRemote']) {
+      for (const retired of [
+        'Indeed',
+        'Clutch',
+        'JustRemote',
+        'The Muse',
+        'OpenStreetMap',
+      ]) {
         await expect(sources.getByText(retired, { exact: true })).toHaveCount(
           0
         );
       }
       // Replacements from workstream D should be.
-      for (const active of ['Arbeitnow', 'Remotive', 'The Muse']) {
+      for (const active of ['Arbeitnow', 'Remotive', 'Jobicy']) {
         await expect(sources.getByText(active, { exact: true })).toHaveCount(1);
       }
     });

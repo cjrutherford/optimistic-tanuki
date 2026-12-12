@@ -1,3 +1,4 @@
+import { discoveryFetch } from './discovery/discovery-http';
 import { Injectable, Logger } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import {
@@ -400,6 +401,8 @@ export class DiscoveryService {
     const staleAutoLinks = autoLinks.filter(
       (link) =>
         !matchedLeadIds.has(link.leadId) &&
+        getLeadSourceDescriptor(link.sourceProvider as LeadDiscoverySource)
+          ?.status !== 'retired' &&
         !failedProviders.has(link.sourceProvider ?? '')
     );
     if (staleAutoLinks.length) {
@@ -506,7 +509,10 @@ export class DiscoveryService {
 
     for (const providerResponse of providerResponses) {
       for (const match of providerResponse.result.candidates) {
-        const enrichedLead = await this.enrichLeadContacts(match.lead);
+        const enrichedLead =
+          match.providerName === 'internal'
+            ? match.lead
+            : await this.enrichLeadContacts(match.lead);
         // Providers identify a public posting. The saved row belongs to one profile.
         const scopedId =
           match.providerName === 'internal'
@@ -768,13 +774,17 @@ export class DiscoveryService {
 
     if (lead.originalPostingUrl) {
       try {
-        const response = await fetch(lead.originalPostingUrl, {
-          headers: {
-            accept:
-              'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8',
-          },
-          signal: AbortSignal.timeout(CONTACT_FETCH_TIMEOUT_MS),
-        });
+        const response = await discoveryFetch(
+          'posting-page',
+          lead.originalPostingUrl,
+          {
+            headers: {
+              accept:
+                'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8',
+            },
+            signal: AbortSignal.timeout(CONTACT_FETCH_TIMEOUT_MS),
+          }
+        );
 
         if (response.ok) {
           const html = await response.text();
@@ -1093,7 +1103,7 @@ export class DiscoveryService {
 
     selectedSources.forEach((source) => {
       const provider = this.providerRegistry.get(source);
-      if (provider) {
+      if (provider && getLeadSourceDescriptor(source)?.status === 'active') {
         providers.push(provider);
       }
     });

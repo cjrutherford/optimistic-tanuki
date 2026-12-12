@@ -1,3 +1,4 @@
+import { discoveryFetch } from './discovery-http';
 import { Injectable, Logger } from '@nestjs/common';
 import { LeadTopic } from '@optimistic-tanuki/models/leads-entities';
 import {
@@ -16,10 +17,12 @@ import {
   normalizeExcludedTerms,
   normalizeTopicKeywords,
   stripHtml,
+  isRecentPublication,
 } from './source-provider.util';
 
 type HnStory = { objectID?: string; title?: string; created_at?: string };
 type HnComment = {
+  created_at?: string | number;
   objectID?: string;
   author?: string;
   comment_text?: string;
@@ -50,7 +53,7 @@ export class HackerNewsDiscoveryProvider implements TopicDiscoveryProvider {
         'https://hn.algolia.com/api/v1/search?tags=story,author_whoishiring&query=hiring&hitsPerPage=5';
       queries.push(storyUrl);
 
-      const storyResponse = await fetch(storyUrl, {
+      const storyResponse = await discoveryFetch(this.providerName, storyUrl, {
         headers: { accept: 'application/json' },
       });
       const storyResult = await readJsonResponse<{ hits?: HnStory[] }>(
@@ -65,8 +68,10 @@ export class HackerNewsDiscoveryProvider implements TopicDiscoveryProvider {
         };
       }
 
-      const thread = (storyResult.payload?.hits || []).find((hit) =>
-        /who is hiring/i.test(hit.title || '')
+      const thread = (storyResult.payload?.hits || []).find(
+        (hit) =>
+          isRecentPublication(hit.created_at) &&
+          /who is hiring/i.test(hit.title || '')
       );
       if (!thread?.objectID) {
         return {
@@ -81,9 +86,13 @@ export class HackerNewsDiscoveryProvider implements TopicDiscoveryProvider {
       const commentsUrl = `https://hn.algolia.com/api/v1/search?tags=comment,story_${thread.objectID}&hitsPerPage=100`;
       queries.push(commentsUrl);
 
-      const commentsResponse = await fetch(commentsUrl, {
-        headers: { accept: 'application/json' },
-      });
+      const commentsResponse = await discoveryFetch(
+        this.providerName,
+        commentsUrl,
+        {
+          headers: { accept: 'application/json' },
+        }
+      );
       const commentsResult = await readJsonResponse<{ hits?: HnComment[] }>(
         commentsResponse,
         'Hacker News'
@@ -98,6 +107,7 @@ export class HackerNewsDiscoveryProvider implements TopicDiscoveryProvider {
 
       let excludedCount = 0;
       const candidates = (commentsResult.payload?.hits || [])
+        .filter((comment) => isRecentPublication(comment.created_at))
         .map((comment) => {
           const text = stripHtml(comment.comment_text || '');
           if (!text) {

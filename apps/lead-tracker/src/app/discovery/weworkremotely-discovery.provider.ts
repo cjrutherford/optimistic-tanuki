@@ -1,3 +1,4 @@
+import { discoveryFetch } from './discovery-http';
 import { Injectable, Logger } from '@nestjs/common';
 import { LeadTopic } from '@optimistic-tanuki/models/leads-entities';
 import {
@@ -30,7 +31,8 @@ export class WeWorkRemotelyDiscoveryProvider implements TopicDiscoveryProvider {
     const excludedTerms = normalizeExcludedTerms(topic.excludedTerms);
 
     try {
-      const response = await fetch(
+      const response = await discoveryFetch(
+        this.providerName,
         'https://weworkremotely.com/remote-jobs.rss'
       );
       const xml = await response.text();
@@ -38,7 +40,11 @@ export class WeWorkRemotelyDiscoveryProvider implements TopicDiscoveryProvider {
       let staleCount = 0;
       const candidates = parseRssItems(xml)
         .filter((item) => {
-          const isRecent = isRecentPublication(item.pubDate);
+          const isRecent = isRecentPublication(
+            item.pubDate,
+            120,
+            item.expiresAt
+          );
           if (!isRecent) {
             staleCount += 1;
           }

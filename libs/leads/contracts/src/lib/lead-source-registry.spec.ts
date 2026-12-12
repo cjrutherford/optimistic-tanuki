@@ -22,6 +22,8 @@ describe('lead source registry', () => {
     // no longer exists; crunchbase never fetched Crunchbase data.
     expect(RETIRED_LEAD_DISCOVERY_SOURCES).toEqual(
       expect.arrayContaining([
+        LeadDiscoverySource.THE_MUSE,
+        LeadDiscoverySource.OVERPASS,
         LeadDiscoverySource.CLUTCH,
         LeadDiscoverySource.INDEED,
         LeadDiscoverySource.JUST_REMOTE,

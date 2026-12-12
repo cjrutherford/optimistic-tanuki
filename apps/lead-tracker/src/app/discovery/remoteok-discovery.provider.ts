@@ -1,3 +1,4 @@
+import { discoveryFetch } from './discovery-http';
 import { Injectable, Logger } from '@nestjs/common';
 import { LeadTopic } from '@optimistic-tanuki/models/leads-entities';
 import {
@@ -16,9 +17,11 @@ import {
   normalizeExcludedTerms,
   normalizeTopicKeywords,
   stripHtml,
+  isRecentPublication,
 } from './source-provider.util';
 
 type RemoteOkJob = {
+  date?: string | number;
   position?: string;
   company?: string;
   description?: string;
@@ -39,15 +42,20 @@ export class RemoteOkDiscoveryProvider implements TopicDiscoveryProvider {
     const excludedTerms = normalizeExcludedTerms(topic.excludedTerms);
 
     try {
-      const response = await fetch('https://remoteok.com/api', {
-        headers: { accept: 'application/json' },
-      });
+      const response = await discoveryFetch(
+        this.providerName,
+        'https://remoteok.com/api',
+        {
+          headers: { accept: 'application/json' },
+        }
+      );
       const payload = (await response.json()) as RemoteOkJob[];
       const jobs = Array.isArray(payload)
         ? payload.filter((job) => job && job.position)
         : [];
       let excludedCount = 0;
       const candidates = jobs
+        .filter((job) => isRecentPublication(job.date))
         .map((job) => {
           const text = stripHtml(
             `${job.position || ''} ${job.company || ''} ${

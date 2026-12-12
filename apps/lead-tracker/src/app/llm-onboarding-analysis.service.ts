@@ -60,7 +60,9 @@ interface OnboardingAnalysisOutput {
 // (they still exist in the enum for historical leads) has that topic dropped
 // rather than silently configured against a provider that no longer runs.
 const VALID_SOURCES = new Set<string>(
-  ACTIVE_LEAD_DISCOVERY_SOURCES as string[]
+  ACTIVE_LEAD_DISCOVERY_SOURCES.filter(
+    (source) => source !== LeadDiscoverySource.GOOGLE_MAPS
+  ) as string[]
 );
 const VALID_INTENTS = new Set<string>(
   Object.values(LeadTopicDiscoveryIntent) as string[]
@@ -600,7 +602,7 @@ The JSON must have this exact structure:
       "keywords": ["<relevant search keywords>"],
       "excludedTerms": ["<terms to exclude from search>"],
       "discoveryIntent": "<one of: job-openings, service-buyers>",
-      "sources": ["<subset of: remoteok, himalayas, weworkremotely, jobicy, arbeitnow, remotive, themuse, hackernews, funding-news, google-maps>"],
+      "sources": ["<subset of: remoteok, himalayas, weworkremotely, jobicy, arbeitnow, remotive, hackernews, funding-news>"],
       "priority": <number 1-10, lower is higher priority>,
       "targetCompanies": ["<target company descriptions>"],
       "buyerPersona": "<description of ideal buyer>",

@@ -288,6 +288,26 @@ describe('DiscoveryService', () => {
     });
   });
 
+  it('keeps historical links without calling retired providers or substituting defaults', async () => {
+    topicRepository.findOneBy.mockResolvedValue({
+      ...topic,
+      sources: [LeadDiscoverySource.THE_MUSE, LeadDiscoverySource.OVERPASS],
+    });
+    linkRepository.find.mockResolvedValue([
+      {
+        leadId: matchingLead.id,
+        topicId: topic.id,
+        linkType: 'auto',
+        sourceProvider: 'themuse',
+      } as LeadTopicLink,
+    ]);
+    await service.runNow(topic.id);
+    expect(theMuseProvider.search).not.toHaveBeenCalled();
+    expect(overpassProvider.search).not.toHaveBeenCalled();
+    expect(remoteOkProvider.search).not.toHaveBeenCalled();
+    expect(linkRepository.remove).not.toHaveBeenCalled();
+  });
+
   it('keeps the last known links for a failed provider', async () => {
     topicRepository.findOneBy.mockResolvedValue(topic);
     linkRepository.find.mockResolvedValue([
