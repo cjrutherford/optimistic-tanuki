@@ -285,6 +285,17 @@ export class DiscoveryService {
       } finally {
         this.pendingTopics.delete(topicId);
         const result = this.latestResults.get(topicId);
+        if (result?.status === 'failed' || result?.diagnosticCounts?.errors) {
+          const sources = result.providerResults
+            .filter((p) => p.status === 'error')
+            .map((p) => p.providerName)
+            .join(',');
+          this.logger.warn(
+            `oc_discovery_error status=${result.status} sources=${
+              sources || 'worker'
+            }`
+          );
+        }
         this.logger.log(
           `Discovery finished depth=${this.queue.length} durationMs=${
             Date.now() - startedAt
@@ -307,11 +318,7 @@ export class DiscoveryService {
       return null;
     }
 
-    this.logger.log(
-      `Starting discovery for topic ${topic.id} (${
-        topic.name
-      }) using sources: ${this.normalizeSources(topic.sources).join(', ')}`
-    );
+    this.logger.log('Starting topic discovery');
 
     if (!topic.enabled) {
       this.logger.log(`Skipping discovery for disabled topic ${topic.id}`);

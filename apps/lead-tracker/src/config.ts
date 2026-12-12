@@ -205,7 +205,7 @@ const loadConfig = () => {
       googleMaps: {
         enabled: toBoolean(
           process.env.LEAD_DISCOVERY_GOOGLE_MAPS_ENABLED,
-          googleMapsConfig?.enabled ?? true
+          false
         ),
         apiKey:
           process.env.GOOGLE_MAPS_API_KEY ||

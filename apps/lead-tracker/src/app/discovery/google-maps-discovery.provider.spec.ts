@@ -1,3 +1,5 @@
+import { MapsClient } from './maps-client';
+import { DataSource } from 'typeorm';
 import { discoveryBudget, DiscoveryRequestBudget } from './discovery-http';
 import { ConfigService } from '@nestjs/config';
 import { LeadDiscoverySource } from '@optimistic-tanuki/models/leads-contracts';
@@ -105,13 +107,21 @@ describe('GoogleMapsDiscoveryProvider', () => {
           }),
       }) as typeof fetch;
 
-    const provider = new GoogleMapsDiscoveryProvider({
-      get: jest.fn().mockReturnValue({
-        enabled: true,
-        apiKey: 'test-key',
-        maxResults: 10,
-      }),
-    } as unknown as ConfigService);
+    const provider = new GoogleMapsDiscoveryProvider(
+      {
+        get: jest.fn().mockReturnValue({
+          enabled: true,
+          apiKey: 'test-key',
+          maxResults: 10,
+        }),
+      } as unknown as ConfigService,
+      new MapsClient(
+        {
+          query: jest.fn().mockResolvedValue([{ requests: 1 }]),
+        } as unknown as DataSource,
+        { get: () => 100 } as unknown as ConfigService
+      )
+    );
 
     const result = await provider.search(topic);
 
@@ -172,13 +182,21 @@ describe('GoogleMapsDiscoveryProvider', () => {
         }),
     }) as typeof fetch;
 
-    const provider = new GoogleMapsDiscoveryProvider({
-      get: jest.fn().mockReturnValue({
-        enabled: true,
-        apiKey: 'test-key',
-        maxResults: 10,
-      }),
-    } as unknown as ConfigService);
+    const provider = new GoogleMapsDiscoveryProvider(
+      {
+        get: jest.fn().mockReturnValue({
+          enabled: true,
+          apiKey: 'test-key',
+          maxResults: 10,
+        }),
+      } as unknown as ConfigService,
+      new MapsClient(
+        {
+          query: jest.fn().mockResolvedValue([{ requests: 1 }]),
+        } as unknown as DataSource,
+        { get: () => 100 } as unknown as ConfigService
+      )
+    );
 
     const result = await provider.search(topic);
 
@@ -219,13 +237,21 @@ describe('GoogleMapsDiscoveryProvider', () => {
   } as unknown as LeadTopic;
 
   const buildProvider = () =>
-    new GoogleMapsDiscoveryProvider({
-      get: jest.fn().mockReturnValue({
-        enabled: true,
-        apiKey: 'test-key',
-        maxResults: 10,
-      }),
-    } as unknown as ConfigService);
+    new GoogleMapsDiscoveryProvider(
+      {
+        get: jest.fn().mockReturnValue({
+          enabled: true,
+          apiKey: 'test-key',
+          maxResults: 10,
+        }),
+      } as unknown as ConfigService,
+      new MapsClient(
+        {
+          query: jest.fn().mockResolvedValue([{ requests: 1 }]),
+        } as unknown as DataSource,
+        { get: () => 100 } as unknown as ConfigService
+      )
+    );
 
   // Text Search carries ratings and review counts but never website, phone or
   // opening hours; those come from a follow-up Place Details request. The

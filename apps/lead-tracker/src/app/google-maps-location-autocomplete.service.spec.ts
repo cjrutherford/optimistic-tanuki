@@ -1,3 +1,5 @@
+import { MapsClient } from './discovery/maps-client';
+import { DataSource } from 'typeorm';
 import { ConfigService } from '@nestjs/config';
 import { GoogleMapsLocationAutocompleteService } from './google-maps-location-autocomplete.service';
 
@@ -58,12 +60,20 @@ describe('GoogleMapsLocationAutocompleteService', () => {
         }),
     }) as typeof fetch;
 
-    const service = new GoogleMapsLocationAutocompleteService({
-      get: jest.fn().mockReturnValue({
-        enabled: true,
-        apiKey: 'test-key',
-      }),
-    } as unknown as ConfigService);
+    const service = new GoogleMapsLocationAutocompleteService(
+      {
+        get: jest.fn().mockReturnValue({
+          enabled: true,
+          apiKey: 'test-key',
+        }),
+      } as unknown as ConfigService,
+      new MapsClient(
+        {
+          query: jest.fn().mockResolvedValue([{ requests: 1 }]),
+        } as unknown as DataSource,
+        { get: () => 100 } as unknown as ConfigService
+      )
+    );
 
     const result = await service.searchCities('sav');
 
@@ -112,12 +122,20 @@ describe('GoogleMapsLocationAutocompleteService', () => {
         }),
     }) as typeof fetch;
 
-    const service = new GoogleMapsLocationAutocompleteService({
-      get: jest.fn().mockReturnValue({
-        enabled: true,
-        apiKey: 'test-key',
-      }),
-    } as unknown as ConfigService);
+    const service = new GoogleMapsLocationAutocompleteService(
+      {
+        get: jest.fn().mockReturnValue({
+          enabled: true,
+          apiKey: 'test-key',
+        }),
+      } as unknown as ConfigService,
+      new MapsClient(
+        {
+          query: jest.fn().mockResolvedValue([{ requests: 1 }]),
+        } as unknown as DataSource,
+        { get: () => 100 } as unknown as ConfigService
+      )
+    );
     const warnSpy = jest
       .spyOn((service as any).logger, 'warn')
       .mockImplementation(() => undefined);

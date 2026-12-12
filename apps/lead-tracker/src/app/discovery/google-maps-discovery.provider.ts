@@ -1,4 +1,5 @@
-import { discoveryFetch } from './discovery-http';
+import { MapsClient } from './maps-client';
+
 import { Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { LeadTopic } from '@optimistic-tanuki/models/leads-entities';
@@ -86,7 +87,10 @@ export class GoogleMapsDiscoveryProvider implements TopicDiscoveryProvider {
     { lat: number; lng: number } | null
   >();
 
-  constructor(private readonly configService: ConfigService) {}
+  constructor(
+    private readonly configService: ConfigService,
+    private readonly maps: MapsClient
+  ) {}
 
   async search(topic: LeadTopic): Promise<ProviderSearchResult> {
     const config =
@@ -157,13 +161,9 @@ export class GoogleMapsDiscoveryProvider implements TopicDiscoveryProvider {
             );
             url.searchParams.set('radius', String(locationBias.radiusMeters));
           }
-          const response = await discoveryFetch(
-            this.providerName,
-            url.toString(),
-            {
-              headers: { accept: 'application/json' },
-            }
-          );
+          const response = await this.maps.request(url.toString(), {
+            headers: { accept: 'application/json' },
+          });
           const payloadResult = await readJsonResponse<{
             results?: GoogleMapsPlace[];
           }>(response, 'Google Maps');
@@ -377,13 +377,9 @@ export class GoogleMapsDiscoveryProvider implements TopicDiscoveryProvider {
             'website,formatted_phone_number,opening_hours'
           );
 
-          const response = await discoveryFetch(
-            this.providerName,
-            url.toString(),
-            {
-              headers: { accept: 'application/json' },
-            }
-          );
+          const response = await this.maps.request(url.toString(), {
+            headers: { accept: 'application/json' },
+          });
           const result = await readJsonResponse<{
             result?: GoogleMapsPlaceDetails;
           }>(response, 'Google Maps Details');
@@ -459,7 +455,7 @@ export class GoogleMapsDiscoveryProvider implements TopicDiscoveryProvider {
       const url = new URL('https://maps.googleapis.com/maps/api/geocode/json');
       url.searchParams.set('address', location);
       url.searchParams.set('key', apiKey);
-      const response = await discoveryFetch(this.providerName, url.toString(), {
+      const response = await this.maps.request(url.toString(), {
         headers: { accept: 'application/json' },
       });
       const payloadResult = await readJsonResponse<{

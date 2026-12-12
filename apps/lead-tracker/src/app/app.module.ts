@@ -40,6 +40,7 @@ import { JobicyDiscoveryProvider } from './discovery/jobicy-discovery.provider';
 import { RemoteOkDiscoveryProvider } from './discovery/remoteok-discovery.provider';
 import { SearchAcquisitionService } from './discovery/search-acquisition.service';
 import { WeWorkRemotelyDiscoveryProvider } from './discovery/weworkremotely-discovery.provider';
+import { MapsClient } from './discovery/maps-client';
 import { DiscoveryService } from './discovery.service';
 import { GoogleMapsLocationAutocompleteService } from './google-maps-location-autocomplete.service';
 import { OnboardingAnalysisService } from './onboarding-analysis.service';
@@ -106,6 +107,7 @@ import loadDatabase from './loadDatabase';
   providers: [
     LeadsService,
     FlowService,
+    MapsClient,
     DiscoveryService,
     GoogleMapsLocationAutocompleteService,
     SearchAcquisitionService,

@@ -1,3 +1,5 @@
+import { AddMapsUsage1797109653537 } from '../../migrations/1797109653537-add-maps-usage';
+import { MapsUsage } from './entities/maps-usage.entity';
 import { ConfigService } from '@nestjs/config';
 import {
   Lead,
@@ -52,6 +54,7 @@ const loadDatabase = (config: ConfigService) => {
     FlowBooking,
     FlowBookingUpdate,
     LeadNotificationOutbox,
+    MapsUsage,
   ];
   const ormConfig: PostgresConnectionOptions = {
     type: 'postgres',
@@ -86,6 +89,7 @@ const loadDatabase = (config: ConfigService) => {
       AddFlowOperations1790304595692,
       AddHaiLeadSlaAndNotificationOutbox1790521920248,
       AddHaiHardwareProposalCommit1790555122555,
+      AddMapsUsage1797109653537,
     ],
     migrationsRun: process.env.OT_RUN_MIGRATIONS_ON_START === 'true',
   };
