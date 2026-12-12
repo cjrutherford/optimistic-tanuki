@@ -1,5 +1,5 @@
-import { Controller } from '@nestjs/common';
-import { MessagePattern, Payload } from '@nestjs/microservices';
+import { BadRequestException, Controller } from '@nestjs/common';
+import { MessagePattern, Payload, RpcException } from '@nestjs/microservices';
 import { AppointmentCommands } from '@optimistic-tanuki/constants';
 import {
   CreateAppointmentDto,
@@ -14,8 +14,14 @@ export class AppointmentsController {
   constructor(private readonly appointmentsService: AppointmentsService) {}
 
   @MessagePattern({ cmd: 'createAppointment' })
-  create(@Payload() createAppointmentDto: CreateAppointmentDto) {
-    return this.appointmentsService.create(createAppointmentDto);
+  async create(@Payload() createAppointmentDto: CreateAppointmentDto) {
+    try {
+      return await this.appointmentsService.create(createAppointmentDto);
+    } catch (error) {
+      if (error instanceof BadRequestException)
+        throw new RpcException(error.getResponse());
+      throw error;
+    }
   }
 
   @MessagePattern(AppointmentCommands.COUNT_PENDING_APPOINTMENTS)

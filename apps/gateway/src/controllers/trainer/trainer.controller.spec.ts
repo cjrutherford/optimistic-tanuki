@@ -1534,6 +1534,8 @@ describe('TrainerController', () => {
 
     await controller.createLeadIntake({
       name: 'Jordan Prospect',
+      userId: 'unverified',
+      profileId: 'unverified',
       email: 'jordan@example.com',
       phone: '(555) 100-2000',
       goal: 'Build a consistent routine',
@@ -2434,6 +2436,14 @@ describe('TrainerController', () => {
       profileId: 'owner-profile-1',
     };
 
+    await controller.createOwnerAvailabilityOverride(
+      { ownerId: 'foreign' } as any,
+      owner
+    );
+    expect(storeClient.send).toHaveBeenCalledWith(
+      AvailabilityCommands.CREATE_AVAILABILITY_OVERRIDE,
+      { ownerId: owner.userId }
+    );
     await controller.updateOwnerAvailability(
       'availability-1',
       { hourlyRate: 200 } as any,
@@ -2443,7 +2453,7 @@ describe('TrainerController', () => {
       AvailabilityCommands.UPDATE_AVAILABILITY,
       {
         id: 'availability-1',
-        updateAvailabilityDto: { hourlyRate: 200 },
+        updateAvailabilityDto: { hourlyRate: 200, ownerId: 'owner-user-1' },
         requesterOwnerId: 'owner-user-1',
       }
     );
@@ -2463,7 +2473,10 @@ describe('TrainerController', () => {
       AvailabilityCommands.UPDATE_AVAILABILITY_OVERRIDE,
       {
         id: 'override-1',
-        updateAvailabilityOverrideDto: { hourlyRate: 200 },
+        updateAvailabilityOverrideDto: {
+          hourlyRate: 200,
+          ownerId: 'owner-user-1',
+        },
         requesterOwnerId: 'owner-user-1',
       }
     );

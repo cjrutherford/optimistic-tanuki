@@ -871,9 +871,8 @@ export class TrainerController {
       })
     )) as { config?: Record<string, any> } | null;
     const leadContext = this.getBusinessLeadContext(result?.config);
-    const linkedUserId =
-      payload.userId || req?.user?.userId || 'anonymous-business-site';
-    const linkedProfileId = payload.profileId || req?.user?.profileId || '';
+    const linkedUserId = req?.user?.userId || 'anonymous-business-site';
+    const linkedProfileId = req?.user?.profileId || '';
     const dto: CreateLeadDto = {
       name: this.resolveBusinessLeadName(payload),
       email: payload.email,
@@ -1262,7 +1261,7 @@ export class TrainerController {
     return firstValueFrom(
       this.storeService.send(AvailabilityCommands.CREATE_AVAILABILITY, {
         ...payload,
-        ownerId: payload.ownerId || user.userId,
+        ownerId: user.userId,
       })
     );
   }
@@ -1278,7 +1277,7 @@ export class TrainerController {
     return firstValueFrom(
       this.storeService.send(AvailabilityCommands.UPDATE_AVAILABILITY, {
         id,
-        updateAvailabilityDto: payload,
+        updateAvailabilityDto: { ...payload, ownerId: user.userId },
         requesterOwnerId: user.userId,
       })
     );
@@ -1320,7 +1319,7 @@ export class TrainerController {
         AvailabilityCommands.CREATE_AVAILABILITY_OVERRIDE,
         {
           ...payload,
-          ownerId: payload.ownerId || user.userId,
+          ownerId: user.userId,
         }
       )
     );
@@ -1339,7 +1338,7 @@ export class TrainerController {
         AvailabilityCommands.UPDATE_AVAILABILITY_OVERRIDE,
         {
           id,
-          updateAvailabilityOverrideDto: payload,
+          updateAvailabilityOverrideDto: { ...payload, ownerId: user.userId },
           requesterOwnerId: user.userId,
         }
       )
@@ -1569,14 +1568,14 @@ export class TrainerController {
   @UseGuards(AuthGuard)
   @Get('client/routines')
   async getClientRoutines(
-    @Query('clientId') clientId: string,
+    @User() user: UserDetails,
     @Query('slug') slug?: string
   ) {
     const ownerUserId = await this.loadOwnerUserIdForSlug(slug);
 
     return firstValueFrom(
       this.storeService.send('trainer.client.routines.find', {
-        clientId,
+        clientId: user.userId,
         ownerId: ownerUserId || undefined,
       })
     );
@@ -1611,7 +1610,10 @@ export class TrainerController {
 
   @UseGuards(AuthGuard)
   @Post('client/check-ins')
-  async submitCheckIn(@Body() payload: Record<string, unknown>) {
+  async submitCheckIn(
+    @Body() payload: Record<string, unknown>,
+    @User() user: UserDetails
+  ) {
     const ownerUserId = await this.loadOwnerUserIdForSlug(
       (payload as any)?.siteSlug
     );
@@ -1619,6 +1621,7 @@ export class TrainerController {
     return firstValueFrom(
       this.storeService.send('trainer.client.checkins.create', {
         ...payload,
+        clientId: user.userId,
         ownerId: ownerUserId || undefined,
       })
     );
@@ -1627,14 +1630,14 @@ export class TrainerController {
   @UseGuards(AuthGuard)
   @Get('client/check-ins')
   async getClientCheckIns(
-    @Query('clientId') clientId: string,
+    @User() user: UserDetails,
     @Query('slug') slug?: string
   ) {
     const ownerUserId = await this.loadOwnerUserIdForSlug(slug);
 
     return firstValueFrom(
       this.storeService.send('trainer.client.checkins.find', {
-        clientId,
+        clientId: user.userId,
         ownerId: ownerUserId || undefined,
       })
     );
@@ -1674,7 +1677,7 @@ export class TrainerController {
     return firstValueFrom(
       this.storeService.send('trainer.owner.routines.assign', {
         ...payload,
-        ownerId: (payload?.['ownerId'] as string | undefined) || user.userId,
+        ownerId: user.userId,
       })
     );
   }

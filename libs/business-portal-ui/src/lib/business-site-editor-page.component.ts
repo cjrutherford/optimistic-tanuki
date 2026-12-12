@@ -1,6 +1,13 @@
 import { CommonModule } from '@angular/common';
 import { HttpClient } from '@angular/common/http';
-import { Component, computed, effect, inject, signal } from '@angular/core';
+import {
+  Component,
+  computed,
+  effect,
+  inject,
+  signal,
+  HostListener,
+} from '@angular/core';
 import {
   CdkDragDrop,
   DragDropModule,
@@ -8,7 +15,7 @@ import {
   transferArrayItem,
 } from '@angular/cdk/drag-drop';
 import { FormsModule } from '@angular/forms';
-import { ActivatedRoute, RouterLink } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import {
   type BlockFieldDefinition,
   type BlockDefinition,
@@ -38,7 +45,11 @@ import {
   configDocumentToBusinessSiteConfig,
 } from './business-presence-blocks';
 import { BusinessLandingPageComponent } from '@optimistic-tanuki/business-public-ui';
-import { ButtonComponent, CardComponent } from '@optimistic-tanuki/common-ui';
+import {
+  ButtonComponent,
+  CardComponent,
+  ModalComponent,
+} from '@optimistic-tanuki/common-ui';
 import {
   CheckboxComponent,
   SelectComponent,
@@ -280,6 +291,7 @@ const TESTIMONIAL_FIELDS: BlockFieldDefinition[] = [
     RouterLink,
     ButtonComponent,
     CardComponent,
+    ModalComponent,
     BusinessLandingPageComponent,
     CheckboxComponent,
     EditorBlockTreeComponent,
@@ -294,6 +306,20 @@ const TESTIMONIAL_FIELDS: BlockFieldDefinition[] = [
     TextInputComponent,
   ],
   template: `
+    <otui-modal
+      [visible]="!!pendingExit()"
+      heading="Discard unsaved changes?"
+      size="sm"
+      (close)="pendingExit.set(null)"
+    >
+      <p>Your latest edits have not been saved.</p>
+      <div modal-footer>
+        <otui-button (action)="pendingExit.set(null)">Keep editing</otui-button>
+        <otui-button variant="outlined" (action)="discardAndLeave()"
+          >Discard changes</otui-button
+        >
+      </div>
+    </otui-modal>
     <div class="editor-shell">
       <div class="page-header entrance">
         <div class="page-header-copy">
@@ -3144,6 +3170,48 @@ export class BusinessSiteEditorPageComponent {
   private readonly route = inject(ActivatedRoute, { optional: true });
   private readonly siteSlug = injectSiteSlugSignal();
 
+  private readonly router = inject(Router);
+  readonly pendingExit = signal<string | null>(null);
+  private allowedExit: string | null = null;
+  private savedDraft: BusinessSiteConfig | null = null;
+
+  private hasChanges() {
+    return (
+      !!this.savedDraft &&
+      JSON.stringify(this.draft()) !== JSON.stringify(this.savedDraft)
+    );
+  }
+
+  @HostListener('window:beforeunload', ['$event'])
+  protectReload(event: BeforeUnloadEvent) {
+    if (this.hasChanges()) event.preventDefault();
+  }
+
+  canLeave(target: string) {
+    const confirmed = this.allowedExit === target;
+    this.allowedExit = null;
+    if (confirmed || !this.auth.user() || !this.hasChanges()) return true;
+    this.pendingExit.set(target);
+    return false;
+  }
+
+  async discardAndLeave() {
+    const target = this.pendingExit();
+    this.pendingExit.set(null);
+    if (!target) return;
+    this.allowedExit = target;
+    try {
+      await this.router.navigateByUrl(target);
+    } finally {
+      this.allowedExit = null;
+    }
+  }
+
+  ngOnDestroy() {
+    if (this.auth.user() && this.savedDraft && this.hasChanges())
+      this.siteConfig.setSite(this.savedDraft, this.configId);
+  }
+
   ownerProductsLink(): string[] {
     const siteSlug = this.siteSlug();
     return siteSlug
@@ -3451,19 +3519,20 @@ export class BusinessSiteEditorPageComponent {
         this.loading.set(false);
         this.configId = this.siteConfig.configId();
         this.draft.set(cloneBusinessSiteConfig(site));
+        this.savedDraft = structuredClone(this.draft());
         this.selectedSectionId.set(
           this.draft().landingPage.sections[0]?.id ?? null
         );
         this.syncPanelsForEditorMode();
         this.draftPreviewReady.set(true);
         void this.loadFeatureCatalogs();
+        void this.loadStoreProducts();
       },
       error: () => {
         this.loading.set(false);
         this.draftPreviewReady.set(true);
       },
     });
-    void this.loadStoreProducts();
   }
 
   refreshDraftSignalFromTemplate(): void {
@@ -3721,23 +3790,11 @@ export class BusinessSiteEditorPageComponent {
   }
 
   private async loadFeatureCatalogs(): Promise<void> {
-    let workspaceSlug = this.siteSlug()?.trim();
-    if (!workspaceSlug) {
-      const workspaces = await firstValueFrom(
-        this.api.listOwnedBusinessWorkspaces()
-      );
-      workspaceSlug = workspaces.find(
-        (workspace) =>
-          workspace.kind === 'business-site' &&
-          workspace.appScope === 'business-site' &&
-          workspace.status === 'active'
-      )?.slug;
-    }
-    if (!workspaceSlug) return;
-
     this.featureCatalogsLoading.set(true);
     this.featureCatalogsError.set('');
     try {
+      const workspaceSlug = this.siteSlug() || this.draft().site.slug;
+      if (!workspaceSlug) return;
       const [storeCatalogs, blogCatalogs] = await Promise.all([
         firstValueFrom(this.api.listStoreCatalogs(workspaceSlug)),
         firstValueFrom(this.api.listBlogCatalogs(workspaceSlug)),
@@ -4206,7 +4263,10 @@ export class BusinessSiteEditorPageComponent {
       const ownerId = this.auth.user()?.userId;
       const products = await firstValueFrom(
         ownerId
-          ? this.api.getOwnerProducts(ownerId)
+          ? this.api.getOwnerProducts(
+              ownerId,
+              this.siteSlug() || this.draft().site.slug
+            )
           : this.api.getStoreProducts()
       );
       this.storeServiceProducts.set(
@@ -5424,6 +5484,7 @@ export class BusinessSiteEditorPageComponent {
     this.saving.set(true);
     this.successMsg.set('');
     this.errorMsg.set('');
+    const beforeSave = JSON.stringify(this.draft());
     const payload = this.sanitizedDraft();
     const publicationIntent =
       intent ?? (this.isPublishedSite() ? 'publish' : 'draft');
@@ -5441,7 +5502,18 @@ export class BusinessSiteEditorPageComponent {
           if (saved?.id && this.configId === null) {
             this.configId = saved.id;
           }
-          this.draft.set(payload);
+          this.savedDraft = structuredClone(payload);
+          if (JSON.stringify(this.draft()) === beforeSave)
+            this.draft.set(payload);
+          else
+            this.draft.update((current) => ({
+              ...current,
+              site: {
+                ...current.site,
+                status: payload.site.status,
+                onboardingCompletedAt: payload.site.onboardingCompletedAt,
+              },
+            }));
           this.successMsg.set('Site content saved successfully.');
         },
         error: (err) => {

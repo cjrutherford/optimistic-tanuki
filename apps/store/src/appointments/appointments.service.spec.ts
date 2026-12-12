@@ -60,6 +60,23 @@ describe('AppointmentsService', () => {
       find: jest.fn(),
     } as unknown as jest.Mocked<Repository<AvailabilityOverrideEntity>>;
 
+    Object.assign(appointmentRepository, {
+      manager: {
+        transaction: (
+          _isolation: string,
+          work: (manager: unknown) => unknown
+        ) =>
+          work({
+            query: jest.fn(),
+            getRepository: (entity: unknown) =>
+              entity === AppointmentEntity
+                ? appointmentRepository
+                : entity === AvailabilityEntity
+                ? availabilityRepository
+                : availabilityOverrideRepository,
+          }),
+      },
+    });
     service = new AppointmentsService(
       appointmentRepository,
       invoiceRepository,

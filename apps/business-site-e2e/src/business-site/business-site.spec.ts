@@ -1210,10 +1210,55 @@ test.describe('Business site user stories', () => {
     expect(publicSecondAfter.config).toEqual(publicSecondBefore.config);
   });
 
+  test('protects unsaved changes on editor links and browser Back', async ({
+    ownerPage: page,
+  }, info) => {
+    await page.goto('/owner/dashboard');
+    await openSiteEditor(page);
+    const name = uniqueLabel('Draft only');
+    await businessNameInput(page).fill(name);
+    const dashboard = page
+      .getByRole('link', { name: 'Dashboard', exact: true })
+      .first();
+    const modal = page.getByRole('alertdialog', {
+      name: 'Discard unsaved changes?',
+    });
+    await dashboard.click();
+    await expect(modal).toBeVisible();
+    await expect
+      .poll(() => modal.evaluate((el) => el.contains(document.activeElement)))
+      .toBe(true);
+    await page.screenshot({ path: info.outputPath('unsaved.png') });
+    await page.keyboard.press('Escape');
+    await expect(modal).toBeHidden();
+    await page.goBack();
+    await expect(modal).toBeVisible();
+    await modal.getByText('Keep editing').click();
+    await expect(businessNameInput(page)).toHaveValue(name);
+    await dashboard.click();
+    await modal.getByRole('button', { name: 'Close modal' }).click();
+    await expect(modal).toBeHidden();
+    await dashboard.click();
+    await page
+      .locator('otui-modal .modal-overlay')
+      .click({ position: { x: 12, y: 320 } });
+    await expect(modal).toBeHidden();
+    await dashboard.click();
+    await modal.getByText('Discard changes').click();
+    await expect(page).toHaveURL(/\/owner\/dashboard$/);
+    await openSiteEditor(page);
+    await expect(businessNameInput(page)).toHaveValue(
+      OWNER_ACCOUNTS[0].publicHeading
+    );
+    await dashboard.click();
+    await expect(page).toHaveURL(/\/owner\/dashboard$/);
+  });
+
   test('applies on-change studio updates for hero, custom, image, and gallery sections', async ({
     ownerPage: page,
   }) => {
     test.setTimeout(240_000);
+    page.setDefaultTimeout(12000);
 
     const ownerToken = await loginOwnerApi(page);
     const original = await fetchSiteConfig(page);
@@ -1234,7 +1279,7 @@ test.describe('Business site user stories', () => {
     const galleryTitle = uniqueLabel('Proof Gallery');
     const galleryCaptionOne = uniqueLabel('Workshop whiteboard');
     const galleryCaptionTwo = uniqueLabel('Client delivery snapshot');
-    const imageSource = svgDataUrl('field-notes', '#1f7a63');
+
     const gallerySourceOne = svgDataUrl('gallery-one', '#2563eb');
     const gallerySourceTwo = svgDataUrl('gallery-two', '#be185d');
 
@@ -1269,9 +1314,25 @@ test.describe('Business site user stories', () => {
 
       await page.getByRole('button', { name: '+ Add image block' }).click();
       await schemaFieldControl(selectedSectionShell, 'title').fill(imageTitle);
-      await schemaFieldControl(selectedSectionShell, 'image.src').fill(
-        imageSource
+      const uploaded = page.waitForResponse(
+        (r) =>
+          new URL(r.url()).pathname === '/api/asset' &&
+          r.request().method() === 'POST'
       );
+      await selectedSectionShell
+        .locator('input[type=file]')
+        .first()
+        .setInputFiles({
+          name: 'field-notes.png',
+          mimeType: 'image/png',
+          buffer: Buffer.from(
+            'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=',
+            'base64'
+          ),
+        });
+      const asset = await uploaded;
+      expect(asset.status()).toBe(201);
+      const imageSource = '/api/asset/' + (await asset.json()).id;
       await schemaFieldControl(selectedSectionShell, 'image.alt').fill(
         'Field notes alt'
       );
@@ -1337,7 +1398,13 @@ test.describe('Business site user stories', () => {
       await expect(page.locator('body')).toContainText(galleryTitle);
       await expect(page.locator('body')).toContainText(galleryCaptionOne);
       await expect(page.locator('body')).toContainText(galleryCaptionTwo);
-      await expect(page.locator(`img[src="${imageSource}"]`)).toBeVisible();
+      const publicImage = page.locator(`img[src="${imageSource}"]`);
+      await expect(publicImage).toBeVisible();
+      await expect
+        .poll(() =>
+          publicImage.evaluate((el) => (el as HTMLImageElement).naturalWidth)
+        )
+        .toBe(1);
       await expect(
         page.locator(`img[src="${gallerySourceOne}"]`)
       ).toBeVisible();
@@ -1487,6 +1554,7 @@ test.describe('Business site user stories', () => {
       page.getByText('Site content saved successfully.')
     ).toBeVisible();
 
+    const priorSession = await readSessionCookie(page);
     const logoutResponse = page.waitForResponse((response) => {
       return (
         response.url().endsWith('/api/authentication/logout') &&
@@ -1497,6 +1565,11 @@ test.describe('Business site user stories', () => {
     const response = await logoutResponse;
     expect(response.ok()).toBeTruthy();
     await expect(page).toHaveURL(/\/$/);
+
+    const signedOut = await page.request.get('/api/business/owner/bookings', {
+      headers: cookieSessionHeaders(priorSession),
+    });
+    expect([401, 403]).toContain(signedOut.status());
 
     await loginOwnerWithCredentials(page, email, password);
     await expect(page).toHaveURL(/\/owner\/dashboard$/);
@@ -1570,7 +1643,14 @@ test.describe('Business site user stories', () => {
           new URL(r.url()).pathname === '/api/business/bookings'
       );
       await submitBookingCta(visitor);
-      expect((await booking).ok()).toBeTruthy();
+      const confirmed = await booking;
+      expect(confirmed.ok()).toBeTruthy();
+      const duplicate = await visitor.request.post('/api/business/bookings', {
+        headers: cookieSessionHeaders(await readSessionCookie(visitor)),
+        data: confirmed.request().postDataJSON(),
+      });
+      expect(duplicate.status()).toBe(400);
+      expect((await duplicate.json()).message).toContain('no longer available');
       await expect(
         visitor.getByText('Consultation request submitted.')
       ).toBeVisible();

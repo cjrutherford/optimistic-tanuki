@@ -61,7 +61,7 @@ describe('BusinessOwnerProductsPageComponent', () => {
     const fixture = TestBed.createComponent(BusinessOwnerProductsPageComponent);
     fixture.detectChanges();
 
-    expect(getOwnerProducts).toHaveBeenCalledWith('owner-user-1');
+    expect(getOwnerProducts).toHaveBeenCalledWith('owner-user-1', null);
     expect(getStoreProducts).not.toHaveBeenCalled();
     expect(fixture.nativeElement.textContent).toContain('Discovery Session');
   });

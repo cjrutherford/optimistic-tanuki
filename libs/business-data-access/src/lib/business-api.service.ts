@@ -1,7 +1,7 @@
 import { Injectable, inject } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { API_BASE_URL } from '@optimistic-tanuki/ui-models';
-import { Observable } from 'rxjs';
+import { Observable, of, switchMap } from 'rxjs';
 import {
   Appointment,
   Availability,
@@ -96,9 +96,21 @@ export class BusinessApiService {
     );
   }
 
-  getOwnerProducts(ownerId: string): Observable<BusinessStoreProduct[]> {
+  getOwnerProducts(
+    ownerId: string,
+    workspaceSlug?: string | null
+  ): Observable<BusinessStoreProduct[]> {
+    if (!workspaceSlug) {
+      return this.getSiteConfig().pipe(
+        switchMap(({ config }) => {
+          const slug = config?.site?.slug;
+          return slug ? this.getOwnerProducts(ownerId, slug) : of([]);
+        })
+      );
+    }
     return this.http.get<BusinessStoreProduct[]>(
-      `${this.apiBaseUrl}/store/products/owner/${ownerId}`
+      `${this.apiBaseUrl}/store/products/owner/${ownerId}`,
+      { params: { workspaceSlug }, headers: this.authHeaders() }
     );
   }
 

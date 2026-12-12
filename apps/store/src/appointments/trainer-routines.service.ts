@@ -61,9 +61,11 @@ export class TrainerRoutinesService {
 
   async completeRoutine(
     id: string,
+    clientId: string,
     ownerId?: string | null
   ): Promise<TrainerRoutineAssignmentEntity | null> {
-    const where = ownerId ? ({ id, ownerId } as never) : ({ id } as never);
+    if (!clientId) throw new NotFoundException('Client required');
+    const where = ownerId ? { id, clientId, ownerId } : { id, clientId };
 
     await this.routineRepository.update(where, {
       status: 'completed',

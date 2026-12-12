@@ -1,6 +1,13 @@
 services:
+  assets:
+    environment:
+      - ASSETS_INTERNAL_MEDIA_TOKEN=business-e2e-only-internal-media
+      - VAULT_STORAGE_KEK=business-e2e-only-vault-key-for-disposable-fixtures
+      - VAULT_STORAGE_KEK_ID=business-e2e
   gateway:
     environment:
+      - ASSETS_INTERNAL_MEDIA_TOKEN=business-e2e-only-internal-media
+      - ASSETS_INTERNAL_MEDIA_URL=http://assets:3006
       - GATEWAY_COMPOSITION_PATH=/usr/src/app/config/gateway-composition.yaml
       - APP_REGISTRY_PATH=/usr/src/app/config/app-registry.json
       - APP_SCOPE_ORIGINS={"forgeofwill":"http://forgeofwill.localhost:8081","business-site":"http://127.0.0.1:8094"}

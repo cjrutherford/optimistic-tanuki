@@ -44,9 +44,9 @@ describe('BusinessApiService endpoint routing', () => {
     ],
     [
       "an owner's store products",
-      () => service.getOwnerProducts('owner-1').subscribe(),
+      () => service.getOwnerProducts('owner-1', 'tenant').subscribe(),
       'GET',
-      '/api/store/products/owner/owner-1',
+      '/api/store/products/owner/owner-1?workspaceSlug=tenant',
     ],
     [
       'published sites',

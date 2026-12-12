@@ -169,3 +169,7 @@ R01–R03's bounded reconciliation/repair batch is locally complete; whole-produ
 ## 2026-12-12 — R06A Open for Business
 
 [Core lifecycle verified locally](../audits/evidence/2026-12-12-open-for-business-lifecycle/README.md). A new owner published a site and a new client booked a session on the same site. Three Chrome journeys and 83 focused tests passed. Next, R06B should prioritize simultaneous bookings on owner availability overrides, tenant boundaries and the editor workspace and product errors. R06C and public release remain open.
+
+## 2026-12-12 — R06B Open for Business
+
+[Local integrity checks passed](../audits/evidence/2026-12-12-open-for-business-integrity/README.md). PostgreSQL reproduced and then prevented duplicate creation on an override. Five Chrome cases covered tenant separation, draft navigation, preview and image publication, setup, logout and booking replay. Administrative rescheduling and legacy duplicate reconciliation remain outside the creation test.
