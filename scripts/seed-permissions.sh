@@ -534,7 +534,8 @@ VALUES
   ('blog.post.read', 'Read workspace Blog posts and catalogs', 'blog.post', 'read', NULL, (SELECT id FROM app_scope WHERE name='business-site')),
   ('blog.post.create', 'Create workspace Blog posts and catalogs', 'blog.post', 'create', NULL, (SELECT id FROM app_scope WHERE name='business-site')),
   ('blog.post.update', 'Update workspace Blog posts', 'blog.post', 'update', NULL, (SELECT id FROM app_scope WHERE name='business-site')),
-  ('blog.post.delete', 'Delete workspace Blog posts', 'blog.post', 'delete', NULL, (SELECT id FROM app_scope WHERE name='business-site'))
+  ('blog.post.delete', 'Delete workspace Blog posts', 'blog.post', 'delete', NULL, (SELECT id FROM app_scope WHERE name='business-site')),
+  ('blog.post.publish', 'Publish workspace Blog posts', 'blog.post', 'publish', NULL, (SELECT id FROM app_scope WHERE name='business-site'))
 ON CONFLICT (name, "appScopeId") WHERE "targetId" IS NULL DO NOTHING;
 
 -- Map permissions to roles (role_permissions)
@@ -908,7 +909,8 @@ FROM role r JOIN permission p ON p.name IN (
   'blog.post.read',
   'blog.post.create',
   'blog.post.update',
-  'blog.post.delete'
+  'blog.post.delete',
+  'blog.post.publish'
 ) AND p."appScopeId" = (SELECT id FROM app_scope WHERE name='business-site')
 WHERE r.name = 'business_site_owner'
 ON CONFLICT DO NOTHING;

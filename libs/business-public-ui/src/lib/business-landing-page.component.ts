@@ -1787,7 +1787,9 @@ export class BusinessLandingPageComponent {
   readonly storeProducts = toSignal(
     toObservable(this.routeSite).pipe(
       switchMap((routeSite) => {
-        const catalogId = routeSite?.site.serviceCatalog.catalogId;
+        const catalogId = routeSite?.site.features.store.enabled
+          ? routeSite.site.serviceCatalog.catalogId
+          : null;
         return catalogId
           ? this.api
               .getStoreProducts(catalogId)
@@ -2067,6 +2069,12 @@ export class BusinessLandingPageComponent {
     subject: string;
     message: string;
   }): void {
+    const slug = this.siteSlug() || this.site().site?.slug;
+    if (!slug) {
+      this.contactStatus =
+        'Unable to identify the recipient. Please reload the page.';
+      return;
+    }
     this.contactSubmitting = true;
     this.contactStatus = null;
 
@@ -2074,9 +2082,9 @@ export class BusinessLandingPageComponent {
       .submitContactLead(
         {
           ...event,
-          sourcePage: '/#contact',
+          sourcePage: `/sites/${slug}/#contact`,
         },
-        this.site().leadContext?.profileId || undefined
+        slug
       )
       .subscribe({
         next: () => {

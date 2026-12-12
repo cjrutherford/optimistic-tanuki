@@ -417,6 +417,13 @@ describe('BusinessLandingPageComponent', () => {
 
     tenantConfig$.next(tenantConfig);
     fixture.detectChanges();
+    expect(getStoreProducts).not.toHaveBeenCalled();
+
+    tenantConfig$.next({
+      ...tenantConfig,
+      features: { ...tenantConfig.features, store: { enabled: true } },
+    });
+    fixture.detectChanges();
 
     expect(getStoreProducts).toHaveBeenCalledWith('tenant-catalog');
   });

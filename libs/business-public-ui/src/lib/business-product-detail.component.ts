@@ -248,7 +248,9 @@ export class BusinessProductDetailComponent {
   private readonly products = toSignal(
     toObservable(this.routeSite).pipe(
       switchMap((site) => {
-        const catalogId = site?.serviceCatalog.catalogId;
+        const catalogId = site?.features.store.enabled
+          ? site.serviceCatalog.catalogId
+          : null;
         return catalogId
           ? this.api
               .getStoreProducts(catalogId)

@@ -306,6 +306,59 @@ async function ensureBusinessTestBlogCatalog(
   return createdCatalog.id as string;
 }
 
+async function publishCatalogEntry(
+  page: Page,
+  visitor: Page,
+  token: string,
+  catalogId: string,
+  title: string,
+  description: string
+) {
+  const headers = cookieSessionHeaders(token);
+  const session = await page.request.get('/api/authentication/session', {
+    headers,
+  });
+  expect(session.ok()).toBeTruthy();
+  const authorId = (await session.json()).data.profileId;
+  const scope = '?workspaceSlug=north-star-advisory';
+  const draft = await page.request.post('/api/blog-posts' + scope, {
+    headers,
+    data: {
+      title,
+      content: `<p>${description}</p>`,
+      authorId,
+      selectedCatalogId: catalogId,
+      isDraft: true,
+    },
+  });
+  expect(draft.status()).toBe(201);
+  const { id } = await draft.json();
+  expect(id).toBeTruthy();
+  const publicPosts = async () => {
+    const response = await visitor.request.get(
+      `/api/blog/catalogs/${catalogId}/posts`
+    );
+    expect(response.status()).toBe(200);
+    return response.json();
+  };
+  expect(await publicPosts()).not.toContainEqual(
+    expect.objectContaining({ id })
+  );
+  const wrongWorkspace = await page.request.post(
+    `/api/blog-posts/${id}/publish?workspaceSlug=${OWNER_ACCOUNTS[1].slug}`,
+    { headers, data: {} }
+  );
+  expect([403, 404]).toContain(wrongWorkspace.status());
+  const publish = await page.request.post(
+    `/api/blog-posts/${id}/publish` + scope,
+    { headers, data: {} }
+  );
+  expect(publish.status()).toBe(201);
+  expect(await publicPosts()).toContainEqual(
+    expect.objectContaining({ id, title })
+  );
+}
+
 async function createLeadRequest(
   page: Page,
   input: {
@@ -463,6 +516,7 @@ async function fetchOwnerProspects(page: Page, token: string) {
     id: string;
     name: string;
     email?: string;
+    notes?: string;
     status: string;
   }>;
 }
@@ -883,8 +937,75 @@ test.describe('Business site user stories', () => {
     }
   });
 
+  test('keeps public storefront details on the enabled tenant', async ({
+    page,
+  }) => {
+    const title = 'Emberline Studio Mini Print Set';
+    await page.goto('/sites/emberline-studio');
+    const card = page.locator('store-product-card').filter({ hasText: title });
+    await card.getByRole('link', { name: 'View product' }).click();
+    await expect(page).toHaveURL(/\/sites\/emberline-studio\/products\/[^/]+$/);
+    await expect(
+      page.getByRole('heading', { name: title, level: 1 })
+    ).toBeVisible();
+    await expect(
+      page.getByRole('button', { name: /add to cart/i })
+    ).toHaveCount(0);
+    await page.goto(
+      page.url().replace('/emberline-studio/', '/north-star-advisory/')
+    );
+    await expect(
+      page.getByRole('heading', { name: 'Product not available' })
+    ).toBeVisible();
+    await expect(page.locator('body')).not.toContainText(title);
+  });
+
+  test('delivers a mobile contact inquiry only to the selected tenant', async ({
+    page,
+    ownerPage,
+  }) => {
+    const tenant = OWNER_ACCOUNTS[1];
+    const email = `contact-${randomUUID()}@example.test`;
+    const message = uniqueLabel('Request a project estimate');
+    await page.setViewportSize({ width: 375, height: 812 });
+    await page.goto('/sites/' + tenant.slug);
+    const form = page.locator('lib-contact-form');
+    const name = form.getByRole('textbox', { name: 'Name', exact: true });
+    await name.fill('Sample visitor');
+    await page.keyboard.press('Tab');
+    const address = form.getByRole('textbox', { name: 'Email Address' });
+    await expect(address).toBeFocused();
+    await address.fill(email);
+    await form.getByRole('combobox').selectOption('project');
+    await form.getByRole('textbox', { name: 'Your Message' }).fill(message);
+    expect(
+      await page.evaluate(
+        () => document.documentElement.scrollWidth <= window.innerWidth
+      )
+    ).toBe(true);
+    await form.getByRole('button').press('Enter');
+    await expect(
+      page.getByText('Message received. We will reach out with next steps.')
+    ).toBeVisible();
+    await loginOwnerWithCredentials(page, tenant.email, tenant.password);
+    await expect(page).toHaveURL(/\/owner\/dashboard$/);
+    const leads = await fetchOwnerProspects(
+      page,
+      await readSessionCookie(page)
+    );
+    expect(
+      leads.filter((lead) => lead.email === email).map((lead) => lead.notes)
+    ).toEqual([expect.stringContaining(message)]);
+    const other = await fetchOwnerProspects(
+      ownerPage,
+      await readSessionCookie(ownerPage)
+    );
+    expect(other.some((lead) => lead.email === email)).toBe(false);
+  });
+
   test('renders only the configured blog catalog on the published tenant route', async ({
     ownerPage: page,
+    page: visitor,
   }) => {
     const ownerToken = await loginOwnerApi(page);
     const original = await fetchSiteConfig(
@@ -899,20 +1020,13 @@ test.describe('Business site user stories', () => {
     const sectionTitle = uniqueLabel('Operations notes');
     const catalogPostTitle = uniqueLabel('Catalog-specific update');
 
-    await page.route(
-      `**/api/blog/catalogs/${catalogId}/posts`,
-      async (route) => {
-        await route.fulfill({
-          contentType: 'application/json',
-          body: JSON.stringify([
-            {
-              id: '4f0a7c50-41d2-434e-b7cc-bf82a3cbdc78',
-              name: catalogPostTitle,
-              description: 'This entry belongs only to the configured catalog.',
-            },
-          ]),
-        });
-      }
+    await publishCatalogEntry(
+      page,
+      visitor,
+      ownerToken,
+      catalogId,
+      catalogPostTitle,
+      'This entry belongs only to the configured catalog.'
     );
 
     try {
@@ -957,13 +1071,16 @@ test.describe('Business site user stories', () => {
         'north-star-advisory'
       );
 
-      await page.goto('/sites/north-star-advisory');
+      await visitor.goto('/sites/north-star-advisory');
       await expect(
-        page.getByRole('heading', { name: sectionTitle })
+        visitor.getByRole('heading', { name: sectionTitle })
       ).toBeVisible();
-      await expect(page.getByText(catalogPostTitle)).toBeVisible();
+      await expect(visitor.getByText(catalogPostTitle)).toBeVisible();
       await expect(
-        page.getByText('This entry belongs only to the configured catalog.')
+        visitor
+          .getByRole('article')
+          .filter({ hasText: catalogPostTitle })
+          .getByText('This entry belongs only to the configured catalog.')
       ).toBeVisible();
     } finally {
       await updateSiteConfig(
@@ -972,12 +1089,12 @@ test.describe('Business site user stories', () => {
         () => originalConfig,
         'north-star-advisory'
       );
-      await page.unroute(`**/api/blog/catalogs/${catalogId}/posts`);
     }
   });
 
   test('keeps Blog preview, published placement, and direct entry on one catalog', async ({
     ownerPage: page,
+    page: visitor,
   }) => {
     const ownerToken = await loginOwnerApi(page);
     const original = await fetchSiteConfig(
@@ -992,20 +1109,13 @@ test.describe('Business site user stories', () => {
     const sectionTitle = uniqueLabel('Preview parity notes');
     const catalogPostTitle = uniqueLabel('One catalog across every entry');
 
-    await page.route(
-      `**/api/blog/catalogs/${catalogId}/posts`,
-      async (route) => {
-        await route.fulfill({
-          contentType: 'application/json',
-          body: JSON.stringify([
-            {
-              id: '8856de43-b9a7-4e27-9f67-9fcbba79c84a',
-              name: catalogPostTitle,
-              description: 'The direct route and placement share this catalog.',
-            },
-          ]),
-        });
-      }
+    await publishCatalogEntry(
+      page,
+      visitor,
+      ownerToken,
+      catalogId,
+      catalogPostTitle,
+      'The direct route and placement share this catalog.'
     );
 
     try {
@@ -1050,11 +1160,11 @@ test.describe('Business site user stories', () => {
         'north-star-advisory'
       );
 
-      await page.goto('/sites/north-star-advisory');
-      await expect(page.getByText(catalogPostTitle)).toBeVisible();
+      await visitor.goto('/sites/north-star-advisory');
+      await expect(visitor.getByText(catalogPostTitle)).toBeVisible();
 
-      await page.goto('/sites/north-star-advisory/blog');
-      await expect(page.getByText(catalogPostTitle)).toBeVisible();
+      await visitor.goto('/sites/north-star-advisory/blog');
+      await expect(visitor.getByText(catalogPostTitle)).toBeVisible();
 
       await loginOwner(page);
       await openSiteEditor(page);
@@ -1069,7 +1179,6 @@ test.describe('Business site user stories', () => {
         () => originalConfig,
         'north-star-advisory'
       );
-      await page.unroute(`**/api/blog/catalogs/${catalogId}/posts`);
     }
   });
 
@@ -1441,12 +1550,15 @@ test.describe('Business site user stories', () => {
 
   test('reflects owner site-config changes on the hosted tenant route', async ({
     ownerPage: page,
+    page: visitor,
   }) => {
     const ownerToken = await loginOwnerApi(page);
     const original = await fetchSiteConfig(page);
     const originalConfig = JSON.parse(
       JSON.stringify(original.config ?? {})
     ) as Record<string, any>;
+    const testimonial = originalConfig['testimonials'][0];
+    expect(testimonial.quote).toBeTruthy();
     const updatedName = uniqueLabel('North Star Studio');
     const updatedHeroHeading = uniqueLabel('Advisory systems that keep up');
 
@@ -1457,6 +1569,10 @@ test.describe('Business site user stories', () => {
           ...(config['site'] ?? {}),
           slug: 'north-star-advisory',
           status: 'published',
+        },
+        features: {
+          ...config['features'],
+          testimonials: { enabled: false },
         },
         brand: {
           ...(config['brand'] ?? {}),
@@ -1481,12 +1597,18 @@ test.describe('Business site user stories', () => {
         },
       }));
 
-      await page.goto('/sites/north-star-advisory');
-      await expect(page.locator('body')).toContainText(updatedName);
-      await expect(page.locator('body')).toContainText(updatedHeroHeading);
+      await visitor.goto('/sites/north-star-advisory');
+      await expect(visitor.locator('body')).toContainText(updatedName);
+      await expect(visitor.locator('body')).toContainText(updatedHeroHeading);
+      await expect(visitor.locator('blockquote.testimonial')).toHaveCount(0);
     } finally {
       await updateSiteConfig(page, ownerToken, () => originalConfig);
     }
+    await visitor.reload();
+    await expect(
+      visitor.locator('blockquote.testimonial').first()
+    ).toContainText(testimonial.quote);
+    await expect(visitor.locator('body')).not.toContainText(updatedHeroHeading);
   });
 
   test('routes owners with incomplete onboarding into the onboarding flow', async ({

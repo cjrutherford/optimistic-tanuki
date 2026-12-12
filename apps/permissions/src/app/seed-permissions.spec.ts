@@ -300,6 +300,36 @@ describe('permissions seed integrity', () => {
     );
   });
 
+  it('grants tenant Blog publication only to the business owner in both seeds', () => {
+    const permission = 'blog.post.publish';
+    expect(seedData.permissions).toContainEqual(
+      expect.objectContaining({
+        name: permission,
+        appScope: 'business-site',
+        action: 'publish',
+      })
+    );
+    expect(
+      seedData.role_permissions
+        .filter(
+          (entry) =>
+            entry.permission === permission &&
+            entry.permissionAppScope === 'business-site'
+        )
+        .map((entry) => entry.role)
+    ).toEqual(['business_site_owner']);
+    const shell = fs.readFileSync(
+      path.resolve(__dirname, '../../../../scripts/seed-permissions.sh'),
+      'utf8'
+    );
+    expect(shell).toContain(
+      "('blog.post.publish', 'Publish workspace Blog posts'"
+    );
+    expect(shell).toContain(`'blog.post.publish'
+) AND p."appScopeId" = (SELECT id FROM app_scope WHERE name='business-site')
+WHERE r.name = 'business_site_owner'`);
+  });
+
   it('keeps the shell seed aligned with the configurable-client blog contract', () => {
     const shellSeed = fs.readFileSync(
       path.resolve(__dirname, '../../../../scripts/seed-permissions.sh'),

@@ -3362,6 +3362,15 @@
       "appScope": "business-site"
     },
     {
+      "name": "blog.post.publish",
+      "description": "Publish workspace Blog posts",
+      "active": true,
+      "resource": "blog.post",
+      "action": "publish",
+      "targetId": null,
+      "appScope": "business-site"
+    },
+    {
       "name": "app-config.create",
       "description": "Create configurable-client app configurations",
       "active": true,
@@ -8207,6 +8216,11 @@
     {
       "role": "business_site_owner",
       "permission": "blog.post.delete",
+      "permissionAppScope": "business-site"
+    },
+    {
+      "role": "business_site_owner",
+      "permission": "blog.post.publish",
       "permissionAppScope": "business-site"
     },
     {

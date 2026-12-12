@@ -40,6 +40,10 @@ describe('BusinessProductDetailComponent', () => {
     productId = 'product-1',
     storeSite = {
       ...DEFAULT_BUSINESS_SITE_CONFIG,
+      features: {
+        ...DEFAULT_BUSINESS_SITE_CONFIG.features,
+        store: { enabled: true },
+      },
       serviceCatalog: { source: 'store' as const, catalogId: 'catalog-north' },
     },
     fetchedSite = storeSite
@@ -104,6 +108,22 @@ describe('BusinessProductDetailComponent', () => {
     expect(api.getStoreProducts).toHaveBeenCalledWith('catalog-north');
   });
 
+  it('does not load a configured catalog when the storefront is disabled', async () => {
+    TestBed.resetTestingModule();
+    await configure('closed', 'product-1', {
+      ...DEFAULT_BUSINESS_SITE_CONFIG,
+      serviceCatalog: { source: 'store', catalogId: 'hidden' },
+    }).compileComponents();
+    const fixture = TestBed.createComponent(BusinessProductDetailComponent);
+    fixture.detectChanges();
+    expect(
+      TestBed.inject(BusinessApiService).getStoreProducts
+    ).not.toHaveBeenCalled();
+    expect(fixture.nativeElement.textContent).toContain(
+      'Product not available'
+    );
+  });
+
   it('hides inactive products from the public product detail page', async () => {
     TestBed.resetTestingModule();
     await configure('steady-hand-contracting', 'product-2').compileComponents();
@@ -119,10 +139,18 @@ describe('BusinessProductDetailComponent', () => {
   it('fetches the route tenant before loading products on a cold direct route', async () => {
     const warmedSite = {
       ...DEFAULT_BUSINESS_SITE_CONFIG,
+      features: {
+        ...DEFAULT_BUSINESS_SITE_CONFIG.features,
+        store: { enabled: true },
+      },
       serviceCatalog: { source: 'store' as const, catalogId: 'warmed-catalog' },
     };
     const tenantSite = {
       ...DEFAULT_BUSINESS_SITE_CONFIG,
+      features: {
+        ...DEFAULT_BUSINESS_SITE_CONFIG.features,
+        store: { enabled: true },
+      },
       serviceCatalog: { source: 'store' as const, catalogId: 'tenant-catalog' },
     };
 

@@ -173,3 +173,7 @@ R01–R03's bounded reconciliation/repair batch is locally complete; whole-produ
 ## 2026-12-12 — R06B Open for Business
 
 [Local integrity checks passed](../audits/evidence/2026-12-12-open-for-business-integrity/README.md). PostgreSQL reproduced and then prevented duplicate creation on an override. Five Chrome cases covered tenant separation, draft navigation, preview and image publication, setup, logout and booking replay. Administrative rescheduling and legacy duplicate reconciliation remain outside the creation test.
+
+## 2026-12-12 — R06C Open for Business
+
+[Module and recovery evidence](../audits/evidence/2026-12-12-open-for-business-modules/README.md). Nine Chrome cases passed across focused runs. Both applications built and all ten restored site configurations matched. Hold launch until account rights, broader accessibility and staging recovery are verified. Keep paid features out pending C01.

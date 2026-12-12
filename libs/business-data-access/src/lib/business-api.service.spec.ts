@@ -161,13 +161,25 @@ describe('BusinessApiService site config requests', () => {
   });
 
   it('loads public blog posts only through the referenced catalog endpoint', () => {
-    service.getBlogPosts('catalog-north').subscribe();
+    service
+      .getBlogPosts('catalog-north')
+      .subscribe((posts) =>
+        expect(posts).toEqual([
+          { id: 'one', name: 'News', description: 'A & B' },
+        ])
+      );
 
     const request = httpMock.expectOne(
       '/api/blog/catalogs/catalog-north/posts'
     );
     expect(request.request.method).toBe('GET');
-    request.flush([]);
+    request.flush([
+      {
+        id: 'one',
+        title: 'News',
+        content: '<p>A &amp; B</p><script>bad()</script>',
+      },
+    ]);
   });
 
   it('submits contact leads with business-site routing metadata and client auth headers', () => {
@@ -194,25 +206,22 @@ describe('BusinessApiService site config requests', () => {
           message: 'Looking for operational guidance.',
           sourcePage: '/sites/north-star-advisory',
         },
-        'profile-1'
+        'north-star-advisory'
       )
-      .subscribe();
+      .subscribe((receipt) => expect(receipt.leadId).toBe('lead-1'));
 
-    const request = httpMock.expectOne('/api/contact');
+    const request = httpMock.expectOne('/api/business/leads');
     expect(request.request.method).toBe('POST');
     expect(request.request.headers.get('Authorization')).toBeNull();
     expect(request.request.body).toEqual({
       name: 'Jordan Prospect',
       email: 'jordan@example.com',
-      company: 'North Star Labs',
-      subject: 'Interested in advisory support',
-      message: 'Looking for operational guidance.',
-      sourcePage: '/sites/north-star-advisory',
-      appScope: 'business-site',
-      routingProfileId: 'profile-1',
-      sourceLabel: 'Business Site',
+      goal: 'Interested in advisory support',
+      context:
+        'North Star Labs\nLooking for operational guidance.\n/sites/north-star-advisory',
+      siteSlug: 'north-star-advisory',
     });
-    request.flush({ message: 'ok', leadId: 'lead-1' });
+    request.flush({ id: 'lead-1' });
   });
 
   it('creates public bookings without auth headers and preserves the requested time window', () => {

@@ -47,9 +47,9 @@ This is a source and historical-evidence audit. No builds, browser sessions, run
 
 ### Open for Business — `business-site`
 
-**December 12 update.** [R06A verified locally](evidence/2026-12-12-open-for-business-lifecycle/README.md). A new owner published a site and a new client booked an approved session on that site. Tenant integrity, catalog integration and operational release checks remain open.
+**December 12 update.** [R06A verified locally](evidence/2026-12-12-open-for-business-lifecycle/README.md). A new owner published a site and a new client booked an approved session on that site. [R06B](evidence/2026-12-12-open-for-business-integrity/README.md) covered tenant isolation, uploads and booking races. [R06C](evidence/2026-12-12-open-for-business-modules/README.md) verified contact delivery, live blog publication, storefront browsing and configuration recovery. Public release remains on hold for account rights, accessibility and staging evidence.
 
-**Disposition: implemented, unqualified; a coherent product family with a companion builder.** [Routes](../../apps/business-site/src/app/app.routes.ts) include tenant public pages, products, blog, booking, client portal and owner operations. Shared finance and feature guards are present. [Browser scenarios](../../apps/business-site-e2e/src/business-site/business-site.spec.ts) cover owner signup/onboarding, editing, public rendering, tenant isolation and booking; some blog cases replace API replies with fixtures. Those fixture cases do not prove live blog integration.
+**Disposition: implemented, unqualified; a coherent product family with a companion builder.** [Routes](../../apps/business-site/src/app/app.routes.ts) include tenant public pages, products, blog, booking, client portal and owner operations. Shared finance and feature guards are present. [Browser scenarios](../../apps/business-site-e2e/src/business-site/business-site.spec.ts) cover owner signup/onboarding, editing, public rendering, tenant isolation and booking and live blog publication.
 
 **Release unit:** Business Site + `business-configurator` + required app configuration/workspace, publishing, lead, store/payment and scheduling dependencies. Optional modules should be explicitly enabled and accepted per deployment.
 
