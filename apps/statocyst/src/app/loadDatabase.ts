@@ -5,6 +5,7 @@ import {
   StatocystDevice,
   StatocystLibrary,
 } from '../entities';
+import { AccountPlaylists1797090677634 } from '../migrations/1797090677634-AccountPlaylists';
 import { InitStatocyst1796578922125 } from '../migrations/1796578922125-InitStatocyst';
 
 const loadDatabase = (config: ConfigService) => {
@@ -17,7 +18,7 @@ const loadDatabase = (config: ConfigService) => {
     password: database.password,
     database: database.database,
     entities: [StatocystAccount, StatocystDevice, StatocystLibrary],
-    migrations: [InitStatocyst1796578922125],
+    migrations: [InitStatocyst1796578922125, AccountPlaylists1797090677634],
     migrationsRun: true,
   };
   return ormConfig;

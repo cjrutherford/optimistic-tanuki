@@ -27,6 +27,12 @@ export class StatocystAccount {
   @Column({ type: 'varchar', length: 200, nullable: true })
   displayName: string | null;
 
+  @Column({ type: 'jsonb', default: () => "'[]'", select: false })
+  playlists: unknown[];
+
+  @Column({ type: 'integer', default: 0, select: false })
+  playlistRevision: number;
+
   @CreateDateColumn({ type: 'timestamptz' })
   createdAt: Date;
 
