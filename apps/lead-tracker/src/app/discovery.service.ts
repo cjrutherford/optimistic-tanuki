@@ -57,6 +57,17 @@ export class DiscoveryService {
   private readonly logger = new Logger(DiscoveryService.name);
   private wakeup?: NodeJS.Timeout;
   private stopping = false;
+  private failures: number[] = [];
+  async health() {
+    return {
+      ...(await this.jobs.metrics()),
+      recentFailures: this.failures.filter((time) => Date.now() - time < 300000)
+        .length,
+    };
+  }
+  private recordFailure() {
+    this.failures = [...this.failures.slice(-99), Date.now()];
+  }
   private readonly latestResults = new Map<
     string,
     LeadTopicDiscoveryResultDto
@@ -230,6 +241,7 @@ export class DiscoveryService {
         if (!found) break;
       }
     } catch {
+      this.recordFailure();
       this.logger.error('oc_discovery_queue_unavailable');
     } finally {
       this.processing = false;
@@ -297,6 +309,7 @@ export class DiscoveryService {
     } finally {
       const result = this.latestResults.get(topicId);
       if (result?.status === 'failed' || result?.diagnosticCounts?.errors) {
+        this.recordFailure();
         const sources = result.providerResults
           .filter((p) => p.status === 'error')
           .map((p) => p.providerName)

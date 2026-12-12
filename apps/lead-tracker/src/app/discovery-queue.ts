@@ -8,6 +8,19 @@ export class DiscoveryQueue {
     @Inject('LEAD_TRACKER_CONNECTION') private readonly db: DataSource
   ) {}
 
+  async metrics() {
+    const [row] = await this.db.query(`SELECT count(*)::int AS depth,
+      COALESCE(EXTRACT(epoch FROM now()-min("queuedAt")),0)::int AS "oldestSeconds",
+      COALESCE((SELECT requests FROM lead_maps_usage WHERE day=(now() AT TIME ZONE 'UTC')::date),0) AS used
+      FROM lead_discovery_jobs`);
+    const limit = Number(process.env.LEAD_MAPS_DAILY_REQUEST_LIMIT);
+    return {
+      depth: row.depth,
+      oldestSeconds: row.oldestSeconds,
+      mapsPercent: limit > 0 ? Math.floor((100 * row.used) / limit) : 0,
+    };
+  }
+
   async submit(topicId: string): Promise<void> {
     await this.db
       .createQueryBuilder()

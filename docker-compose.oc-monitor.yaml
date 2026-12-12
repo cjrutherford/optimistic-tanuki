@@ -1,0 +1,6 @@
+services:
+  lead-tracker:
+    environment:
+      OC_HEALTH_PORT: '9126'
+    ports:
+      - '127.0.0.1:19126:9126'
