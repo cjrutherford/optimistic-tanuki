@@ -1824,7 +1824,7 @@ export class OAuthController {
         {
           'fin-commander': 'finance',
           'opportunity-compass': 'leads-app',
-          'video-platform': 'video-platform',
+          'video-platform': 'video-client',
           d6: 'D6',
         } as Record<string, string>
       )[appId] || appId

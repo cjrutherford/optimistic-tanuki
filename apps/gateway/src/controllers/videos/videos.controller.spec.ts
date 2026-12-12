@@ -36,6 +36,47 @@ describe('VideosController', () => {
     controller = module.get<VideosController>(VideosController);
   });
 
+  it('rejects a different creator for channel creation and upload', async () => {
+    const req = { user: { profileId: 'own', userId: 'user' } };
+    await expect(
+      controller.createChannel(
+        { name: 'other', profileId: 'other', userId: 'user' },
+        req
+      )
+    ).rejects.toThrow('signed-in profile');
+    videosService.send.mockReturnValueOnce(
+      of({ profileId: 'other', userId: 'user' })
+    );
+    await expect(
+      controller.createVideo(
+        { title: 'video', channelId: 'channel', assetId: 'asset' },
+        req
+      )
+    ).rejects.toThrow('signed-in profile');
+    expect(videosService.send).toHaveBeenCalledTimes(1);
+  });
+
+  it('queues the uploaded source regardless of client processing fields', async () => {
+    const user = { profileId: 'profile', userId: 'user' };
+    videosService.send.mockReturnValueOnce(of({ ...user, id: 'channel' }));
+    await controller.createVideo(
+      {
+        title: 'video',
+        channelId: 'channel',
+        assetId: 'asset',
+        sourceAssetId: 'different',
+        processingStatus: VideoProcessingStatus.READY,
+      },
+      { user }
+    );
+    const payload = videosService.send.mock.calls[1][1];
+    expect(payload).toMatchObject({
+      assetId: 'asset',
+      processingStatus: 'pending',
+    });
+    expect(payload).not.toHaveProperty('sourceAssetId');
+  });
+
   it('sends a defined payload for recommended videos when limit is omitted', async () => {
     await expect(controller.findRecommendedVideos(undefined)).resolves.toEqual(
       []

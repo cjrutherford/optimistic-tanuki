@@ -1,4 +1,6 @@
-import { Component } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { retry, throwError, timer, switchMap, timeout } from 'rxjs';
+import { Component, DestroyRef, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
@@ -137,7 +139,7 @@ import { PulseRingsComponent } from '@optimistic-tanuki/motion-ui';
 
           <!-- Success Message -->
           <div *ngIf="success" class="success-message">
-            Video uploaded successfully! Redirecting...
+            Upload complete. Preparing your video for playback…
           </div>
 
           <!-- Action Buttons -->
@@ -153,7 +155,9 @@ import { PulseRingsComponent } from '@optimistic-tanuki/motion-ui';
             <button
               type="submit"
               class="btn btn-primary"
-              [disabled]="!uploadForm.valid || !videoFile || uploading"
+              [disabled]="
+                !uploadForm.valid || !videoFile || uploading || success
+              "
             >
               {{ uploading ? 'Uploading...' : 'Upload Video' }}
             </button>
@@ -443,6 +447,7 @@ export class UploadComponent {
     visibility: 'public' as 'public' | 'unlisted' | 'private',
   };
 
+  private readonly destroyRef = inject(DestroyRef);
   uploading = false;
   uploadProgress = 0;
   error: string | null = null;
@@ -458,10 +463,13 @@ export class UploadComponent {
   }
 
   loadChannels() {
-    // In a real app, this would load user's channels
-    this.videoService.getChannels().subscribe({
+    const profile = this.profileService.getCurrentUserProfile();
+    if (!profile) return;
+    this.videoService.getUserChannels(profile.userId).subscribe({
       next: (channels) => {
-        this.channels = channels;
+        this.channels = channels.filter(
+          (channel) => channel.profileId === profile.id
+        );
       },
       error: (err) => {
         console.error('Failed to load channels:', err);
@@ -492,6 +500,7 @@ export class UploadComponent {
   }
 
   async onSubmit() {
+    if (this.uploading || this.success) return;
     if (!this.videoFile) {
       this.error = 'Please select a video file';
       return;
@@ -532,10 +541,34 @@ export class UploadComponent {
           this.success = true;
           this.uploading = false;
 
-          // Redirect to video page after 2 seconds
-          setTimeout(() => {
-            this.router.navigate(['/watch', video.id]);
-          }, 2000);
+          // Public reads return 404 until the processed asset is ready.
+          timer(2000)
+            .pipe(
+              switchMap(() =>
+                this.videoService.getVideo(video.id).pipe(
+                  retry({
+                    count: 29,
+                    delay: (error) =>
+                      error.status === 404
+                        ? timer(2000)
+                        : throwError(() => error),
+                  })
+                )
+              ),
+              timeout(65000),
+              takeUntilDestroyed(this.destroyRef)
+            )
+            .subscribe({
+              next: (ready) => {
+                if (
+                  ready.processingStatus === 'ready' &&
+                  ready.playbackAssetId
+                ) {
+                  void this.router.navigate(['/watch', video.id]);
+                } else this.reportPendingUpload();
+              },
+              error: () => this.reportPendingUpload(),
+            });
         },
         error: (err) => {
           this.error = 'Failed to create video record';
@@ -548,6 +581,12 @@ export class UploadComponent {
       this.uploading = false;
       console.error('Upload error:', err);
     }
+  }
+
+  private reportPendingUpload() {
+    this.success = false;
+    this.error =
+      'Your upload was saved, but playback is unavailable. Check your channel before uploading again.';
   }
 
   private async uploadFile(file: File, type: string): Promise<string> {

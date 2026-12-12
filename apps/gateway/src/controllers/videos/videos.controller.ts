@@ -1,5 +1,6 @@
 import {
   Body,
+  ForbiddenException,
   Controller,
   Delete,
   Get,
@@ -33,6 +34,8 @@ import { PermissionsGuard } from '../../guards/permissions.guard';
 import { AuthGuard } from '../../auth/auth.guard';
 import { Public } from '../../decorators/public.decorator';
 
+type CreatorRequest = { user?: { profileId?: string; userId?: string } };
+
 @Controller('videos')
 export class VideosController {
   constructor(
@@ -45,7 +48,20 @@ export class VideosController {
   @RequirePermissions('videos.channel.create')
   @UseGuards(AuthGuard, PermissionsGuard)
   @Post('channels')
-  async createChannel(@Body() createChannelDto: CreateChannelDto) {
+  async createChannel(
+    @Body() createChannelDto: CreateChannelDto,
+    @Req() req: CreatorRequest
+  ) {
+    if (
+      !req.user?.profileId ||
+      !req.user.userId ||
+      req.user.profileId !== createChannelDto.profileId ||
+      req.user.userId !== createChannelDto.userId
+    ) {
+      throw new ForbiddenException(
+        'Channel must belong to the signed-in profile'
+      );
+    }
     return await firstValueFrom(
       this.videosService.send(
         { cmd: VideoCommands.CREATE_CHANNEL },
@@ -113,11 +129,38 @@ export class VideosController {
   @RequirePermissions('videos.video.create')
   @UseGuards(AuthGuard, PermissionsGuard)
   @Post('/')
-  async createVideo(@Body() createVideoDto: CreateVideoDto) {
+  async createVideo(
+    @Body() createVideoDto: CreateVideoDto,
+    @Req() req: CreatorRequest
+  ) {
+    const channel = await firstValueFrom(
+      this.videosService.send(
+        { cmd: VideoCommands.FIND_ONE_CHANNEL },
+        createVideoDto.channelId
+      )
+    );
+    if (
+      !req.user?.profileId ||
+      !req.user.userId ||
+      channel?.profileId !== req.user.profileId ||
+      channel.userId !== req.user.userId
+    ) {
+      throw new ForbiddenException(
+        'Select a channel owned by the signed-in profile'
+      );
+    }
     return await firstValueFrom(
       this.videosService.send(
         { cmd: VideoCommands.CREATE_VIDEO },
-        createVideoDto
+        {
+          title: createVideoDto.title,
+          description: createVideoDto.description,
+          channelId: channel.id,
+          assetId: createVideoDto.assetId,
+          thumbnailAssetId: createVideoDto.thumbnailAssetId,
+          visibility: createVideoDto.visibility,
+          processingStatus: VideoProcessingStatus.PENDING,
+        }
       )
     );
   }

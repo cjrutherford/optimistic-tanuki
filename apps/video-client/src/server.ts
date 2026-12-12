@@ -39,7 +39,7 @@ app.use(
   '/api',
   createProxyMiddleware({
     target: `${gatewayUrl}/api`,
-    changeOrigin: true,
+    changeOrigin: false,
   })
 );
 

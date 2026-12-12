@@ -7,7 +7,11 @@ export const authInterceptor: HttpInterceptorFn = (req, next) => {
   const platformId = inject(PLATFORM_ID);
   req = req.clone({
     url: resolveServerApiUrl(req.url, isPlatformServer(platformId)),
-    setHeaders: { 'X-ot-session-mode': 'cookie' },
+    setHeaders: {
+      'X-ot-session-mode': 'cookie',
+      'x-ot-appscope': 'video-client',
+      'x-ot-app-id': 'video-platform',
+    },
     withCredentials: true,
   });
 

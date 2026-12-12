@@ -117,7 +117,9 @@ export class AppController {
 
   @MessagePattern({ cmd: VideoCommands.INCREMENT_VIEW_COUNT })
   async incrementViewCount(@Payload() id: string) {
-    return this.videoService.incrementViewCount(id);
+    await this.videoService.incrementViewCount(id);
+    // A void result closes the TCP observable without acknowledging the write.
+    return { recorded: true };
   }
 
   @MessagePattern({ cmd: VideoCommands.INCREMENT_LIKE_COUNT })

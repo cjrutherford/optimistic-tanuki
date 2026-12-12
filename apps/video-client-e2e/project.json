@@ -21,6 +21,10 @@
       "executor": "@nx/playwright:playwright",
       "options": {},
       "configurations": {
+        "journey": {
+          "config": "apps/video-client-e2e/playwright.journey.config.ts",
+          "skipInstall": true
+        },
         "playback": {
           "config": "apps/video-client-e2e/playwright.playback.config.ts",
           "skipInstall": true

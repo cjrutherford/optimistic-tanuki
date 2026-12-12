@@ -1168,7 +1168,7 @@ export class AuthenticationController {
         {
           'opportunity-compass': 'leads-app',
           'fin-commander': 'finance',
-          'video-platform': 'video-platform',
+          'video-platform': 'video-client',
           d6: 'D6',
         } as Record<string, string>
       )[appId] || appId

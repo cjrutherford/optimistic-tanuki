@@ -458,4 +458,4 @@ VERIFY with Plaid Sandbox before any live rollout. Provider approval, consent, c
 
 ## 2026-12-12 Video Client V1
 
-COMPLETE for [isolated browser playback](../audits/evidence/2026-12-12-video-playback/README.md) with a generated MP4 and simulated HTTP responses. VERIFY remains open for the real channel creation, upload, processing, playback and second viewer journey. The next step is an isolated stack with the current transcoder and storage configuration.
+COMPLETE locally for the [creator-to-viewer journey](../audits/evidence/2026-12-12-video-journey/README.md). A fresh account created a channel and uploaded real media. Chrome decoded and sought through processed video after automatic navigation, reload and a separate anonymous session. The clean-stack repeat passed with zero skips. Keep [isolated player checks](../audits/evidence/2026-12-12-video-playback/README.md) for failure states. VERIFY remains open for production. Next is V2 processing recovery, invalid media and retry behavior.

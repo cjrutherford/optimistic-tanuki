@@ -9,7 +9,9 @@ import { ClientProxy } from '@nestjs/microservices';
 import { firstValueFrom } from 'rxjs';
 import { Repository } from 'typeorm';
 import * as path from 'node:path';
-import { promises as fs } from 'node:fs';
+import { pipeline } from 'node:stream/promises';
+import { Readable } from 'node:stream';
+import { createWriteStream, promises as fs } from 'node:fs';
 import {
   AssetType,
   CreateAssetDto,
@@ -32,6 +34,8 @@ type AssetRecord = {
 
 type ProcessingConfig = {
   assetStorageRoot: string;
+  mediaUrl?: string;
+  mediaToken?: string;
 };
 
 export const VIDEO_PROCESSING_CONFIG = 'VIDEO_PROCESSING_CONFIG';
@@ -150,13 +154,7 @@ export class VideoProcessingService implements OnApplicationBootstrap {
       const sourceAsset = await this.retrieveAsset(sourceAssetId);
       if (sourceAsset.profileId !== profileId)
         throw new Error('VIDEO_SOURCE_PROFILE_BINDING_INVALID');
-      const result = await this.transcodeClient.transcode({
-        videoId,
-        sourcePath: path.join(
-          this.config.assetStorageRoot,
-          sourceAsset.storagePath
-        ),
-      });
+      const result = await this.transcodeSource(videoId, sourceAsset.id);
 
       const playbackAsset = await this.createFileAsset(
         videoId,
@@ -198,6 +196,39 @@ export class VideoProcessingService implements OnApplicationBootstrap {
         processingError: message,
         updatedAt: new Date(),
       });
+    }
+  }
+
+  // On-disk assets are encrypted. Only Assets may authenticate and decrypt
+  // the source. Stage the bytes under the existing per-video deletion fence.
+  private async transcodeSource(videoId: string, assetId: string) {
+    const { mediaUrl, mediaToken } = this.config;
+    if (!mediaUrl || !mediaToken) throw new Error('VIDEO_MEDIA_UNCONFIGURED');
+    const parent = this.importDirectory(videoId);
+    await fs.mkdir(parent, { recursive: true, mode: 0o700 });
+    await this.assertImportDirectory(parent);
+    const dir = await fs.mkdtemp(path.join(parent, 'source-'));
+    const sourcePath = path.join(dir, 'input');
+    try {
+      const response = await fetch(
+        new URL('/internal/media/' + encodeURIComponent(assetId), mediaUrl),
+        {
+          headers: { 'X-Internal-Media-Token': mediaToken },
+          redirect: 'error',
+          signal: AbortSignal.timeout(120_000),
+        }
+      );
+      if (response.status !== 200 || !response.body) {
+        await response.body?.cancel();
+        throw new Error('VIDEO_SOURCE_UNAVAILABLE');
+      }
+      await pipeline(
+        Readable.fromWeb(response.body as never),
+        createWriteStream(sourcePath, { flags: 'wx', mode: 0o600 })
+      );
+      return await this.transcodeClient.transcode({ videoId, sourcePath });
+    } finally {
+      await fs.rm(dir, { recursive: true, force: true });
     }
   }
 

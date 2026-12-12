@@ -17,7 +17,7 @@ COPY --from=builder /usr/src/app/pnpm-lock.yaml ./
 COPY --from=builder /usr/src/app/pnpm-workspace.yaml ./
 RUN corepack enable && corepack prepare pnpm@11.0.9 --activate && pnpm install --frozen-lockfile
 COPY --from=builder /usr/src/app/dist/apps/videos/ ./
-RUN mkdir -p /usr/src/app/storage && chown node:node /usr/src/app/storage
+RUN mkdir -p /usr/src/app/storage /tmp/video-processing && chown node:node /usr/src/app/storage /tmp/video-processing
 USER node
 EXPOSE 3009
 CMD ["dumb-init", "node", "main.js"]
