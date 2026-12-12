@@ -8,6 +8,7 @@ export const AccountCommands = {
 
 export const TransactionCommands = {
   CREATE: 'CREATE_TRANSACTION',
+  IMPORT: 'IMPORT_TRANSACTIONS',
   UPDATE: 'UPDATE_TRANSACTION',
   DELETE: 'DELETE_TRANSACTION',
   FIND: 'FIND_TRANSACTION',

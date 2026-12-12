@@ -63,6 +63,8 @@ export class BudgetService {
     }
 
     const updatedData: Partial<Budget> = {};
+    if (updateBudgetDto.currency !== undefined)
+      updatedData.currency = updateBudgetDto.currency;
     if (updateBudgetDto.name) {
       updatedData.name = this.sanitizeContent(updateBudgetDto.name);
     }

@@ -93,7 +93,7 @@ describe('PlaidBankProviderService', () => {
       );
     });
 
-    it('surfaces a failed Plaid response with its status and body', async () => {
+    it('surfaces a failed Plaid response without exposing the response body', async () => {
       const service = build();
       fetchMock.mockResolvedValueOnce({
         ok: false,
@@ -103,7 +103,7 @@ describe('PlaidBankProviderService', () => {
 
       await expect(
         service.createLinkToken({ userId: 'u', profileId: 'p' } as never)
-      ).rejects.toThrow(/400 INVALID_REQUEST/);
+      ).rejects.toThrow(/^Plaid request failed: 400$/);
     });
 
     it('sends the credentials in every request body', async () => {
@@ -157,7 +157,7 @@ describe('PlaidBankProviderService', () => {
           accounts: [
             {
               account_id: 'acc-1',
-              balances: { current: 250.5 },
+              balances: { current: 250.5, iso_currency_code: 'EUR' },
               mask: '1234',
               name: 'Checking',
               subtype: 'checking',
@@ -190,7 +190,7 @@ describe('PlaidBankProviderService', () => {
             subtype: 'checking',
             type: 'depository',
             balance: 250.5,
-            currency: 'USD',
+            currency: 'EUR',
           },
         ],
       });
@@ -204,7 +204,7 @@ describe('PlaidBankProviderService', () => {
           accounts: [
             {
               account_id: 'acc-1',
-              balances: { current: null },
+              balances: { current: null, iso_currency_code: 'USD' },
               name: 'Savings',
             },
           ],
@@ -220,6 +220,33 @@ describe('PlaidBankProviderService', () => {
   });
 
   describe('syncTransactions', () => {
+    it('returns provider corrections and removals and rejects stalled pagination', async () => {
+      const service = build();
+      respondWith({
+        added: [],
+        modified: [
+          {
+            transaction_id: 'changed',
+            account_id: 'a',
+            amount: 2,
+            date: '2026-12-12',
+            name: 'Bill',
+          },
+        ],
+        removed: [{ transaction_id: 'gone' }],
+        has_more: false,
+        next_cursor: 'next',
+      });
+      expect(await service.syncTransactions('fixture')).toMatchObject({
+        removedIds: ['gone'],
+        transactions: [{ externalTransactionId: 'changed', amount: 2 }],
+      });
+      respondWith({ added: [], has_more: true, next_cursor: 'same' });
+      await expect(service.syncTransactions('fixture', 'same')).rejects.toThrow(
+        'cursor did not advance'
+      );
+    });
+
     it('pages until has_more is false and returns the final cursor', async () => {
       const service = build();
       respondWith(

@@ -309,7 +309,8 @@ export class AccountListComponent implements OnInit {
     {
       field: 'balance',
       headerName: 'Balance',
-      valueFormatter: (params) => this.formatCurrency(params.value),
+      valueFormatter: (params) =>
+        this.formatCurrency(params.value, params.data?.currency),
     },
     {
       field: 'currency',
@@ -423,12 +424,15 @@ export class AccountListComponent implements OnInit {
     return this.accounts().filter((account) => !account.providerConnectionId);
   }
 
-  private formatCurrency(value: unknown): string {
+  private formatCurrency(value: unknown, currency = 'USD'): string {
+    currency = currency.trim().toUpperCase();
+    if (!/^[A-Z]{3}$/.test(currency))
+      return Number(value ?? 0).toFixed(2) + ' (currency unresolved)';
     const amount = Number(value ?? 0);
 
     return new Intl.NumberFormat('en-US', {
       style: 'currency',
-      currency: 'USD',
+      currency,
     }).format(amount);
   }
 

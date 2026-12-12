@@ -26,10 +26,25 @@ import { tenantAccountsRoute } from '../../tenant-routes';
           >90-day forecast · calculated
           {{ forecast.calculatedAt | date : 'mediumDate' }}</span
         >
+        @for (group of forecast.currencyProjections; track group.currency) {
         <strong
-          >{{ formatCurrency(forecast.openingBalanceCents) }} →
-          {{ formatCurrency(forecast.projectedBalanceCents) }}</strong
+          >{{ group.currency }} ·
+          {{ formatCurrency(group.openingBalanceCents, group.currency) }} →
+          {{
+            formatCurrency(group.projectedBalanceCents, group.currency)
+          }}</strong
         >
+        } @empty {
+        <p>
+          No active account with a known currency is available for this
+          forecast.
+        </p>
+        } @if (forecast.excludedInputs) {
+        <p>
+          Excluded {{ forecast.excludedInputs }} inputs. Check the currency and
+          active account in this workspace for each recurring item and goal.
+        </p>
+        }
         <p>
           {{ forecast.events.length }} scheduled inputs from recurring items and
           funded goals. This is a projection, not an affordability decision.
@@ -465,10 +480,12 @@ export class CashFlowPageComponent {
         .then((value) => this.projection.set(value));
   }
 
-  formatCurrency(cents: number): string {
+  formatCurrency(cents: number, currency: string): string {
     return new Intl.NumberFormat('en-US', {
       style: 'currency',
-      currency: 'USD',
+      currency,
+      minimumFractionDigits: 2,
+      maximumFractionDigits: 2,
     }).format(cents / 100);
   }
 

@@ -1,3 +1,4 @@
+import { currencyCode } from './exact-money';
 import { Injectable, InternalServerErrorException } from '@nestjs/common';
 import {
   BankConnectionExchangeDto,
@@ -58,9 +59,8 @@ export class PlaidBankProviderService {
     });
 
     if (!response.ok) {
-      const errorBody = await response.text();
       throw new InternalServerErrorException(
-        `Plaid request failed: ${response.status} ${errorBody}`
+        `Plaid request failed: ${response.status}`
       );
     }
 
@@ -107,7 +107,7 @@ export class PlaidBankProviderService {
     const accountsResponse = await this.request<{
       accounts: Array<{
         account_id: string;
-        balances: { current: number | null };
+        balances: { current: number | null; iso_currency_code?: string | null };
         mask?: string;
         name: string;
         subtype?: string;
@@ -117,6 +117,15 @@ export class PlaidBankProviderService {
       access_token: exchange.access_token,
     });
 
+    if (
+      accountsResponse.accounts.some(
+        (a) => !currencyCode(a.balances.iso_currency_code)
+      )
+    ) {
+      throw new InternalServerErrorException(
+        'Bank account currency is unavailable.'
+      );
+    }
     return {
       accessToken: exchange.access_token,
       itemId: exchange.item_id,
@@ -129,7 +138,7 @@ export class PlaidBankProviderService {
         subtype: account.subtype,
         type: account.type,
         balance: Number(account.balances.current ?? 0),
-        currency: 'USD',
+        currency: currencyCode(account.balances.iso_currency_code)!,
       })),
     };
   }
@@ -139,6 +148,7 @@ export class PlaidBankProviderService {
     cursor?: string | null
   ): Promise<{
     nextCursor: string | null;
+    removedIds: string[];
     transactions: Array<{
       externalTransactionId: string;
       providerAccountId: string;
@@ -161,11 +171,14 @@ export class PlaidBankProviderService {
       pending: boolean;
     }> = [];
 
+    const removedIds = new Set<string>();
     let hasMore = true;
     let nextCursor = cursor ?? null;
     while (hasMore) {
       const response = await this.request<{
         added: typeof added;
+        modified?: typeof added;
+        removed?: Array<{ transaction_id: string }>;
         has_more: boolean;
         next_cursor: string | null;
       }>('/transactions/sync', {
@@ -173,13 +186,24 @@ export class PlaidBankProviderService {
         cursor: nextCursor ?? undefined,
       });
 
-      added.push(...response.added);
+      added.push(...response.added, ...(response.modified ?? []));
+      for (const removed of response.removed ?? [])
+        removedIds.add(removed.transaction_id);
+      if (
+        response.has_more &&
+        (!response.next_cursor || response.next_cursor === nextCursor)
+      ) {
+        throw new InternalServerErrorException(
+          'Bank sync cursor did not advance.'
+        );
+      }
       hasMore = response.has_more;
       nextCursor = response.next_cursor;
     }
 
     return {
       nextCursor,
+      removedIds: [...removedIds],
       transactions: added.map((transaction) => ({
         externalTransactionId: transaction.transaction_id,
         providerAccountId: transaction.account_id,

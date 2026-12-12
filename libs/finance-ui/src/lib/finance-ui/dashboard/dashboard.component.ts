@@ -1,4 +1,5 @@
 import { Component, OnInit, inject, signal } from '@angular/core';
+import { CardComponent } from '@optimistic-tanuki/common-ui';
 import { CommonModule } from '@angular/common';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { FinanceService } from '@optimistic-tanuki/finance-data-access';
@@ -18,7 +19,7 @@ import { isAbortLikeHttpError } from '@optimistic-tanuki/finance-data-access';
 @Component({
   selector: 'ot-finance-dashboard',
   standalone: true,
-  imports: [CommonModule, RouterLink],
+  imports: [CommonModule, RouterLink, CardComponent],
   template: `
     <div class="finance-dashboard">
       <header class="dashboard-header">
@@ -48,30 +49,27 @@ import { isAbortLikeHttpError } from '@optimistic-tanuki/finance-data-access';
           <h2>Top priorities and current position</h2>
         </div>
         <div class="summary-cards">
-          <div class="card">
-            <h3>Total Balance</h3>
-            <p class="amount">
-              {{ formatCurrency(summary()?.metrics?.totalBalance) }}
+          @for (total of summary()?.currencyTotals ?? []; track total.currency)
+          {
+          <otui-card>
+            <h3>{{ total.currency || 'Unresolved currency' }}</h3>
+            <p>
+              Total Balance:
+              {{ formatCurrency(total.totalBalance, total.currency) }}
             </p>
-          </div>
-          <div class="card">
-            <h3>Net Worth</h3>
-            <p class="amount">
-              {{ formatCurrency(summary()?.metrics?.netWorth) }}
+            <p>
+              Net Worth: {{ formatCurrency(total.netWorth, total.currency) }}
             </p>
-          </div>
-          <div class="card">
-            <h3>Recorded Spending</h3>
-            <p class="count">
-              {{ formatCurrency(summary()?.metrics?.monthlySpend) }}
+            <p>
+              Recorded Spending:
+              {{ formatCurrency(total.recordedSpending, total.currency) }}
             </p>
-          </div>
-          <div class="card">
+          </otui-card>
+          }
+          <otui-card>
             <h3>Budgets At Risk</h3>
-            <p class="count">
-              {{ summary()?.metrics?.budgetsAtRiskCount ?? 0 }}
-            </p>
-          </div>
+            <p>{{ summary()?.metrics?.budgetsAtRiskCount ?? 0 }}</p>
+          </otui-card>
         </div>
       </section>
 
@@ -117,8 +115,9 @@ import { isAbortLikeHttpError } from '@optimistic-tanuki/finance-data-access';
             @if (budgets().length) { @for (budget of budgets().slice(0, 3);
             track budget.id) {
             <p>
-              {{ budget.name }}: {{ formatCurrency(budget.spent) }} /
-              {{ formatCurrency(budget.limit) }}
+              {{ budget.name }}:
+              {{ formatCurrency(budget.spent, budget.currency ?? null) }} /
+              {{ formatCurrency(budget.limit, budget.currency ?? null) }}
             </p>
             } } @else {
             <p>No budgets yet for this workspace.</p>
@@ -144,7 +143,10 @@ import { isAbortLikeHttpError } from '@optimistic-tanuki/finance-data-access';
             <h3>Tracked Assets</h3>
             @if (assets().length) { @for (asset of assets().slice(0, 4); track
             asset.id) {
-            <p>{{ asset.name }}: {{ formatCurrency(asset.totalValue) }}</p>
+            <p>
+              {{ asset.name }}:
+              {{ formatCurrency(asset.totalValue, asset.currency ?? null) }}
+            </p>
             } } @else {
             <p>No off-ledger assets tracked yet.</p>
             }
@@ -173,7 +175,14 @@ import { isAbortLikeHttpError } from '@optimistic-tanuki/finance-data-access';
             <tr>
               <td>{{ transaction.transactionDate | date : 'mediumDate' }}</td>
               <td>{{ transaction.type }}</td>
-              <td>{{ formatCurrency(transaction.amount) }}</td>
+              <td>
+                {{
+                  formatCurrency(
+                    transaction.amount,
+                    accountCurrencies().get(transaction.accountId) ?? null
+                  )
+                }}
+              </td>
               <td>{{ transaction.category }}</td>
             </tr>
             }
@@ -352,6 +361,7 @@ export class DashboardComponent implements OnInit {
   private readonly route = inject(ActivatedRoute);
   private readonly hostConfig = inject(FINANCE_HOST_CONFIG);
 
+  accountCurrencies = signal(new Map<string, string>());
   summary = signal<FinanceWorkspaceSummary | null>(null);
   workQueue = signal<FinanceWorkQueue | null>(null);
   budgets = signal<Budget[]>([]);
@@ -380,6 +390,7 @@ export class DashboardComponent implements OnInit {
         budgets,
         recurringItems,
         assets,
+        accounts,
       ] = await Promise.all([
         this.financeService.getWorkspaceSummary(workspace),
         this.financeService.getWorkQueue(workspace),
@@ -391,8 +402,12 @@ export class DashboardComponent implements OnInit {
         workspace === 'net-worth'
           ? this.financeService.getInventoryItems('net-worth')
           : Promise.resolve([]),
+        this.financeService.getAccounts(workspace),
       ]);
 
+      this.accountCurrencies.set(
+        new Map(accounts.map((account) => [account.id, account.currency]))
+      );
       this.summary.set(summary);
       this.workQueue.set(workQueue);
       this.recentTransactions.set(transactions.slice(0, 5));
@@ -425,12 +440,18 @@ export class DashboardComponent implements OnInit {
       : 'Budgets and recurring obligations';
   }
 
-  formatCurrency(value: number | null | undefined): string {
-    const amount =
-      typeof value === 'number' && Number.isFinite(value) ? value : 0;
+  formatCurrency(
+    value: number | null | undefined,
+    currency: string | null = 'USD'
+  ): string {
+    if (typeof value !== 'number' || !Number.isFinite(value)) return '—';
+    const amount = value;
+    currency = currency?.trim().toUpperCase() ?? null;
+    if (!currency || !/^[A-Z]{3}$/.test(currency))
+      return amount.toFixed(2) + ' (currency unresolved)';
     return new Intl.NumberFormat('en-US', {
       style: 'currency',
-      currency: 'USD',
+      currency,
     }).format(amount);
   }
 

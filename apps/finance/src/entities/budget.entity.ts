@@ -16,6 +16,9 @@ export class Budget {
   @Column()
   name: string;
 
+  @Column({ type: 'varchar', length: 3, default: 'USD' })
+  currency: string;
+
   @Column()
   category: string;
 

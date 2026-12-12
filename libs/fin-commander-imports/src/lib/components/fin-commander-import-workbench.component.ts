@@ -20,13 +20,17 @@ import {
     <section class="import-shell">
       <header>
         <p class="eyebrow">Import Command</p>
-        <h2>Runtime provider registry with real transaction commits.</h2>
+        <h2>Review statement transactions before saving.</h2>
       </header>
 
       <div class="control-grid">
         <label>
           <span>Provider</span>
-          <select [(ngModel)]="providerId">
+          <select
+            [(ngModel)]="providerId"
+            (ngModelChange)="resetPreview()"
+            [disabled]="busy()"
+          >
             @for (manifest of registry.manifests; track manifest.id) {
             <option [value]="manifest.id">{{ manifest.name }}</option>
             }
@@ -35,7 +39,11 @@ import {
 
         <label>
           <span>Workspace</span>
-          <select [(ngModel)]="workspace" (ngModelChange)="loadAccounts()">
+          <select
+            [(ngModel)]="workspace"
+            [disabled]="busy()"
+            (ngModelChange)="loadAccounts()"
+          >
             <option value="personal">Personal</option>
             <option value="business">Business</option>
             <option value="net-worth">Net Worth</option>
@@ -44,9 +52,15 @@ import {
 
         <label>
           <span>Account</span>
-          <select [(ngModel)]="accountId">
+          <select
+            [(ngModel)]="accountId"
+            (ngModelChange)="resetPreview()"
+            [disabled]="busy()"
+          >
             @for (account of accounts(); track account.id) {
-            <option [value]="account.id">{{ account.name }}</option>
+            <option [value]="account.id">
+              {{ account.name }} · {{ account.currency }}
+            </option>
             }
           </select>
         </label>
@@ -54,7 +68,12 @@ import {
 
       <label class="input-pane">
         <span>{{ activePlaceholder() }}</span>
-        <textarea [(ngModel)]="rawInput" rows="7"></textarea>
+        <textarea
+          [(ngModel)]="rawInput"
+          (ngModelChange)="resetPreview()"
+          [disabled]="busy()"
+          rows="7"
+        ></textarea>
       </label>
 
       <div class="actions">
@@ -66,7 +85,12 @@ import {
           type="button"
           class="secondary"
           (click)="requestCommit()"
-          [disabled]="!preview() || !accountId || busy()"
+          [disabled]="
+            !preview() ||
+            preview()?.providerId !== 'csv' ||
+            !accountId ||
+            busy()
+          "
         >
           Commit preview
         </button>
@@ -117,8 +141,7 @@ import {
             </tr>
           </thead>
           <tbody>
-            @for (transaction of activePreview.transactions; track
-            transaction.description + transaction.postedOn) {
+            @for (transaction of activePreview.transactions; track $index) {
             <tr>
               <td>{{ transaction.postedOn }}</td>
               <td>{{ transaction.description }}</td>
@@ -246,18 +269,33 @@ export class FinCommanderImportWorkbenchComponent implements OnInit {
   providerId = this.registry.manifests[0].id;
   workspace: FinanceWorkspace = 'personal';
   accountId = '';
-  rawInput =
-    'date,description,amount,type,category\n2026-04-11,Neighborhood Market,84.52,debit,Groceries';
+  rawInput = 'date,description,amount,type,category\n';
+
+  resetPreview() {
+    this.preview.set(null);
+    this.pendingCommit.set(false);
+    this.status.set('');
+  }
+
+  private selectedCurrency() {
+    const code = this.accounts()
+      .find((a) => a.id === this.accountId)
+      ?.currency?.trim()
+      .toUpperCase();
+    return code && /^[A-Z]{3}$/.test(code) ? code : null;
+  }
 
   async ngOnInit() {
     await this.loadAccounts();
   }
 
-  /** Formats an integer-cents amount as USD with two decimals for display. */
   formatCents(amountCents: number): string {
+    const currency = this.selectedCurrency();
+    if (!currency)
+      return (amountCents / 100).toFixed(2) + ' (currency unknown)';
     return new Intl.NumberFormat('en-US', {
       style: 'currency',
-      currency: 'USD',
+      currency,
       minimumFractionDigits: 2,
       maximumFractionDigits: 2,
     }).format((Number(amountCents) || 0) / 100);
@@ -272,8 +310,13 @@ export class FinCommanderImportWorkbenchComponent implements OnInit {
   }
 
   async loadAccounts() {
+    this.resetPreview();
+    this.accounts.set([]);
+    this.accountId = '';
+    const workspace = this.workspace;
     try {
       const accounts = await this.financeService.getAccounts(this.workspace);
+      if (workspace !== this.workspace) return;
       this.accounts.set(accounts);
       this.accountId = accounts[0]?.id ?? '';
     } catch (error) {
@@ -313,7 +356,11 @@ export class FinCommanderImportWorkbenchComponent implements OnInit {
   }
 
   requestCommit() {
-    if (!this.preview() || !this.accountId) {
+    if (
+      this.busy() ||
+      this.preview()?.providerId !== 'csv' ||
+      !this.selectedCurrency()
+    ) {
       this.status.set('Choose an account and run a preview before committing.');
       return;
     }
@@ -326,45 +373,39 @@ export class FinCommanderImportWorkbenchComponent implements OnInit {
 
   async commitPreview() {
     const preview = this.preview();
-    if (!preview || !this.accountId) {
-      this.status.set(
-        'Choose an account before committing imported transactions.'
-      );
-      this.pendingCommit.set(false);
+    const currency = this.selectedCurrency();
+    if (
+      !this.pendingCommit() ||
+      this.busy() ||
+      !currency ||
+      preview?.providerId !== 'csv'
+    )
       return;
-    }
-
     this.busy.set(true);
-    let committed = 0;
     try {
-      for (const transaction of preview.transactions) {
-        await this.financeService.createTransaction({
+      const result = await this.financeService.importTransactions(
+        currency,
+        preview.transactions.map((transaction) => ({
           accountId: this.accountId,
-          // Finance transactions are stored as decimal dollars; convert from the
-          // importer's integer cents at the boundary.
+          workspace: this.workspace,
           amount: transaction.amountCents / 100,
           type: transaction.type,
           category: transaction.category,
           description: transaction.description,
           payeeOrVendor: transaction.payeeOrVendor,
           transactionDate: new Date(transaction.postedOn),
-          workspace: this.workspace,
-          // Imports are one-off statements, never recurring schedules.
-          // The gateway validates CreateTransactionDto strictly (isRecurring
-          // required) since O17.
           isRecurring: false,
-        });
-        committed += 1;
-      }
-      this.status.set(`Committed ${committed} imported transactions.`);
-      this.preview.set(null);
-    } catch (error) {
+        }))
+      );
       this.status.set(
-        `Commit halted after ${committed} of ${
-          preview.transactions.length
-        } transactions: ${
-          error instanceof Error ? error.message : 'Unknown error.'
-        }`
+        result.added
+          ? `Committed ${result.added} imported transactions.`
+          : 'This statement was already imported.'
+      );
+      this.preview.set(null);
+    } catch {
+      this.status.set(
+        'Import could not be confirmed. Retry the same statement to avoid duplicate entries.'
       );
     } finally {
       this.pendingCommit.set(false);

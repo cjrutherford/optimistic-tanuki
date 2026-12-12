@@ -292,9 +292,12 @@ describe('TransactionListComponent behaviour', () => {
     it('formats the amount as currency', () => {
       const format = colFor('amount')?.valueFormatter as unknown as (p: {
         value: unknown;
+        data?: Transaction;
       }) => string;
-      expect(format({ value: 1234.5 })).toBe('$1,234.50');
-      expect(format({ value: null })).toBe('$0.00');
+      component.accounts.set([{ id: 'acc-1', currency: 'EUR' } as never]);
+      expect(format({ value: 1234.5, data: txn() })).toBe('€1,234.50');
+      expect(format({ value: 1234.5 })).toContain('currency unknown');
+      expect(format({ value: null })).toBe('—');
     });
 
     it('formats the date and blanks a missing one', () => {

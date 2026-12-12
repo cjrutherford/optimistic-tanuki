@@ -67,6 +67,8 @@ describe('FinCommanderGoalService funded directives', () => {
         id: '37cb1c7e-9310-4273-8520-2f725df9cb6b',
         tenantId: 'b5b90314-cc1e-43ef-b3d7-5f29a4b4d8d3',
         appScope: 'finance',
+        userId: 'user-1',
+        profileId: 'profile-1',
         isActive: true,
       },
     });
@@ -132,5 +134,48 @@ describe('FinCommanderGoalService funded directives', () => {
       fundingAccountId: '37cb1c7e-9310-4273-8520-2f725df9cb6b',
       effect: 'forecast-only; no transaction or account balance change',
     });
+  });
+  it('does not expose another profile funding balance inside the same entity', async () => {
+    accountRepo.findOne.mockImplementation(async (options: any) =>
+      options.where.profileId === 'owner'
+        ? null
+        : ({
+            id: 'private-account',
+            name: 'Private',
+            balance: 999,
+            currency: 'USD',
+          } as Account)
+    );
+    const scope = {
+      tenantId: 'entity',
+      appScope: 'finance',
+      userId: 'owner-user',
+      profileId: 'owner',
+    };
+    const goal = {
+      fundingAccountId: 'private-account',
+      targetAmountCents: 100000,
+      dueDate: '2027-01-01',
+    };
+    await expect(service.getFundingDirective(goal, scope)).resolves.toBeNull();
+    await expect(
+      service.create({
+        ...goal,
+        name: 'Goal',
+        planId: 'plan',
+        ...scope,
+      } as never)
+    ).rejects.toBeInstanceOf(NotFoundException);
+    expect(accountRepo.findOne).toHaveBeenCalledWith({
+      where: expect.objectContaining({
+        id: 'private-account',
+        tenantId: 'entity',
+        appScope: 'finance',
+        userId: 'owner-user',
+        profileId: 'owner',
+        isActive: true,
+      }),
+    });
+    expect(goalRepo.save).not.toHaveBeenCalled();
   });
 });

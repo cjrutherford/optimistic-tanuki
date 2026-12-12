@@ -1,11 +1,18 @@
 import { Inject, Injectable, NotFoundException } from '@nestjs/common';
 import { getRepositoryToken } from '@nestjs/typeorm';
 import { Account } from '../../entities/account.entity';
-import { Repository, FindOneOptions, FindManyOptions } from 'typeorm';
+import {
+  EntityManager,
+  Repository,
+  FindOneOptions,
+  FindManyOptions,
+} from 'typeorm';
 import { CreateAccountDto, UpdateAccountDto } from '@optimistic-tanuki/models';
+import { sumMoney } from './exact-money';
 import DOMPurify from 'isomorphic-dompurify';
 import {
   FinanceScope,
+  withScopeWhere,
   withScopedFindManyOptions,
   withScopedFindOneOptions,
 } from './finance-scope';
@@ -16,6 +23,10 @@ export class AccountService {
     @Inject(getRepositoryToken(Account))
     private readonly accountRepo: Repository<Account>
   ) {}
+
+  forManager(manager: EntityManager): AccountService {
+    return new AccountService(manager.getRepository(Account));
+  }
 
   private sanitizeContent(content: string): string {
     return DOMPurify.sanitize(content, {
@@ -121,8 +132,16 @@ export class AccountService {
       throw new NotFoundException(`Account with ID ${id} not found`);
     }
 
-    const newBalance = Number(account.balance) + amount;
-    await this.accountRepo.update(id, { balance: newBalance });
+    // PostgreSQL adds the exact decimal delta atomically; never overwrite a
+    // balance calculated from a possibly stale read.
+    const result = await this.accountRepo.increment(
+      withScopeWhere<Account>({ id }, scope),
+      'balance',
+      sumMoney([amount])
+    );
+    if (result.affected === 0) {
+      throw new NotFoundException(`Account with ID ${id} not found`);
+    }
     return await this.findOne(id, scope);
   }
 }

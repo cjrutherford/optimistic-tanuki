@@ -13,6 +13,7 @@ jest.mock('isomorphic-dompurify', () => ({
 }));
 
 describe('RecurringItemService', () => {
+  const existsBy = jest.fn();
   let service: RecurringItemService;
   let repo: jest.Mocked<Repository<RecurringItem>>;
 
@@ -20,12 +21,14 @@ describe('RecurringItemService', () => {
     ({ id: 'rec-1', name: 'Rent', ...overrides } as RecurringItem);
 
   beforeEach(async () => {
+    existsBy.mockReset().mockResolvedValue(true);
     const module: TestingModule = await Test.createTestingModule({
       providers: [
         RecurringItemService,
         {
           provide: getRepositoryToken(RecurringItem),
           useFactory: () => ({
+            manager: { getRepository: () => ({ existsBy }) },
             create: jest.fn(),
             save: jest.fn(),
             find: jest.fn(),
@@ -39,6 +42,25 @@ describe('RecurringItemService', () => {
 
     service = module.get(RecurringItemService);
     repo = module.get(getRepositoryToken(RecurringItem));
+  });
+
+  it('requires the recurring account to belong to the active profile and entity', async () => {
+    existsBy.mockResolvedValue(false);
+    const scope = {
+      userId: 'u',
+      profileId: 'p',
+      tenantId: 't',
+      appScope: 'finance',
+    };
+    await expect(
+      service.create({ ...scope, accountId: 'foreign' } as never)
+    ).rejects.toThrow(NotFoundException);
+    expect(existsBy).toHaveBeenCalledWith({
+      ...scope,
+      id: 'foreign',
+      isActive: true,
+    });
+    expect(repo.save).not.toHaveBeenCalled();
   });
 
   describe('create', () => {

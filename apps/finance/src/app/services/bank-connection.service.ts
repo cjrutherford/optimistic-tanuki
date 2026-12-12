@@ -1,4 +1,9 @@
-import { Inject, Injectable, NotFoundException } from '@nestjs/common';
+import {
+  BadRequestException,
+  Inject,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
 import { getRepositoryToken } from '@nestjs/typeorm';
 import { Account, BankConnection, LinkedBankAccount } from '../../entities';
 import { Repository } from 'typeorm';
@@ -37,6 +42,56 @@ export class BankConnectionService {
     private readonly plaidProvider: PlaidBankProviderService
   ) {}
 
+  // A TypeScript return annotation alone does not remove entity fields from RPC responses.
+  private publicConnection(connection: BankConnection): BankConnectionDto {
+    const {
+      id,
+      provider,
+      status,
+      institutionId,
+      institutionName,
+      lastSuccessfulSyncAt,
+      lastAttemptedSyncAt,
+      isActive,
+    } = connection;
+    return {
+      id,
+      provider,
+      status,
+      institutionId,
+      institutionName,
+      lastSuccessfulSyncAt,
+      lastAttemptedSyncAt,
+      isActive,
+      ...(connection.lastError
+        ? { lastError: 'Bank sync failed. Please retry.' }
+        : {}),
+      linkedAccounts: (connection.linkedAccounts ?? []).map(
+        ({
+          id,
+          connectionId,
+          financeAccountId,
+          providerAccountId,
+          name,
+          mask,
+          subtype,
+          providerType,
+          isActive,
+        }) => ({
+          id,
+          connectionId,
+          financeAccountId,
+          providerAccountId,
+          name,
+          mask,
+          subtype,
+          providerType,
+          isActive,
+        })
+      ),
+    };
+  }
+
   async createLinkToken(
     payload: BankConnectionLinkTokenDto & {
       userId: string;
@@ -48,7 +103,7 @@ export class BankConnectionService {
 
   async exchangePublicToken(
     payload: BankConnectionExchangeDto & FinanceScope
-  ): Promise<BankConnection> {
+  ): Promise<BankConnectionDto> {
     const exchange = await this.plaidProvider.exchangePublicToken(payload);
     return this.createConnection({
       provider: payload.provider,
@@ -68,13 +123,14 @@ export class BankConnectionService {
   }
 
   async listConnections(scope: FinanceScope): Promise<BankConnectionDto[]> {
-    return this.connectionRepo.find(
+    const connections = await this.connectionRepo.find(
       withScopedFindManyOptions(scope, {
         relations: {
           linkedAccounts: true,
         },
       })
-    ) as Promise<BankConnectionDto[]>;
+    );
+    return connections.map((connection) => this.publicConnection(connection));
   }
 
   async findConnection(
@@ -92,7 +148,7 @@ export class BankConnectionService {
 
   async createConnection(
     payload: BankConnectionCreateDto
-  ): Promise<BankConnection> {
+  ): Promise<BankConnectionDto> {
     const connection = await this.connectionRepo.save(
       this.connectionRepo.create({
         provider: payload.provider,
@@ -165,13 +221,13 @@ export class BankConnectionService {
       []
     );
 
-    return connection;
+    return this.publicConnection({ ...connection, linkedAccounts });
   }
 
   async disconnectConnection(
     id: string,
     scope: FinanceScope
-  ): Promise<BankConnection> {
+  ): Promise<BankConnectionDto> {
     const existing = await this.findConnection(id, scope);
     if (!existing) {
       throw new NotFoundException(`Bank connection with ID ${id} not found`);
@@ -180,6 +236,8 @@ export class BankConnectionService {
     await this.connectionRepo.update(id, {
       status: BankConnectionStatus.DISCONNECTED,
       isActive: false,
+      accessToken: '',
+      lastCursor: null,
       lastError: null,
     });
 
@@ -187,7 +245,7 @@ export class BankConnectionService {
     if (!updated) {
       throw new NotFoundException(`Bank connection with ID ${id} not found`);
     }
-    return updated;
+    return this.publicConnection(updated);
   }
 
   async syncConnection(
@@ -196,7 +254,11 @@ export class BankConnectionService {
     transactions: CreateTransactionDto[]
   ): Promise<BankSyncResultDto> {
     const connection = await this.findConnection(id, scope);
-    if (!connection) {
+    if (
+      !connection?.isActive ||
+      connection.status === BankConnectionStatus.DISCONNECTED ||
+      !connection.accessToken
+    ) {
       throw new NotFoundException(`Bank connection with ID ${id} not found`);
     }
 
@@ -211,55 +273,88 @@ export class BankConnectionService {
         account.financeAccountId,
       ])
     );
-    const providerSync = await this.plaidProvider.syncTransactions(
-      connection.accessToken,
-      connection.lastCursor
-    );
-    const bankTransactions: CreateTransactionDto[] =
-      transactions.length > 0
-        ? transactions
-        : providerSync.transactions
-            .filter((transaction) =>
-              accountMap.has(transaction.providerAccountId)
-            )
-            .map((transaction) => ({
-              accountId: accountMap.get(transaction.providerAccountId)!,
-              amount: Math.abs(transaction.amount),
-              type: transaction.type,
-              category: transaction.category,
-              description: transaction.description,
-              transactionDate: transaction.transactionDate,
-              isRecurring: false,
-              workspace: 'personal',
-              sourceProvider: 'plaid',
-              sourceType: BankSyncSourceType.BANK_SYNC,
-              externalTransactionId: transaction.externalTransactionId,
-              pending: transaction.pending,
-              reviewStatus: transaction.pending
-                ? BankTransactionReviewStatus.NEEDS_REVIEW
-                : BankTransactionReviewStatus.REVIEWED,
-              userId: scope.userId,
-              profileId: scope.profileId,
-              tenantId: scope.tenantId,
-              appScope: scope.appScope,
-            }));
+    const linkedIds = new Set(accountMap.values());
+    if (transactions.some((t) => !linkedIds.has(t.accountId))) {
+      throw new BadRequestException(
+        'Account does not belong to this bank connection.'
+      );
+    }
+    await this.connectionRepo.update(id, { lastAttemptedSyncAt: new Date() });
+    try {
+      const providerSync = transactions.length
+        ? null
+        : await this.plaidProvider.syncTransactions(
+            connection.accessToken,
+            connection.lastCursor
+          );
+      if (
+        providerSync?.transactions.some(
+          (t) =>
+            !accountMap.has(t.providerAccountId) || !t.externalTransactionId
+        )
+      ) {
+        throw new BadRequestException(
+          'Bank transaction is missing an account or identifier.'
+        );
+      }
+      const bankTransactions: CreateTransactionDto[] =
+        transactions.length > 0
+          ? transactions
+          : providerSync!.transactions
+              .filter((transaction) =>
+                accountMap.has(transaction.providerAccountId)
+              )
+              .map((transaction) => ({
+                accountId: accountMap.get(transaction.providerAccountId)!,
+                amount: Math.abs(transaction.amount),
+                type: transaction.type,
+                category: transaction.category,
+                description: transaction.description,
+                transactionDate: transaction.transactionDate,
+                isRecurring: false,
+                workspace: 'personal',
+                sourceProvider: 'plaid',
+                sourceType: BankSyncSourceType.BANK_SYNC,
+                externalTransactionId: transaction.externalTransactionId,
+                pending: transaction.pending,
+                reviewStatus: transaction.pending
+                  ? BankTransactionReviewStatus.NEEDS_REVIEW
+                  : BankTransactionReviewStatus.REVIEWED,
+                userId: scope.userId,
+                profileId: scope.profileId,
+                tenantId: scope.tenantId,
+                appScope: scope.appScope,
+              }));
 
-    await this.connectionRepo.update(id, {
-      lastAttemptedSyncAt: new Date(),
-      status: BankConnectionStatus.HEALTHY,
-      lastError: null,
-    });
-
-    const result = await this.transactionService.syncBankFeed(
-      id,
-      scope,
-      bankTransactions
-    );
-    await this.connectionRepo.update(id, {
-      lastSuccessfulSyncAt: new Date(),
-      lastCursor: providerSync.nextCursor,
-    });
-    return result;
+      const result = await this.transactionService.syncBankFeed(
+        id,
+        scope,
+        bankTransactions,
+        {
+          accountIds: [...linkedIds],
+          removedIds: providerSync?.removedIds ?? [],
+        }
+      );
+      await this.connectionRepo.update(
+        { id, isActive: true },
+        {
+          lastSuccessfulSyncAt: new Date(),
+          status: BankConnectionStatus.HEALTHY,
+          lastError: null,
+          ...(providerSync ? { lastCursor: providerSync.nextCursor } : {}),
+        }
+      );
+      return result;
+    } catch {
+      await this.connectionRepo.update(
+        { id, isActive: true },
+        {
+          status: BankConnectionStatus.SYNC_ERROR,
+          lastError: 'Bank sync failed. Please retry.',
+        }
+      );
+      throw new BadRequestException('Bank sync failed. Please retry.');
+    }
   }
 
   async processWebhook(
@@ -272,7 +367,7 @@ export class BankConnectionService {
     }
 
     const connection = await this.connectionRepo.findOne({
-      where: { itemId },
+      where: { itemId, isActive: true },
     });
     if (!connection) {
       return { accepted: true };

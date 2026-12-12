@@ -54,6 +54,7 @@ import {
   UpdateAccountDto,
   TransactionDto,
   CreateTransactionDto,
+  ImportTransactionsDto,
   UpdateTransactionDto,
   InventoryItemDto,
   CreateInventoryItemDto,
@@ -305,6 +306,32 @@ export class FinanceController {
         { id, ...this.getScope(user, appScope, tenantId) }
       ),
       { defaultValue: undefined }
+    );
+  }
+
+  @UseGuards(AuthGuard, PermissionsGuard)
+  @ApiTags('transaction')
+  @ApiOperation({ summary: 'Import a reviewed statement into one account' })
+  @ApiResponse({ status: 201, type: BankSyncResultDto })
+  @Post('transactions/import')
+  @RequirePermissions('finance.transaction.create')
+  @PermissionTarget('headers', 'x-finance-tenant-id')
+  @Throttle({ default: { limit: 20, ttl: 60000 } })
+  async importTransactions(
+    @User() user,
+    @AppScope() appScope: string,
+    @FinanceTenantId() tenantId: string | null,
+    @Body() body: ImportTransactionsDto
+  ): Promise<BankSyncResultDto> {
+    return firstValueFrom(
+      this.financeClient.send(
+        { cmd: TransactionCommands.IMPORT },
+        {
+          transactions: body.transactions,
+          currency: body.currency,
+          ...this.getScope(user, appScope, tenantId),
+        }
+      )
     );
   }
 

@@ -24,6 +24,7 @@ const METHODS = [
   'financeControllerCreateTenant',
   'financeControllerCreateTenantMember',
   'financeControllerCreateTransaction',
+  'financeControllerImportTransactions',
   'financeControllerDeleteAccount',
   'financeControllerDeleteBudget',
   'financeControllerDeleteFinCommanderGoal',
@@ -83,7 +84,7 @@ const METHODS = [
 
 describe('generated finance client operations', () => {
   it('exposes all finance operations', () => {
-    expect(METHODS).toHaveLength(72);
+    expect(METHODS).toHaveLength(73);
     for (const method of METHODS) {
       expect(typeof OptomisitcTanukiAPIService.prototype[method]).toBe(
         'function'

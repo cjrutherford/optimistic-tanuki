@@ -174,7 +174,8 @@ describe('BankConnectionService', () => {
       }),
       []
     );
-    expect(result).toBe(savedConnection);
+    expect(result).toMatchObject({ id: savedConnection.id, provider: 'plaid' });
+    expect(result).not.toHaveProperty('accessToken');
   });
 
   it('marks a connection disconnected within scope', async () => {
@@ -206,6 +207,8 @@ describe('BankConnectionService', () => {
     expect(connectionRepo.update).toHaveBeenCalledWith('connection-1', {
       status: 'disconnected',
       isActive: false,
+      accessToken: '',
+      lastCursor: null,
       lastError: null,
     });
     expect(result?.status).toBe('disconnected');
@@ -250,7 +253,7 @@ describe('BankConnectionService', () => {
           workspace: 'personal',
           ...scope,
         } as never)
-      ).resolves.toBe(saved);
+      ).resolves.toMatchObject({ id: saved.id });
 
       // The provider's item and access token are what get persisted, not the
       // short-lived public token the client handed over.
@@ -261,6 +264,53 @@ describe('BankConnectionService', () => {
           institutionName: 'Test Bank',
           status: 'healthy',
         })
+      );
+    });
+
+    it('strips credentials, provider errors and nested relations from public results', async () => {
+      const record = {
+        id: 'c',
+        accessToken: 'sensitive',
+        lastCursor: 'sensitive',
+        lastError: 'sensitive',
+        itemId: 'sensitive',
+        linkedAccounts: [
+          { name: 'Checking', connection: { accessToken: 'sensitive' } },
+        ],
+      } as unknown as BankConnection;
+      connectionRepo.find.mockResolvedValue([record]);
+      const result = await service.listConnections(scope);
+      expect(JSON.stringify(result)).not.toContain('sensitive');
+      expect(result[0].linkedAccounts[0].name).toBe('Checking');
+    });
+
+    it('refuses a disconnected sync before provider access', async () => {
+      connectionRepo.findOne.mockResolvedValue({
+        isActive: false,
+        accessToken: 'old',
+      } as BankConnection);
+      await expect(service.syncConnection('c', scope, [])).rejects.toThrow(
+        /not found/
+      );
+      expect(plaidProvider.syncTransactions).not.toHaveBeenCalled();
+    });
+
+    it('records a sanitized failure without advancing the provider cursor', async () => {
+      connectionRepo.findOne.mockResolvedValue({
+        isActive: true,
+        accessToken: 'fixture',
+      } as BankConnection);
+      linkedAccountRepo.find.mockResolvedValue([]);
+      plaidProvider.syncTransactions.mockRejectedValue(new Error('sensitive'));
+      await expect(service.syncConnection('c', scope, [])).rejects.toThrow(
+        'Bank sync failed. Please retry.'
+      );
+      expect(connectionRepo.update).toHaveBeenLastCalledWith(
+        { id: 'c', isActive: true },
+        { status: 'sync-error', lastError: 'Bank sync failed. Please retry.' }
+      );
+      expect(JSON.stringify(connectionRepo.update.mock.calls)).not.toMatch(
+        /sensitive|lastCursor/
       );
     });
 

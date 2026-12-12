@@ -3,7 +3,6 @@ import {
   BootstrapFinanceWorkspaceDto,
   CreateAccountDto,
   CreateBudgetDto,
-  CreateInventoryItemDto,
   CreateRecurringItemDto,
   FinanceCoachCardDto,
   FinanceOnboardingStateDto,
@@ -18,7 +17,7 @@ import { RecurringItemService } from './recurring-item.service';
 import { TransactionService } from './transaction.service';
 import { FinanceScope } from './finance-scope';
 import { FinanceTenantService } from './finance-tenant.service';
-import { moneyAtLeastPercent, sumMoney } from './exact-money';
+import { currencyCode, moneyAtLeastPercent, sumMoney } from './exact-money';
 
 type FinanceRecord = { workspace?: FinanceWorkspace | null };
 type CoachCategory = 'data-hygiene' | 'cash-pressure' | 'boundary-drift';
@@ -65,30 +64,62 @@ export class FinanceSummaryService {
   }
 
   private budgetSpentFromTransactions(
-    budget: { category?: string; workspace?: FinanceWorkspace },
+    budget: {
+      category?: string;
+      workspace?: FinanceWorkspace;
+      startDate?: Date | string;
+      endDate?: Date | string;
+      currency?: string;
+    },
     transactions: Array<{
       amount?: number;
+      transactionDate?: Date | string;
+      accountId?: string;
       category?: string | null;
       type?: string;
       workspace?: FinanceWorkspace;
-    }>
+    }>,
+    accountCurrencies: Map<string, string | null>
   ): number {
     const normalizedBudgetCategory = this.normalizeCategory(budget.category);
     if (!normalizedBudgetCategory) {
       return 0;
     }
 
+    const timestamp = (value: Date | string | undefined): number => {
+      const parsed =
+        value instanceof Date
+          ? value.getTime()
+          : typeof value === 'string' && value.trim()
+          ? Date.parse(value)
+          : NaN;
+      if (!Number.isFinite(parsed)) {
+        throw new RangeError(
+          'Budget spending requires valid period and transaction dates'
+        );
+      }
+      return parsed;
+    };
+    const start = timestamp(budget.startDate);
+    const end = timestamp(budget.endDate);
+    if (end < start)
+      throw new RangeError('Budget end date precedes its start date');
+
     return sumMoney(
       transactions
         .filter((transaction) => {
           return (
             transaction.type === 'debit' &&
+            (accountCurrencies.get(transaction.accountId ?? '') ?? null) ===
+              currencyCode(budget.currency) &&
             this.matchesWorkspace(
               transaction,
               budget.workspace ?? 'personal'
             ) &&
             this.normalizeCategory(transaction.category) ===
-              normalizedBudgetCategory
+              normalizedBudgetCategory &&
+            timestamp(transaction.transactionDate) >= start &&
+            timestamp(transaction.transactionDate) <= end
           );
         })
         .map((transaction) => transaction.amount)
@@ -182,6 +213,9 @@ export class FinanceSummaryService {
       this.matchesWorkspace(record, workspace)
     );
 
+    const accountCurrencies = new Map(
+      accounts.map((account) => [account.id, currencyCode(account.currency)])
+    );
     const now = new Date();
     const sevenDaysFromNow = new Date(now);
     sevenDaysFromNow.setDate(sevenDaysFromNow.getDate() + 7);
@@ -291,7 +325,11 @@ export class FinanceSummaryService {
 
     const nearLimitBudgets = activeBudgets.filter((budget) => {
       const limit = this.numberValue(budget.limit);
-      const spent = this.budgetSpentFromTransactions(budget, transactions);
+      const spent = this.budgetSpentFromTransactions(
+        budget,
+        transactions,
+        accountCurrencies
+      );
       return (
         limit > 0 &&
         moneyAtLeastPercent(spent, limit, 80) &&
@@ -322,7 +360,11 @@ export class FinanceSummaryService {
 
     const overLimitBudgets = activeBudgets.filter((budget) => {
       const limit = this.numberValue(budget.limit);
-      const spent = this.budgetSpentFromTransactions(budget, transactions);
+      const spent = this.budgetSpentFromTransactions(
+        budget,
+        transactions,
+        accountCurrencies
+      );
       return limit > 0 && moneyAtLeastPercent(spent, limit, 100);
     });
     this.pushRule(
@@ -452,28 +494,61 @@ export class FinanceSummaryService {
       this.matchesWorkspace(record, workspace)
     );
 
-    const totalBalance = sumMoney(
-      scopedAccounts.map((account) => account.balance)
+    const accountCurrencies = new Map(
+      scopedAccounts.map((account) => [
+        account.id,
+        currencyCode(account.currency),
+      ])
     );
-    const assetValue = sumMoney(
-      scopedInventoryItems.map((item) => item.totalValue)
-    );
-    const liabilityValue = Math.abs(
-      sumMoney(
-        scopedAccounts
-          .filter((account) => this.numberValue(account.balance) < 0)
-          .map((account) => account.balance)
-      )
-    );
-    const monthlySpend = sumMoney(
-      scopedTransactions
-        .filter((transaction) => transaction.type === 'debit')
-        .map((transaction) => transaction.amount)
-    );
+    const currencies = new Set<string | null>([
+      ...scopedAccounts.map((account) => currencyCode(account.currency)),
+      ...scopedInventoryItems.map((item) => currencyCode(item.currency)),
+      ...scopedTransactions
+        .filter((t) => t.type === 'debit')
+        .map((t) => accountCurrencies.get(t.accountId) ?? null),
+    ]);
+    const currencyTotals = [...currencies]
+      .sort((a, b) => (a ?? '').localeCompare(b ?? ''))
+      .map((currency) => {
+        const balances = scopedAccounts
+          .filter((a) => currencyCode(a.currency) === currency)
+          .map((a) => a.balance);
+        const totalBalance = sumMoney(balances);
+        const assetValue = sumMoney(
+          scopedInventoryItems
+            .filter((i) => currencyCode(i.currency) === currency)
+            .map((i) => i.totalValue)
+        );
+        return {
+          currency,
+          totalBalance,
+          assetValue,
+          liabilityValue: Math.abs(
+            sumMoney(balances.filter((v) => this.numberValue(v) < 0))
+          ),
+          recordedSpending: sumMoney(
+            scopedTransactions
+              .filter(
+                (t) =>
+                  t.type === 'debit' &&
+                  (accountCurrencies.get(t.accountId) ?? null) === currency
+              )
+              .map((t) => t.amount)
+          ),
+          netWorth: sumMoney([totalBalance, assetValue]),
+        };
+      });
+    const single = currencyTotals.length === 1 ? currencyTotals[0] : null;
+    const empty = currencyTotals.length === 0;
+    const totalBalance = single?.totalBalance ?? (empty ? 0 : null);
+    const assetValue = single?.assetValue ?? (empty ? 0 : null);
+    const liabilityValue = single?.liabilityValue ?? (empty ? 0 : null);
+    const monthlySpend = single?.recordedSpending ?? (empty ? 0 : null);
     const budgetsAtRiskCount = scopedBudgets.filter((budget) => {
       const spent = this.budgetSpentFromTransactions(
         budget,
-        scopedTransactions
+        scopedTransactions,
+        accountCurrencies
       );
       const limit = this.numberValue(budget.limit);
       return limit > 0 && moneyAtLeastPercent(spent, limit, 80);
@@ -481,10 +556,11 @@ export class FinanceSummaryService {
     const upcomingRecurringCount = recurringItems.filter(
       (item) => item.isActive && item.workspace === workspace
     ).length;
-    const netWorth = sumMoney([totalBalance, assetValue]);
+    const netWorth = single?.netWorth ?? (empty ? 0 : null);
 
     return {
       workspace,
+      currencyTotals,
       headline:
         workspace === 'personal'
           ? 'Personal cash flow and day-to-day spending'
@@ -639,22 +715,9 @@ export class FinanceSummaryService {
           tenantId,
           appScope: scope.appScope ?? 'finance',
         };
-        const asset: CreateInventoryItemDto = {
-          name: 'Starter Equipment',
-          category: 'equipment',
-          quantity: 1,
-          unitValue: 1500,
-          description: 'Seed asset for net worth tracking',
-          workspace: 'net-worth',
-          userId: scope.userId!,
-          profileId: scope.profileId!,
-          tenantId,
-          appScope: scope.appScope ?? 'finance',
-        };
         await this.accountService.create(account);
         await this.budgetService.create(budget);
         await this.recurringItemService.create(recurringItem);
-        await this.inventoryItemService.create(asset);
       }
     }
 

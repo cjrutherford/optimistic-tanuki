@@ -265,6 +265,7 @@ export interface CreateFinancialCheckoutSession {
 }
 
 export interface InventoryItem {
+  currency?: string;
   id: string;
   name: string;
   description?: string;
@@ -284,6 +285,7 @@ export interface InventoryItem {
 }
 
 export interface CreateInventoryItem {
+  currency?: string;
   name: string;
   description?: string;
   quantity: number;
@@ -298,6 +300,7 @@ export interface CreateInventoryItem {
 }
 
 export interface UpdateInventoryItem {
+  currency?: string;
   name?: string;
   description?: string;
   quantity?: number;
@@ -310,6 +313,7 @@ export interface UpdateInventoryItem {
 }
 
 export interface Budget {
+  currency?: string;
   id: string;
   name: string;
   category: string;
@@ -329,6 +333,7 @@ export interface Budget {
 }
 
 export interface CreateBudget {
+  currency?: string;
   name: string;
   category: string;
   limit: number;
@@ -344,6 +349,7 @@ export interface CreateBudget {
 }
 
 export interface UpdateBudget {
+  currency?: string;
   name?: string;
   category?: string;
   limit?: number;
@@ -379,16 +385,24 @@ export interface FinanceCoachCard {
 export interface FinanceSummaryMetrics {
   accountCount: number;
   budgetCount: number;
-  totalBalance: number;
-  monthlySpend: number;
-  assetValue: number;
-  liabilityValue: number;
-  netWorth: number;
+  totalBalance: number | null;
+  monthlySpend: number | null;
+  assetValue: number | null;
+  liabilityValue: number | null;
+  netWorth: number | null;
   budgetsAtRiskCount: number;
   upcomingRecurringCount: number;
 }
 
 export interface FinanceWorkspaceSummary {
+  currencyTotals?: Array<{
+    currency: string | null;
+    totalBalance: number;
+    recordedSpending: number;
+    assetValue: number;
+    liabilityValue: number;
+    netWorth: number;
+  }>;
   workspace: FinanceWorkspace;
   headline: string;
   metrics: FinanceSummaryMetrics;

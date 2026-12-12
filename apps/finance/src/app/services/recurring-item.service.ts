@@ -6,9 +6,11 @@ import {
   CreateRecurringItemDto,
   UpdateRecurringItemDto,
 } from '@optimistic-tanuki/models';
+import { Account } from '../../entities/account.entity';
 import { RecurringItem } from '../../entities/recurring-item.entity';
 import {
   FinanceScope,
+  withScopeWhere,
   withScopedFindManyOptions,
   withScopedFindOneOptions,
 } from './finance-scope';
@@ -35,9 +37,23 @@ export class RecurringItemService {
     });
   }
 
+  private async assertAccount(accountId?: string, scope?: FinanceScope) {
+    if (!accountId) return;
+    const exists = await this.recurringItemRepo.manager
+      .getRepository(Account)
+      .existsBy(
+        withScopeWhere<Account>({ id: accountId, isActive: true }, scope)
+      );
+    if (!exists) throw new NotFoundException('Account not found');
+  }
+
   async create(
     createRecurringItemDto: CreateRecurringItemDto
   ): Promise<RecurringItem> {
+    await this.assertAccount(
+      createRecurringItemDto.accountId,
+      createRecurringItemDto
+    );
     const recurringItem = this.recurringItemRepo.create({
       ...createRecurringItemDto,
       name: this.sanitize(createRecurringItemDto.name),
@@ -109,6 +125,7 @@ export class RecurringItemService {
       updatedData.notes = this.sanitize(updateRecurringItemDto.notes);
     }
     if (updateRecurringItemDto.accountId !== undefined) {
+      await this.assertAccount(updateRecurringItemDto.accountId, scope);
       updatedData.accountId = updateRecurringItemDto.accountId;
     }
     if (updateRecurringItemDto.isActive !== undefined) {

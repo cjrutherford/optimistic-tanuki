@@ -74,7 +74,7 @@ describe('OverviewPageComponent', () => {
     const fixture = TestBed.createComponent(OverviewPageComponent);
     const formatted = fixture.componentInstance.formatBalance(1234.5);
     expect(formatted).toBe('$1,234.50');
-    expect(fixture.componentInstance.formatBalance(undefined)).toBe('$0.00');
+    expect(fixture.componentInstance.formatBalance(undefined)).toBe('—');
   });
 
   it('formats updatedAt via Intl.DateTimeFormat with a fallback', async () => {

@@ -141,6 +141,19 @@ export class FinanceService {
     );
   }
 
+  async importTransactions(currency: string, rows: CreateTransaction[]) {
+    return firstValueFrom(
+      this.finance.financeControllerImportTransactions({
+        currency,
+        transactions: rows.map((row) => ({
+          ...row,
+          transactionDate: this.wireDate(row.transactionDate as Date),
+          isRecurring: false,
+        })),
+      })
+    );
+  }
+
   async getTransaction(id: string): Promise<Transaction> {
     return firstValueFrom(
       this.finance.financeControllerGetTransaction<Transaction>(id)

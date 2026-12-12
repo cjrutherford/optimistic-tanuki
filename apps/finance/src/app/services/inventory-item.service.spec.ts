@@ -196,4 +196,12 @@ describe('InventoryItemService', () => {
       expect(repo.delete).toHaveBeenCalledWith('inv-1');
     });
   });
+  it('persists explicit denomination without converting asset values', async () => {
+    repo.findOne.mockResolvedValue(item({ quantity: 2, unitValue: 5 }));
+    await service.update('inv-1', { currency: 'EUR' });
+    expect(repo.update).toHaveBeenCalledWith(
+      'inv-1',
+      expect.objectContaining({ currency: 'EUR', totalValue: 10 })
+    );
+  });
 });

@@ -17,6 +17,7 @@ describe('DashboardComponent', () => {
         {
           provide: FinanceService,
           useValue: {
+            getAccounts: jest.fn().mockResolvedValue([]),
             getWorkspaceSummary: jest.fn().mockResolvedValue({
               workspace: 'personal',
               headline: 'Personal cash flow and day-to-day spending',
@@ -102,8 +103,8 @@ describe('DashboardComponent', () => {
 
   it('formats currency through Intl.NumberFormat', () => {
     expect(fixture.componentInstance.formatCurrency(1234)).toBe('$1,234.00');
-    expect(fixture.componentInstance.formatCurrency(null)).toBe('$0.00');
-    expect(fixture.componentInstance.formatCurrency(undefined)).toBe('$0.00');
+    expect(fixture.componentInstance.formatCurrency(null)).toBe('—');
+    expect(fixture.componentInstance.formatCurrency(undefined)).toBe('—');
   });
 
   it('renders an empty-state message when the work queue has no items', () => {
@@ -111,5 +112,46 @@ describe('DashboardComponent', () => {
       fixture.nativeElement.querySelector('.work-queue-empty')?.textContent ??
       '';
     expect(text).toContain('Work queue is clear');
+  });
+  it('renders separate currency cards instead of a mixed balance', () => {
+    const current = fixture.componentInstance.summary()!;
+    fixture.componentInstance.summary.set({
+      ...current,
+      metrics: {
+        ...current.metrics,
+        totalBalance: null,
+        monthlySpend: null,
+        netWorth: null,
+      },
+      currencyTotals: [
+        {
+          currency: 'USD',
+          totalBalance: 100,
+          recordedSpending: 10,
+          assetValue: 0,
+          liabilityValue: 0,
+          netWorth: 100,
+        },
+        {
+          currency: 'EUR',
+          totalBalance: 200,
+          recordedSpending: 20,
+          assetValue: 0,
+          liabilityValue: 0,
+          netWorth: 200,
+        },
+      ],
+    });
+    fixture.detectChanges();
+    const text =
+      fixture.nativeElement.querySelector('.summary-cards').textContent;
+    expect(text).toContain('USD');
+    expect(text).toContain('EUR');
+    expect(text).toContain('$100.00');
+    expect(text).toContain('€200.00');
+    expect(text).not.toContain('$300.00');
+    expect(fixture.componentInstance.formatCurrency(5, null)).toContain(
+      'currency unresolved'
+    );
   });
 });

@@ -1,6 +1,11 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { Type } from 'class-transformer';
 import {
+  ArrayMaxSize,
+  ArrayMinSize,
+  IsArray,
+  Matches,
+  ValidateNested,
   IsString,
   IsNumber,
   IsBoolean,
@@ -132,4 +137,18 @@ export class CreateTransactionDto {
   @ApiPropertyOptional({ required: false, enum: BankTransactionReviewStatus })
   @IsOptional()
   reviewStatus?: BankTransactionReviewStatus;
+}
+
+export class ImportTransactionsDto {
+  @ApiProperty({ example: 'USD' })
+  @Matches(/^[A-Z]{3}$/)
+  currency: string;
+
+  @ApiProperty({ type: [CreateTransactionDto], minItems: 1, maxItems: 500 })
+  @IsArray()
+  @ArrayMinSize(1)
+  @ArrayMaxSize(500)
+  @ValidateNested({ each: true })
+  @Type(() => CreateTransactionDto)
+  transactions: CreateTransactionDto[];
 }

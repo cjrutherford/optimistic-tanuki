@@ -80,7 +80,13 @@ function setup() {
       { provide: FinCommanderPlanStore, useValue: store },
       {
         provide: FinanceService,
-        useValue: { getAccounts: jest.fn().mockResolvedValue([]) },
+        useValue: {
+          getAccounts: jest
+            .fn()
+            .mockResolvedValue([
+              { id: 'account-1', currency: 'EUR', isActive: true },
+            ]),
+        },
       },
     ],
   });
@@ -142,13 +148,15 @@ describe('GoalsPageComponent', () => {
     expect(cmp.statusMessage()).toContain('Emergency Fund');
   });
 
-  it('renders the server-calculated funding directive for a goal', () => {
+  it('renders the server-calculated funding directive for a goal', async () => {
     setup();
     const fixture = TestBed.createComponent(GoalsPageComponent);
     fixture.detectChanges();
 
+    await fixture.whenStable();
+    fixture.detectChanges();
     expect(fixture.nativeElement.textContent).toContain('Fund monthly');
-    expect(fixture.nativeElement.textContent).toContain('$500.00');
+    expect(fixture.nativeElement.textContent).toContain('€500.00');
     expect(fixture.nativeElement.textContent).toContain('Emergency savings');
     expect(fixture.nativeElement.textContent).toContain('15 months remaining');
   });

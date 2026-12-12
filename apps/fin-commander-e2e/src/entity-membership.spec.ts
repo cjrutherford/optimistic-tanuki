@@ -52,6 +52,16 @@ async function financeRequest(
         data,
         failOnStatusCode: false,
       }),
+    put: (path: string, data: unknown) =>
+      apiContext.put(path, {
+        headers: {
+          authorization: `Bearer ${token}`,
+          'x-ot-appscope': 'finance',
+          ...(tenantId ? { 'x-finance-tenant-id': tenantId } : {}),
+        },
+        data,
+        failOnStatusCode: false,
+      }),
     get: (path: string) =>
       apiContext.get(path, {
         headers: {
@@ -332,5 +342,96 @@ test.describe('entity membership role isolation', () => {
         await revokedTenantApi.get(`/api/finance/account/${account.id}`)
       ).status()
     ).toBe(404);
+
+    const common = { workspace: 'personal', category: 'Food' };
+    const fixtures = [
+      [
+        'transaction',
+        {
+          accountId: account.id,
+          amount: 8.25,
+          type: 'debit',
+          transactionDate: '2026-12-10T12:00:00Z',
+          isRecurring: false,
+        },
+      ],
+      [
+        'budget',
+        {
+          name: 'Food',
+          limit: 100,
+          spent: 0,
+          period: 'monthly',
+          startDate: '2026-12-01T00:00:00Z',
+          endDate: '2026-12-31T23:59:59Z',
+          alertOnExceed: true,
+          currency: 'USD',
+        },
+      ],
+      [
+        'inventory-item',
+        { name: 'Desk', quantity: 1, unitValue: 200, currency: 'EUR' },
+      ],
+      [
+        'recurring-item',
+        {
+          name: 'Rent',
+          amount: 10,
+          type: 'debit',
+          cadence: 'monthly',
+          nextDueDate: '2026-12-15T00:00:00Z',
+          accountId: account.id,
+        },
+      ],
+    ] as const;
+    for (const [resource, fields] of fixtures) {
+      const path = '/api/finance/' + resource;
+      const created = await ownerTenantApi.post(path, { ...common, ...fields });
+      expect(created.ok(), resource + ' create ' + created.status()).toBe(true);
+      const row = await created.json();
+      expect(row).toMatchObject({
+        tenantId: tenant.id,
+        profileId: profiles[0].id,
+      });
+      const url = path + '/' + row.id;
+      for (const [role, actor] of Object.entries({
+        admin: adminTenantApi,
+        member: memberTenantApi,
+        revoked: revokedTenantApi,
+        unrelated: unrelatedTenantApi,
+        ownTenant: ownTenantApi,
+      })) {
+        expect(
+          (await actor.get(url)).status(),
+          role + ' read ' + resource
+        ).toBe(404);
+        expect(
+          (await actor.put(url, { category: 'Other' })).status(),
+          role + ' edit ' + resource
+        ).toBe(404);
+        expect(
+          (await actor.delete(url)).status(),
+          role + ' delete ' + resource
+        ).toBe(404);
+      }
+      const retained = await ownerTenantApi.get(url);
+      expect(retained.status()).toBe(200);
+      expect((await retained.json()).category).toBe('Food');
+      if ('accountId' in fields) {
+        expect(
+          (await memberTenantApi.post(path, { ...common, ...fields })).status(),
+          'foreign account ' + resource
+        ).toBe(404);
+      }
+    }
+    expect(
+      Number(
+        (
+          await (
+            await ownerTenantApi.get('/api/finance/account/' + account.id)
+          ).json()
+        ).balance
+      )
+    ).toBe(91.75);
   });
 });

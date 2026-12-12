@@ -1,3 +1,4 @@
+import { accountMoney } from '../account-money';
 import { CommonModule } from '@angular/common';
 import { Component, OnInit, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
@@ -274,7 +275,8 @@ export class TransactionListComponent implements OnInit {
       headerName: 'Amount',
       editable: true,
       valueParser: (params) => Number(params.newValue),
-      valueFormatter: (params) => this.formatCurrency(params.value),
+      valueFormatter: (params) =>
+        accountMoney(this.accounts(), params.data?.accountId, params.value),
     },
     {
       field: 'reviewStatus',
@@ -491,13 +493,6 @@ export class TransactionListComponent implements OnInit {
 
     (transaction as Transaction)[key] = value;
     return true;
-  }
-
-  private formatCurrency(value: unknown): string {
-    return new Intl.NumberFormat('en-US', {
-      style: 'currency',
-      currency: 'USD',
-    }).format(Number(value ?? 0));
   }
 
   private formatDate(value: unknown): string {

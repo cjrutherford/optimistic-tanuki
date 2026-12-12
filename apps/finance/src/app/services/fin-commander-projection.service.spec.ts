@@ -6,23 +6,28 @@ jest.mock('isomorphic-dompurify', () => ({
 }));
 
 describe('FinCommanderProjectionService', () => {
-  it('projects recurring income, expenses, and monthly goal funding from scoped ledger inputs', async () => {
+  it('projects approved goal funding once alongside ordinary recurring income and expenses', async () => {
     const service = new FinCommanderProjectionService(
       {
         assertAccess: jest.fn().mockResolvedValue(undefined),
         findOne: jest.fn().mockResolvedValue({ defaultWorkspace: 'personal' }),
       } as never,
       {
-        findAll: jest
-          .fn()
-          .mockResolvedValue([
-            { balance: 1000, isActive: true, workspace: 'personal' },
-          ]),
+        findAll: jest.fn().mockResolvedValue([
+          {
+            id: 'account-1',
+            currency: 'USD',
+            balance: 1000,
+            isActive: true,
+            workspace: 'personal',
+          },
+        ]),
       } as never,
       {
         findAll: jest.fn().mockResolvedValue([
           {
             id: 'income',
+            accountId: 'account-1',
             name: 'Salary',
             amount: 2000,
             type: 'credit',
@@ -32,7 +37,19 @@ describe('FinCommanderProjectionService', () => {
             workspace: 'personal',
           },
           {
+            id: 'approved-goal',
+            name: 'Approved funding instruction',
+            amount: 100,
+            type: 'goal-funding',
+            fundingDirectiveId: 'directive-1',
+            cadence: 'monthly',
+            nextDueDate: '2026-09-01',
+            isActive: true,
+            workspace: 'personal',
+          },
+          {
             id: 'rent',
+            accountId: 'account-1',
             name: 'Rent',
             amount: 750,
             type: 'debit',
@@ -83,5 +100,66 @@ describe('FinCommanderProjectionService', () => {
         }),
       ]),
     });
+  });
+
+  it('keeps daily balances separate and omits inputs without a scoped denomination', async () => {
+    const account = { isActive: true, workspace: 'personal' };
+    const item = {
+      ...account,
+      amount: '0.20',
+      type: 'debit',
+      nextDueDate: '2026-08-12',
+      cadence: 'yearly',
+      name: 'Bill',
+    };
+    const service = new FinCommanderProjectionService(
+      {
+        assertAccess: jest.fn(),
+        findOne: async () => ({ defaultWorkspace: 'personal' }),
+      } as never,
+      {
+        findAll: async () => [
+          { ...account, id: 'a', currency: 'EUR', balance: '1.10' },
+          { ...account, id: 'b', currency: 'USD', balance: '2.00' },
+        ],
+      } as never,
+      {
+        findAll: async () => [
+          { ...item, accountId: 'a' },
+          item,
+          { ...item, accountId: 'foreign' },
+        ],
+      } as never,
+      { findAll: async () => [] } as never
+    );
+    const result = await service.getProjection(
+      'plan',
+      {},
+      new Date('2026-08-12')
+    );
+    expect(result).toMatchObject({
+      excludedInputs: 2,
+      openingBalanceCents: null,
+      projectedBalanceCents: null,
+      dailyBalances: [],
+      currencyProjections: [
+        {
+          currency: 'EUR',
+          openingBalanceCents: 110,
+          projectedBalanceCents: 90,
+        },
+        {
+          currency: 'USD',
+          openingBalanceCents: 200,
+          projectedBalanceCents: 200,
+        },
+      ],
+    });
+    expect(result.events.map((e) => e.currency)).toEqual(['EUR']);
+    expect(
+      result.currencyProjections.map(
+        (c) => c.dailyBalances[0].closingBalanceCents
+      )
+    ).toEqual([90, 200]);
   });
 });

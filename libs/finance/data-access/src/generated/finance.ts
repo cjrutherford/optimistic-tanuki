@@ -168,6 +168,21 @@ export interface CreateTransactionDto {
   reviewStatus?: CreateTransactionDtoReviewStatus;
 }
 
+export interface ImportTransactionsDto {
+  currency: string;
+  /**
+   * @minItems 1
+   * @maxItems 500
+   */
+  transactions: CreateTransactionDto[];
+}
+
+export interface BankSyncResultDto {
+  added: number;
+  modified: number;
+  removed: number;
+}
+
 export type TransactionDtoSourceType =
   (typeof TransactionDtoSourceType)[keyof typeof TransactionDtoSourceType];
 
@@ -330,13 +345,9 @@ export interface BankConnectionDto {
   linkedAccounts: LinkedBankAccountDto[];
 }
 
-export interface BankSyncResultDto {
-  added: number;
-  modified: number;
-  removed: number;
-}
-
 export interface CreateInventoryItemDto {
+  /** Currency code; legacy amounts are USD */
+  currency?: string;
   /** The name of the inventory item */
   name: string;
   /** Description of the inventory item */
@@ -364,6 +375,8 @@ export interface CreateInventoryItemDto {
 }
 
 export interface InventoryItemDto {
+  /** Currency code; legacy amounts are USD */
+  currency?: string;
   /** The unique identifier of the inventory item */
   id: string;
   /** The name of the inventory item */
@@ -401,6 +414,8 @@ export interface InventoryItemDto {
 }
 
 export interface UpdateInventoryItemDto {
+  /** Currency code; legacy amounts are USD */
+  currency?: string;
   /** The name of the inventory item */
   name?: string;
   /** Description of the inventory item */
@@ -422,6 +437,8 @@ export interface UpdateInventoryItemDto {
 }
 
 export interface CreateBudgetDto {
+  /** Currency code; legacy amounts are USD */
+  currency?: string;
   /** The name of the budget */
   name: string;
   /** The category of the budget */
@@ -451,6 +468,8 @@ export interface CreateBudgetDto {
 }
 
 export interface BudgetDto {
+  /** Currency code; legacy amounts are USD */
+  currency?: string;
   /** The unique identifier of the budget */
   id: string;
   /** The name of the budget */
@@ -488,6 +507,8 @@ export interface BudgetDto {
 }
 
 export interface UpdateBudgetDto {
+  /** Currency code; legacy amounts are USD */
+  currency?: string;
   /** The name of the budget */
   name?: string;
   /** The category of the budget */
@@ -506,14 +527,47 @@ export interface UpdateBudgetDto {
   workspace?: string;
 }
 
-export interface FinanceSummaryMetricsDto {
-  accountCount: number;
-  budgetCount: number;
+export interface FinanceCurrencyTotalsDto {
+  /**
+   * Null denotes unresolved denomination; never converted
+   * @nullable
+   */
+  currency: string | null;
   totalBalance: number;
-  monthlySpend: number;
+  recordedSpending: number;
   assetValue: number;
   liabilityValue: number;
   netWorth: number;
+}
+
+export interface FinanceSummaryMetricsDto {
+  accountCount: number;
+  budgetCount: number;
+  /**
+   * Null when multiple denominations prevent a combined total
+   * @nullable
+   */
+  totalBalance: number | null;
+  /**
+   * Null when multiple denominations prevent a combined total
+   * @nullable
+   */
+  monthlySpend: number | null;
+  /**
+   * Null when multiple denominations prevent a combined total
+   * @nullable
+   */
+  assetValue: number | null;
+  /**
+   * Null when multiple denominations prevent a combined total
+   * @nullable
+   */
+  liabilityValue: number | null;
+  /**
+   * Null when multiple denominations prevent a combined total
+   * @nullable
+   */
+  netWorth: number | null;
   budgetsAtRiskCount: number;
   upcomingRecurringCount: number;
 }
@@ -538,6 +592,7 @@ export interface FinanceCoachCardDto {
 }
 
 export interface FinanceWorkspaceSummaryDto {
+  currencyTotals: FinanceCurrencyTotalsDto[];
   workspace: string;
   headline: string;
   metrics: FinanceSummaryMetricsDto;
@@ -1220,6 +1275,57 @@ export class OptomisitcTanukiAPIService {
       observe: 'body',
       params: filteredParams,
     });
+  }
+
+  /**
+   * @summary Import a reviewed statement into one account
+   */
+  financeControllerImportTransactions<TData = BankSyncResultDto>(
+    importTransactionsDto: ImportTransactionsDto,
+    options?: HttpClientBodyOptions
+  ): Observable<TData>;
+  financeControllerImportTransactions<TData = BankSyncResultDto>(
+    importTransactionsDto: ImportTransactionsDto,
+    options?: HttpClientEventOptions
+  ): Observable<HttpEvent<TData>>;
+  financeControllerImportTransactions<TData = BankSyncResultDto>(
+    importTransactionsDto: ImportTransactionsDto,
+    options?: HttpClientResponseOptions
+  ): Observable<AngularHttpResponse<TData>>;
+  financeControllerImportTransactions<TData = BankSyncResultDto>(
+    importTransactionsDto: ImportTransactionsDto,
+    options?: HttpClientObserveOptions
+  ): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
+    if (options?.observe === 'events') {
+      return this.http.post<TData>(
+        `/api/finance/transactions/import`,
+        importTransactionsDto,
+        {
+          ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+          observe: 'events',
+        }
+      );
+    }
+
+    if (options?.observe === 'response') {
+      return this.http.post<TData>(
+        `/api/finance/transactions/import`,
+        importTransactionsDto,
+        {
+          ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+          observe: 'response',
+        }
+      );
+    }
+
+    return this.http.post<TData>(
+      `/api/finance/transactions/import`,
+      importTransactionsDto,
+      {
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'body',
+      }
+    );
   }
 
   /**

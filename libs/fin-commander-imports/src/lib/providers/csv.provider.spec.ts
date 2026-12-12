@@ -16,11 +16,12 @@ describe('parseAmountToCents', () => {
     expect(parseAmountToCents('  12.34  ')).toBe(1234);
   });
 
-  it('guards NaN and empty input by returning 0 cents', () => {
-    expect(parseAmountToCents('not-a-number')).toBe(0);
-    expect(parseAmountToCents('')).toBe(0);
-    expect(parseAmountToCents(undefined)).toBe(0);
-  });
+  it.each(['bad', '', undefined, '1e3', '-2', '1.234', '12abc'])(
+    'rejects malformed amount %s',
+    (value) => {
+      expect(() => parseAmountToCents(value)).toThrow();
+    }
+  );
 });
 
 describe('csvImportProvider', () => {
@@ -41,14 +42,23 @@ describe('csvImportProvider', () => {
     }
   });
 
-  it('imports malformed amounts as 0 cents rather than NaN', async () => {
+  it.each([
+    '2026-04-11,Bad row,,debit,X',
+    '2026-02-30,Coffee,3,debit,X',
+    '2026-01-01,Coffee,1,other,X',
+    '2026-01-01,Coffee,1,debit,X,extra',
+  ])('rejects the entire preview at the malformed row %s', async (row) => {
+    await expect(
+      csvImportProvider.preview(
+        'date,description,amount,type,category\n2026-04-11,Good,1,credit,X\n' +
+          row
+      )
+    ).rejects.toThrow('Row 3');
+  });
+  it('allows quoted descriptions with commas', async () => {
     const preview = await csvImportProvider.preview(
-      [
-        'date,description,amount,type,category',
-        '2026-04-11,Bad row,,debit,X',
-      ].join('\n')
+      'date,description,amount,type,category\n2026-04-11,"Cafe, Inc.",1.05,debit,X'
     );
-
-    expect(preview.transactions[0].amountCents).toBe(0);
+    expect(preview.transactions[0].description).toBe('Cafe, Inc.');
   });
 });

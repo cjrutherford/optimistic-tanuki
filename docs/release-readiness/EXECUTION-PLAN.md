@@ -427,3 +427,25 @@ Classify the bounded local fixes as COMPLETE and deployed/runtime/corpus qualifi
 The operator selected profile-private ledgers within entities. The release contract and membership copy reflect that decision. Bounded fixes cover exact summary/budget arithmetic, truthful Recorded Spending copy, scoped account RPC 404 responses and the shared profile editor save lifecycle. The final isolated FinCommander browser suite passed all six cases, including the five-profile account boundary matrix; targeted money/controller/editor tests and the final development build passed. See the [FinCommander evidence](../audits/evidence/2026-12-11-fin-commander-acceptance/README.md).
 
 Classify these bounded fixes as COMPLETE; full financial correctness, resource-wide isolation, production packaging and operational acceptance remain VERIFY. No deployment occurred. The existing runner performed global local image/cache cleanup during an initial interrupted attempt; that behavior has been removed and regression-tested. The final test project was removed without global cleanup. FinCommander remains conditional, not production-ready.
+
+## 2026-12-12 — FinCommander budget-period continuation
+
+R04/F2 bounded calculation repair: budget summary and coach alerts now exclude transactions outside the stored inclusive period. Exact-cent, workspace/category and debit boundaries remain; invalid dates reject calculation. Seventeen summary tests and the finance production build passed locally. No deployment, schema migration or monthly-report sign-off. See [budget-period evidence](../audits/evidence/2026-12-12-fincommander-budget-periods/README.md). Currency policy/denomination, reconciliation and the remaining financial and operational gates stay VERIFY.
+
+## 2026-12-12 — FinCommander currency summary and denomination slice
+
+The operator chose separate currency totals without FX and USD for existing budget/inventory amounts. Local changes include the generated USD-defaulted migration, denomination contracts/editors, currency-partitioned summaries and budget alerts, nullable mixed-currency compatibility aggregates, and grouped shared/host displays. Fresh/upgrade/revert/reapply migration checks, a real-Postgres scope/currency integration test, focused calculation/UI tests, five lint targets and the final 51-project/29-dependency development build passed. Independent review found no proven defect. See [currency evidence](../audits/evidence/2026-12-12-fincommander-currency/README.md).
+
+Classify this bounded implementation as COMPLETE locally; F2 and full FinCommander acceptance remain VERIFY. No deployment or push occurred. Recurring/planning currency treatment, universal minor-unit support, account-denomination lifecycle, reconciliation, imports, broader authorization and recovery remain open. Migration rollback after non-USD use loses denomination metadata and needs data preservation.
+
+## 2026-12-12 — FinCommander funding boundaries and balance deltas
+
+Bounded local repairs preserve profile/user scope in funding-account reads, stop approved goal funding from being forecast twice, and use scoped atomic account increments with exact transaction deltas. The final finance suite passed 351 tests; two explicit real-Postgres cases passed separately, including concurrent deltas and foreign-profile rejection. See [planning/reconciliation evidence](../audits/evidence/2026-12-12-fincommander-planning-reconciliation/README.md).
+
+F2/F3 overall remain VERIFY. Multi-write ledger atomicity and currency-safe forecasts remain release blockers, not completed reconciliation. No deployment or push occurred.
+
+## 2026-12-12 — FinCommander ledger and import verification
+
+COMPLETE locally for atomic transaction and balance writes, grouped cash-flow forecasts, scoped ledger object access, checked CSV batch imports, bank response filtering and a synthetic PostgreSQL restore. Business setup no longer creates an invented asset. Six Chrome journeys passed on an isolated stack, including the extended role matrix, forecast opening balance, malformed file rejection and identical statement replay. See the [evidence and F1–F6 follow-up](../audits/evidence/2026-12-12-fincommander-ledger/README.md).
+
+VERIFY for production. Prioritize opening bank balance reconciliation, sandbox consent and reconnect, credential storage and rotation, business workspace persistence, funding history, historical drift and operational recovery. No live bank or production deployment was exercised.

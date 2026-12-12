@@ -1,3 +1,4 @@
+import { TextInputComponent } from '@optimistic-tanuki/form-ui';
 import { CommonModule } from '@angular/common';
 import { Component, OnInit, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
@@ -11,7 +12,7 @@ import { isAbortLikeHttpError } from '@optimistic-tanuki/finance-data-access';
 @Component({
   selector: 'ot-asset-tracker',
   standalone: true,
-  imports: [CommonModule, FormsModule],
+  imports: [CommonModule, FormsModule, TextInputComponent],
   template: `
     <section class="assets">
       <header>
@@ -20,6 +21,13 @@ import { isAbortLikeHttpError } from '@optimistic-tanuki/finance-data-access';
       </header>
 
       <form class="editor" (ngSubmit)="saveAsset()">
+        <lib-text-input
+          [(ngModel)]="draft.currency"
+          name="currency"
+          label="Currency code"
+          placeholder="USD"
+          [maxlength]="3"
+        />
         <input
           [(ngModel)]="draft.name"
           name="name"
@@ -63,7 +71,7 @@ import { isAbortLikeHttpError } from '@optimistic-tanuki/finance-data-access';
           <span
             >{{ asset.category }} · {{ asset.location || 'No location' }}</span
           >
-          <p>\${{ asset.totalValue }}</p>
+          <p>{{ asset.totalValue | currency : asset.currency || 'USD' }}</p>
           <div class="actions">
             <button type="button" (click)="editAsset(asset)">Edit</button>
             <button type="button" (click)="deleteAsset(asset.id)">
@@ -150,6 +158,7 @@ export class AssetTrackerComponent implements OnInit {
 
   emptyDraft(): Partial<CreateInventoryItem> {
     return {
+      currency: 'USD',
       name: '',
       category: '',
       quantity: 1,

@@ -1,6 +1,7 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { Type } from 'class-transformer';
 import {
+  Matches,
   IsString,
   IsNumber,
   IsBoolean,
@@ -12,6 +13,14 @@ import {
 import { FinanceWorkspace } from './finance-workspace.type';
 
 export class CreateBudgetDto {
+  @ApiPropertyOptional({
+    description: 'Currency code; legacy amounts are USD',
+    default: 'USD',
+  })
+  @IsOptional()
+  @Matches(/^[A-Z]{3}$/)
+  currency?: string;
+
   @ApiProperty({ description: 'The name of the budget' })
   @IsString()
   @IsNotEmpty()

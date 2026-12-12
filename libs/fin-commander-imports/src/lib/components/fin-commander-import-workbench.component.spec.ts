@@ -32,8 +32,8 @@ function setup(financeOverrides?: Partial<FinanceService>) {
   const finance = {
     getAccounts: jest
       .fn()
-      .mockResolvedValue([{ id: 'acct-1', name: 'Checking' }]),
-    createTransaction: jest.fn().mockResolvedValue(undefined),
+      .mockResolvedValue([{ id: 'acct-1', name: 'Checking', currency: 'EUR' }]),
+    importTransactions: jest.fn().mockResolvedValue({ added: 2 }),
     ...financeOverrides,
   } as unknown as FinanceService;
 
@@ -77,7 +77,7 @@ describe('FinCommanderImportWorkbenchComponent', () => {
 
     fixture.componentInstance.requestCommit();
     expect(fixture.componentInstance.pendingCommit()).toBe(true);
-    expect(finance.createTransaction as jest.Mock).not.toHaveBeenCalled();
+    expect(finance.importTransactions as jest.Mock).not.toHaveBeenCalled();
 
     fixture.componentInstance.cancelCommit();
     expect(fixture.componentInstance.pendingCommit()).toBe(false);
@@ -85,7 +85,11 @@ describe('FinCommanderImportWorkbenchComponent', () => {
     fixture.componentInstance.requestCommit();
     await fixture.componentInstance.commitPreview();
 
-    expect(finance.createTransaction as jest.Mock).toHaveBeenCalledTimes(2);
+    expect(finance.importTransactions as jest.Mock).toHaveBeenCalledTimes(1);
+    expect(finance.importTransactions).toHaveBeenCalledWith(
+      'EUR',
+      expect.arrayContaining([expect.objectContaining({ amount: 5.5 })])
+    );
     expect(fixture.componentInstance.preview()).toBeNull();
     expect(fixture.componentInstance.status()).toContain('Committed 2');
   });
@@ -94,10 +98,11 @@ describe('FinCommanderImportWorkbenchComponent', () => {
     const failingFinance = {
       getAccounts: jest
         .fn()
-        .mockResolvedValue([{ id: 'acct-1', name: 'Checking' }]),
-      createTransaction: jest
+        .mockResolvedValue([
+          { id: 'acct-1', name: 'Checking', currency: 'EUR' },
+        ]),
+      importTransactions: jest
         .fn()
-        .mockImplementationOnce(() => Promise.resolve())
         .mockImplementationOnce(() => Promise.reject(new Error('boom'))),
     } as unknown as FinanceService;
     setup(failingFinance);
@@ -111,7 +116,9 @@ describe('FinCommanderImportWorkbenchComponent', () => {
     fixture.componentInstance.requestCommit();
     await fixture.componentInstance.commitPreview();
 
-    expect(fixture.componentInstance.status()).toContain('halted after 1 of 2');
+    expect(fixture.componentInstance.status()).toContain(
+      'Import could not be confirmed'
+    );
     expect(fixture.componentInstance.preview()).not.toBeNull();
   });
 });
