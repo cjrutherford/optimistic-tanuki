@@ -74,3 +74,18 @@ describe('statocystOAuthCors', () => {
     }
   });
 });
+
+it('allows bearer playlist writes only for registered origins', () => {
+  const r = run(
+    'OPTIONS',
+    '/api/oauth/playlists',
+    'https://play.statocyst.app'
+  );
+  expect(r.headers['Access-Control-Allow-Methods']).toContain('PUT');
+  expect(r.headers['Access-Control-Allow-Headers']).toContain('Authorization');
+  expect(
+    isStatocystCorsHandled(
+      run('OPTIONS', '/api/oauth/playlists', 'https://other.test').req
+    )
+  ).toBe(false);
+});

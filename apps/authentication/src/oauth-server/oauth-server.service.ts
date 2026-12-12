@@ -8,6 +8,7 @@ import {
   randomBytes,
   randomUUID,
   sign,
+  verify,
   timingSafeEqual,
 } from 'node:crypto';
 import { LessThan, Repository } from 'typeorm';
@@ -200,6 +201,46 @@ export class OAuthServerService {
 
   get issuer(): string {
     return resolveOAuthIssuer(this.config.get<string>('OT_OAUTH_ISSUER'));
+  }
+
+  async statocystActor(token: string) {
+    if (!this.signingKey || typeof token !== 'string' || token.length > 8192)
+      return null;
+    const parts = token.split('.');
+    if (parts.length !== 3) return null;
+    const [header, payload, signature] = parts;
+    let subject: string;
+    try {
+      if (
+        !verify(
+          null,
+          Buffer.from(header + '.' + payload),
+          this.key.publicKey,
+          Buffer.from(signature, 'base64url')
+        )
+      )
+        return null;
+      const h = JSON.parse(Buffer.from(header, 'base64url').toString());
+      const c = JSON.parse(Buffer.from(payload, 'base64url').toString());
+      if (
+        h.alg !== 'EdDSA' ||
+        h.typ !== 'JWT' ||
+        h.kid !== this.key.kid ||
+        c.iss !== this.issuer ||
+        c.aud !== STATOCYST_AUDIENCE ||
+        c.client_id !== STATOCYST_CLIENT_ID ||
+        !Number.isSafeInteger(c.exp) ||
+        c.exp <= Date.now() / 1000 ||
+        typeof c.sub !== 'string' ||
+        !c.sub
+      )
+        return null;
+      subject = c.sub;
+    } catch {
+      return null;
+    }
+    const user = await this.activeUser(subject);
+    return user ? { userId: user.id, email: user.email } : null;
   }
 
   jwks() {
