@@ -45,7 +45,9 @@ This is a source and historical-evidence audit. No builds, browser sessions, run
 
 **To count as production:** bind that evidence to the release image and configuration; verify the target host's session origins, SMTP and AI connectivity, migration execution, backup restoration, alert delivery and rollback. Revalidate any changed code since the recorded acceptance. Do not reopen the old December 7 findings as though the later fixes never happened.
 
-### Business Site — `business-site`
+### Open for Business — `business-site`
+
+**December 12 update.** [R06A verified locally](evidence/2026-12-12-open-for-business-lifecycle/README.md). A new owner published a site and a new client booked an approved session on that site. Tenant integrity, catalog integration and operational release checks remain open.
 
 **Disposition: implemented, unqualified; a coherent product family with a companion builder.** [Routes](../../apps/business-site/src/app/app.routes.ts) include tenant public pages, products, blog, booking, client portal and owner operations. Shared finance and feature guards are present. [Browser scenarios](../../apps/business-site-e2e/src/business-site/business-site.spec.ts) cover owner signup/onboarding, editing, public rendering, tenant isolation and booking; some blog cases replace API replies with fixtures. Those fixture cases do not prove live blog integration.
 

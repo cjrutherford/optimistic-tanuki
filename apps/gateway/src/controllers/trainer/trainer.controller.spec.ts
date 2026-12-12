@@ -506,6 +506,7 @@ describe('TrainerController', () => {
 
           return of({
             config: {
+              site: { ownerUserId: 'owner-user-handyman' },
               leadContext: {
                 profileId: 'owner-profile-handyman',
                 appScope: 'business-site',
@@ -685,7 +686,7 @@ describe('TrainerController', () => {
         }
 
         if (command?.cmd === ProductCommands.FIND_OWNER_PRODUCTS.cmd) {
-          expect(payload).toBe('owner-user-handyman');
+          expect(payload).toEqual({ ownerId: 'owner-user-handyman' });
           return of([
             {
               id: 'product-1',
@@ -775,6 +776,49 @@ describe('TrainerController', () => {
         startingRate: 180,
       },
     ]);
+  });
+
+  it('keeps a named business with no owner out of the shared calendar', async () => {
+    const store = {
+      send: jest.fn(() => of({ config: { site: { ownerUserId: '' } } })),
+    };
+    const controller = new TrainerController(store as any, {} as any);
+    for (const read of [
+      controller.getAvailabilities,
+      controller.getAvailabilityOverrides,
+      controller.getBusyWindows,
+    ]) {
+      await expect(read.call(controller, 'unlinked')).rejects.toMatchObject({
+        status: 404,
+      });
+    }
+    expect(store.send).toHaveBeenCalledTimes(3);
+  });
+
+  it('overrides scheduling identities supplied by an editor', async () => {
+    const store = { send: jest.fn(() => of({ id: 'cfg' })) };
+    const controller = new TrainerController(store as any, {} as any);
+    await controller.updateSiteConfig(
+      {
+        configId: 'cfg',
+        config: {
+          site: { slug: 'tenant', ownerUserId: 'other', ownerProfileId: '' },
+        },
+      },
+      { userId: 'actual', profileId: 'creator' } as any
+    );
+    expect(store.send).toHaveBeenCalledWith(
+      TrainerConfigCommands.UPDATE_CONFIG,
+      expect.objectContaining({
+        config: expect.objectContaining({
+          site: {
+            slug: 'tenant',
+            ownerUserId: 'actual',
+            ownerProfileId: 'creator',
+          },
+        }),
+      })
+    );
   });
 
   it('stores business lead context when site config is updated', async () => {
@@ -959,6 +1003,10 @@ describe('TrainerController', () => {
       TrainerConfigCommands.CREATE_CONFIG,
       {
         configKey: 'business-site:steady-hand-contracting',
+        site: {
+          ownerUserId: 'owner-user-1',
+          ownerProfileId: 'owner-profile-1',
+        },
         brand: { businessName: 'Steady Hand Contracting' },
         leadContext: {
           profileId: 'owner-profile-1',
@@ -994,6 +1042,10 @@ describe('TrainerController', () => {
       TrainerConfigCommands.CREATE_CONFIG,
       {
         configKey: 'business-site:owner-profile-1',
+        site: {
+          ownerUserId: 'owner-user-1',
+          ownerProfileId: 'owner-profile-1',
+        },
         brand: { businessName: 'Harbor Light Studio' },
         leadContext: {
           profileId: 'owner-profile-1',
@@ -1367,7 +1419,7 @@ describe('TrainerController', () => {
         }
 
         if (command?.cmd === ProductCommands.FIND_OWNER_PRODUCTS.cmd) {
-          expect(payload).toBe('owner-user-1');
+          expect(payload).toEqual({ ownerId: 'owner-user-1' });
           return of([]);
         }
 

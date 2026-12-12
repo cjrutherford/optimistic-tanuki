@@ -335,7 +335,12 @@ describe('WorkspaceClaimController', () => {
           return of({
             id: 'config-1',
             config: {
-              site: { slug: 'owner-profile-1', status: 'draft' },
+              site: {
+                slug: 'owner-profile-1',
+                status: 'draft',
+                ownerUserId: 'user-1',
+                ownerProfileId: 'profile-1',
+              },
               brand: { businessName: 'Your Business' },
             },
           });
@@ -379,7 +384,12 @@ describe('WorkspaceClaimController', () => {
       {
         configKey: 'business-site:profile-1',
         businessType: 'general',
-        site: { slug: 'owner-profile-1', status: 'draft' },
+        site: {
+          slug: 'owner-profile-1',
+          status: 'draft',
+          ownerUserId: 'user-1',
+          ownerProfileId: 'profile-1',
+        },
         leadContext: { profileId: 'profile-1', appScope: 'business-site' },
         brand: { businessName: 'Your Business' },
       }

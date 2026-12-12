@@ -459,9 +459,12 @@ export class TrainerController {
     const config = await this.loadSiteConfigBySlug(slug);
     const ownerUserId = config?.site?.ownerUserId;
 
-    return typeof ownerUserId === 'string' && ownerUserId.trim()
-      ? ownerUserId.trim()
-      : null;
+    if (typeof ownerUserId === 'string' && ownerUserId.trim())
+      return ownerUserId.trim();
+    // A named business must never fall back to the platform-wide calendar.
+    if (slug?.trim())
+      throw new NotFoundException('Business calendar unavailable');
+    return null;
   }
 
   private async loadSiteConfig() {
@@ -494,7 +497,9 @@ export class TrainerController {
             catalogId,
           })
         : ownerId
-        ? this.storeService.send(ProductCommands.FIND_OWNER_PRODUCTS, ownerId)
+        ? this.storeService.send(ProductCommands.FIND_OWNER_PRODUCTS, {
+            ownerId,
+          })
         : this.storeService.send(ProductCommands.FIND_ALL_PRODUCTS, {})
     )) as Array<any>;
 
@@ -662,6 +667,7 @@ export class TrainerController {
       }));
     }
 
+    if (slug?.trim() && !ownerUserId) return [];
     const serviceProducts = await this.loadActiveStoreServiceProducts(
       ownerUserId
     );
@@ -678,7 +684,15 @@ export class TrainerController {
     }
 
     const availabilities = (await firstValueFrom(
-      this.storeService.send(AvailabilityCommands.FIND_ALL_AVAILABILITIES, {})
+      ownerUserId
+        ? this.storeService.send(
+            AvailabilityCommands.FIND_OWNER_AVAILABILITIES,
+            ownerUserId
+          )
+        : this.storeService.send(
+            AvailabilityCommands.FIND_ALL_AVAILABILITIES,
+            {}
+          )
     )) as Array<any>;
 
     const seen = new Set<string>();
@@ -1406,8 +1420,25 @@ export class TrainerController {
     @Req() request?: any
   ) {
     const normalizedSlug = slug?.trim();
+    const site = payload.config?.['site'];
+    if (
+      site !== undefined &&
+      (!site || typeof site !== 'object' || Array.isArray(site))
+    ) {
+      throw new BadRequestException('Invalid business site settings');
+    }
     const config = {
       ...(payload.config ?? {}),
+      // Leave partial updates alone. Never trust owner IDs from an editor draft.
+      ...(site !== undefined || !payload.configId
+        ? {
+            site: {
+              ...(site as Record<string, unknown>),
+              ownerUserId: user.userId,
+              ownerProfileId: user.profileId,
+            },
+          }
+        : {}),
       leadContext: {
         profileId: user.profileId,
         appScope: 'business-site',
@@ -1458,9 +1489,11 @@ export class TrainerController {
     @Req() request?: any
   ) {
     const normalizedSlug = slug?.trim();
-    const catalogOwnerId = normalizedSlug
-      ? (await this.loadOwnerUserIdForSlug(normalizedSlug)) || user.userId
-      : user.userId;
+    const existingConfig = normalizedSlug
+      ? await this.loadSiteConfigBySlug(normalizedSlug)
+      : await this.loadSiteConfig();
+    const catalogOwnerId =
+      (normalizedSlug && existingConfig?.site?.ownerUserId) || user.userId;
 
     if (payload.source === 'store') {
       const catalogId = payload.catalogId?.trim();
@@ -1490,9 +1523,6 @@ export class TrainerController {
       );
     }
 
-    const existingConfig = normalizedSlug
-      ? await this.loadSiteConfigBySlug(normalizedSlug)
-      : await this.loadSiteConfig();
     const nextConfig = {
       ...existingConfig,
       leadContext: {

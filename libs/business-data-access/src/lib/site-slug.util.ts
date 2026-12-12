@@ -13,14 +13,17 @@ import { map } from 'rxjs';
  */
 export function injectSiteSlugSignal() {
   const route = inject(ActivatedRoute, { optional: true });
-  const initialValue = route?.snapshot.paramMap.get('siteSlug') ?? null;
-
-  if (!route) {
-    return () => initialValue;
-  }
+  // Portal pages are children of the route declaring :siteSlug.
+  const source =
+    [...(route?.pathFromRoot ?? [])]
+      .reverse()
+      .find(
+        (ancestor) => ancestor.snapshot.paramMap.get('siteSlug') !== null
+      ) ?? route;
+  if (!source) return () => null;
 
   return toSignal(
-    route.paramMap.pipe(map((params) => params.get('siteSlug'))),
-    { initialValue }
+    source.paramMap.pipe(map((params) => params.get('siteSlug'))),
+    { initialValue: source.snapshot.paramMap.get('siteSlug') }
   );
 }

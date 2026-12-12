@@ -199,7 +199,12 @@ export class WorkspaceClaimController {
         this.storeClient.send(TrainerConfigCommands.CREATE_CONFIG, {
           configKey: `business-site:${user.profileId}`,
           businessType: 'general',
-          site: { slug: `owner-${user.profileId}`, status: 'draft' },
+          site: {
+            slug: `owner-${user.profileId}`,
+            status: 'draft',
+            ownerUserId: user.userId,
+            ownerProfileId: user.profileId,
+          },
           leadContext: {
             profileId: user.profileId,
             appScope: 'business-site',

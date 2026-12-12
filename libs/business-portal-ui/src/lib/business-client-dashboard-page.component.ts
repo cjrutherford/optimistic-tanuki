@@ -186,29 +186,30 @@ export class BusinessClientDashboardPageComponent {
   private readonly auth = inject(BusinessAuthService);
   protected readonly siteConfig = inject(BusinessSiteConfigStore);
   readonly siteSlug = injectSiteSlugSignal();
-  private readonly clientId = computed(
-    () => this.auth.clientUser()?.userId ?? ''
-  );
+  private readonly clientContext = computed(() => ({
+    id: this.auth.clientUser()?.userId ?? '',
+    slug: this.siteSlug(),
+  }));
   readonly bookings = toSignal(
-    toObservable(this.clientId).pipe(
-      switchMap((id) =>
-        id ? this.api.getClientBookings(this.siteSlug()) : of([])
+    toObservable(this.clientContext).pipe(
+      switchMap(({ id, slug }) =>
+        id ? this.api.getClientBookings(slug) : of([])
       )
     ),
     { initialValue: [] }
   );
   readonly routines = toSignal(
-    toObservable(this.clientId).pipe(
-      switchMap((id) =>
-        id ? this.api.getClientRoutines(id, this.siteSlug()) : of([])
+    toObservable(this.clientContext).pipe(
+      switchMap(({ id, slug }) =>
+        id ? this.api.getClientRoutines(id, slug) : of([])
       )
     ),
     { initialValue: [] }
   );
   readonly checkIns = toSignal(
-    toObservable(this.clientId).pipe(
-      switchMap((id) =>
-        id ? this.api.getClientCheckIns(id, this.siteSlug()) : of([])
+    toObservable(this.clientContext).pipe(
+      switchMap(({ id, slug }) =>
+        id ? this.api.getClientCheckIns(id, slug) : of([])
       )
     ),
     { initialValue: [] }

@@ -1452,9 +1452,13 @@ test.describe('Business site user stories', () => {
     }));
   });
 
-  test('registers a new owner, completes onboarding, and re-enters on the owner dashboard', async ({
+  test('registers a new owner, completes onboarding, and publishes for a new visitor', async ({
     page,
+    browser,
+    baseURL,
   }) => {
+    test.setTimeout(75000);
+    page.setDefaultTimeout(10000);
     const email = `owner-${Date.now()}@example.test`;
     const password = `OwnerPass!${Date.now()}`;
     const businessName = uniqueLabel('Harbor Light Studio');
@@ -1471,7 +1475,14 @@ test.describe('Business site user stories', () => {
     await expect(page.locator('body')).toContainText('Guided Setup');
 
     await businessNameInput(page).fill(businessName);
+    const draftSaved = page.waitForResponse(
+      (r) =>
+        r.request().method() === 'PUT' &&
+        new URL(r.url()).pathname === '/api/business/site-config'
+    );
     await page.getByRole('button', { name: 'Save as draft' }).click();
+    const draft = (await (await draftSaved).json()).config;
+    expect(draft.site.status).toBe('draft');
     await expect(
       page.getByText('Site content saved successfully.')
     ).toBeVisible();
@@ -1489,6 +1500,102 @@ test.describe('Business site user stories', () => {
 
     await loginOwnerWithCredentials(page, email, password);
     await expect(page).toHaveURL(/\/owner\/dashboard$/);
+
+    await page.goto('/owner/site');
+    await expect(businessNameInput(page)).toHaveValue(businessName);
+    const visitor = await browser.newPage({ baseURL });
+    try {
+      visitor.setDefaultTimeout(10000);
+      expect(
+        (await fetchSiteConfig(visitor, undefined, draft.site.slug)).config
+      ).toBeNull();
+      const publishedName = uniqueLabel('Harbor Light Services');
+      await businessNameInput(page).fill(publishedName);
+      const saved = page.waitForResponse(
+        (r) =>
+          r.request().method() === 'PUT' &&
+          new URL(r.url()).pathname === '/api/business/site-config'
+      );
+      await page.getByRole('button', { name: 'Publish', exact: true }).click();
+      const response = await saved;
+      expect(response.ok()).toBeTruthy();
+      const {
+        config: { site },
+      } = await response.json();
+      expect(site.status).toBe('published');
+      expect(site.slug).toBe(draft.site.slug);
+      expect(site.slug).toBeTruthy();
+      expect(site.slug).not.toBe('my-business');
+      await visitor.goto('/sites/' + site.slug);
+      await expect(visitor.locator('body')).toContainText(publishedName);
+      const ownerToken = await readSessionCookie(page);
+      await createOwnerAvailabilityOverride(page, ownerToken, site.slug);
+      const clientEmail = 'visitor-' + randomUUID() + '@example.test';
+      const clientPassword = 'VisitorPass!' + Date.now();
+      const path = '/sites/' + site.slug;
+      await visitor.goto(path + '/client/register');
+      await visitor.getByLabel('First name').fill('New');
+      await visitor.getByLabel('Last name').fill('Visitor');
+      await visitor.getByLabel('Email').fill(clientEmail);
+      await visitor.locator('input[name="password"]').fill(clientPassword);
+      await visitor.locator('input[name="confirm"]').fill(clientPassword);
+      await visitor.getByRole('button', { name: 'Create account' }).click();
+      await expect(visitor).toHaveURL(baseURL + path + '/client/dashboard');
+      const lead = (await fetchOwnerProspects(page, ownerToken)).find(
+        (row) => row.email === clientEmail
+      );
+      expect(lead).toBeDefined();
+      const approval = await page.request.put(
+        '/api/business/owner/leads/' + lead!.id + '/approve',
+        { headers: cookieSessionHeaders(ownerToken), data: {} }
+      );
+      expect(approval.ok()).toBeTruthy();
+      const title = uniqueLabel('First consultation');
+      const offers = visitor.waitForResponse(
+        (r) => new URL(r.url()).pathname === '/api/business/offers'
+      );
+      await visitor.goto(path + '/book');
+      expect((await offers).ok()).toBeTruthy();
+      await expect(
+        visitor.getByRole('button', { name: /book session/i })
+      ).toBeVisible();
+      await selectFirstPublishedSlot(visitor);
+      await visitor.getByLabel('Primary goal').fill(title);
+      await visitor
+        .getByLabel('Context')
+        .fill('Consultation at a newly published business');
+      const booking = visitor.waitForResponse(
+        (r) =>
+          r.request().method() === 'POST' &&
+          new URL(r.url()).pathname === '/api/business/bookings'
+      );
+      await submitBookingCta(visitor);
+      expect((await booking).ok()).toBeTruthy();
+      await expect(
+        visitor.getByText('Consultation request submitted.')
+      ).toBeVisible();
+      const pending = await waitForOwnerBooking(page, ownerToken, title);
+      await updateOwnerBookingStatus(page, ownerToken, pending.id, 'approve');
+      const sessions = visitor.waitForResponse(
+        (r) =>
+          new URL(r.url()).pathname === '/api/business/bookings' &&
+          r.request().method() === 'GET'
+      );
+      await visitor.goto(path + '/client/dashboard');
+      const readback = await sessions;
+      expect(new URL(readback.url()).searchParams.get('slug')).toBe(site.slug);
+      expect(await readback.json()).toEqual([
+        expect.objectContaining({ id: pending.id, title, status: 'approved' }),
+      ]);
+      await expect(
+        visitor
+          .locator('.stat')
+          .filter({ hasText: 'Upcoming sessions' })
+          .locator('strong')
+      ).toHaveText('1');
+    } finally {
+      await visitor.close();
+    }
   });
 
   test('lets an existing business client add owner access with the same login', async ({
