@@ -202,6 +202,19 @@ describe('LeadsService', () => {
       await expect(promise).resolves.toBeNull();
     });
 
+    it('requests downloads through the authenticated HTTP client as binary data', async () => {
+      const result = firstValueFrom(
+        service.exportApplication('lead-1', 'resume', 'docx')
+      );
+      const download = http.expectOne(
+        '/api/leads/lead-1/application/export?kind=resume&format=docx'
+      );
+      expect(download.request.responseType).toBe('blob');
+      const data = new Blob(['document']);
+      download.flush(data);
+      await expect(result).resolves.toBe(data);
+    });
+
     it('builds the export url from the kind and format', () => {
       expect(service.applicationExportUrl('lead-1', 'resume', 'docx')).toBe(
         '/api/leads/lead-1/application/export?kind=resume&format=docx'

@@ -55,7 +55,7 @@ app.use(
   '/api',
   createProxyMiddleware({
     target: `${gatewayUrl}/api`,
-    changeOrigin: true,
+    changeOrigin: false, // Preserve the registered browser authority for authentication.
   })
 );
 

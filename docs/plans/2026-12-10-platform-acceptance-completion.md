@@ -177,3 +177,7 @@ R01–R03's bounded reconciliation/repair batch is locally complete; whole-produ
 ## 2026-12-12 — R06C Open for Business
 
 [Module and recovery evidence](../audits/evidence/2026-12-12-open-for-business-modules/README.md). Nine Chrome cases passed across focused runs. Both applications built and all ten restored site configurations matched. Hold launch until account rights, broader accessibility and staging recovery are verified. Keep paid features out pending C01.
+
+## 2026-12-12 — R07 Opportunity Compass
+
+[Local R07A–C evidence and remaining gates](../audits/evidence/2026-12-12-opportunity-compass/README.md). Live Jobicy discovery, isolated editing, return login, document downloads and database recovery passed. The test supplied a profile through onboarding confirmation and used deterministic generation after model failure. Keep release on hold for interview completion, data rights, source reliability, operating limits and restart recovery.

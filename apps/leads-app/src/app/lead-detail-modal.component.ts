@@ -1,3 +1,4 @@
+import { ButtonComponent } from '@optimistic-tanuki/common-ui';
 import { CommonModule } from '@angular/common';
 import { Component, EventEmitter, Input, Output, inject } from '@angular/core';
 import type { GeneratedApplication } from '@optimistic-tanuki/models';
@@ -11,7 +12,7 @@ import {
 @Component({
   selector: 'app-lead-detail-modal',
   standalone: true,
-  imports: [CommonModule],
+  imports: [CommonModule, ButtonComponent],
   template: `
     <div
       class="modal-overlay"
@@ -149,14 +150,12 @@ import {
               </p>
 
               <div class="export-row">
-                <a
+                <otui-button
                   *ngFor="let target of exportTargets"
-                  class="export-link"
-                  [href]="exportUrl(target.kind, target.format)"
-                  [download]="true"
+                  [disabled]="applicationPending"
+                  (action)="exportRequested.emit(target)"
+                  >{{ target.label }}</otui-button
                 >
-                  {{ target.label }}
-                </a>
               </div>
             </ng-container>
           </section>
@@ -466,12 +465,10 @@ export class LeadDetailModalComponent {
     }
   }
 
-  /** A plain URL, so no service dependency is needed to build it. */
-  exportUrl(kind: 'resume' | 'cover-letter', format: 'odt' | 'docx'): string {
-    return this.lead?.id
-      ? `/api/leads/${this.lead.id}/application/export?kind=${kind}&format=${format}`
-      : '';
-  }
+  @Output() exportRequested = new EventEmitter<{
+    kind: 'resume' | 'cover-letter';
+    format: 'odt' | 'docx';
+  }>();
 
   /** Registry label, so the UI never shows a raw enum value. */
   get sourceLabel(): string {

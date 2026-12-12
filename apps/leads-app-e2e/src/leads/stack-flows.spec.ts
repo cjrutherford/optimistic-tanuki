@@ -1,3 +1,4 @@
+import { execFileSync } from 'node:child_process';
 import { expect, Page, test } from '@playwright/test';
 
 /**
@@ -19,6 +20,7 @@ import { expect, Page, test } from '@playwright/test';
 
 /** Mirrors `http.interceptor.ts` — the gateway scopes sessions per app. */
 const LEADS_HEADERS = {
+  Origin: new URL(process.env['BASE_URL'] || 'http://localhost:4200').origin,
   'X-ot-appscope': 'leads-app',
   'X-ot-session-mode': 'cookie',
 };
@@ -61,10 +63,10 @@ test.describe('leads-app against the docker stack', () => {
   });
 
   test.describe('signed in', () => {
-    test.beforeEach(async ({ page }) => {
+    async function registerUser(page: Page) {
       const email = `leadse2e_${Date.now()}-${Math.random()
         .toString(36)
-        .slice(2)}@test.com`;
+        .slice(2)}@example.test`;
 
       // `page.request` shares the page's cookie jar, so the session cookie the
       // gateway sets on login is the one the app then sends. Going through the
@@ -81,16 +83,226 @@ test.describe('leads-app against the docker stack', () => {
           bio: 'E2E test user',
         },
       });
-      expect(
-        register.status(),
-        `Registration failed: ${await register.text()}`
-      ).toBe(201);
+      expect(register.status(), 'Registration failed').toBe(201);
 
       const login = await page.request.post('/api/authentication/login', {
         headers: LEADS_HEADERS,
         data: { email, password: TEST_PASSWORD },
       });
-      expect(login.status(), `Login failed: ${await login.text()}`).toBe(201);
+      expect(login.status(), 'Login failed').toBe(201);
+      return email;
+    }
+
+    test('live Jobicy discovery preserves edits, application exports and profile isolation', async ({
+      page,
+      context,
+      browser,
+      baseURL,
+    }) => {
+      test.skip(
+        process.env['OC_LIVE_DISCOVERY'] !== 'true',
+        'Requires a disposable stack and Jobicy access'
+      );
+      test.setTimeout(120000);
+      const email = await registerUser(page);
+      const headers = LEADS_HEADERS;
+      await page.goto('/onboarding');
+      await expect(
+        page.getByRole('heading', { name: 'Finish your onboarding interview' })
+      ).toBeVisible();
+      const feed = await fetch(
+        'https://jobicy.com/api/v2/remote-jobs?count=100',
+        { signal: AbortSignal.timeout(15000) }
+      );
+      expect(feed.ok).toBe(true);
+      const job = (await feed.json()).jobs.find(
+        (entry: { jobTitle: string; url: string }) =>
+          entry.jobTitle?.length > 16 &&
+          entry.url?.startsWith('https://jobicy.com/')
+      );
+      expect(job).toBeTruthy();
+      const discover = async (client: Page) => {
+        const confirm = await client.request.post(
+          '/api/leads/onboarding/confirm',
+          {
+            headers,
+            data: {
+              profile: {
+                professionalTitle: 'Software Engineer',
+                serviceOffer: 'Software engineering',
+                yearsExperience: '5',
+                skills: ['TypeScript'],
+                resumeDerivedSkills: ['TypeScript'],
+                resumeDerivedExperience: ['Built TypeScript applications'],
+                certifications: [],
+                idealCustomer: 'Engineering teams',
+                companySizeTarget: [],
+                industries: ['Software'],
+                problemsSolved: [],
+                outcomes: [],
+                budgetRange: [],
+                geographicFocus: 'Remote',
+                salesApproach: 'Direct',
+                outreachMethod: [],
+                communicationStyle: 'Direct',
+                leadSignalTypes: [],
+                excludedCompanies: [],
+                excludedIndustries: [],
+                currentStep: 4,
+              },
+              topics: [
+                {
+                  name: job.jobTitle,
+                  keywords: [job.jobTitle],
+                  sources: ['jobicy'],
+                  discoveryIntent: 'job-openings',
+                  enabled: true,
+                },
+              ],
+            },
+          }
+        );
+        expect(confirm.status()).toBe(201);
+        const topicId = (await confirm.json()).topics[0].id;
+        const read = async () => {
+          const result = await client.request.get('/api/leads?source=jobicy', {
+            headers,
+          });
+          expect(result.status()).toBe(200);
+          return (await result.json()).filter(
+            (entry: { originalPostingUrl: string }) =>
+              entry.originalPostingUrl === job.url
+          );
+        };
+        const wait = async () => {
+          await expect
+            .poll(
+              async () => {
+                const status = await client.request.get(
+                  `/api/leads/topics/${topicId}/discovery-status`,
+                  { headers }
+                );
+                return (await status.json()).status;
+              },
+              { timeout: 30000, intervals: [500, 1000, 2000] }
+            )
+            .toBe('completed');
+        };
+        await wait();
+        const matches = await read();
+        expect(matches).toHaveLength(1);
+        return { lead: matches[0], read, wait, topicId };
+      };
+      const first = await discover(page);
+      expect(first.lead.source).toBe('jobicy');
+      const path = '/api/leads/' + first.lead.id;
+      const notes = 'Private shortlist note';
+      await page.goto('/leads');
+      const row = page
+        .getByRole('button')
+        .filter({
+          has: page.locator('.lead-name').filter({ hasText: job.jobTitle }),
+        })
+        .first();
+      await row.getByTitle('Edit').click({ timeout: 10000 });
+      await page.locator('#lead-notes').fill(notes);
+      await page.locator('#lead-status').selectOption('qualified');
+      const saved = page.waitForResponse(
+        (response) =>
+          new URL(response.url()).pathname === path &&
+          ['PATCH', 'PUT'].includes(response.request().method()),
+        { timeout: 10000 }
+      );
+      await page.getByRole('button', { name: 'Save Changes' }).click();
+      expect((await saved).status()).toBe(200);
+      const retry = await page.request.post(
+        '/api/leads/topics/' + first.topicId + '/discover',
+        { headers }
+      );
+      expect(retry.status()).toBe(200);
+      await first.wait();
+      expect(await first.read()).toEqual([
+        expect.objectContaining({
+          id: first.lead.id,
+          notes,
+          status: 'qualified',
+        }),
+      ]);
+      const generated = await page.request.post(
+        path + '/application/generate',
+        { headers, data: {} }
+      );
+      expect(generated.status()).toBe(201);
+      expect((await generated.json()).leadId).toBe(first.lead.id);
+      const other = await browser.newPage({ baseURL });
+      try {
+        await registerUser(other);
+        for (const suffix of [
+          '',
+          '/application/export?kind=resume&format=docx',
+        ]) {
+          const denied = await other.request.get(path + suffix, { headers });
+          expect([403, 404]).toContain(denied.status());
+        }
+        const second = await discover(other);
+        expect(second.lead.id).not.toBe(first.lead.id);
+        expect(second.lead.notes).not.toContain(notes);
+      } finally {
+        await other.close();
+      }
+      await page.goto('about:blank');
+      const logout = await page.request.post('/api/authentication/logout', {
+        headers,
+        data: {},
+      });
+      expect(logout.ok()).toBe(true);
+      await context.clearCookies();
+      expect((await page.request.get(path, { headers })).status()).toBe(401);
+      const login = await page.request.post('/api/authentication/login', {
+        headers,
+        data: { email, password: TEST_PASSWORD },
+      });
+      expect(login.status()).toBe(201);
+      expect(await first.read()).toEqual([
+        expect.objectContaining({ id: first.lead.id, notes }),
+      ]);
+      await page.goto('/leads');
+      await page
+        .locator('.lead-name')
+        .filter({ hasText: job.jobTitle })
+        .first()
+        .click({ timeout: 10000 });
+      const modal = page.locator('app-lead-detail-modal');
+      await expect(modal.getByRole('link', { name: job.url })).toBeVisible();
+      for (const [label, entry] of [
+        ['Resume (.docx)', 'word/document.xml'],
+        ['Resume (.odt)', 'content.xml'],
+        ['Cover letter (.docx)', 'word/document.xml'],
+        ['Cover letter (.odt)', 'content.xml'],
+      ]) {
+        const download = page.waitForEvent('download', { timeout: 10000 });
+        await modal.getByText(label, { exact: true }).click();
+        const file = await download;
+        const xml = execFileSync('unzip', ['-p', (await file.path())!, entry], {
+          encoding: 'utf8',
+        });
+        expect(xml).toContain(
+          entry === 'content.xml' ? '<office:body>' : '<w:body>'
+        );
+        if (label.startsWith('Resume')) expect(xml).toContain('TypeScript');
+        await file.delete();
+      }
+      const removed = await page.request.delete(path, { headers });
+      expect(removed.status()).toBe(200);
+      const history = await page.request.get(path + '/application/history', {
+        headers,
+      });
+      expect(await history.json()).toEqual([]);
+      const downloadAfterDelete = await page.request.get(
+        path + '/application/export?kind=resume&format=docx',
+        { headers }
+      );
+      expect(downloadAfterDelete.status()).toBe(404);
     });
 
     /**
@@ -100,11 +312,13 @@ test.describe('leads-app against the docker stack', () => {
      * running model for something they do not actually assert.
      */
     const seedTopic = async (page: Page) => {
+      await registerUser(page);
       const response = await page.request.post('/api/leads/topics', {
         headers: LEADS_HEADERS,
         data: {
           name: 'E2E seed topic',
           keywords: ['angular'],
+          enabled: false,
         },
       });
       expect(
@@ -149,6 +363,7 @@ test.describe('leads-app against the docker stack', () => {
     test('the intro step is a fill-in composer, not a bare textarea', async ({
       page,
     }) => {
+      await registerUser(page);
       await page.goto('/onboarding');
 
       // The resume upload is step 1 now, so the intro sits behind it. Skipping

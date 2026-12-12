@@ -67,6 +67,7 @@ describe('JobicyDiscoveryProvider', () => {
       'https://jobicy.com/api/v2/remote-jobs?count=100',
       expect.objectContaining({
         headers: { accept: 'application/json' },
+        signal: expect.any(AbortSignal),
       })
     );
     expect(result.candidates).toHaveLength(1);

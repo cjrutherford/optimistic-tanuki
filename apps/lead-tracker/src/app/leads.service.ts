@@ -22,6 +22,7 @@ import {
 } from '@optimistic-tanuki/email';
 import {
   Lead,
+  LeadApplicationRecord,
   LeadFlag,
   LeadQualification,
   LeadTopic,
@@ -433,6 +434,9 @@ export class LeadsService implements OnModuleInit, OnModuleDestroy {
         appScope: Not('hai'),
       });
       if (deletion.affected) {
+        await manager
+          .getRepository(LeadApplicationRecord)
+          .delete({ leadId: id, profileId });
         await manager
           .getRepository(LeadNotificationOutbox)
           .update({ leadId: id, status: 'pending' }, { status: 'suppressed' });

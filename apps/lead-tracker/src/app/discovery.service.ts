@@ -39,6 +39,7 @@ import {
   TopicDiscoveryProvider,
 } from './discovery/discovery.types';
 import {
+  createDeterministicId,
   extractContactPoints,
   markPrimaryContact,
   mergeContactPoints,
@@ -52,7 +53,7 @@ const CONTACT_FETCH_TIMEOUT_MS = 5000;
 @Injectable()
 export class DiscoveryService {
   private readonly logger = new Logger(DiscoveryService.name);
-  private readonly queue: string[] = [];
+  private readonly queue: { topicId: string; queuedAt: number }[] = [];
   private readonly pendingTopics = new Set<string>();
   private readonly latestResults = new Map<
     string,
@@ -166,9 +167,12 @@ export class DiscoveryService {
   }
 
   enqueue(topic: LeadTopic): LeadTopicDiscoveryResultDto {
+    const current = this.latestResults.get(topic.id);
+    if (current && this.pendingTopics.has(topic.id)) return current;
     if (!this.pendingTopics.has(topic.id)) {
       this.pendingTopics.add(topic.id);
-      this.queue.push(topic.id);
+      this.queue.push({ topicId: topic.id, queuedAt: Date.now() });
+      this.logger.log(`Discovery queued depth=${this.queue.length}`);
       this.startWorker();
     }
 
@@ -214,10 +218,13 @@ export class DiscoveryService {
 
   private async processLoop() {
     while (this.queue.length) {
-      const topicId = this.queue.shift();
-      if (!topicId) {
-        continue;
-      }
+      const { topicId, queuedAt } = this.queue.shift()!;
+      const startedAt = Date.now();
+      this.logger.log(
+        `Discovery started depth=${this.queue.length} waitMs=${
+          startedAt - queuedAt
+        }`
+      );
 
       try {
         const topic = await this.leadTopicRepository.findOneBy({ id: topicId });
@@ -243,6 +250,10 @@ export class DiscoveryService {
               providersWithIssues: 0,
             },
           });
+        }
+        if (!topic) {
+          this.latestResults.delete(topicId);
+          continue;
         }
         await this.processTopicDiscovery(topicId);
       } catch (error) {
@@ -272,6 +283,14 @@ export class DiscoveryService {
         });
       } finally {
         this.pendingTopics.delete(topicId);
+        const result = this.latestResults.get(topicId);
+        this.logger.log(
+          `Discovery finished depth=${this.queue.length} durationMs=${
+            Date.now() - startedAt
+          } status=${result?.status ?? 'unknown'} providerErrors=${
+            result?.diagnosticCounts?.errors ?? 0
+          }`
+        );
       }
     }
 
@@ -372,15 +391,26 @@ export class DiscoveryService {
       await this.leadTopicLinkRepository.save(linksToRefresh);
     }
 
+    // Failed searches provide no evidence that a posting disappeared.
+    const failedProviders = new Set(
+      providerResults
+        .filter((result) => result.status === 'error')
+        .map((result) => result.providerName)
+    );
     const staleAutoLinks = autoLinks.filter(
-      (link) => !matchedLeadIds.has(link.leadId)
+      (link) =>
+        !matchedLeadIds.has(link.leadId) &&
+        !failedProviders.has(link.sourceProvider ?? '')
     );
     if (staleAutoLinks.length) {
       await this.leadTopicLinkRepository.remove(staleAutoLinks);
     }
 
     const linkedLeadCount =
-      manualLinks.length + linksToRefresh.length + newLinks.length;
+      manualLinks.length +
+      autoLinks.length -
+      staleAutoLinks.length +
+      newLinks.length;
     const lastRun = new Date();
 
     await this.leadTopicRepository.update(topicId, {
@@ -458,7 +488,9 @@ export class DiscoveryService {
 
     const existingLeads = await this.leadRepository.findBy({
       profileId: topic.profileId,
+      appScope: topic.appScope,
     });
+    const existingById = new Map(existingLeads.map((lead) => [lead.id, lead]));
     const existingLeadsByFingerprint = new Map<string, Lead>();
     existingLeads.forEach((lead) => {
       const fingerprint = this.buildLeadFingerprint(lead);
@@ -475,12 +507,27 @@ export class DiscoveryService {
     for (const providerResponse of providerResponses) {
       for (const match of providerResponse.result.candidates) {
         const enrichedLead = await this.enrichLeadContacts(match.lead);
+        // Providers identify a public posting. The saved row belongs to one profile.
+        const scopedId =
+          match.providerName === 'internal'
+            ? enrichedLead.id
+            : createDeterministicId(
+                JSON.stringify([
+                  topic.appScope,
+                  topic.profileId,
+                  enrichedLead.id,
+                ])
+              );
         const alignedCandidate = this.alignCandidateToExistingLead(
           {
             ...match,
-            lead: enrichedLead,
+            lead: { ...enrichedLead, id: scopedId },
           },
-          existingLeadsByFingerprint
+          existingById.get(scopedId) ??
+            existingById.get(enrichedLead.id) ??
+            existingLeadsByFingerprint.get(
+              this.buildLeadFingerprint(enrichedLead)
+            )
         );
         const dedupeKey = this.buildCandidateDedupeKey(alignedCandidate.lead);
         const existingCandidate = deduped.get(dedupeKey);
@@ -527,11 +574,8 @@ export class DiscoveryService {
 
   private alignCandidateToExistingLead(
     candidate: DiscoveredLeadCandidate,
-    existingLeadsByFingerprint: Map<string, Lead>
+    existingLead?: Lead
   ): DiscoveredLeadCandidate {
-    const fingerprint = this.buildLeadFingerprint(candidate.lead);
-    const existingLead = existingLeadsByFingerprint.get(fingerprint);
-
     if (!existingLead) {
       return candidate;
     }
@@ -690,10 +734,6 @@ export class DiscoveryService {
     const candidateLeads = matches
       .map((entry) => entry.lead)
       .filter((lead): lead is Lead => Boolean(lead?.id));
-
-    if (!candidateLeads.length) {
-      return;
-    }
 
     if (!candidateLeads.length) {
       return;
@@ -961,7 +1001,11 @@ export class DiscoveryService {
       };
     }
 
-    if (normalizedWarning.includes('provider failed')) {
+    if (
+      normalizedWarning.includes('provider failed') ||
+      normalizedWarning.includes('request failed') ||
+      normalizedWarning.includes('timed out')
+    ) {
       return {
         type: 'provider-failure',
         severity: 'error',

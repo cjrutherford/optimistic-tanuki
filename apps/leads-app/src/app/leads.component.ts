@@ -61,6 +61,7 @@ export class LeadsComponent implements OnInit {
   private readonly destroyRef = inject(DestroyRef);
   private readonly generating = new Set<string>();
   private applicationLookup?: Subscription;
+  private downloadRequest?: Subscription;
 
   get applicationPending(): boolean {
     return (
@@ -184,9 +185,45 @@ export class LeadsComponent implements OnInit {
 
   closeLeadDetail() {
     this.applicationLookup?.unsubscribe();
+    this.downloadRequest?.unsubscribe();
     this.selectedLeadForView = null;
     this.viewedApplication = null;
     this.applicationError = '';
+  }
+
+  downloadApplication({
+    kind,
+    format,
+  }: {
+    kind: 'resume' | 'cover-letter';
+    format: 'docx' | 'odt';
+  }) {
+    const leadId = this.selectedLeadForView?.id;
+    if (
+      !leadId ||
+      this.viewedApplication?.leadId !== leadId ||
+      this.applicationPending
+    )
+      return;
+    this.applicationError = '';
+    this.downloadRequest?.unsubscribe();
+    this.downloadRequest = this.leadsService
+      .exportApplication(leadId, kind, format)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (file) => {
+          const url = URL.createObjectURL(file);
+          const anchor = document.createElement('a');
+          anchor.href = url;
+          anchor.download = `${kind}.${format}`;
+          anchor.click();
+          setTimeout(() => URL.revokeObjectURL(url), 1000);
+        },
+        error: () => {
+          this.applicationError =
+            'Could not download the document. Please try again.';
+        },
+      });
   }
 
   onGenerateApplication(leadId: string) {

@@ -39,6 +39,7 @@ export class JobicyDiscoveryProvider implements TopicDiscoveryProvider {
     try {
       const response = await fetch(queryUrl, {
         headers: { accept: 'application/json' },
+        signal: AbortSignal.timeout(15_000),
       });
       const payloadResult = await readJsonResponse<{ jobs?: JobicyJob[] }>(
         response,

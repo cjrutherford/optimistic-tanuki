@@ -528,6 +528,7 @@
     [application]="viewedApplication"
     [applicationPending]="applicationPending"
     [applicationError]="applicationError"
+    (exportRequested)="downloadApplication($event)"
     (generateApplication)="onGenerateApplication($event)"
     (closed)="closeLeadDetail()"
     (editRequested)="openEditFromView(selectedLeadForView!)"

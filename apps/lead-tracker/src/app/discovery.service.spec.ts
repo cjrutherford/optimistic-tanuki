@@ -248,6 +248,62 @@ describe('DiscoveryService', () => {
     jest.restoreAllMocks();
   });
 
+  it('assigns independent posting IDs across profiles and retains edits on retry', async () => {
+    linkRepository.find.mockResolvedValue([]);
+    remoteOkProvider.search.mockResolvedValue({
+      candidates: [
+        {
+          lead: { ...matchingLead, isAutoDiscovered: true },
+          matchedKeywords: ['react'],
+          providerName: 'remoteok',
+        },
+      ],
+      warnings: [],
+      queries: [],
+    });
+    const run = async (profileId: string, existing: Lead[] = []) => {
+      topicRepository.findOneBy.mockResolvedValue({ ...topic, profileId });
+      leadRepository.findBy.mockResolvedValue(existing);
+      await service.runNow(topic.id);
+      const [saved] = leadRepository.save.mock.calls.at(-1)![0] as Lead[];
+      expect(linkRepository.save).toHaveBeenLastCalledWith([
+        expect.objectContaining({ leadId: saved.id }),
+      ]);
+      return saved;
+    };
+    const first = await run('first');
+    const second = await run('second');
+    expect(second.id).not.toBe(first.id);
+    const edited = {
+      ...first,
+      name: 'Saved title',
+      notes: 'Personal notes',
+      status: LeadStatus.QUALIFIED,
+    };
+    expect(await run('first', [edited])).toMatchObject({
+      id: first.id,
+      name: edited.name,
+      notes: edited.notes,
+      status: edited.status,
+    });
+  });
+
+  it('keeps the last known links for a failed provider', async () => {
+    topicRepository.findOneBy.mockResolvedValue(topic);
+    linkRepository.find.mockResolvedValue([
+      {
+        leadId: matchingLead.id,
+        topicId: topic.id,
+        linkType: 'auto',
+        sourceProvider: 'remoteok',
+      } as LeadTopicLink,
+    ]);
+    remoteOkProvider.search.mockRejectedValue(new Error('offline'));
+    const result = await service.runNow(topic.id);
+    expect(linkRepository.remove).not.toHaveBeenCalled();
+    expect(result).toMatchObject({ linkedLeadCount: 1, removedCount: 0 });
+  });
+
   it('creates links for newly matched leads', async () => {
     topicRepository.findOneBy.mockResolvedValue(topic);
     internalProvider.search.mockResolvedValue({
@@ -419,11 +475,10 @@ describe('DiscoveryService', () => {
 
     const result = await service.runNow(topic.id);
 
-    expect(leadRepository.save).toHaveBeenCalledWith([
-      expect.objectContaining({ id: 'lead-local-1' }),
-    ]);
+    const [saved] = leadRepository.save.mock.calls[0][0] as Lead[];
+    expect(saved.id).not.toBe('lead-local-1');
     expect(linkRepository.save).toHaveBeenCalledWith([
-      expect.objectContaining({ leadId: 'lead-local-1' }),
+      expect.objectContaining({ leadId: saved.id }),
     ]);
     expect(result).toEqual(
       expect.objectContaining({
@@ -451,6 +506,7 @@ describe('DiscoveryService', () => {
     topicRepository.findOneBy.mockResolvedValue(topic);
 
     const result = await service.request(topic.id);
+    expect(service.enqueue(topic)).toBe(result);
 
     expect(result).toEqual(
       expect.objectContaining({
