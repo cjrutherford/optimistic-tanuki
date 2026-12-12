@@ -31,6 +31,8 @@ The journey requires successful browser registration, cookie login, channel crea
 
 The visibility suite uses two fresh accounts and a guest. It verifies original and processed files, all HLS segments, listings, scheduling and owner-only changes through deletion.
 
+The capacity case in the recovery suite requires the video-journey project name above. It uses the two-job test ceiling, pauses the worker and starts a temporary second Videos process using the project Compose files. It verifies admission, PostgreSQL lock contention, asset counts and playback. Keep the project isolated and run the suite serially.
+
 The recovery suite pauses, stops and starts the video worker and videos service. Run it serially on an isolated local project with the generated name and the video journey overlay. It checks retry authorization, competing retries, automatic recovery, staging cleanup, upload limits and invalid input. The dropped-transfer test aborts one browser request and retries with the same file. It does not test byte-offset resume.
 
 ## Legacy suite

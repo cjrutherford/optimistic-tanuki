@@ -2,6 +2,7 @@ import {
   Body,
   Header,
   ForbiddenException,
+  ServiceUnavailableException,
   Controller,
   Delete,
   Get,
@@ -217,7 +218,7 @@ export class VideosController {
         channel.profileId,
         AssetType.IMAGE
       );
-    return await firstValueFrom(
+    const created = await firstValueFrom(
       this.videosService.send(
         { cmd: VideoCommands.CREATE_VIDEO },
         {
@@ -231,6 +232,11 @@ export class VideosController {
         }
       )
     );
+    if (!created)
+      throw new ServiceUnavailableException(
+        'Video processing queue is full. Try again later.'
+      );
+    return created;
   }
 
   @Public()

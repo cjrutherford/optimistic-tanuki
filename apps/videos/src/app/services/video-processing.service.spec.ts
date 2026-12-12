@@ -62,13 +62,16 @@ describe('VideoProcessingService', () => {
     ] as Video[]);
 
     await service.onApplicationBootstrap();
+    service.onModuleDestroy();
 
     expect(videoRepository.find).toHaveBeenCalledWith({
       where: [
         { processingStatus: 'pending' },
         { processingStatus: 'processing' },
       ],
-      order: { updatedAt: 'ASC' },
+      select: { id: true },
+      take: 33,
+      order: { id: 'ASC' },
     });
     expect(service.processVideo).toHaveBeenCalledTimes(2);
     expect(service.getQueueMetrics()).toEqual({
@@ -82,6 +85,56 @@ describe('VideoProcessingService', () => {
     }
     await new Promise((resolve) => setImmediate(resolve));
     expect(service.processVideo).toHaveBeenCalledTimes(3);
+  });
+
+  it('drains an oversized legacy backlog in bounded batches', async () => {
+    const { service, videoRepository } = createService();
+    const processJob = jest
+      .spyOn(service, 'processVideo')
+      .mockResolvedValue(undefined);
+    const rows = Array.from(
+      { length: 33 },
+      (_, i) => ({ id: String(i) } as Video)
+    );
+    videoRepository.find
+      .mockResolvedValueOnce(rows)
+      .mockResolvedValueOnce(rows.slice(32));
+    await service.onApplicationBootstrap();
+    service.onModuleDestroy();
+    await new Promise((resolve) => setImmediate(resolve));
+    expect(processJob).toHaveBeenCalledTimes(33);
+    expect(videoRepository.find).toHaveBeenCalledTimes(2);
+  });
+  it('prunes only stale plaintext directories after obtaining the job lock', async () => {
+    const root = await fs.mkdtemp(path.join(os.tmpdir(), 'v4-staging-'));
+    try {
+      const { service, videoRepository } = createService(root);
+      const dir = path.join(
+        root,
+        '.video-processing-imports',
+        '00000000-0000-4000-8000-000000000001'
+      );
+      await fs.mkdir(path.join(dir, 'source-123abc'), { recursive: true });
+      const query = jest
+        .fn()
+        .mockResolvedValueOnce([{ acquired: false }])
+        .mockResolvedValue([{ acquired: true }]);
+      Object.defineProperty(videoRepository, 'manager', {
+        value: {
+          transaction: (
+            work: (manager: { query: typeof query }) => Promise<void>
+          ) => work({ query }),
+        },
+      });
+      await service.pruneStaging(Date.now() - 3600000);
+      expect(query).not.toHaveBeenCalled();
+      await service.pruneStaging(Date.now() + 1000);
+      await expect(fs.stat(dir)).resolves.toBeDefined();
+      await service.pruneStaging(Date.now() + 1000);
+      await expect(fs.stat(dir)).rejects.toMatchObject({ code: 'ENOENT' });
+    } finally {
+      await fs.rm(root, { recursive: true, force: true });
+    }
   });
 
   it('ignores duplicate work after a video reaches a terminal state', async () => {

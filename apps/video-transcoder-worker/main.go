@@ -8,17 +8,34 @@ import (
 	"net"
 	"os"
 	"strconv"
+	"syscall"
+	"time"
 
 	"github.com/cjrutherford/optimistic-tanuki/video-transcoder-worker/internal/protocol"
 	"github.com/cjrutherford/optimistic-tanuki/video-transcoder-worker/internal/transcode"
 )
 
 func main() {
+	// FFmpeg inherits this hard per-file limit. A failed encode must never
+	// return a successful but truncated playback file.
+	if err := syscall.Setrlimit(syscall.RLIMIT_FSIZE, &syscall.Rlimit{Cur: 25 << 20, Max: 25 << 20}); err != nil {
+		log.Fatal("cannot enforce video file limit")
+	}
 	port := envInt("PORT", 3022)
 	host := envString("HOST", "0.0.0.0")
 	outputRoot := envString("VIDEO_TRANSCODER_OUTPUT_ROOT", "/tmp/video-processing")
 
 	worker := transcode.New(outputRoot)
+	go func() {
+		ticker := time.NewTicker(10 * time.Minute)
+		defer ticker.Stop()
+		for {
+			if err := worker.Prune(time.Now()); err != nil {
+				log.Print("video workspace cleanup failed")
+			}
+			<-ticker.C
+		}
+	}()
 	listener, err := net.Listen("tcp", net.JoinHostPort(host, strconv.Itoa(port)))
 	if err != nil {
 		log.Fatalf("listen: %v", err)
@@ -41,8 +58,9 @@ func main() {
 func handleConnection(conn net.Conn, worker *transcode.Worker) {
 	defer conn.Close()
 
-	reader := bufio.NewReader(conn)
-	line, err := reader.ReadBytes('\n')
+	conn.SetReadDeadline(time.Now().Add(10 * time.Second))
+	reader := bufio.NewReaderSize(conn, 16384)
+	line, err := reader.ReadSlice('\n')
 	if err != nil {
 		writeResponse(conn, protocol.Response{OK: false, Error: err.Error()})
 		return
@@ -88,6 +106,7 @@ func handleConnection(conn net.Conn, worker *transcode.Worker) {
 }
 
 func writeResponse(conn net.Conn, response protocol.Response) {
+	conn.SetWriteDeadline(time.Now().Add(10 * time.Second))
 	encoded, err := json.Marshal(response)
 	if err != nil {
 		log.Printf("marshal response: %v", err)

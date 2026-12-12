@@ -10,7 +10,10 @@ import {
 import { VideoView } from '../../entities/video-view.entity';
 import { Video } from '../../entities/video.entity';
 import { Channel } from '../../entities/channel.entity';
-import { VideoProcessingService } from './video-processing.service';
+import {
+  VideoProcessingService,
+  processingCapacity,
+} from './video-processing.service';
 
 @Injectable()
 export class VideoService {
@@ -22,7 +25,27 @@ export class VideoService {
     private readonly videoProcessingService?: VideoProcessingService
   ) {}
 
-  async create(createVideoDto: CreateVideoDto): Promise<Video> {
+  // Serialize the capacity check and pending write across all Videos processes.
+  // Release this short lock before starting the much longer per-video lease.
+  private async admit<T>(
+    write: (repo: Repository<Video>) => Promise<T>
+  ): Promise<T | null> {
+    return this.videoRepository.manager.transaction(async (manager) => {
+      await manager.query(
+        "SELECT pg_advisory_xact_lock(hashtextextended('ot-video-capacity-v1',0))"
+      );
+      const repo = manager.getRepository(Video);
+      const count = await repo.count({
+        where: [
+          { processingStatus: VideoProcessingStatus.PENDING },
+          { processingStatus: VideoProcessingStatus.PROCESSING },
+        ],
+      });
+      return count >= processingCapacity() ? null : write(repo);
+    });
+  }
+
+  async create(createVideoDto: CreateVideoDto): Promise<Video | null> {
     const channel = await this.channelRepository.findOne({
       where: { id: createVideoDto.channelId },
     });
@@ -33,7 +56,8 @@ export class VideoService {
         createVideoDto.processingStatus ?? VideoProcessingStatus.PENDING,
       communityId: createVideoDto.communityId ?? channel?.communityId,
     });
-    const savedVideo = await this.videoRepository.save(video);
+    const savedVideo = await this.admit((repo) => repo.save(video));
+    if (!savedVideo) return null;
     this.videoProcessingService?.enqueue(savedVideo.id);
     return savedVideo;
   }
@@ -287,19 +311,21 @@ export class VideoService {
       },
     });
     if (!video) return { queued: false };
-    const result = await this.videoRepository.update(
-      {
-        id,
-        channelId: video.channelId,
-        processingStatus: VideoProcessingStatus.FAILED,
-      },
-      {
-        processingStatus: VideoProcessingStatus.PENDING,
-        processingError: null,
-        updatedAt: new Date(),
-      }
+    const result = await this.admit((repo) =>
+      repo.update(
+        {
+          id,
+          channelId: video.channelId,
+          processingStatus: VideoProcessingStatus.FAILED,
+        },
+        {
+          processingStatus: VideoProcessingStatus.PENDING,
+          processingError: null,
+          updatedAt: new Date(),
+        }
+      )
     );
-    if (result.affected !== 1) return { queued: false };
+    if (result?.affected !== 1) return { queued: false };
     this.videoProcessingService?.enqueue(id, true);
     return { queued: true };
   }
@@ -358,6 +384,7 @@ export class VideoService {
   async retryFailedProcessing(profileId: string): Promise<{ queued: number }> {
     if (!profileId) return { queued: 0 };
     const failedVideos = await this.videoRepository.find({
+      take: processingCapacity(),
       where: {
         channel: { profileId },
         processingStatus: VideoProcessingStatus.FAILED,

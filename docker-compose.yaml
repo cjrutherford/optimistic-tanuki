@@ -1314,6 +1314,9 @@ services:
       - gateway
 
   videos:
+    cpus: '1.0'
+    mem_limit: 768m
+    pids_limit: 128
     restart: unless-stopped
     container_name: ot_videos
     build:
@@ -1349,6 +1352,9 @@ services:
         condition: service_started
 
   video-transcoder-worker:
+    cpus: '2.0'
+    mem_limit: 1024m
+    pids_limit: 128
     restart: unless-stopped
     container_name: ot_video_transcoder_worker
     build:

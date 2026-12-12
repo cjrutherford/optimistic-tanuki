@@ -467,3 +467,7 @@ COMPLETE locally for [processing and recovery](../audits/evidence/2026-12-12-sig
 ## 2026-12-12 Signal House V3
 
 COMPLETE locally for [visibility and mutation boundaries](../audits/evidence/2026-12-12-signal-house-visibility/README.md). Three sessions verified direct media access, visibility changes and deletion. Legacy HLS requires a verified parent link or reprocessing. Physical erasure remains open. Next is V4 processing scale and resource limits.
+
+## 2026-12-12 Signal House V4
+
+COMPLETE locally for [processing capacity and retention](../audits/evidence/2026-12-12-signal-house-capacity/README.md). Two Videos processes contended for the same jobs on one worker. Admission, playback, restart recovery and temporary cleanup passed. Keep one worker pending load testing. V5 covers viewing and accessibility. V6 retains operational storage and deletion work.

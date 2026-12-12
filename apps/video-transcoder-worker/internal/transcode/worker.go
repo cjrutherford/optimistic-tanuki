@@ -8,6 +8,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"math"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -23,6 +24,7 @@ const deletionSecretEnv = "VIDEO_TRANSCODER_DELETION_SECRET"
 
 type Worker struct {
 	OutputRoot string
+	slots      chan struct{}
 	removeAll  func(string) error
 }
 
@@ -30,7 +32,7 @@ func New(outputRoot string) *Worker {
 	if outputRoot == "" {
 		outputRoot = "/tmp/video-processing"
 	}
-	return &Worker{OutputRoot: outputRoot, removeAll: os.RemoveAll}
+	return &Worker{OutputRoot: outputRoot, slots: make(chan struct{}, maxParallel), removeAll: os.RemoveAll}
 }
 
 func (w *Worker) Process(ctx context.Context, job protocol.TranscodeJob) (*protocol.TranscodeResult, error) {
@@ -44,7 +46,15 @@ func (w *Worker) Process(ctx context.Context, job protocol.TranscodeJob) (*proto
 	if err != nil {
 		return nil, errors.New("output unavailable")
 	}
-	lock, err := acquireLock(ctx, root, job.VideoID, 0)
+	ctx, cancel := context.WithTimeout(ctx, jobTimeout)
+	defer cancel()
+	select {
+	case w.slots <- struct{}{}:
+		defer func() { <-w.slots }()
+	default:
+		return nil, errors.New("video worker busy")
+	}
+	lock, err := acquireLock(ctx, root, job.VideoID, syscall.LOCK_NB)
 	if err != nil {
 		return nil, errors.New("video busy")
 	}
@@ -54,7 +64,7 @@ func (w *Worker) Process(ctx context.Context, job protocol.TranscodeJob) (*proto
 	} else if !os.IsNotExist(err) {
 		return nil, errors.New("output unavailable")
 	}
-	if _, err := os.Stat(job.SourcePath); err != nil {
+	if info, err := os.Stat(job.SourcePath); err != nil || !info.Mode().IsRegular() || info.Size() > maxSource {
 		return nil, errors.New("source asset not accessible")
 	}
 	outputDir := filepath.Join(root, job.VideoID)
@@ -71,6 +81,10 @@ func (w *Worker) Process(ctx context.Context, job protocol.TranscodeJob) (*proto
 	if err := os.Mkdir(outputDir, 0o700); err != nil {
 		return nil, errors.New("output unavailable")
 	}
+	if err := checkSpace(root); err != nil {
+		os.RemoveAll(outputDir)
+		return nil, err
+	}
 	complete := false
 	defer func() {
 		if !complete {
@@ -81,22 +95,30 @@ func (w *Worker) Process(ctx context.Context, job protocol.TranscodeJob) (*proto
 	playbackPath := filepath.Join(outputDir, "playback.mp4")
 	manifestPath := filepath.Join(outputDir, "stream.m3u8")
 	segmentPattern := filepath.Join(outputDir, "segment-%03d.ts")
-	if err := run(ctx, lock, "ffmpeg", "-y", "-i", job.SourcePath, "-c:v", "libx264", "-preset", "veryfast", "-crf", "23", "-c:a", "aac", "-b:a", "128k", "-movflags", "+faststart", playbackPath); err != nil {
+	if err := run(ctx, lock, "ffmpeg", "-y", "-i", job.SourcePath, "-c:v", "libx264", "-threads", "2", "-t", "605", "-preset", "veryfast", "-crf", "23", "-c:a", "aac", "-b:a", "128k", "-movflags", "+faststart", playbackPath); err != nil {
 		return nil, errors.New("transcode failed")
+	}
+	// Reject capped encodes instead of publishing a truncated movie.
+	info, err := os.Stat(playbackPath)
+	if err != nil || info.Size() >= maxSource {
+		return nil, errCapacity
+	}
+	metadata, err := probe(ctx, lock, playbackPath)
+	if err != nil || metadata.DurationSeconds == nil || *metadata.DurationSeconds > 600 {
+		return nil, errors.New("video duration limit")
 	}
 	if err := run(ctx, lock, "ffmpeg", "-y", "-i", playbackPath, "-codec", "copy", "-start_number", "0", "-hls_time", "6", "-hls_list_size", "0", "-hls_segment_filename", segmentPattern, "-f", "hls", manifestPath); err != nil {
 		return nil, errors.New("transcode failed")
 	}
 	segmentPaths, err := filepath.Glob(filepath.Join(outputDir, "segment-*.ts"))
-	if err != nil {
+	if err != nil || len(segmentPaths) == 0 || len(segmentPaths) > 128 {
 		return nil, errors.New("transcode failed")
 	}
-	metadata, err := probe(ctx, lock, playbackPath)
-	if err != nil {
-		return nil, errors.New("transcode failed")
-	}
-	if err := run(ctx, lock, "ffmpeg", "-y", "-i", playbackPath, "-frames:v", "1", "-vf", "scale=min(640\\,iw):-2", "-q:v", "3", thumbnailPath); err != nil {
+	if err := run(ctx, lock, "ffmpeg", "-y", "-i", playbackPath, "-threads", "1", "-frames:v", "1", "-vf", "scale=min(640\\,iw):-2", "-q:v", "3", thumbnailPath); err != nil {
 		return nil, errors.New("thumbnail failed")
+	}
+	if err := withinBudget(outputDir, maxOutput); err != nil {
+		return nil, err
 	}
 	complete = true
 	return &protocol.TranscodeResult{ThumbnailPath: thumbnailPath, PlaybackPath: playbackPath, HLSManifestPath: manifestPath, HLSSegmentPaths: segmentPaths, DurationSeconds: metadata.DurationSeconds, Resolution: metadata.Resolution, Encoding: metadata.Encoding}, nil
@@ -346,7 +368,7 @@ func probe(ctx context.Context, lock *videoLock, filePath string) (*metadata, er
 	if data.Format.Duration != "" {
 		parsed, e := strconv.ParseFloat(data.Format.Duration, 64)
 		if e == nil {
-			d := int(parsed)
+			d := int(math.Ceil(parsed))
 			result.DurationSeconds = &d
 		}
 	}
@@ -369,8 +391,13 @@ func run(ctx context.Context, lock *videoLock, name string, args ...string) erro
 	return err
 }
 func command(ctx context.Context, lock *videoLock, name string, args ...string) ([]byte, error) {
+	if name == "ffmpeg" {
+		args = append([]string{"-nostdin", "-threads", "2", "-filter_threads", "2", "-filter_complex_threads", "2"}, args...)
+	}
 	cmd := exec.CommandContext(ctx, name, args...)
 	cmd.ExtraFiles = []*os.File{lock.file}
-	output, err := cmd.CombinedOutput()
-	return output, err
+	if name == "ffprobe" {
+		return cmd.Output()
+	}
+	return nil, cmd.Run()
 }

@@ -17,6 +17,12 @@ describe('VideoService processing lifecycle', () => {
     videoRepository = {
       create: jest.fn(),
       save: jest.fn(),
+      count: jest.fn().mockResolvedValue(0),
+      manager: {
+        transaction: jest.fn((callback) =>
+          callback({ query: jest.fn(), getRepository: () => videoRepository })
+        ),
+      },
       findOne: jest.fn(),
       find: jest.fn(),
       update: jest.fn(),
@@ -106,8 +112,22 @@ describe('VideoService processing lifecycle', () => {
         communityId: 'community-1',
       })
     );
-    expect(result.processingStatus).toBe(VideoProcessingStatus.PENDING);
-    expect(processingService.enqueue).toHaveBeenCalledWith(result.id);
+    expect(result?.processingStatus).toBe(VideoProcessingStatus.PENDING);
+    expect(processingService.enqueue).toHaveBeenCalledWith(result?.id);
+  });
+
+  it('keeps full-queue submissions and retries out of the durable queue', async () => {
+    videoRepository.count.mockResolvedValue(32);
+    videoRepository.findOne.mockResolvedValue({ channelId: 'mine' } as Video);
+    await expect(
+      service.create({ title: 'Full', assetId: 'source', channelId: 'mine' })
+    ).resolves.toBeNull();
+    await expect(service.retryProcessing('video', 'mine')).resolves.toEqual({
+      queued: false,
+    });
+    expect(videoRepository.save).not.toHaveBeenCalled();
+    expect(videoRepository.update).not.toHaveBeenCalled();
+    expect(processingService.enqueue).not.toHaveBeenCalled();
   });
 
   it('queues a failed video for retry and clears its previous error', async () => {
