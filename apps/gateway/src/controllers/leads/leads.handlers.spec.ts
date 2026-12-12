@@ -263,6 +263,44 @@ describe('Gateway LeadsController handlers', () => {
     });
   });
 
+  describe('personal data', () => {
+    it('uses only the authenticated profile and requires confirmation', async () => {
+      resolves({});
+      await controller.exportData(user, appScope);
+      expect(lastPattern()).toEqual({
+        cmd: LeadOnboardingCommands.EXPORT_DATA,
+      });
+      expect(lastPayload()).toEqual(context);
+      expect(() =>
+        controller.retainData(user, appScope, { action: 'erase' })
+      ).toThrow(BadRequestException);
+      expect(() =>
+        controller.retainData(user, appScope, {
+          action: 'unknown',
+          confirm: true,
+        })
+      ).toThrow(BadRequestException);
+      expect(() => controller.exportData(user, 'business-site')).toThrow(
+        ForbiddenException
+      );
+      expect(() =>
+        controller.retainData(user, 'business-site', {
+          action: 'erase',
+          confirm: true,
+        })
+      ).toThrow(ForbiddenException);
+      expect(leadClient.send).toHaveBeenCalledTimes(1);
+      await controller.retainData(user, appScope, {
+        action: 'trim',
+        confirm: true,
+      });
+      expect(lastPattern()).toEqual({
+        cmd: LeadOnboardingCommands.RETAIN_DATA,
+      });
+      expect(lastPayload()).toEqual({ context, action: 'trim' });
+    });
+  });
+
   describe('onboarding', () => {
     it('forwards the raw profile body to ANALYZE with no context attached', async () => {
       resolves({ topics: [] });

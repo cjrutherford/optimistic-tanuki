@@ -6,6 +6,7 @@ import {
   ForbiddenException,
   Get,
   HttpCode,
+  Header,
   Inject,
   NotFoundException,
   Param,
@@ -238,6 +239,46 @@ export class LeadsController {
     }
 
     return result;
+  }
+
+  private opportunityContext(user: UserContext, appScope: string) {
+    if (appScope !== 'leads-app' || !user?.userId)
+      throw new ForbiddenException('Opportunity Compass session required.');
+    return this.getContext(user, appScope);
+  }
+
+  @Get('personal-data/export')
+  @Header('Cache-Control', 'private, no-store')
+  @RequirePermissions('lead.read', 'lead.onboarding.update')
+  exportData(@User() user: UserContext, @AppScope() appScope: string) {
+    return firstValueFrom(
+      this.leadClient.send(
+        { cmd: LeadOnboardingCommands.EXPORT_DATA },
+        this.opportunityContext(user, appScope)
+      )
+    );
+  }
+
+  @Post('personal-data/retention')
+  @HttpCode(200)
+  @RequirePermissions('lead.delete', 'lead.onboarding.update')
+  retainData(
+    @User() user: UserContext,
+    @AppScope() appScope: string,
+    @Body() body: { action?: string; confirm?: boolean }
+  ) {
+    const context = this.opportunityContext(user, appScope);
+    if (
+      body?.confirm !== true ||
+      (body.action !== 'trim' && body.action !== 'erase')
+    )
+      throw new BadRequestException('Confirm a valid retention action.');
+    return firstValueFrom(
+      this.leadClient.send(
+        { cmd: LeadOnboardingCommands.RETAIN_DATA },
+        { context, action: body.action }
+      )
+    );
   }
 
   @Get(':id')

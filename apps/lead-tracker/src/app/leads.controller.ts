@@ -236,6 +236,18 @@ export class LeadsController {
     return this.leadsService.createFlag(data.leadId, data.dto, data.context);
   }
 
+  @MessagePattern({ cmd: LeadOnboardingCommands.EXPORT_DATA })
+  exportData(@Payload() context: LeadAuthContext) {
+    return this.leadsService.manageOpportunityData(context, 'export');
+  }
+
+  @MessagePattern({ cmd: LeadOnboardingCommands.RETAIN_DATA })
+  retainData(
+    @Payload() data: { context: LeadAuthContext; action: 'trim' | 'erase' }
+  ) {
+    return this.leadsService.manageOpportunityData(data.context, data.action);
+  }
+
   @MessagePattern({ cmd: LeadOnboardingCommands.ANALYZE })
   async analyzeOnboarding(@Payload() profile: UserOnboardingProfile) {
     const topics = await this.onboardingAnalysisService.analyzeProfile(profile);

@@ -79,6 +79,7 @@ export class ApplicationService {
       leadId,
       context,
       generated,
+      onboarding.id,
       nextVersion
     );
 
@@ -104,6 +105,7 @@ export class ApplicationService {
     leadId: string,
     context: LeadAuthContext,
     generated: GeneratedApplication,
+    onboardingId: string,
     intendedVersion: number
   ): Promise<number> {
     let version = intendedVersion;
@@ -121,6 +123,15 @@ export class ApplicationService {
             });
             if (!owner)
               throw new NotFoundException('Opportunity no longer available');
+            const interview = await manager
+              .getRepository(LeadOnboardingProfileRecord)
+              .findOne({
+                where: { id: onboardingId, profileId: context.profileId },
+                select: { id: true },
+                lock: { mode: 'pessimistic_read' },
+              });
+            if (!interview)
+              throw new NotFoundException('Interview data no longer available');
             const drafts = manager.getRepository(LeadApplicationRecord);
             await drafts.insert(
               drafts.create({

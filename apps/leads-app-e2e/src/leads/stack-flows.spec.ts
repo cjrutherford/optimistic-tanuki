@@ -1,3 +1,4 @@
+import { readFile } from 'node:fs/promises';
 import { execFileSync } from 'node:child_process';
 import { expect, Page, test } from '@playwright/test';
 
@@ -188,6 +189,148 @@ test.describe('leads-app against the docker stack', () => {
         .click();
       expect((await (await confirmed).json()).topics.length).toBeGreaterThan(0);
       await expect(page).toHaveURL(/\/topics$/);
+    });
+
+    test('exports and erases only the active opportunity profile interview history', async ({
+      page,
+      browser,
+      baseURL,
+    }) => {
+      test.setTimeout(300000);
+      const headers = LEADS_HEADERS;
+      const exportPath = '/api/leads/personal-data/export';
+      const retention = '/api/leads/personal-data/retention';
+      const read = async (client: Page) => {
+        const response = await client.request.get(exportPath, { headers });
+        expect(response.status()).toBe(200);
+        expect(response.headers()['cache-control']).toContain('no-store');
+        return response.json();
+      };
+      const interview = async (client: Page, skill: string) => {
+        const response = await client.request.post(
+          '/api/leads/onboarding/confirm',
+          {
+            headers,
+            data: {
+              topics: [],
+              profile: {
+                serviceOffer: 'Engineer',
+                skills: [skill],
+                resumeDerivedSkills: [skill],
+                resumeParseSummary: 'Experienced in ' + skill,
+                certifications: [],
+                industries: [],
+                problemsSolved: [],
+                outcomes: [],
+                leadSignalTypes: [],
+              },
+              discTranscript: [{ role: 'user', text: skill }],
+            },
+          }
+        );
+        expect(response.status()).toBe(201);
+      };
+      await registerUser(page);
+      const other = await browser.newPage({ baseURL });
+      try {
+        await registerUser(other);
+        await interview(other, 'Python');
+        await interview(page, 'Go');
+        await interview(page, 'TypeScript');
+        const created = await page.request.post('/api/leads', {
+          headers,
+          data: {
+            name: 'TypeScript Engineer',
+            source: 'other',
+            company: 'Example Studio',
+            notes: 'Saved note',
+          },
+        });
+        expect(created.status()).toBe(201);
+        const { id } = await created.json();
+        for (let version = 1; version <= 2; version++) {
+          const draft = await page.request.post(
+            '/api/leads/' + id + '/application/generate',
+            { headers, data: {} }
+          );
+          expect(draft.status()).toBe(201);
+          expect((await draft.json()).version).toBe(version);
+        }
+        const denied = await page.request.post(retention, {
+          headers,
+          data: { action: 'erase' },
+        });
+        expect(denied.status()).toBe(400);
+        await page.goto('/settings');
+        const download = page.waitForEvent('download', { timeout: 10000 });
+        await page
+          .getByRole('button', { name: 'Download my data' })
+          .click({ timeout: 10000 });
+        const file = await download;
+        const archive = JSON.parse(
+          await readFile((await file.path())!, 'utf8')
+        );
+        await file.delete();
+        expect(archive.interviews).toHaveLength(2);
+        expect(archive.applications).toHaveLength(2);
+        expect(
+          archive.interviews.map(
+            (row: { profile: { skills: string[] } }) => row.profile.skills[0]
+          )
+        ).toEqual(['TypeScript', 'Go']);
+        const trim = page.getByRole('button', {
+          name: 'Remove older versions',
+          exact: true,
+        });
+        await trim.click();
+        await page
+          .getByRole('button', { name: 'Cancel', exact: true })
+          .click({ timeout: 5000 });
+        expect((await read(page)).interviews).toHaveLength(2);
+        const remove = async (name: string) => {
+          await page.getByRole('button', { name, exact: true }).click();
+          const saved = page.waitForResponse(
+            (response) => response.url().endsWith(retention),
+            { timeout: 10000 }
+          );
+          await page
+            .getByRole('button', { name: 'Confirm removal' })
+            .click({ timeout: 5000 });
+          expect((await saved).status()).toBe(200);
+          return read(page);
+        };
+        const latest = await remove('Remove older versions');
+        expect(latest.interviews).toHaveLength(1);
+        expect(latest.interviews[0].profile.skills).toEqual(['TypeScript']);
+        expect(
+          latest.applications.map((draft: { version: number }) => draft.version)
+        ).toEqual([2]);
+        const cleared = await remove('Erase interviews and documents');
+        expect(cleared).toMatchObject({
+          interviews: [],
+          applications: [],
+          qualifications: [],
+        });
+        expect(cleared.leads[0].notes).toBe('Saved note');
+        const replay = await page.request.post(retention, {
+          headers,
+          data: {
+            action: 'erase',
+            confirm: true,
+            profileId: (await read(other)).interviews[0].profileId,
+          },
+        });
+        expect(await replay.json()).toEqual({
+          interviews: 0,
+          applications: 0,
+          qualifications: 0,
+        });
+        expect((await read(other)).interviews[0].profile.skills).toEqual([
+          'Python',
+        ]);
+      } finally {
+        await other.close();
+      }
     });
 
     test('live Jobicy discovery preserves edits, application exports and profile isolation', async ({

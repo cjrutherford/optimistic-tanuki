@@ -1,3 +1,4 @@
+import { opportunityData, RetentionAction } from './opportunity-data';
 import {
   BadRequestException,
   ForbiddenException,
@@ -1023,6 +1024,13 @@ export class LeadsService implements OnModuleInit, OnModuleDestroy {
       byStatus,
       qualification: this.buildQualificationSummary(scopedQualifications),
     };
+  }
+
+  manageOpportunityData(
+    context: LeadAuthContext,
+    action: RetentionAction | 'export'
+  ) {
+    return opportunityData(this.dataSource, context, action);
   }
 
   async saveOnboardingProfile(

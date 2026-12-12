@@ -26,6 +26,8 @@ export const LeadFlagCommands = {
 } as const;
 
 export const LeadOnboardingCommands = {
+  EXPORT_DATA: 'leads.onboarding.export-data',
+  RETAIN_DATA: 'leads.onboarding.retain-data',
   ANALYZE: 'leads.onboarding.analyze',
   ANALYZE_MAD_LIB: 'leads.onboarding.mad-lib.analyze',
   PARSE_RESUME: 'leads.onboarding.resume.parse',
