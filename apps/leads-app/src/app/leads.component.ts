@@ -1,4 +1,6 @@
-import { Component, inject, OnInit } from '@angular/core';
+import { Component, DestroyRef, inject, OnInit } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { finalize, Subscription } from 'rxjs';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { RouterModule, ActivatedRoute } from '@angular/router';
@@ -56,7 +58,17 @@ export class LeadsComponent implements OnInit {
   // Flagging
   selectedLeadForFlag: Lead | null = null;
   viewedApplication: GeneratedApplication | null = null;
-  applicationPending = false;
+  private readonly destroyRef = inject(DestroyRef);
+  private readonly generating = new Set<string>();
+  private applicationLookup?: Subscription;
+
+  get applicationPending(): boolean {
+    return (
+      !!this.selectedLeadForView &&
+      this.generating.has(this.selectedLeadForView.id)
+    );
+  }
+
   applicationError = '';
 
   selectedLeadForView: Lead | null = null;
@@ -151,53 +163,67 @@ export class LeadsComponent implements OnInit {
   }
 
   viewLead(lead: Lead) {
+    this.closeLeadDetail();
     this.selectedLeadForView = lead;
-    // Cleared first so a previous lead's documents cannot appear under a
-    // different lead while the request is in flight.
-    this.viewedApplication = null;
-    this.applicationError = '';
+    if (this.applicationPending) return;
 
-    this.leadsService.findApplication(lead.id).subscribe({
-      next: (application) => {
-        // Guard against a slow response arriving after the user moved on.
-        if (this.selectedLeadForView?.id === lead.id) {
-          this.viewedApplication = application;
-        }
-      },
-      error: () => {
-        this.viewedApplication = null;
-      },
-    });
+    this.applicationLookup = this.leadsService
+      .findApplication(lead.id)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (application) => {
+          if (application?.leadId === lead.id)
+            this.viewedApplication = application;
+        },
+        error: () => {
+          this.applicationError =
+            'Could not load saved documents. Reopen this opportunity to try again.';
+        },
+      });
   }
 
   closeLeadDetail() {
+    this.applicationLookup?.unsubscribe();
     this.selectedLeadForView = null;
     this.viewedApplication = null;
     this.applicationError = '';
   }
 
   onGenerateApplication(leadId: string) {
-    if (this.applicationPending) {
+    if (this.selectedLeadForView?.id !== leadId || this.applicationPending)
       return;
-    }
-    this.applicationPending = true;
-    this.applicationError = '';
 
-    this.leadsService.generateApplication(leadId).subscribe({
-      next: (application) => {
-        this.applicationPending = false;
-        this.viewedApplication = application;
-      },
-      error: () => {
-        this.applicationPending = false;
-        this.applicationError =
-          'Could not generate documents. Finish onboarding with a resume first, then try again.';
-      },
-    });
+    // A previous read must never overwrite the new version. Generation can
+    // continue while the user browses, with one request per opportunity.
+    this.applicationLookup?.unsubscribe();
+    this.generating.add(leadId);
+    this.applicationError = '';
+    this.leadsService
+      .generateApplication(leadId)
+      .pipe(
+        takeUntilDestroyed(this.destroyRef),
+        finalize(() => this.generating.delete(leadId))
+      )
+      .subscribe({
+        next: (application) => {
+          if (this.selectedLeadForView?.id !== leadId) return;
+          if (application?.leadId === leadId) {
+            this.viewedApplication = application;
+          } else {
+            this.applicationError =
+              'Could not verify these documents for this opportunity.';
+          }
+        },
+        error: () => {
+          if (this.selectedLeadForView?.id !== leadId) return;
+          this.applicationError =
+            'Could not generate documents. Check that your resume is saved and try again.';
+        },
+      });
   }
 
   editLead(lead: Lead) {
-    this.selectedLeadForView = null;
+    this.closeLeadDetail();
     this.isEditingLead = true;
     this.editingLeadId = lead.id;
     this.showQuickAdd = true;
@@ -319,7 +345,6 @@ export class LeadsComponent implements OnInit {
   }
 
   openEditFromView(lead: Lead) {
-    this.selectedLeadForView = null;
     this.editLead(lead);
   }
 
