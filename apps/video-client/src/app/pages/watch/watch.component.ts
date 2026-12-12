@@ -1,4 +1,6 @@
-import { Component, OnInit } from '@angular/core';
+import { Component, DestroyRef, inject, OnInit } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { catchError, distinctUntilChanged, map, of, switchMap } from 'rxjs';
 import { CommonModule } from '@angular/common';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { VideoService } from '../../services/video.service';
@@ -28,7 +30,7 @@ import { GlassFogComponent } from '@optimistic-tanuki/motion-ui';
       <div class="watch-content">
         <div class="video-container" *ngIf="video">
           <video-player
-            [videoUrl]="getVideoUrl(video.playbackAssetId || video.assetId)"
+            [videoUrl]="getVideoUrl(video.playbackAssetId)"
             [hlsUrl]="getHlsUrl(video.hlsManifestAssetId)"
             [title]="video.title"
             [description]="video.description"
@@ -218,7 +220,8 @@ import { GlassFogComponent } from '@optimistic-tanuki/motion-ui';
   ],
 })
 export class WatchComponent implements OnInit {
-  video: VideoDto | null = null;
+  private readonly destroyRef = inject(DestroyRef);
+  video: (VideoDto & { playbackAssetId: string }) | null = null;
   videoId: string | null = null;
   loading = false;
   error: string | null = null;
@@ -232,29 +235,36 @@ export class WatchComponent implements OnInit {
   ) {}
 
   ngOnInit() {
-    this.route.paramMap.subscribe((params) => {
-      this.videoId = params.get('id');
-      if (this.videoId) {
-        this.loadVideo(this.videoId);
-      }
-    });
-  }
-
-  loadVideo(id: string) {
-    this.loading = true;
-    this.error = null;
-
-    this.videoService.getVideo(id).subscribe({
-      next: (video) => {
-        this.video = video;
+    this.route.paramMap
+      .pipe(
+        map((params) => params.get('id')),
+        distinctUntilChanged(),
+        switchMap((id) => {
+          this.videoId = id;
+          this.video = null;
+          this.viewRecorded = this.isLiked = this.isSubscribed = false;
+          this.loading = true;
+          this.error = null;
+          return id
+            ? this.videoService.getVideo(id).pipe(catchError(() => of(null)))
+            : of(null);
+        }),
+        takeUntilDestroyed(this.destroyRef)
+      )
+      .subscribe((video) => {
         this.loading = false;
-      },
-      error: (err) => {
-        this.error = 'Failed to load video';
-        this.loading = false;
-        console.error('Error loading video:', err);
-      },
-    });
+        const playbackAssetId = video?.playbackAssetId?.trim();
+        if (
+          !video ||
+          video.id !== this.videoId ||
+          video.processingStatus !== 'ready' ||
+          !playbackAssetId
+        ) {
+          this.error = 'Video unavailable for playback';
+          return;
+        }
+        this.video = { ...video, playbackAssetId };
+      });
   }
 
   getVideoUrl(assetId: string): string {
@@ -266,18 +276,15 @@ export class WatchComponent implements OnInit {
   }
 
   onVideoPlay() {
-    // Record view only once
-    if (!this.viewRecorded && this.videoId) {
-      this.videoService.incrementViewCount(this.videoId).subscribe({
-        next: () => {
-          this.viewRecorded = true;
-          if (this.video) {
-            this.video.viewCount++;
-          }
-        },
-        error: (err) => console.error('Failed to record view:', err),
-      });
-    }
+    const video = this.video;
+    if (!video || this.viewRecorded) return;
+    this.viewRecorded = true;
+    this.videoService.incrementViewCount(video.id).subscribe({
+      next: () => video.viewCount++,
+      error: () => {
+        if (this.video === video) this.viewRecorded = false;
+      },
+    });
   }
 
   onVideoEnded() {
@@ -286,29 +293,20 @@ export class WatchComponent implements OnInit {
   }
 
   toggleLike() {
-    if (!this.videoId) return;
-
-    if (this.isLiked) {
-      this.videoService.unlikeVideo(this.videoId).subscribe({
-        next: () => {
-          this.isLiked = false;
-          if (this.video) {
-            this.video.likeCount--;
-          }
-        },
-        error: (err) => console.error('Failed to unlike video:', err),
-      });
-    } else {
-      this.videoService.likeVideo(this.videoId).subscribe({
-        next: () => {
-          this.isLiked = true;
-          if (this.video) {
-            this.video.likeCount++;
-          }
-        },
-        error: (err) => console.error('Failed to like video:', err),
-      });
-    }
+    const video = this.video;
+    if (!video) return;
+    const liked = !this.isLiked;
+    const request = liked
+      ? this.videoService.likeVideo(video.id)
+      : this.videoService.unlikeVideo(video.id);
+    request.subscribe({
+      next: () => {
+        if (this.video !== video || this.isLiked === liked) return;
+        this.isLiked = liked;
+        video.likeCount += liked ? 1 : -1;
+      },
+      error: () => console.error('Failed to update video like'),
+    });
   }
 
   shareVideo() {

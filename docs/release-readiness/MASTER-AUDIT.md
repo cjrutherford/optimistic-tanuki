@@ -1349,3 +1349,7 @@ VERIFY for production. Prioritize opening bank balance reconciliation, sandbox c
 COMPLETE locally for [sandbox hardening](../audits/evidence/2026-12-12-fincommander-bank-hardening/README.md). Banking defaults off. The sandbox path encrypts credentials, verifies signed callbacks and reconciles imported history against provider snapshots. Six local browser tests passed with banking off.
 
 VERIFY with Plaid Sandbox before any live rollout. Provider approval, consent, callback delivery, recovery and operational checks remain open. Live banking is excluded from this release.
+
+## 2026-12-12 Video Client V1
+
+COMPLETE for [isolated browser playback](../audits/evidence/2026-12-12-video-playback/README.md) with a generated MP4 and simulated HTTP responses. VERIFY remains open for the real channel creation, upload, processing, playback and second viewer journey. The next step is an isolated stack with the current transcoder and storage configuration.

@@ -21,6 +21,10 @@
       "executor": "@nx/playwright:playwright",
       "options": {},
       "configurations": {
+        "playback": {
+          "config": "apps/video-client-e2e/playwright.playback.config.ts",
+          "skipInstall": true
+        },
         "ci": {
           "env": {
             "BASE_URL": "http://localhost:8086"
