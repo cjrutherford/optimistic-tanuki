@@ -93,6 +93,103 @@ test.describe('leads-app against the docker stack', () => {
       return email;
     }
 
+    test('completes the live resume interview and confirms proposed topics', async ({
+      page,
+    }) => {
+      test.skip(
+        process.env['OC_LIVE_INTERVIEW'] !== 'true',
+        'Requires a disposable stack with a local model'
+      );
+      test.setTimeout(1200000);
+      await registerUser(page);
+      await page.goto('/onboarding');
+      const responseFor = (suffix: string) =>
+        page.waitForResponse(
+          (response) =>
+            response.url().endsWith('/api/leads/onboarding/' + suffix),
+          { timeout: 300000 }
+        );
+      const parsed = responseFor('resume/parse');
+      await page.locator('#resume-upload').setInputFiles({
+        name: 'sample.txt',
+        mimeType: 'text/plain',
+        buffer: Buffer.from(
+          'Sam Example\nSoftware Engineer\nExperience\nSoftware Engineer at Example Studio, 2020 - 2025\nBuilt accessible TypeScript and Angular applications for software teams. Tested services using Jest and PostgreSQL.\nSkills: TypeScript, Angular, PostgreSQL, Jest'
+        ),
+      });
+      const resume = await parsed;
+      expect(resume.ok()).toBe(true);
+      expect(JSON.stringify(await resume.json())).toMatch(/TypeScript/i);
+      await page
+        .getByRole('button', { name: /write it as a paragraph/i })
+        .click();
+      await page
+        .locator('#mad-lib')
+        .fill(
+          'I am a software engineer who helps small software companies build accessible TypeScript applications with Angular and PostgreSQL. I have five years of experience. I seek remote engineering jobs in the US and communicate directly by email.'
+        );
+      const intro = responseFor('mad-lib/analyze');
+      await page.getByRole('button', { name: 'Continue', exact: true }).click();
+      expect((await intro).ok()).toBe(true);
+      const card = page.locator('.question-card');
+      await expect(page.locator('#serviceOffer')).toBeVisible();
+      for (let i = 0; i < 24; i++) {
+        const submit = page.getByRole('button', {
+          name: 'Continue to DISC',
+          exact: true,
+        });
+        if (await submit.isVisible()) break;
+        const next = page.getByRole('button', { name: 'Next', exact: true });
+        if (await next.isDisabled()) {
+          const field = card.locator('input,textarea,select').first();
+          if (await card.locator('.option-btn').count())
+            await card.locator('.option-btn').first().click();
+          else if (await card.locator('select').count())
+            await field.selectOption({ index: 1 });
+          else {
+            const location =
+              (await field.getAttribute('id')) === 'localSearchLocation';
+            await field.fill(
+              location ? '30303' : 'TypeScript development for software teams'
+            );
+            if (location || (await card.locator('.chips-input').count()))
+              await field.press('Enter');
+          }
+        }
+        await next.click({ timeout: 5000 });
+      }
+      const analysis = responseFor('analyze');
+      let turn = responseFor('disc/advance');
+      await page
+        .getByRole('button', { name: 'Continue to DISC', exact: true })
+        .click();
+      const answers = [
+        'I took responsibility for a deadline by prioritizing fixes and delivering the first milestone.',
+        'I explained a prototype to the team and invited feedback before proposing the change.',
+        'I kept a steady schedule and supported a teammate through a difficult transition.',
+        'I checked the requirements, tested the database changes and documented the results.',
+      ];
+      for (let i = 0; i < 12; i++) {
+        const result = await turn;
+        expect(result.ok()).toBe(true);
+        if ((await result.json()).complete) break;
+        await page.locator('#disc-answer').fill(answers[i % answers.length]);
+        turn = responseFor('disc/advance');
+        await page
+          .getByRole('button', { name: 'Continue DISC', exact: true })
+          .click();
+      }
+      const proposed = await analysis;
+      expect(proposed.ok()).toBe(true);
+      expect((await proposed.json()).topics.length).toBeGreaterThan(0);
+      const confirmed = responseFor('confirm');
+      await page
+        .getByRole('button', { name: /confirm & create topics/i })
+        .click();
+      expect((await (await confirmed).json()).topics.length).toBeGreaterThan(0);
+      await expect(page).toHaveURL(/\/topics$/);
+    });
+
     test('live Jobicy discovery preserves edits, application exports and profile isolation', async ({
       page,
       context,
@@ -103,7 +200,7 @@ test.describe('leads-app against the docker stack', () => {
         process.env['OC_LIVE_DISCOVERY'] !== 'true',
         'Requires a disposable stack and Jobicy access'
       );
-      test.setTimeout(120000);
+      test.setTimeout(600000);
       const email = await registerUser(page);
       const headers = LEADS_HEADERS;
       await page.goto('/onboarding');
@@ -233,7 +330,10 @@ test.describe('leads-app against the docker stack', () => {
         { headers, data: {} }
       );
       expect(generated.status()).toBe(201);
-      expect((await generated.json()).leadId).toBe(first.lead.id);
+      const draft = await generated.json();
+      expect(draft.leadId).toBe(first.lead.id);
+      if (process.env['OC_REQUIRE_MODEL'] === 'true')
+        expect(draft.modelGenerated).toBe(true);
       const other = await browser.newPage({ baseURL });
       try {
         await registerUser(other);
