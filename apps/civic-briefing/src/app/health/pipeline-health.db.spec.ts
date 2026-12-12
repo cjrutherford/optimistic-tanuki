@@ -251,6 +251,47 @@ describe('pipeline health and alerts (P5.2)', () => {
     // A different cause on the next run is news.
     await alerts.check(failedRun(9, 'run lease expired'));
     expect(email.sendEmail).toHaveBeenCalledTimes(2);
+    // Alternating causes are not recovery of the earlier problem.
+    await alerts.check(
+      failedRun(10, 'Ollama request unavailable: ECONNREFUSED')
+    );
+    expect(email.sendEmail).toHaveBeenCalledTimes(2);
+  });
+
+  it('keeps an incident open through retries until confirmed recovery', async () => {
+    const email = { sendEmail: jest.fn(async () => ({ success: true })) };
+    const alerts = new PipelineAlerts(ds, email, ['ops@example.com']);
+    const report = (status: string | null): PipelineHealthReport => ({
+      ...troubled(),
+      towns: [
+        {
+          ...troubled().towns[0],
+          lastRun: status ? { ...troubled().towns[0].lastRun!, status } : null,
+        },
+      ],
+    });
+    await alerts.check(report('failed'));
+    const unavailableSources = report('failed');
+    unavailableSources.towns[0].noSources = true;
+    expect((await alerts.check(unavailableSources)).resolved).toBe(0);
+    expect((await alerts.check(report('failed'))).opened).toEqual([]);
+    for (const status of [
+      'running',
+      'skipped',
+      'skipped-overlap',
+      'deferred',
+      null,
+    ]) {
+      expect((await alerts.check(report(status))).resolved).toBe(0);
+      expect((await alerts.check(report('failed'))).opened).toEqual([]);
+    }
+    expect(email.sendEmail).toHaveBeenCalledTimes(1);
+    const rows = await ds.getRepository(DaylightAlertSchema).find();
+    expect(rows).toHaveLength(1);
+    expect(rows[0].resolvedAt).toBeNull();
+    expect((await alerts.check(report('partial_success'))).resolved).toBe(1);
+    expect((await alerts.check(report('failed'))).opened).toHaveLength(1);
+    expect(email.sendEmail).toHaveBeenCalledTimes(2);
   });
 
   it('records quiet sources for the digest without emailing them', async () => {

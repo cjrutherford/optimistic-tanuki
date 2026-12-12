@@ -33,6 +33,15 @@ export interface PublicationLock {
   release(): Promise<void>;
 }
 
+/** A live publisher owns the shared artifacts; callers may retry later. */
+export class PublicationBusyError extends Error {
+  readonly code = 'PUBLICATION_BUSY';
+  constructor(readonly lockPath: string) {
+    super(`publication lock busy: ${lockPath}`);
+    this.name = 'PublicationBusyError';
+  }
+}
+
 export function defaultPublicationLockPath(): string {
   return join(process.cwd(), 'data', 'publication.lock');
 }
@@ -181,8 +190,7 @@ export async function acquirePublicationLock(
           throw statError;
         continue;
       }
-      if (Date.now() >= deadline)
-        throw new Error(`publication lock busy: ${lockPath}`);
+      if (Date.now() >= deadline) throw new PublicationBusyError(lockPath);
       await new Promise((resolveWait) => setTimeout(resolveWait, pollMs));
     }
   }

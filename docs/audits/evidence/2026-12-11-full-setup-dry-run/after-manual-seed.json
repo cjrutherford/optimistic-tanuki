@@ -1,0 +1,23 @@
+[
+  {
+    "step": "bootstrap_after_canonical_permissions_seed",
+    "result": "PASS",
+    "status": 200,
+    "error": ""
+  },
+  {
+    "step": "operator_gateway_login",
+    "result": "PASS",
+    "status": 201,
+    "error": "Login successful"
+  },
+  {
+    "step": "operator_session_issued",
+    "result": "PASS"
+  },
+  {
+    "step": "operator_session_restore",
+    "result": "PASS",
+    "status": 200
+  }
+]

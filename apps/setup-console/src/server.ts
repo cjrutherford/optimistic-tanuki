@@ -8,6 +8,7 @@ import { oauthCallbackReferrerPolicy } from '@optimistic-tanuki/auth-ui';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { SetupService } from './server/setup.service';
+import { createSetupAccess } from './server/setup-access';
 import { startNodeRuntimeMonitoring } from '@optimistic-tanuki/common-ui/node-performance-monitor';
 import { applySsrProxyTrust } from '@optimistic-tanuki/common-ui/ssr-config';
 
@@ -15,6 +16,8 @@ const serverDistFolder = dirname(fileURLToPath(import.meta.url));
 const browserDistFolder = resolve(serverDistFolder, '../browser');
 
 const app = express();
+// Protect HTML, static assets and every API before any setup handler runs.
+app.use(createSetupAccess(process.env));
 // Trust nginx `x-forwarded-*` headers so SSR sees the public scheme/host.
 const ssrOptions = applySsrProxyTrust(app);
 app.use(oauthCallbackReferrerPolicy);
@@ -355,6 +358,12 @@ app.post('/api/setup/oauth/test', async (req, res) => {
   }
 });
 
+// Unknown API requests (including optional browser telemetry) must not enter SSR
+// after the JSON body parser has consumed their request stream.
+app.use('/api', (_req, res) => {
+  res.status(404).json({ error: 'Setup API route not found' });
+});
+
 // --- Static files ---
 app.use(
   express.static(browserDistFolder, {
@@ -376,8 +385,11 @@ app.use('/**', (req, res, next) => {
 
 // --- Start ---
 if (isMainModule(import.meta.url)) {
-  const port = process.env['PORT'] || 8099;
-  app.listen(port, () => {
+  const port = Number(process.env['PORT'] || 8099);
+  if (!Number.isInteger(port) || port < 1 || port > 65535) {
+    throw new Error('PORT must be an integer between 1 and 65535');
+  }
+  app.listen(port, '127.0.0.1', () => {
     console.log(`[setup-console] Server running on http://localhost:${port}`);
   });
 }

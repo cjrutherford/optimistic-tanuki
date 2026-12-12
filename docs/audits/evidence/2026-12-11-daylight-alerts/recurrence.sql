@@ -1,0 +1,5 @@
+BEGIN READ ONLY;
+SET LOCAL statement_timeout='8s';
+WITH history AS (SELECT *,lag("firstSeenAt") OVER(PARTITION BY key ORDER BY id) previous_notice,lag("resolvedAt") OVER(PARTITION BY key ORDER BY id) previous_resolution FROM daylight_alerts WHERE kind='run-failed'), repeated AS (SELECT * FROM history a WHERE previous_notice IS NOT NULL AND "firstSeenAt">='2026-12-04' AND NOT EXISTS(SELECT 1 FROM pipeline_runs r WHERE r."localitySlug"=a."localitySlug" AND r.status IN ('succeeded','partial_success') AND r."completedAt">a.previous_notice AND r."completedAt"<=a."firstSeenAt")) SELECT 'reopened-no-success',count(*),count(DISTINCT key),count(*) FILTER(WHERE EXISTS(SELECT 1 FROM pipeline_runs r WHERE r."localitySlug"=repeated."localitySlug" AND r."startedAt"<=repeated.previous_resolution AND r."completedAt">repeated.previous_resolution)) FROM repeated;
+SELECT 'corolla-stage',id,operation,model,status,left(error,180),"sourceKeys" FROM llm_generations WHERE "localitySlug"='corolla-nc' AND "generatedAt">='2026-12-11' AND operation LIKE '%brief%' ORDER BY id DESC LIMIT 2;
+ROLLBACK;

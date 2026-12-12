@@ -73,6 +73,37 @@ describe('SourcingStore', () => {
 
   const sources = () => ds.getRepository<SourceRow>(FoundationSourceSchema);
 
+  it('persists outcome-specific retries and reads the latest attempt across restarts', async () => {
+    const at = new Date('2026-12-11T12:00:00.000Z');
+    const summary = {
+      pagesRead: 0,
+      searched: null,
+      adopted: 0,
+      refused: 0,
+      officialSites: [],
+    };
+    for (const [outcome, expected] of [
+      ['failed', '2026-12-11T13:00:00.000Z'],
+      ['incomplete', '2026-12-11T13:00:00.000Z'],
+      ['no-results', '2026-12-12T12:00:00.000Z'],
+      ['complete', '2026-12-18T12:00:00.000Z'],
+    ] as const) {
+      await store.recordSearch(
+        'retry-town',
+        '2026-12-11',
+        { ...summary, outcome },
+        at,
+        7
+      );
+      expect(await new SourcingStore(ds).nextSourcingAt('retry-town')).toBe(
+        expected
+      );
+    }
+    await ds
+      .getRepository(SourcingDecisionSchema)
+      .delete({ slug: 'retry-town' });
+  });
+
   it('adopts a source as discovered, once', async () => {
     const found = decision('adel-feed', 'https://adel.example/feed');
     expect(await store.adopt(found)).toBe(true);

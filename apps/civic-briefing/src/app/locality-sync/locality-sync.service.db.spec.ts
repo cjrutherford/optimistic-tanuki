@@ -180,6 +180,32 @@ describe('LocalitySyncService (migrated schema)', () => {
     );
   });
 
+  it('preserves configured county ancestry across repeated syncs', async () => {
+    await service.sync();
+    await repo.insert({
+      ...(await bySlug('nashville-ga')),
+      slug: 'berrien-county-ga',
+      name: 'Berrien County',
+      kind: 'county',
+      communityId: null,
+      edition: false,
+      parents: '["georgia"]',
+    });
+    await repo.update(
+      { slug: 'nashville-ga' },
+      { parents: '["berrien-county-ga"]' }
+    );
+    await service.sync();
+    await service.sync();
+    expect((await bySlug('nashville-ga')).parents).toBe(
+      '["berrien-county-ga"]'
+    );
+    // A real state change must not retain ancestry in the old state.
+    source.communities[1] = { ...source.communities[1], adminArea: 'TN' };
+    await service.sync();
+    expect((await bySlug('nashville-ga')).parents).toBe('["tennessee"]');
+  });
+
   it('updates a changed name and keeps tuned topics', async () => {
     await service.sync();
     await repo.update({ slug: 'adel-ga' }, { topics: '["custom"]' });

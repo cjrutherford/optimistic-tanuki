@@ -287,8 +287,10 @@ export class OfficialDirectories {
     let rows: DotgovRow[] = [];
     try {
       rows = parseDotgov(
-        await this.cached('dotgov.csv', async () =>
-          this.text(DOTGOV_URL, { Accept: 'text/csv' })
+        await this.cached(
+          'dotgov.csv',
+          async () => this.text(DOTGOV_URL, { Accept: 'text/csv' }),
+          (value) => (parseDotgov(value).length ? CACHE_DAYS * DAY_MS : DAY_MS)
         )
       );
     } catch (error) {
@@ -309,8 +311,13 @@ export class OfficialDirectories {
       if (!LOCAL_KINDS.has(place.kind) || !STATE_NAMES[place.state]) continue;
       try {
         const answers = JSON.parse(
-          await this.cached(`wikidata-${place.slug}.json`, async () =>
-            JSON.stringify(await this.wikidata(place))
+          await this.cached(
+            `wikidata-${place.slug}.json`,
+            async () => JSON.stringify(await this.wikidata(place)),
+            (value) =>
+              (JSON.parse(value) as unknown[]).length
+                ? CACHE_DAYS * DAY_MS
+                : DAY_MS
           )
         ) as WikidataPlace[];
         const site = wikidataSiteFor(place, answers);
@@ -379,14 +386,18 @@ export class OfficialDirectories {
 
   private async cached(
     name: string,
-    load: () => Promise<string>
+    load: () => Promise<string>,
+    maxAge: (value: string) => number = () => CACHE_DAYS * DAY_MS
   ): Promise<string> {
     const path = join(this.directory, name);
-    if (
-      existsSync(path) &&
-      Date.now() - statSync(path).mtimeMs < CACHE_DAYS * DAY_MS
-    )
-      return readFileSync(path, 'utf8');
+    if (existsSync(path)) {
+      try {
+        const value = readFileSync(path, 'utf8');
+        if (Date.now() - statSync(path).mtimeMs < maxAge(value)) return value;
+      } catch {
+        /* Invalid cached answers are reloaded, never cached as absence. */
+      }
+    }
     const value = await load();
     mkdirSync(this.directory, { recursive: true });
     writeFileSync(path, value);

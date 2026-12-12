@@ -1,6 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 import { Router } from '@angular/router';
 import { CartComponent } from './cart.component';
+import { CartService } from '../../services/cart.service';
 
 describe('CartComponent', () => {
   let router: { navigate: jest.Mock };
@@ -11,12 +12,28 @@ describe('CartComponent', () => {
       providers: [{ provide: Router, useValue: router }],
     });
 
+    const cart = TestBed.inject(CartService);
+    cart.add({
+      id: '1',
+      name: 'First test product',
+      priceCents: 100,
+      stock: 10,
+      type: 'physical',
+    });
+    cart.add({
+      id: '4',
+      name: 'Second test product',
+      priceCents: 200,
+      stock: 10,
+      type: 'physical',
+    });
     return TestBed.runInInjectionContext(
       () => new CartComponent(router as unknown as Router)
     );
   };
 
   beforeEach(() => {
+    localStorage.clear();
     router = { navigate: jest.fn() };
   });
 
@@ -58,6 +75,8 @@ describe('CartComponent', () => {
 
     component.onCheckout();
 
-    expect(router.navigate).toHaveBeenCalledWith(['/checkout']);
+    expect(router.navigate).toHaveBeenCalledWith(['/checkout'], {
+      queryParamsHandling: 'preserve',
+    });
   });
 });

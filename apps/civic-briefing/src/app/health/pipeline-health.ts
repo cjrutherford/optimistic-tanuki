@@ -26,6 +26,7 @@ import { failureCause } from './failure-cause';
 
 /** Run statuses an operator has to look at. */
 const FAILED_RUNS = new Set(['failed', 'blocked']);
+const RECOVERED_RUNS = new Set(['succeeded', 'partial_success']);
 
 /**
  * Each town's latest run and the sources that need attention (P5.2). `towns`
@@ -176,7 +177,17 @@ export class PipelineAlerts {
     const currentKeys = new Set(problems.map((problem) => problem.key));
     const at = now.toISOString();
 
-    const resolved = open.filter((alert) => !currentKeys.has(alert.key));
+    const towns = new Map(report.towns.map((town) => [town.slug, town]));
+    const resolved = open.filter((alert) => {
+      if (currentKeys.has(alert.key)) return false;
+      const town = towns.get(alert.localitySlug);
+      // An unavailable/incomplete report is not evidence of recovery.
+      if (!report.configured || !town) return false;
+      if (alert.kind !== 'run-failed') return true;
+      // Starting a retry, skipping one, or failing for another reason says
+      // nothing about recovery. Keep each cause open until confirmed recovery.
+      return Boolean(town.lastRun && RECOVERED_RUNS.has(town.lastRun.status));
+    });
     for (const alert of resolved)
       await alerts.update(alert.id as number, { resolvedAt: at });
 

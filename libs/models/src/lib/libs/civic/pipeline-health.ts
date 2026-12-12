@@ -20,7 +20,7 @@ export class PipelineRunSummary {
   @ApiProperty()
   runId!: number;
 
-  /** running, succeeded, partial_success, failed, blocked or skipped-overlap. */
+  /** running, succeeded, partial_success, deferred, failed, blocked or skipped-overlap. */
   @ApiProperty()
   status!: string;
 

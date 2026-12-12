@@ -339,3 +339,9 @@ bash scripts/validate-compose-k8s-parity.sh
 - [Gateway Configuration](../../docs/devops/gateway.md)
 - [Kubernetes Deployment](../../docs/devops/k8s.md)
 - [Docker Compose Development](../../docs/devops/docker-compose.md)
+
+## Local Compose
+
+The `local` provider supports the Compose target with one instance per service and no cloud storage/load-balancer profile. Local Kubernetes is rejected explicitly. Provider validation is shared between document validation and generation, so an unsupported provider cannot validate successfully and fail only during generation.
+
+The Setup Console launcher builds the current compiler from this module into its ignored runtime-artifact directory. When launching the console directly, set `SETUP_CONSOLE_COMPILER_PATH` to a freshly built compiler instead of assuming the tracked prebuilt binary reflects the current source.

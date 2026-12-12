@@ -36,6 +36,7 @@ export * from './runner.js';
 export * from './calendar.js';
 export * from './sourcing.js';
 export * from './directories.js';
+export * from './discovery-http.js';
 export * from './search-provider.js';
 export * from './publication.js';
 export * from './brief-publication.js';

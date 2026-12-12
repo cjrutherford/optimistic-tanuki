@@ -161,7 +161,7 @@ describe('SetupService configuration surface', () => {
       }
     });
 
-    it('writes the setup-complete marker when the gateway already has owner users', async () => {
+    it('does not activate this workspace from another gateway owner', async () => {
       writeYaml('production.yaml', baseConfig());
       writeSecrets(['JWT_SECRET=x']);
       global.fetch = jest
@@ -176,13 +176,12 @@ describe('SetupService configuration surface', () => {
 
       await expect(service.getStatus()).resolves.toEqual(
         expect.objectContaining({
-          configured: true,
-          phase: 'ready',
-          wizardStep: 6,
+          configured: false,
+          phase: 'setup',
         })
       );
       expect(fs.existsSync(path.join(workspaceRoot, '.setup-complete'))).toBe(
-        true
+        false
       );
     });
 

@@ -1,0 +1,96 @@
+[
+  {
+    "app": "forgeofwill",
+    "origin": "http://127.0.0.1:19381",
+    "sourceRevision": null,
+    "environment": "dirty local build, isolated gateway unavailable; no real services",
+    "checks": [
+      {
+        "route": "/deployment-manifest.json",
+        "status": 200,
+        "cacheControl": "no-cache"
+      },
+      {
+        "route": "/chunk-35HTRXNN.js",
+        "status": 200,
+        "cacheControl": "public, max-age=31536000, immutable"
+      },
+      {
+        "route": "/index.csr.html",
+        "status": 200,
+        "cacheControl": "no-cache"
+      },
+      {
+        "route": "/login",
+        "status": 200,
+        "cacheControl": "no-store"
+      },
+      {
+        "route": "/projects",
+        "status": 302,
+        "cacheControl": "no-store"
+      }
+    ]
+  },
+  {
+    "app": "client-interface",
+    "origin": "http://127.0.0.1:19382",
+    "sourceRevision": null,
+    "environment": "dirty local build, isolated gateway unavailable; no real services",
+    "checks": [
+      {
+        "route": "/deployment-manifest.json",
+        "status": 200,
+        "cacheControl": "no-cache"
+      },
+      {
+        "route": "/chunk-2JNRT3TP.js",
+        "status": 200,
+        "cacheControl": "public, max-age=31536000, immutable"
+      },
+      {
+        "route": "/index.csr.html",
+        "status": 200,
+        "cacheControl": "no-cache"
+      },
+      {
+        "route": "/login/",
+        "status": 200,
+        "cacheControl": "no-cache"
+      }
+    ]
+  },
+  {
+    "app": "local-hub",
+    "origin": "http://127.0.0.1:19383",
+    "sourceRevision": null,
+    "environment": "dirty local build, isolated gateway unavailable; no real services",
+    "checks": [
+      {
+        "route": "/deployment-manifest.json",
+        "status": 200,
+        "cacheControl": "no-cache"
+      },
+      {
+        "route": "/chunk-2JWE2SPA.js",
+        "status": 200,
+        "cacheControl": "public, max-age=31536000, immutable"
+      },
+      {
+        "route": "/index.csr.html",
+        "status": 200,
+        "cacheControl": "no-cache"
+      },
+      {
+        "route": "/login/",
+        "status": 200,
+        "cacheControl": "no-store"
+      },
+      {
+        "route": "/account",
+        "status": 302,
+        "cacheControl": "no-store"
+      }
+    ]
+  }
+]

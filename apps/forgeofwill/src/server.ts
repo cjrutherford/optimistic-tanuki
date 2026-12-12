@@ -1,3 +1,4 @@
+import { browserAssetCacheControl } from '@optimistic-tanuki/common-ui/ssr-config';
 import {
   AngularNodeAppEngine,
   createNodeRequestHandler,
@@ -65,11 +66,20 @@ app.use('/api', createProxyMiddleware(createApiProxyOptions(gatewayUrl)));
 
 // API traffic must remain proxied, while every protected document request is
 // validated before either static or Angular rendering can produce a response.
+// Dynamic documents and session redirects must not be retained by caches.
+app.use((_req, res, next) => {
+  res.setHeader('Cache-Control', 'no-store');
+  next();
+});
+
 app.use(createProtectedRouteGate({ validateSession: validateGatewaySession }));
 
 app.use(
   express.static(browserDistFolder, {
     maxAge: '1y',
+    setHeaders: (res, assetPath) => {
+      res.setHeader('Cache-Control', browserAssetCacheControl(assetPath));
+    },
     index: false,
     redirect: false,
   })

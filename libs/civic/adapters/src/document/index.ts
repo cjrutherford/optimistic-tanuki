@@ -49,7 +49,12 @@ const OCR_THRESHOLD = 300;
 const DEFAULT_BLOB_STORE = createLocalBlobStore('data/blobs');
 export type DocumentOcr = (
   bytes: Uint8Array,
-  opts?: { lang?: string; cacheDir?: string }
+  opts?: {
+    lang?: string;
+    cacheDir?: string;
+    signal?: AbortSignal;
+    cache?: boolean;
+  }
 ) => Promise<string>;
 export interface DocumentAdapterOptions {
   ocrCacheDir?: string;
@@ -208,7 +213,8 @@ export function documentUrl(url: URL | string): string {
 async function downloadPdf(
   url: string,
   blobStore: BlobStore,
-  httpClient: HttpClient
+  httpClient: HttpClient,
+  options: { signal?: AbortSignal; maxBytes?: number } = {}
 ) {
   // Municipal sites often serve documents from their CMS host ("cms5.revize.com").
   // Public redirects are allowed; private addresses and restricted publishers are still refused.
@@ -216,8 +222,8 @@ async function downloadPdf(
   // with its attachments is routinely tens of megabytes.
   const res = await httpClient.fetch(url, {
     headers: { 'User-Agent': UA },
-    signal: AbortSignal.timeout(DOCUMENT_FETCH_TIMEOUT_MS),
-    maxBytes: MAX_BYTES,
+    signal: combinedSignal(options.signal, DOCUMENT_FETCH_TIMEOUT_MS),
+    maxBytes: Math.min(MAX_BYTES, options.maxBytes ?? MAX_BYTES),
     policy: {
       allowPublicCrossOriginRedirects: true,
       deniedRegistrableDomains: restrictedPublisherDomains(),
@@ -234,17 +240,19 @@ async function downloadPdf(
     });
   }
   const type = res.headers.get('content-type') ?? '';
+  const maxBytes = Math.min(MAX_BYTES, options.maxBytes ?? MAX_BYTES);
   const length = Number(res.headers.get('content-length') ?? 0);
-  if (length > MAX_BYTES)
+  if (length > maxBytes)
     throw new DocumentDownloadError({
       code: 'pdf-too-large',
       kind: 'size',
       url,
       status: res.status,
       retryable: false,
-      detail: `PDF over ${MAX_BYTES} bytes: ${url}`,
+      detail: `PDF over ${maxBytes} bytes: ${url}`,
     });
   const buf = Buffer.from(await res.arrayBuffer());
+  throwIfAborted(options.signal);
   const checksum = createHash('sha256').update(buf).digest('hex');
   if (buf.length === 0) {
     throw new DocumentDownloadError({
@@ -258,7 +266,7 @@ async function downloadPdf(
       detail: 'PDF response body is empty',
     });
   }
-  if (buf.length > MAX_BYTES)
+  if (buf.length > maxBytes)
     throw new DocumentDownloadError({
       code: 'pdf-too-large',
       kind: 'size',
@@ -267,11 +275,17 @@ async function downloadPdf(
       bytes: buf.length,
       checksum,
       retryable: false,
-      detail: `PDF over cap after download: ${url}`,
+      detail: `PDF over ${maxBytes} byte cap after download: ${url}`,
     });
   // A view over the downloaded bytes, not a copy: packets run to 400 MiB.
   const bytes = new Uint8Array(buf.buffer, buf.byteOffset, buf.byteLength);
-  if (isDocx(buf)) return blobStore.put(bytes, DOCX_TYPE);
+  if (isDocx(buf)) {
+    throwIfAborted(options.signal);
+    return {
+      ref: await blobStore.put(bytes, DOCX_TYPE),
+      bytes: bytes.byteLength,
+    };
+  }
   if (buf.subarray(0, 5).toString('ascii') !== '%PDF-') {
     throw new DocumentDownloadError({
       code: 'invalid-pdf-signature',
@@ -296,7 +310,20 @@ async function downloadPdf(
       detail: `Not a PDF (${type})`,
     });
   }
-  return blobStore.put(bytes, type || 'application/pdf');
+  throwIfAborted(options.signal);
+  return {
+    ref: await blobStore.put(bytes, type || 'application/pdf'),
+    bytes: bytes.byteLength,
+  };
+}
+
+function combinedSignal(signal: AbortSignal | undefined, timeoutMs: number) {
+  const timeout = AbortSignal.timeout(timeoutMs);
+  return signal ? AbortSignal.any([signal, timeout]) : timeout;
+}
+
+function throwIfAborted(signal?: AbortSignal): void {
+  if (signal?.aborted) throw signal.reason ?? new Error('operation aborted');
 }
 
 export async function extractPdfText(data: Uint8Array): Promise<string> {
@@ -358,8 +385,11 @@ export function createDocumentAdapter(
         const pattern = new RegExp(
           (source.config?.['linkPattern'] as string) ?? '\\.pdf$'
         );
-        const maxDocs =
+        const configuredMaxDocs =
           (source.config?.['maxDocs'] as number) ?? DEFAULT_MAX_DOCS;
+        const maxDocs = ctx.documentTrial
+          ? Math.min(configuredMaxDocs, ctx.documentTrial.maxDocuments)
+          : configuredMaxDocs;
         // Some platforms list meetings on the index and keep documents one level
         // deeper (index -> meeting -> files). `indexLinkPattern` follows that one
         // extra level, bounded by `maxIndexPages`.
@@ -367,17 +397,22 @@ export function createDocumentAdapter(
           source.config?.['indexLinkPattern'] === undefined
             ? null
             : new RegExp(source.config['indexLinkPattern'] as string);
-        const maxIndexPages =
+        const configuredMaxIndexPages =
           (source.config?.['maxIndexPages'] as number) ??
           DEFAULT_MAX_INDEX_PAGES;
+        const maxIndexPages = ctx.documentTrial
+          ? Math.min(configuredMaxIndexPages, ctx.documentTrial.maxIndexPages)
+          : configuredMaxIndexPages;
         const seen = new Set<string>();
         const candidates: { url: string; anchorText: string }[] = [];
         const now = new Date().toISOString();
         const collect = async (pageUrl: string): Promise<string[]> => {
+          throwIfAborted(ctx.signal);
           const response = await client.fetch(pageUrl, {
             headers: { 'User-Agent': UA },
-            signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
+            signal: combinedSignal(ctx.signal, FETCH_TIMEOUT_MS),
           });
+          throwIfAborted(ctx.signal);
           if (!response.ok)
             throw new Error(`HTTP ${response.status} for ${pageUrl}`);
           const page = cheerio.load(await response.text());
@@ -409,6 +444,7 @@ export function createDocumentAdapter(
         if (indexLinkPattern) {
           const visited = new Set<string>();
           for (const pageUrl of followedPages) {
+            throwIfAborted(ctx.signal);
             if (visited.size >= maxIndexPages) break;
             if (visited.has(pageUrl)) continue;
             visited.add(pageUrl);
@@ -443,16 +479,25 @@ export function createDocumentAdapter(
         }
         // Resolve downloads now so RawDocuments are content-complete (bounded).
         const resolved: FetchResult[] = [];
+        let remainingTrialBytes = ctx.documentTrial?.maxBytes;
         for (const link of out.slice(0, maxDocs)) {
+          throwIfAborted(ctx.signal);
+          if (remainingTrialBytes !== undefined && remainingTrialBytes <= 0)
+            break;
           try {
-            const ref = await downloadPdf(link.url, storage, client);
+            const downloaded = await downloadPdf(link.url, storage, client, {
+              signal: ctx.signal,
+              maxBytes: remainingTrialBytes,
+            });
+            if (remainingTrialBytes !== undefined)
+              remainingTrialBytes -= downloaded.bytes;
             resolved.push({
               kind: 'fetched',
               status: 200,
               url: link.url,
               requestUrl: indexUrl,
               contentType: 'application/pdf',
-              payload: { kind: 'blob-ref', ref },
+              payload: { kind: 'blob-ref', ref: downloaded.ref },
               fetchedAt: link.fetchedAt,
             });
           } catch (error) {
@@ -467,6 +512,9 @@ export function createDocumentAdapter(
               fetchedAt: link.fetchedAt,
               error: failure,
             });
+            // A failed transfer may have consumed an unknown portion of the
+            // remaining network budget; stop instead of retrying the budget.
+            if (remainingTrialBytes !== undefined) remainingTrialBytes = 0;
           }
         }
         return resolved;
@@ -493,7 +541,9 @@ export function createDocumentAdapter(
       ctx
     ): Promise<DraftItem[]> {
       if (raw.payload.kind !== 'blob-ref') return [];
+      throwIfAborted(ctx?.signal);
       const pdfBytes = await (ctx?.blobStore ?? blobStore).get(raw.payload.ref);
+      throwIfAborted(ctx?.signal);
       const digest = createHash('sha256').update(pdfBytes).digest('hex');
       if (pdfBytes.length === 0)
         throw new DocumentParseError(
@@ -512,6 +562,7 @@ export function createDocumentAdapter(
       } catch (error) {
         nativeError = error;
       }
+      throwIfAborted(ctx?.signal);
       let ocrUsed = false;
       // Fallback to Tesseract OCR for scanned-image PDFs (native text empty or trivially short).
       if (!isDocx(pdfBytes) && text.trim().length < OCR_THRESHOLD) {
@@ -522,15 +573,20 @@ export function createDocumentAdapter(
             digest.slice(0, 2),
             `${digest}.txt`
           );
-          let ocrText = existsSync(cachePath)
-            ? readFileSync(cachePath, 'utf8')
-            : '';
+          const cacheOcr = !ctx?.ephemeral;
+          let ocrText =
+            cacheOcr && existsSync(cachePath)
+              ? readFileSync(cachePath, 'utf8')
+              : '';
           if (!ocrText.trim()) {
             ocrText = await ocr(pdfBytes, {
               lang: (source.config?.['ocrLang'] as string) ?? 'eng',
               cacheDir: ocrCacheDir,
+              signal: ctx?.signal,
+              cache: cacheOcr,
             });
-            if (ocrText.trim()) {
+            throwIfAborted(ctx?.signal);
+            if (ocrText.trim() && cacheOcr) {
               mkdirSync(dirname(cachePath), { recursive: true });
               writeFileSync(cachePath, ocrText.trim());
             }

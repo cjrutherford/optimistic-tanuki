@@ -1,0 +1,115 @@
+{
+  "url": "https://towne-square.com/city/nashville-ga/briefing",
+  "screenshot": "deployed-nashville.png",
+  "observed": "No-sources notice renders; no published edition.",
+  "consoleEntries": [
+    {
+      "level": "error",
+      "text": "Failed to load resource: the server responded with a status of 401 ()",
+      "timestamp": "2026-12-11T14:54:31.541Z"
+    },
+    {
+      "level": "error",
+      "text": "Failed to load resource: the server responded with a status of 404 ()",
+      "timestamp": "2026-12-11T14:54:56.180Z"
+    },
+    {
+      "level": "error",
+      "text": "Failed to load resource: the server responded with a status of 404 ()",
+      "timestamp": "2026-12-11T14:55:35.073Z"
+    },
+    {
+      "level": "error",
+      "text": "Failed to load resource: the server responded with a status of 404 ()",
+      "timestamp": "2026-12-11T14:55:35.080Z"
+    },
+    {
+      "level": "error",
+      "text": "Failed to load resource: the server responded with a status of 401 ()",
+      "timestamp": "2026-12-11T14:56:07.659Z"
+    },
+    {
+      "level": "error",
+      "text": "Failed to load resource: the server responded with a status of 401 ()",
+      "timestamp": "2026-12-11T15:07:59.754Z"
+    },
+    {
+      "level": "error",
+      "text": "Failed to load resource: the server responded with a status of 404 ()",
+      "timestamp": "2026-12-11T15:08:00.659Z"
+    },
+    {
+      "level": "error",
+      "text": "Failed to load resource: the server responded with a status of 404 ()",
+      "timestamp": "2026-12-11T15:08:00.660Z"
+    }
+  ],
+  "apiRequests": [
+    {
+      "url": "https://towne-square.com/api/local-hub/editions/tifton-ga/community",
+      "method": "GET",
+      "status": 200,
+      "failed": false
+    },
+    {
+      "url": "https://towne-square.com/api/local-hub/editions/tifton-ga",
+      "method": "GET",
+      "status": 200,
+      "failed": false
+    },
+    {
+      "url": "https://towne-square.com/api/local-hub/editions/tifton-ga/briefings/latest",
+      "method": "GET",
+      "status": 200,
+      "failed": false
+    },
+    {
+      "url": "https://towne-square.com/api/authentication/session",
+      "method": "GET",
+      "status": 401,
+      "failed": false
+    },
+    {
+      "url": "https://towne-square.com/api/social/community/slug/nashville-ga",
+      "method": "GET",
+      "status": 200,
+      "failed": false
+    },
+    {
+      "url": "https://towne-square.com/api/social/community/slug/nashville-ga",
+      "method": "GET",
+      "status": 200,
+      "failed": false
+    },
+    {
+      "url": "https://towne-square.com/api/communities",
+      "method": "GET",
+      "status": 200,
+      "failed": false
+    },
+    {
+      "url": "https://towne-square.com/api/local-hub/localities/nashville-ga/source-status",
+      "method": "GET",
+      "status": 200,
+      "failed": false
+    },
+    {
+      "url": "https://towne-square.com/api/local-hub/editions/nashville-ga",
+      "method": "GET",
+      "status": 404,
+      "failed": false
+    },
+    {
+      "url": "https://towne-square.com/api/local-hub/editions/nashville-ga/community",
+      "method": "GET",
+      "status": 200,
+      "failed": false
+    },
+    {
+      "url": "https://towne-square.com/api/local-hub/editions/nashville-ga/briefings/latest",
+      "method": "GET",
+      "status": 404,
+      "failed": false
+    }
+  ]
+}

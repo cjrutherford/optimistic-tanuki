@@ -30,9 +30,26 @@ function decide(
 }
 
 describe('edition inclusion', () => {
+  it('requires a mentions-only town-owned news feed to actually mention the town', () => {
+    const unrelated = item(
+      'tifton-gazette',
+      'CBS44 Holiday Movie Night in Albany Friday',
+      {
+        body: 'Elf screens at Albany Municipal Auditorium, 200 North Jackson Street, Albany, Georgia.',
+      }
+    );
+    expect(decide(production, 'tifton-ga', unrelated)).toBe('withhold');
+    expect(
+      decide(production, 'tifton-ga', {
+        ...unrelated,
+        body: 'Tifton residents are invited to the Albany event.',
+      })
+    ).toBe('include');
+  });
+
   it('includes sources owned by the edition or a place inside it', () => {
     expect(
-      decide(fixtures, 'town-a', item('town-a-news', 'Routine update'))
+      decide(fixtures, 'town-a', item('town-a-news', 'Aville routine update'))
     ).toBe('include');
     const nested = decideEdition(
       item('city-of-groton-council', 'Council minutes', { kind: 'meeting' }),

@@ -18,6 +18,19 @@
           }
         }
       }
+    },
+    "full-install": {
+      "executor": "nx:run-commands",
+      "cache": false,
+      "dependsOn": [
+        {
+          "target": "build",
+          "projects": ["setup-console", "admin-api"]
+        }
+      ],
+      "options": {
+        "command": "node apps/setup-console-e2e/acceptance/run-fresh-platform.cjs"
+      }
     }
   },
   "tags": ["type:e2e"]

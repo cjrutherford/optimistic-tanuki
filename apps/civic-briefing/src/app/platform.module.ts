@@ -5,12 +5,13 @@ import {
   createScanningBlobStore,
   DOCUMENT_MAX_BYTES,
   OutboundPolicy,
+  type ContentScanner,
 } from '@optimistic-tanuki/civic-core';
 import {
   VIRUS_SCAN_OPTIONS,
   VirusScanService,
 } from '@optimistic-tanuki/storage';
-import { BLOB_STORE, HTTP_CLIENT } from './tokens';
+import { BLOB_STORE, HTTP_CLIENT, TRIAL_CONTENT_SCANNER } from './tokens';
 
 /**
  * Collaborators every stage needs and no stage should construct: the outbound
@@ -29,35 +30,35 @@ import { BLOB_STORE, HTTP_CLIENT } from './tokens';
     },
     VirusScanService,
     {
+      provide: TRIAL_CONTENT_SCANNER,
+      useFactory: (scanner: VirusScanService): ContentScanner => ({
+        scan: async (content, name) => {
+          const result = await scanner.scanFile(
+            Buffer.from(content.buffer, content.byteOffset, content.byteLength),
+            name
+          );
+          return {
+            clean: result.isClean,
+            threats: result.threats ?? [],
+            scanner: result.scanner,
+          };
+        },
+      }),
+      inject: [VirusScanService],
+    },
+    {
       // Every fetched document is virus-scanned before it is stored (D22).
       // The platform scanner fails closed: without CLAMAV_HOST, or with the
       // daemon down, downloads fail (retryably) rather than pass unscanned.
       provide: BLOB_STORE,
-      useFactory: (config: ConfigService, scanner: VirusScanService) =>
+      useFactory: (config: ConfigService, scanner: ContentScanner) =>
         createScanningBlobStore(
           createLocalBlobStore(config.getOrThrow<string>('blobDirectory')),
-          {
-            scan: async (content, name) => {
-              // A view, not a copy, of a document that may be 400 MiB.
-              const result = await scanner.scanFile(
-                Buffer.from(
-                  content.buffer,
-                  content.byteOffset,
-                  content.byteLength
-                ),
-                name
-              );
-              return {
-                clean: result.isClean,
-                threats: result.threats ?? [],
-                scanner: result.scanner,
-              };
-            },
-          }
+          scanner
         ),
-      inject: [ConfigService, VirusScanService],
+      inject: [ConfigService, TRIAL_CONTENT_SCANNER],
     },
   ],
-  exports: [HTTP_CLIENT, BLOB_STORE],
+  exports: [HTTP_CLIENT, BLOB_STORE, TRIAL_CONTENT_SCANNER],
 })
 export class PlatformModule {}

@@ -365,6 +365,14 @@ func ValidateDeploymentArtifacts(doc *DeploymentConfig, secrets map[string]strin
 		issues = append(issues, ValidationIssue{Severity: "error", Message: "environment name is required"})
 	}
 
+	targets := make([]domain.Target, 0, len(doc.Environment.Targets))
+	for _, target := range doc.Environment.Targets {
+		targets = append(targets, domain.Target(target))
+	}
+	if err := domain.ValidateProvider(domain.Provider(doc.Environment.Provider), targets); err != nil {
+		issues = append(issues, ValidationIssue{Severity: "error", Message: err.Error()})
+	}
+
 	serviceSet := map[string]struct{}{}
 	for _, serviceID := range doc.Environment.Services {
 		serviceSet[serviceID] = struct{}{}

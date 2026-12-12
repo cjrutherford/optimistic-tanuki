@@ -24,6 +24,9 @@ export interface SearchSummary {
   adopted: number;
   refused: number;
   officialSites: { url: string; ownerSlug: string; via: string }[];
+  outcome?: 'complete' | 'no-results' | 'incomplete' | 'failed';
+  reasons?: string[];
+  requestCount?: number;
 }
 
 /**
@@ -167,15 +170,46 @@ export class SourcingStore {
     slug: string,
     localDate: string,
     detail: SearchSummary,
-    decidedAt = new Date()
+    decidedAt = new Date(),
+    completeIntervalDays = 30
   ): Promise<void> {
     await this.decisions.insert({
       slug,
       decision: 'searched',
       localDate,
-      detail: JSON.stringify(detail),
+      detail: JSON.stringify({
+        ...detail,
+        ...(detail.outcome
+          ? {
+              nextAttemptAt: new Date(
+                decidedAt.getTime() +
+                  (detail.outcome === 'complete'
+                    ? completeIntervalDays * 86_400_000
+                    : detail.outcome === 'no-results'
+                    ? 86_400_000
+                    : 3_600_000)
+              ).toISOString(),
+            }
+          : {}),
+      }),
       decidedAt,
     });
+  }
+
+  /** Latest attempt's persisted retry policy; legacy rows retain date-based scheduling. */
+  async nextSourcingAt(slug: string): Promise<string | null> {
+    const row = await this.decisions.findOne({
+      where: { slug, decision: 'searched' },
+      order: { decidedAt: 'DESC', id: 'DESC' },
+    });
+    try {
+      const value: unknown = JSON.parse(row?.detail ?? '{}').nextAttemptAt;
+      return typeof value === 'string' && Number.isFinite(Date.parse(value))
+        ? value
+        : null;
+    } catch {
+      return null;
+    }
   }
 
   /** The latest local date a town was searched for, or null if never. */

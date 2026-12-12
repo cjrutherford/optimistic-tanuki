@@ -81,7 +81,8 @@ cleanup() {
   if [ -n "$E2E_COMPOSE_PROJECT" ]; then
     compose_target down -v >/dev/null 2>&1 || true
   fi
-  ./scripts/docker-image-cleanup.sh --keep-tag "$E2E_IMAGE_TAG" >/dev/null 2>&1 || true
+  # Image/cache maintenance is a separate operator action. This run owns only
+  # its named compose project, not other projects' images or build caches.
 }
 
 handle_interrupt() {
@@ -167,8 +168,23 @@ prepare_target_images() {
     auto|pull)
       # Keep the existing local-image preference while limiting pulls to the manifest closure.
       if [ "${#pull_services[@]}" -gt 0 ]; then
-        run_with_interrupts compose ${profile:+--profile "$profile"} pull --policy missing --quiet "${pull_services[@]}" || true
+        if run_with_interrupts compose ${profile:+--profile "$profile"} pull --policy missing --quiet "${pull_services[@]}"; then
+          :
+        else
+          local pull_status=$?
+          if [ "$pull_status" -eq 130 ]; then return 130; fi
+        fi
       fi
+      ;;
+    local)
+      local service_image
+      for service in "${pull_services[@]}"; do
+        service_image=$(compose ${profile:+--profile "$profile"} config --format json | jq -r --arg service "$service" '.services[$service].image // empty')
+        if [ -z "$service_image" ] || ! docker image inspect "$service_image" >/dev/null 2>&1; then
+          echo "Missing local image for $service: $service_image. Build it before using E2E_IMAGE_SOURCE=local." >&2
+          return 1
+        fi
+      done
       ;;
     *)
       echo "Unsupported E2E_IMAGE_SOURCE: $E2E_IMAGE_SOURCE" >&2

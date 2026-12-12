@@ -120,6 +120,7 @@ test.describe('entity membership role isolation', () => {
     expect(
       profiles.every((profile) => Boolean(profile.id && profile.token))
     ).toBe(true);
+    expect(new Set(profiles.map((profile) => profile.id)).size).toBe(5);
 
     const ownerApi = await financeRequest(apiContext, profiles[0].token);
     const createTenantResponse = await ownerApi.post('/api/finance/tenant', {
@@ -236,6 +237,69 @@ test.describe('entity membership role isolation', () => {
       (await unrelatedTenantApi.get('/api/finance/tenant/current')).status()
     ).toBe(404);
 
+    const accountResponse = await ownerTenantApi.post('/api/finance/account', {
+      name: `Private owner ledger ${suffix}`,
+      type: 'bank',
+      balance: 100,
+      currency: 'USD',
+      workspace: 'personal',
+    });
+    expect(accountResponse.ok()).toBe(true);
+    const account = await accountResponse.json();
+    expect(account.id).toBeTruthy();
+    expect(account).toMatchObject({
+      tenantId: tenant.id,
+      profileId: profiles[0].id,
+    });
+    // Release decision: entity membership preserves profile-private ledgers.
+    expect(
+      (await adminTenantApi.get(`/api/finance/account/${account.id}`)).status()
+    ).toBe(404);
+    expect(
+      (await memberTenantApi.get(`/api/finance/account/${account.id}`)).status()
+    ).toBe(404);
+    expect(
+      (
+        await unrelatedTenantApi.get(`/api/finance/account/${account.id}`)
+      ).status()
+    ).toBe(404);
+
+    // Knowing an object ID must not bypass isolation by selecting one's own tenant.
+    const unrelatedBaseApi = await financeRequest(
+      apiContext,
+      profiles[4].token
+    );
+    const ownTenantResponse = await unrelatedBaseApi.post(
+      '/api/finance/tenant',
+      {
+        name: `Unrelated household ${suffix}`,
+        type: 'household',
+      }
+    );
+    expect(ownTenantResponse.ok()).toBe(true);
+    const ownTenant = await ownTenantResponse.json();
+    expect(ownTenant.id).toBeTruthy();
+    const ownTenantApi = await financeRequest(
+      apiContext,
+      profiles[4].token,
+      ownTenant.id
+    );
+    const foreignRead = await ownTenantApi.get(
+      `/api/finance/account/${account.id}`
+    );
+    const foreignBody = await foreignRead.text();
+    expect(
+      foreignRead.status(),
+      `foreign account response: ${foreignBody}`
+    ).toBe(404);
+    expect(foreignBody).not.toContain(`Private owner ledger ${suffix}`);
+    expect(
+      (await ownTenantApi.delete(`/api/finance/account/${account.id}`)).status()
+    ).toBe(404);
+    expect(
+      (await ownerTenantApi.get(`/api/finance/account/${account.id}`)).status()
+    ).toBe(200);
+
     const nonOwnerMutation = await memberTenantApi.post(
       '/api/finance/tenant/members',
       {
@@ -262,6 +326,11 @@ test.describe('entity membership role isolation', () => {
     ).toBe(200);
     expect(
       (await revokedTenantApi.get('/api/finance/tenant/current')).status()
+    ).toBe(404);
+    expect(
+      (
+        await revokedTenantApi.get(`/api/finance/account/${account.id}`)
+      ).status()
     ).toBe(404);
   });
 });

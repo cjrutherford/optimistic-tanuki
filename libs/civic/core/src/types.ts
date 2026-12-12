@@ -324,6 +324,9 @@ export interface RawDocumentInput {
 /** Runtime resources available while decoding a persisted raw record. */
 export interface ParseContext {
   blobStore?: BlobStore;
+  signal?: AbortSignal;
+  /** Prevent trial parsing from retaining extracted text in a durable cache. */
+  ephemeral?: boolean;
 }
 
 export interface BlobStore {
@@ -419,6 +422,12 @@ export interface FetchContext {
   httpClient: HttpClient;
   signal?: AbortSignal;
   blobStore?: BlobStore;
+  /** Temporary limits used only while qualification trials read documents. */
+  documentTrial?: {
+    maxDocuments: number;
+    maxBytes: number;
+    maxIndexPages: number;
+  };
   conditional?: { etag?: string; lastModified?: string };
   /** Optional requested local interval supplied by the runner. Adapters may
    * use it only when source.coverageCapabilities documents a date parameter. */
@@ -429,6 +438,8 @@ export interface HttpClient {
   fetch(input: string, init?: HttpRequestInit): Promise<HttpResponse>;
   /** Check a URL against the outbound policy without fetching it. */
   validate?(value: string, baseUrl?: string): Promise<URL>;
+  /** Optional robots preflight supplied by per-operation policy wrappers. */
+  isAllowed?(value: string, signal?: AbortSignal): Promise<boolean>;
 }
 
 export interface HttpRequestInit extends RequestInit {
@@ -438,6 +449,11 @@ export interface HttpRequestInit extends RequestInit {
     readonly allowPublicCrossOriginRedirects?: boolean;
     /** Registrable domains that must be denied before DNS/transport. */
     readonly deniedRegistrableDomains?: readonly string[];
+    /** Called after URL safety validation and before each network hop, including redirects. */
+    readonly beforeRequest?: (
+      url: string,
+      signal?: AbortSignal
+    ) => Promise<void>;
   };
 }
 

@@ -152,6 +152,27 @@ export class SourceOpsController {
     };
   }
 
+  @Post('sources/:slug/refresh')
+  @HttpCode(200)
+  @RequirePermissions('sources.manage')
+  @ApiOperation({
+    summary: 'Reload repaired source data and report the loaded sources',
+  })
+  @ApiResponse({ status: 200, type: SourceHealthReply })
+  async refreshSources(
+    @User() user: UserDetails,
+    @Param('slug') slug: string,
+    @Body() body: ClearSourceOverrideBody
+  ) {
+    return {
+      data: await this.call<SourceHealthReport | null>(
+        CivicBriefingCommands.SOURCE_REFRESH,
+        { slug, reason: body.reason, actor: user.userId },
+        `No town ${slug}.`
+      ),
+    };
+  }
+
   @Get('sources/:slug/health')
   @RequirePermissions('sources.read')
   @ApiOperation({ summary: "How each of a town's sources is doing" })

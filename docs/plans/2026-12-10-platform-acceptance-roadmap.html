@@ -1,0 +1,210 @@
+<!DOCTYPE html>
+<html lang="en">
+  <meta charset="utf-8" /><meta
+    name="viewport"
+    content="width=device-width,initial-scale=1"
+  /><title>Acceptance completion map</title
+  ><style>
+    body {
+      margin: 0;
+      font-family: var(--font-sans);
+      color: var(--foreground);
+    }
+    h2 {
+      font-size: 20px;
+      margin: 0 0 8px;
+    }
+    p {
+      font-size: 14px;
+      line-height: 1.5;
+      color: var(--muted-foreground);
+    }
+    .chart {
+      display: flex;
+      height: 20px;
+      border-radius: var(--radius);
+      overflow: hidden;
+      margin: 14px 0 8px;
+    }
+    .public {
+      width: 30%;
+      background: var(--chart-1);
+    }
+    .next {
+      width: 70%;
+      background: var(--chart-2);
+    }
+    .legend {
+      display: flex;
+      gap: 20px;
+      flex-wrap: wrap;
+      font-size: 13px;
+      margin-bottom: 18px;
+    }
+    .legend span:before {
+      content: '';
+      width: 10px;
+      height: 10px;
+      display: inline-block;
+      margin-right: 6px;
+      background: var(--chart-1);
+    }
+    .legend span + span:before {
+      background: var(--chart-2);
+    }
+    details {
+      padding: 12px 0;
+      border-top: 1px solid var(--border);
+    }
+    summary {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      cursor: pointer;
+    }
+    summary:focus-visible {
+      outline: 2px solid var(--ring);
+      outline-offset: 4px;
+    }
+    .step {
+      color: var(--primary);
+      font-weight: 700;
+      min-width: 24px;
+    }
+    strong {
+      font-size: 15px;
+    }
+    small {
+      display: block;
+      color: var(--muted-foreground);
+      font-size: 12px;
+      margin-top: 3px;
+    }
+    .gate {
+      border-left: 2px solid var(--border);
+      padding-left: 12px;
+    }
+    .note {
+      font-size: 12px;
+    }
+  </style>
+  <body>
+    <h2>Acceptance completion map</h2>
+    <p>
+      10 product families, with sites, solutions and platform tools qualified
+      separately.
+    </p>
+    <div
+      class="chart"
+      role="img"
+      aria-label="Three product families publicly deployed; seven awaiting launch qualification"
+    >
+      <span class="public"></span><span class="next"></span>
+    </div>
+    <div class="legend">
+      <span>3 publicly deployed</span
+      ><span>7 awaiting launch qualification</span>
+    </div>
+    <details>
+      <summary>
+        <span class="step">0</span
+        ><span
+          ><strong>Immediate repairs</strong
+          ><small>Locally verified, bounded scope</small></span
+        >
+      </summary>
+      <p>
+        Setup Console access protection; real HAI Store cart and explicit
+        unavailable checkout; Open for Business identity.
+      </p>
+      <p class="gate">
+        Remaining: disposable first-install/reconfigure and browser checks; real
+        payment lifecycle belongs to C01.
+      </p>
+    </details>
+    <details>
+      <summary>
+        <span class="step">1</span
+        ><span
+          ><strong>Already public</strong
+          ><small>Deployment confirmed by operator</small></span
+        >
+      </summary>
+      <p>Forge of Will · Optimistic Tanuki · Towne Square</p>
+      <p class="gate">
+        Reuse current acceptance evidence. Bind it to deployed images,
+        configuration, email/provider access, monitoring, recovery and rollback.
+      </p>
+    </details>
+    <details>
+      <summary>
+        <span class="step">2</span
+        ><span
+          ><strong>Priority release candidates</strong
+          ><small>Acceptance planned</small></span
+        >
+      </summary>
+      <p>FinCommander · Video Platform · Open for Business</p>
+      <p class="gate">
+        Prove fresh-user outcomes, negative access cases and
+        persistence/recovery, then qualify optional banks, media processing and
+        commerce.
+      </p>
+    </details>
+    <details>
+      <summary>
+        <span class="step">3</span
+        ><span
+          ><strong>Other product families</strong
+          ><small>Acceptance planned</small></span
+        >
+      </summary>
+      <p>Opportunity Compass · Let’s Go · Signal Foundry · D6</p>
+      <p class="gate">
+        Prove real discovery, author-to-learner grading, campaign
+        export/recovery, and private/public reflection lifecycles. Match claims
+        to supported scope.
+      </p>
+    </details>
+    <details>
+      <summary>
+        <span class="step">4</span
+        ><span
+          ><strong>Sites, commerce and solutions</strong
+          ><small>Accept by deployment</small></span
+        >
+      </summary>
+      <p>
+        HAI · Portfolio · Digital Grange · HAI Store/Computer · Four Whitebox
+        templates
+      </p>
+      <p class="gate">
+        Qualify website contact/publishing; provider-backed settlement/refund
+        and fulfillment; configured tenant plus staff/customer workflows.
+      </p>
+    </details>
+    <details>
+      <summary>
+        <span class="step">↳</span
+        ><span
+          ><strong>Shared gates</strong
+          ><small>Apply to each consuming release</small></span
+        >
+      </summary>
+      <p>
+        Configuration · Owner Console · Developer Portal/Billing · Statocyst ·
+        All service/worker owners
+      </p>
+      <p class="gate">
+        Authorization, data correctness, account rights, migration/restore,
+        capacity/cost, alerts, support and rollback. Optional modules do not
+        expand unrelated release scope.
+      </p>
+    </details>
+    <p class="note">
+      Expand each phase for its acceptance gate. Public deployment is
+      operator-confirmed; deployment and production acceptance are separate. No
+      production rollout was performed.
+    </p>
+  </body>
+</html>

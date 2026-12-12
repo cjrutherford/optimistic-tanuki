@@ -1,5 +1,6 @@
 import {
   applySsrProxyTrust,
+  browserAssetCacheControl,
   getSsrAllowedHosts,
   getSsrEngineOptions,
   hostnameFromBaseUrl,
@@ -202,4 +203,25 @@ describe('applySsrProxyTrust', () => {
 
     expect(set).toHaveBeenCalledWith('trust proxy', false);
   });
+});
+
+describe('browser release cache policy', () => {
+  it.each([
+    'index.html',
+    'landing/index.html',
+    'deployment-manifest.json',
+    'main.js',
+    'ngsw.json',
+    'favicon.ico',
+  ])('revalidates stable resource %s', (asset) => {
+    expect(browserAssetCacheControl('/app/browser/' + asset)).toBe('no-cache');
+  });
+  it.each(['main-ABCDEFGH.js', 'chunk-5Z123ABC.mjs', 'styles-A1B2C3D4.css'])(
+    'keeps content-addressed resource %s immutable',
+    (asset) => {
+      expect(browserAssetCacheControl('/app/browser/' + asset)).toBe(
+        'public, max-age=31536000, immutable'
+      );
+    }
+  );
 });

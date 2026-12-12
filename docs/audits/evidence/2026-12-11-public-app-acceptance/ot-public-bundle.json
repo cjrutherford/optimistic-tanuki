@@ -1,0 +1,59 @@
+{
+  "schema": "optimistic-tanuki.rr12-public-deployment-check.v1",
+  "capturedAtUtc": "2026-12-11T14:49:55.591Z",
+  "scope": "Unauthenticated public GET; records SSR HTML fingerprint, compares every listed local browser file and same-origin critical HTML resource against an embedded build manifest, and lists external or otherwise unchecked critical resources without fetching them. Use --expected-revision to verify the manifest names the reviewed source revision.",
+  "identityLimit": "The public manifest is self-reported by the served app. Even an expected-revision match does not prove the running image or Argo revision; retain operator image-digest and Argo evidence separately.",
+  "browserVisibilityLimit": "Copy matches are extracted from server-rendered HTML text only. This does not claim browser-visible state or authenticated content. Manifested files cover the static browser directory, including lazy chunks; dynamic SSR/server code and listed external or otherwise unchecked critical resources are not byte-verified by this probe.",
+  "sites": [
+    {
+      "product": "OT",
+      "origin": "https://optimistic-tanuki.com",
+      "capturedAtUtc": "2026-12-11T14:49:13.667Z",
+      "status": "verified-same-origin-assets-with-unchecked-critical-resources",
+      "root": {
+        "status": 200,
+        "headers": {
+          "content-type": "text/html; charset=UTF-8",
+          "etag": "W/\"21f82-1a25e836498\"",
+          "last-modified": "Thu, 10 Dec 2026 05:53:19 GMT",
+          "cache-control": "public, max-age=31536000"
+        },
+        "bytes": 139138,
+        "sha256": "2e45c836739a489f9533bd3fc6e0bfa8134aea1ce566b832aa3b6a4b3512021e"
+      },
+      "visibleClaimContexts": [],
+      "manifest": {
+        "status": "valid",
+        "schema": "optimistic-tanuki.browser-deployment.v1",
+        "app": "client-interface",
+        "sourceRevision": "c221c72c88c60edbff48bb25f484245d7794f7d2",
+        "workflowRunId": "48475743549",
+        "workflowRunAttempt": "1",
+        "listedFileCount": 87,
+        "sha256": "483fc3c112af16f16cd8a1561e9ba07e88d6031dcd97dcf70385c62e459129ee"
+      },
+      "externalCriticalResources": [
+        {
+          "origin": "https://cdnjs.cloudflare.com",
+          "path": "/ajax/libs/highlight.js/11.11.1/highlight.min.js",
+          "relation": "script",
+          "reason": "external-origin-not-fetched",
+          "status": "not-fetched"
+        },
+        {
+          "origin": "https://cdnjs.cloudflare.com",
+          "path": "/ajax/libs/highlight.js/11.11.1/styles/base16/ia-dark.min.css",
+          "relation": "stylesheet",
+          "reason": "external-origin-not-fetched",
+          "status": "not-fetched"
+        }
+      ],
+      "uncheckedCriticalResources": [],
+      "expectedReviewedRevision": "c221c72c88c60edbff48bb25f484245d7794f7d2",
+      "checkedAssetCount": 87,
+      "checkedAssetBytes": 25048935,
+      "mismatches": [],
+      "error": null
+    }
+  ]
+}

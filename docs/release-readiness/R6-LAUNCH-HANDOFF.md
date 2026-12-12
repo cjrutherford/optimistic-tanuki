@@ -97,3 +97,21 @@ shared information page/export and OT/TS help/privacy routes and links. Preserve
 pre-existing account-rights and deletion work. Use a reviewed forward fix or
 revert only the batch's owned changes; do not reset the shared checkout. Rebuild
 and requalify affected routes, update the claim ledger and capture new evidence.
+
+## 2026-12-11 — public artifact reconciliation and Daylight follow-up
+
+Read-only inspection of operator-confirmed tanuki-central observed running OT/TS image IDs and OCI revision labels for `c221c72c88c60edbff48bb25f484245d7794f7d2`. Public browser-file probes matched OT's 87 same-origin files (two external critical resources unchecked) and TS's 97 files. This supplies part of X02; X01–X04 remain open. No production mutation or deployment was performed.
+
+The operator-requested Nashville/Tifton investigation found no Nashville sources/edition, source-ownership bypass of Tifton's mentions-only news policy, and pilot-only homepage discovery. Local repairs cover geographic news inclusion, actual published-town discovery, distance ordering with browser consent and cache revalidation. Focused tests, affected builds, fourteen built HTTP checks and eight fixture-backed desktop/mobile browser checks pass. Full RR-07 locality/source-quality acceptance remains conditional; stored civic content was not rewritten. See the [dated findings](./findings/2026-12-11-PUBLIC-APP-ACCEPTANCE.md) and its evidence packet. Existing local slice receipts remain immutable.
+
+## 2026-12-11 — Daylight next-release repair batch
+
+The bounded local release batch is verified: scanned/ephemeral document trials, publisher robots pacing and request budgets, shared discovery deadlines, persisted retry outcomes, negative directory-cache expiry, deferred publication with truthful command/backfill outcomes, recovery-based alert deduplication, county ancestry preservation, operator source refresh and protection from stale DB registry writes. Independent review found three deadline/incident issues; all were repaired. The final development build passed for 51 projects plus 29 dependency tasks, both civic library typechecks passed, and targeted runtime/database tests passed. See the [release evidence](../audits/evidence/2026-12-11-daylight-release-fixes/README.md).
+
+Classify the bounded local fixes as COMPLETE and deployed/runtime/corpus qualification as VERIFY. No deployment occurred. RR-07 remains conditional on reviewed rollout, live source/edition acceptance, cold-start and seeded recall, recorded-corpus evidence, fresh-install curated coverage and the existing external operational gates. Existing Tifton material still needs controlled reclassification/regeneration. The next application continuation is R04 FinCommander: its misleading Monthly Spend label was changed to Recorded Spending, and fresh-user qualification is running separately; this is not financial-correctness or product release sign-off.
+
+## 2026-12-11 — FinCommander profile-private acceptance continuation
+
+The operator selected profile-private ledgers within entities. The release contract and membership copy reflect that decision. Bounded fixes cover exact summary/budget arithmetic, truthful Recorded Spending copy, scoped account RPC 404 responses and the shared profile editor save lifecycle. The final isolated FinCommander browser suite passed all six cases, including the five-profile account boundary matrix; targeted money/controller/editor tests and the final development build passed. See the [FinCommander evidence](../audits/evidence/2026-12-11-fin-commander-acceptance/README.md).
+
+Classify these bounded fixes as COMPLETE; full financial correctness, resource-wide isolation, production packaging and operational acceptance remain VERIFY. No deployment occurred. The existing runner performed global local image/cache cleanup during an initial interrupted attempt; that behavior has been removed and regression-tested. The final test project was removed without global cleanup. FinCommander remains conditional, not production-ready.

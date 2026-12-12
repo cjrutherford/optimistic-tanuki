@@ -3,6 +3,7 @@ set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 PROJECT_DIR="$(dirname "$SCRIPT_DIR")"
+WORKSPACE_ROOT="${SETUP_WORKSPACE_ROOT:-$PROJECT_DIR}"
 SETUP_PORT="${SETUP_PORT:-8099}"
 OWNER_CONSOLE_PORT="${OWNER_CONSOLE_PORT:-8084}"
 
@@ -64,6 +65,10 @@ check_prerequisites() {
     log "  [FAIL] pnpm not found — https://pnpm.io/installation"; fail=$((fail + 1))
   fi
 
+  if [ "${SETUP_CONSOLE_SKIP_BUILD:-false}" != true ] && ! check_command go; then
+    log "  [FAIL] Go is required to build the deployment compiler"; fail=$((fail + 1))
+  fi
+
   local avail; avail=$(df -BG "$PROJECT_DIR" 2>/dev/null | awk 'NR==2{print $4}' | sed 's/G//')
   if [ -n "$avail" ] && [ "$avail" -ge 10 ] 2>/dev/null; then
     log "  [PASS] Disk ${avail}GB free"; pass=$((pass + 1))
@@ -76,7 +81,7 @@ check_prerequisites() {
 }
 
 is_setup_complete() {
-  [ -f "$PROJECT_DIR/.setup-complete" ]
+  [ -f "$WORKSPACE_ROOT/.setup-complete" ]
 }
 
 is_owner_console_running() {
@@ -84,11 +89,44 @@ is_owner_console_running() {
 }
 
 is_setup_server_running() {
-  curl -sf "http://localhost:${SETUP_PORT}/api/setup/status" &> /dev/null
+  setup_request "http://127.0.0.1:${SETUP_PORT}/api/setup/status" &> /dev/null
+}
+
+setup_state_dir() {
+  printf '%s/.runtime-artifacts/setup-console' "$WORKSPACE_ROOT"
+}
+
+setup_pid_file() { printf '%s/%s.pid' "$(setup_state_dir)" "$SETUP_PORT"; }
+setup_mode_file() { printf '%s/%s.mode' "$(setup_state_dir)" "$SETUP_PORT"; }
+
+ensure_setup_credential() {
+  [[ "$SETUP_PORT" =~ ^[0-9]+$ ]] && [ "$SETUP_PORT" -gt 0 ] && [ "$SETUP_PORT" -le 65535 ] || die "Invalid setup port"
+  local access_dir="$(setup_state_dir)"
+  mkdir -p "$access_dir"
+  chmod 700 "$access_dir"
+  SETUP_ACCESS_FILE="$access_dir/$SETUP_PORT.access-token"
+  if [ -z "${SETUP_CONSOLE_ACCESS_TOKEN:-}" ]; then
+    if [ ! -f "$SETUP_ACCESS_FILE" ]; then
+      (umask 077; node -e 'process.stdout.write(require("node:crypto").randomBytes(32).toString("hex"))' > "$SETUP_ACCESS_FILE")
+    fi
+    SETUP_CONSOLE_ACCESS_TOKEN="$(cat "$SETUP_ACCESS_FILE")"
+  fi
+  [ "${#SETUP_CONSOLE_ACCESS_TOKEN}" -ge 32 ] || die "Setup access token must contain at least 32 characters"
+  (umask 077; printf '%s' "$SETUP_CONSOLE_ACCESS_TOKEN" > "$SETUP_ACCESS_FILE")
+  chmod 600 "$SETUP_ACCESS_FILE"
+  log "Setup sign-in username: setup. Password is in $SETUP_ACCESS_FILE"
+}
+
+setup_request() {
+  # Send credentials through stdin, never a URL or curl process argument.
+  local encoded
+  encoded="$(printf 'setup:%s' "${SETUP_CONSOLE_ACCESS_TOKEN:-}" | base64 | tr -d '\n')"
+  printf 'header = "Authorization: Basic %s"\n' "$encoded" | curl --config - --connect-timeout 2 --max-time 5 -sf "$1"
 }
 
 open_browser() {
   local url="$1"
+  [ "${SETUP_CONSOLE_OPEN_BROWSER:-true}" = false ] && return 0
   log "Opening $url"
   if check_command xdg-open; then xdg-open "$url" &>/dev/null || true
   elif check_command open; then open "$url" &>/dev/null || true
@@ -97,23 +135,34 @@ open_browser() {
 }
 
 build_setup_console() {
+  if [ "${SETUP_CONSOLE_SKIP_BUILD:-false}" = true ]; then
+    [ -f "$PROJECT_DIR/dist/apps/setup-console/server/server.mjs" ] || die "Prebuilt setup console not found"
+    return 0
+  fi
   log "Building setup wizard..."
   (cd "$PROJECT_DIR" && pnpm exec nx build setup-console 2>&1) || die "Build failed"
-  log "Setup wizard built successfully"
+  local compiler_dir="$PROJECT_DIR/.runtime-artifacts/setup-console"
+  mkdir -p "$compiler_dir"
+  SETUP_CONSOLE_COMPILER_PATH="$compiler_dir/admin-env"
+  (cd "$PROJECT_DIR/tools/admin-env-wizard" && go build -o "$SETUP_CONSOLE_COMPILER_PATH" ./cmd/admin-env) || die "Deployment compiler build failed"
+  log "Setup wizard and deployment compiler built successfully"
 }
 
 start_setup_console() {
   local mode="${1:-setup}"
   log "Starting setup wizard on port $SETUP_PORT in ${mode} mode..."
-  SETUP_WORKSPACE_ROOT="$PROJECT_DIR" \
-  ADMIN_API_DEPLOYMENT_PATH="$PROJECT_DIR/ops/deployments/production.yaml" \
-  ADMIN_API_SECRETS_PATH="$PROJECT_DIR/.secrets" \
+  SETUP_WORKSPACE_ROOT="$WORKSPACE_ROOT" \
+  ADMIN_API_DEPLOYMENT_PATH="${ADMIN_API_DEPLOYMENT_PATH:-$WORKSPACE_ROOT/ops/deployments/production.yaml}" \
+  ADMIN_API_SECRETS_PATH="${ADMIN_API_SECRETS_PATH:-$WORKSPACE_ROOT/.secrets}" \
   SETUP_CONSOLE_MODE="$mode" \
+  SETUP_CONSOLE_COMPILER_PATH="${SETUP_CONSOLE_COMPILER_PATH:-}" \
+  SETUP_CONSOLE_ENABLED=true \
+  SETUP_CONSOLE_ACCESS_TOKEN="$SETUP_CONSOLE_ACCESS_TOKEN" \
   PORT="$SETUP_PORT" \
   node "$PROJECT_DIR/dist/apps/setup-console/server/server.mjs" &
   SETUP_PID=$!
-  echo "$SETUP_PID" > /tmp/setup-console.pid
-  echo "$mode" > /tmp/setup-console.mode
+  echo "$SETUP_PID" > "$(setup_pid_file)"
+  echo "$mode" > "$(setup_mode_file)"
 
   log "Waiting for setup wizard to be ready..."
   for i in $(seq 1 30); do
@@ -127,18 +176,28 @@ start_setup_console() {
 }
 
 stop_setup_console() {
-  if [ -f /tmp/setup-console.pid ]; then
-    local pid; pid=$(cat /tmp/setup-console.pid)
-    kill "$pid" 2>/dev/null || true
-    rm -f /tmp/setup-console.pid
+  if [ -f "$(setup_pid_file)" ]; then
+    local pid; pid=$(cat "$(setup_pid_file)")
+    if kill -0 "$pid" 2>/dev/null; then
+      local args; args="$(ps -p "$pid" -o args= || true)"
+      case "$args" in
+        *"$PROJECT_DIR/dist/apps/setup-console/server/server.mjs"*) kill "$pid" ;;
+        *) die "Refusing to stop unrelated process in setup PID file" ;;
+      esac
+      for i in $(seq 1 50); do
+        kill -0 "$pid" 2>/dev/null || break
+        sleep 0.1
+      done
+    fi
+    rm -f "$(setup_pid_file)"
     log "Setup wizard stopped"
   fi
-  rm -f /tmp/setup-console.mode
+  rm -f "$(setup_mode_file)"
 }
 
 current_setup_mode() {
-  if [ -f /tmp/setup-console.mode ]; then
-    cat /tmp/setup-console.mode
+  if [ -f "$(setup_mode_file)" ]; then
+    cat "$(setup_mode_file)"
     return 0
   fi
 
@@ -147,6 +206,17 @@ current_setup_mode() {
 
 ensure_setup_console_mode() {
   local desired_mode="$1"
+  ensure_setup_credential
+
+  if is_setup_server_running; then
+    local anonymous_status
+    anonymous_status="$(curl --connect-timeout 2 --max-time 5 -s -o /dev/null -w '%{http_code}' "http://127.0.0.1:${SETUP_PORT}/api/setup/status")"
+    if [ "$anonymous_status" != "401" ]; then
+      [ -f "$(setup_pid_file)" ] || die "An unprotected setup listener is running; stop it before relaunching"
+      log "Replacing the previous setup listener with the protected console"
+      stop_setup_console
+    fi
+  fi
 
   if ! is_setup_server_running; then
     build_setup_console
@@ -170,7 +240,7 @@ wait_for_setup_completion() {
 
   while true; do
     local status
-    status=$(curl -sf "http://localhost:${SETUP_PORT}/api/setup/status" 2>/dev/null || echo '{"configured":false}')
+    status=$(setup_request "http://127.0.0.1:${SETUP_PORT}/api/setup/status" 2>/dev/null || echo '{"configured":false}')
     local configured
     configured=$(echo "$status" | grep -o '"configured":true' || echo "")
 
@@ -205,7 +275,7 @@ launch_reconfigure_console() {
 
 start_full_stack() {
   log "Starting full platform stack..."
-  (cd "$PROJECT_DIR" && docker compose up -d) || log "WARN: docker compose up had issues"
+  (cd "$WORKSPACE_ROOT" && docker compose up -d) || die "Platform startup failed"
   log "Full stack started"
   open_browser "http://localhost:${OWNER_CONSOLE_PORT}"
 }

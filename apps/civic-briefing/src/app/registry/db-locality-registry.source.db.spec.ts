@@ -19,6 +19,15 @@ import { LocalitySyncService } from '../locality-sync/locality-sync.service';
 import type { LocalityCommunitySource } from '../locality-sync/social-locality.client';
 import { BRIEFING_SCHEMAS } from '../schemas';
 import { DbLocalityRegistrySource } from './db-locality-registry.source';
+import { SourcingStore } from '../schedule/sourcing-store';
+import {
+  SourceOpsService,
+  InvalidSourceOpError,
+} from '../sources/source-ops.service';
+import {
+  FoundationSourceSchema,
+  ensureLocality,
+} from '@optimistic-tanuki/civic-core';
 
 class FakeSocial implements LocalityCommunitySource {
   down = false;
@@ -114,6 +123,80 @@ describe('DbLocalityRegistrySource (migrated schema)', () => {
     await registry.refresh();
     expect(editions()).toEqual(['adel-ga', 'tifton-ga']);
     expect(registry.current().get('georgia').kind).toBe('state');
+  });
+
+  it('hot-loads a repaired source through operator refresh and applies blocks immediately', async () => {
+    await registry.refresh();
+    const sourceKey = 'operator-refresh-feed';
+    const ops = new SourceOpsService(ds, registry);
+    const source = {
+      sourceKey,
+      ownerSlug: 'adel-ga',
+      coverage: 'mentions' as const,
+      adapter: 'rss',
+      name: 'Adel news',
+      url: 'https://adel.example/feed',
+      kind: 'news' as const,
+    };
+    try {
+      await new SourcingStore(ds).adopt({
+        source,
+        ownerSlug: 'adel-ga',
+        official: true,
+        via: 'operator-reviewed fixture',
+        adopted: true,
+        reasons: [],
+        evidence: [],
+      });
+      expect(registry.current().get('adel-ga').sources).toHaveLength(0);
+      const socialCalls = social.calls;
+      const result = await ops.refreshSources({
+        slug: 'adel-ga',
+        actor: 'operator',
+        reason: 'Reviewed repair',
+      });
+      expect(result?.sources.map((entry) => entry.sourceKey)).toContain(
+        sourceKey
+      );
+      expect(social.calls).toBe(socialCalls);
+      const staleRegistry = registry.current();
+      await ops.setOverride({
+        slug: 'adel-ga',
+        sourceKey,
+        actor: 'operator',
+        reason: 'Wrong source',
+        kind: 'block',
+      });
+      expect(
+        registry
+          .current()
+          .get('adel-ga')
+          .sources.some(
+            (entry) => entry.sourceKey === sourceKey && entry.enabled !== false
+          )
+      ).toBe(false);
+      // An already-started run must not re-enable a blocked DB source from its old snapshot.
+      await ensureLocality(ds, staleRegistry.get('adel-ga'), staleRegistry);
+      expect(
+        (
+          await ds
+            .getRepository(FoundationSourceSchema)
+            .findOneByOrFail({ sourceKey })
+        ).enabled
+      ).toBe(false);
+      await expect(
+        ops.refreshSources({ slug: 'adel-ga', actor: 'operator', reason: ' ' })
+      ).rejects.toBeInstanceOf(InvalidSourceOpError);
+      expect(
+        await ops.refreshSources({
+          slug: 'missing',
+          actor: 'operator',
+          reason: 'Reviewed repair',
+        })
+      ).toBeNull();
+    } finally {
+      await ds.getRepository(FoundationSourceSchema).delete({ sourceKey });
+    }
   });
 
   it('shares one refresh between concurrent callers', async () => {

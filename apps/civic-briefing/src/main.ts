@@ -24,9 +24,10 @@ import {
   TcpCivicCoreClient,
   civicCoreEndpoint,
 } from './app/civic-core/civic-core.client';
-import { BLOB_STORE } from './app/tokens';
-import type { BlobStore } from '@optimistic-tanuki/civic-core';
+import { BLOB_STORE, TRIAL_CONTENT_SCANNER } from './app/tokens';
+import type { BlobStore, ContentScanner } from '@optimistic-tanuki/civic-core';
 import { loadScheduleConfig } from './app/schedule/schedule.config';
+import { classifyOnceCommand } from './app/schedule/once-command';
 import { portedStages } from './app/stages';
 import loadConfig, { databaseUrl } from './config';
 
@@ -70,7 +71,8 @@ function buildSchedule(app: INestApplicationContext): DailySchedule {
     app.get(LocalityRegistrySource),
     modelFetch,
     app.get<BlobStore>(BLOB_STORE),
-    civicCore
+    civicCore,
+    app.get<ContentScanner>(TRIAL_CONTENT_SCANNER)
   );
 }
 
@@ -105,6 +107,7 @@ async function runOnce(mode: OnceMode, args: string[]) {
     const towns = args.filter(
       (arg, index) => arg !== '--days' && (daysAt < 0 || index !== daysAt + 1)
     );
+    const availableTowns = schedule.townSlugs();
     const work =
       mode === 'source'
         ? schedule.sourceNow(towns)
@@ -113,12 +116,20 @@ async function runOnce(mode: OnceMode, args: string[]) {
         : mode === 'backfill'
         ? schedule.backfill(towns, days)
         : schedule.runNow(towns);
-    for (const { town, action } of await work) {
+    const actions = await work;
+    const outcome = classifyOnceCommand(towns, availableTowns, actions);
+    for (const town of outcome.unknownTowns)
+      Logger.error(
+        `${town}: unknown town; no matching edition is configured`,
+        mode
+      );
+    for (const { town, action } of actions) {
       Logger.log(
         `${town}: ${action}`,
         mode === 'source' ? 'Sourcing' : mode === 'run' ? 'Run' : mode
       );
     }
+    if (outcome.exitCode !== 0) process.exitCode = 1;
   } finally {
     await app.close();
   }

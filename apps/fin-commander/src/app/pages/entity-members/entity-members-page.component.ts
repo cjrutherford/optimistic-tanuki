@@ -17,10 +17,10 @@ type MemberRole = 'finance_admin' | 'finance_member';
       <header class="page-header">
         <div>
           <p class="eyebrow">People & access</p>
-          <h1>Collaborators</h1>
+          <h1>Entity members</h1>
           <p class="lede">
-            Work together in <strong>{{ tenantName() }}</strong
-            >. Everyone in this list shares the same Fin Commander tenant state.
+            Manage membership in <strong>{{ tenantName() }}</strong
+            >. Ledger records remain private to each profile.
           </p>
         </div>
         <span class="tenant-chip" aria-label="Active tenant">{{
@@ -64,8 +64,8 @@ type MemberRole = 'finance_admin' | 'finance_member';
           <label>
             Role
             <select name="role" [(ngModel)]="role">
-              <option value="finance_member">Member — collaborate</option>
-              <option value="finance_admin">Operator — manage access</option>
+              <option value="finance_member">Member</option>
+              <option value="finance_admin">Administrator</option>
             </select>
           </label>
           <button type="submit" [disabled]="busy()">Add collaborator</button>

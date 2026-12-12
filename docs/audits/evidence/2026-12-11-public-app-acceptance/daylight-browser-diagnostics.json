@@ -1,0 +1,108 @@
+[
+  {
+    "case": "homepage-nearest-towns-and-01202-eplace-the-pilot-only-links-mobile",
+    "errors": [
+      "Failed to load resource: the server responded with a status of 401 (Unauthorized)"
+    ],
+    "http": [
+      {
+        "path": "/api/authentication/session",
+        "status": 401
+      }
+    ]
+  },
+  {
+    "case": "homepage-location-denial-r-e7b41-a-repeated-automatic-prompt-desktop",
+    "errors": [
+      "Failed to load resource: the server responded with a status of 401 (Unauthorized)"
+    ],
+    "http": [
+      {
+        "path": "/api/authentication/session",
+        "status": 401
+      }
+    ]
+  },
+  {
+    "case": "homepage-nearest-towns-and-01202-eplace-the-pilot-only-links-desktop",
+    "errors": [
+      "Failed to load resource: the server responded with a status of 401 (Unauthorized)"
+    ],
+    "http": [
+      {
+        "path": "/api/authentication/session",
+        "status": 401
+      }
+    ]
+  },
+  {
+    "case": "homepage-location-denial-r-e7b41-a-repeated-automatic-prompt-mobile",
+    "errors": [
+      "Failed to load resource: the server responded with a status of 401 (Unauthorized)"
+    ],
+    "http": [
+      {
+        "path": "/api/authentication/session",
+        "status": 401
+      }
+    ]
+  },
+  {
+    "case": "homepage-dark-theme-preser-31094-d-published-town-navigation-desktop",
+    "errors": [
+      "Failed to load resource: the server responded with a status of 401 (Unauthorized)"
+    ],
+    "http": [
+      {
+        "path": "/api/authentication/session",
+        "status": 401
+      }
+    ]
+  },
+  {
+    "case": "homepage-an-unavailable-ed-d06b1--advertise-absent-briefings-desktop",
+    "errors": [
+      "Failed to load resource: the server responded with a status of 401 (Unauthorized)",
+      "Failed to load resource: the server responded with a status of 503 (Service Unavailable)"
+    ],
+    "http": [
+      {
+        "path": "/api/authentication/session",
+        "status": 401
+      },
+      {
+        "path": "/api/local-hub/editions",
+        "status": 503
+      }
+    ]
+  },
+  {
+    "case": "homepage-dark-theme-preser-31094-d-published-town-navigation-mobile",
+    "errors": [
+      "Failed to load resource: the server responded with a status of 401 (Unauthorized)"
+    ],
+    "http": [
+      {
+        "path": "/api/authentication/session",
+        "status": 401
+      }
+    ]
+  },
+  {
+    "case": "homepage-an-unavailable-ed-d06b1--advertise-absent-briefings-mobile",
+    "errors": [
+      "Failed to load resource: the server responded with a status of 401 (Unauthorized)",
+      "Failed to load resource: the server responded with a status of 503 (Service Unavailable)"
+    ],
+    "http": [
+      {
+        "path": "/api/authentication/session",
+        "status": 401
+      },
+      {
+        "path": "/api/local-hub/editions",
+        "status": 503
+      }
+    ]
+  }
+]

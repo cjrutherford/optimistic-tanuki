@@ -75,7 +75,10 @@ describe('SourceOpsService', () => {
     });
     await ds.initialize();
     await ds.runMigrations();
-    ops = new SourceOpsService(ds, { current: () => registry as never });
+    ops = new SourceOpsService(ds, {
+      current: () => registry as never,
+      refresh: async () => registry as never,
+    });
     store = new SourcingStore(ds);
   });
 

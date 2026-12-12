@@ -1,4 +1,5 @@
 import { RpcException } from '@nestjs/microservices';
+import { NotFoundException } from '@nestjs/common';
 
 jest.mock('isomorphic-dompurify', () => ({
   __esModule: true,
@@ -112,6 +113,53 @@ describe('AppController (tenant isolation)', () => {
   });
 
   describe('reads (resolveScope chokepoint)', () => {
+    it('returns a transport-safe 404 when a scoped account is absent', async () => {
+      accountService.findOne.mockResolvedValue(null);
+      try {
+        await controller.findOneAccount({
+          id: 'foreign-account',
+          profileId: 'caller-profile',
+          tenantId: 'own-tenant',
+        });
+        throw new Error('Expected a missing-account error');
+      } catch (error) {
+        expect(error).toBeInstanceOf(RpcException);
+        expect((error as RpcException).getError()).toMatchObject({
+          statusCode: 404,
+        });
+      }
+    });
+
+    it('preserves a missing-account status across update and delete RPC calls', async () => {
+      accountService.update.mockRejectedValue(new NotFoundException('missing'));
+      accountService.remove.mockRejectedValue(new NotFoundException('missing'));
+      for (const work of [
+        () =>
+          controller.updateAccount({
+            id: 'foreign-account',
+            data: {},
+            profileId: 'caller-profile',
+            tenantId: 'own-tenant',
+          }),
+        () =>
+          controller.removeAccount({
+            id: 'foreign-account',
+            profileId: 'caller-profile',
+            tenantId: 'own-tenant',
+          }),
+      ]) {
+        try {
+          await work();
+          throw new Error('Expected a missing-account error');
+        } catch (error) {
+          expect(error).toBeInstanceOf(RpcException);
+          expect((error as RpcException).getError()).toMatchObject({
+            statusCode: 404,
+          });
+        }
+      }
+    });
+
     it('rejects a foreign tenantId and never calls the underlying service', async () => {
       financeTenantService.assertTenantAccess.mockRejectedValue(accessDenied());
 

@@ -146,7 +146,7 @@ apps:
     sortOrder: 53
 
   - appId: business-site
-    name: Business Shell
+    name: Open for Business
     domain: christopherrutherford.net
     subdomain: business.experiments
     uiBaseUrl: https://business.experiments.christopherrutherford.net

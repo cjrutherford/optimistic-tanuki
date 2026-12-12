@@ -1,0 +1,42 @@
+{
+  "schema": "optimistic-tanuki.rr12-public-deployment-check.v1",
+  "capturedAtUtc": "2026-12-11T14:50:36.935Z",
+  "scope": "Unauthenticated public GET; records SSR HTML fingerprint, compares every listed local browser file and same-origin critical HTML resource against an embedded build manifest, and lists external or otherwise unchecked critical resources without fetching them. Use --expected-revision to verify the manifest names the reviewed source revision.",
+  "identityLimit": "The public manifest is self-reported by the served app. Even an expected-revision match does not prove the running image or Argo revision; retain operator image-digest and Argo evidence separately.",
+  "browserVisibilityLimit": "Copy matches are extracted from server-rendered HTML text only. This does not claim browser-visible state or authenticated content. Manifested files cover the static browser directory, including lazy chunks; dynamic SSR/server code and listed external or otherwise unchecked critical resources are not byte-verified by this probe.",
+  "sites": [
+    {
+      "product": "TS",
+      "origin": "https://towne-square.com",
+      "capturedAtUtc": "2026-12-11T14:50:18.581Z",
+      "status": "verified",
+      "root": {
+        "status": 200,
+        "headers": {
+          "content-type": "text/html; charset=utf-8",
+          "etag": "W/\"1e448-rKHvp03OiBaIYqJn6ixwZbaq7ho\""
+        },
+        "bytes": 123976,
+        "sha256": "aca0365a6a701398269beed5b6eec0f330d099ddb7560afcb2d29f75678eddce"
+      },
+      "visibleClaimContexts": [],
+      "manifest": {
+        "status": "valid",
+        "schema": "optimistic-tanuki.browser-deployment.v1",
+        "app": "local-hub",
+        "sourceRevision": "c221c72c88c60edbff48bb25f484245d7794f7d2",
+        "workflowRunId": "48475743549",
+        "workflowRunAttempt": "1",
+        "listedFileCount": 97,
+        "sha256": "90729aaa02d3cccffc2f07f10f768690859af228584e79c718453db3e5b972ab"
+      },
+      "externalCriticalResources": [],
+      "uncheckedCriticalResources": [],
+      "expectedReviewedRevision": "c221c72c88c60edbff48bb25f484245d7794f7d2",
+      "checkedAssetCount": 97,
+      "checkedAssetBytes": 3830947,
+      "mismatches": [],
+      "error": null
+    }
+  ]
+}

@@ -75,12 +75,97 @@ describe('LandingComponent', () => {
     }).compileComponents();
 
     communityService = TestBed.inject(CommunityService);
+    jest
+      .spyOn(communityService, 'getPublishedCities')
+      .mockImplementation(async (cities) =>
+        cities.filter((city) => !!city.localitySlug)
+      );
     fixture = TestBed.createComponent(LandingComponent);
     component = fixture.componentInstance;
   });
 
   afterEach(() => {
     jest.restoreAllMocks();
+  });
+
+  it('shows published non-pilot towns and omits pilots without editions', async () => {
+    load([
+      community('1', 'Adel', { localitySlug: 'adel-ga' }),
+      community('2', 'Tifton', { localitySlug: 'tifton-ga' }),
+      community('3', 'Dothan', { slug: 'dothan-al', adminArea: 'AL' }),
+    ]);
+    jest
+      .mocked(communityService.getPublishedCities)
+      .mockImplementation(async (cities) =>
+        cities
+          .filter((city) => city.slug !== 'adel-ga')
+          .map((city) => ({ ...city, localitySlug: city.slug }))
+      );
+    await renderComponent();
+    await Promise.resolve();
+    fixture.detectChanges();
+    expect(hrefs('.door-links a')).toEqual([
+      '/city/dothan-al/briefing',
+      '/city/tifton-ga/briefing',
+    ]);
+    expect(hrefs('.town-links a')).not.toContain('/city/adel-ga/briefing');
+    expect(hrefs('.town-links a')).toContain('/city/dothan-al/briefing');
+  });
+
+  it('orders towns by distance only after the visitor chooses location', async () => {
+    load([
+      community('far', 'Albany', { lat: 34, lng: -84 }),
+      community('near', 'Zebulon', { lat: 31, lng: -83 }),
+      community('unknown', 'Unlocated'),
+    ]);
+    const original = Object.getOwnPropertyDescriptor(navigator, 'geolocation');
+    const locate = jest.fn((success) =>
+      success({ coords: { latitude: 31, longitude: -83 } })
+    );
+    Object.defineProperty(navigator, 'geolocation', {
+      configurable: true,
+      value: { getCurrentPosition: locate },
+    });
+    try {
+      await renderComponent();
+      expect(locate).not.toHaveBeenCalled();
+      q('.location-action button').click();
+      fixture.detectChanges();
+      expect(hrefs('.town-main')).toEqual([
+        '/city/zebulon-ga',
+        '/city/albany-ga',
+        '/city/unlocated-ga',
+      ]);
+      expect(root().textContent).toContain('Closest towns first');
+      typeQuery('Albany');
+      expect(hrefs('.town-main')).toEqual(['/city/albany-ga']);
+    } finally {
+      if (original) Object.defineProperty(navigator, 'geolocation', original);
+      else delete (navigator as any).geolocation;
+    }
+  });
+
+  it('keeps town search usable when location is denied', async () => {
+    load([community('1', 'Tifton')]);
+    const original = Object.getOwnPropertyDescriptor(navigator, 'geolocation');
+    Object.defineProperty(navigator, 'geolocation', {
+      configurable: true,
+      value: {
+        getCurrentPosition: (_success: any, failure: any) =>
+          failure({ code: 1 }),
+      },
+    });
+    try {
+      await renderComponent();
+      q('.location-action button').click();
+      fixture.detectChanges();
+      expect(root().textContent).toContain('Location was not shared');
+      typeQuery('Tifton');
+      expect(hrefs('.town-main')).toEqual(['/city/tifton-ga']);
+    } finally {
+      if (original) Object.defineProperty(navigator, 'geolocation', original);
+      else delete (navigator as any).geolocation;
+    }
   });
 
   it('shows an empty locality set with a contact link only after a successful empty response', async () => {
@@ -312,7 +397,7 @@ describe('LandingComponent', () => {
     );
     expect(root().textContent).toContain('Buy, sell, give away');
     expect(root().textContent).toContain('Find local businesses');
-    expect(root().textContent).toContain('Preview · a few towns for now');
+    expect(root().textContent).toContain('Published local briefings');
     expect(root().textContent).toContain('Live near. Visit often.');
 
     const sister = q('hai-sister-app');

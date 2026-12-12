@@ -61,4 +61,13 @@ describe('ShoppingCartComponent', () => {
     component.onCheckout();
     expect(component.checkout.emit).toHaveBeenCalled();
   });
+
+  it('does not render or emit checkout when used as an order review', () => {
+    component.showCheckout = false;
+    fixture.detectChanges();
+    jest.spyOn(component.checkout, 'emit');
+    component.onCheckout();
+    expect(component.checkout.emit).not.toHaveBeenCalled();
+    expect(fixture.nativeElement.querySelector('.checkout-action')).toBeNull();
+  });
 });

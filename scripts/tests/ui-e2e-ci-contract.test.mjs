@@ -124,3 +124,21 @@ test('E2E authentication and gateway use matching sufficiently long test secrets
   }
   assert.ok(expected, 'expected at least one E2E JWT configuration');
 });
+
+test('store cart fixtures stay outside the live-stack test directory', () => {
+  const config = readFileSync(
+    'apps/store-client-e2e/cart-acceptance.config.ts',
+    'utf8'
+  );
+  assert.match(config, /testDir:\s*['"]\.\/acceptance['"]/);
+  assert.ok(
+    !readdirSync('apps/store-client-e2e/src').includes(
+      'cart-acceptance.spec.ts'
+    )
+  );
+  assert.ok(
+    readdirSync('apps/store-client-e2e/acceptance').includes(
+      'cart-acceptance.spec.ts'
+    )
+  );
+});

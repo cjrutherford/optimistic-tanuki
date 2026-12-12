@@ -438,6 +438,10 @@ export async function ensureLocality(
       'per-locality source enablement overrides are not supported'
     );
   }
+  // These localities/sources already came from this database. A run can keep
+  // an older snapshot while an operator repairs or blocks a source; writing
+  // it back would undo that decision. File-backed registries retain import behavior.
+  if (registry?.sourceOfTruth === 'database') return;
   const foundation = registry !== undefined;
   const sources = registry
     ? registry.sourcesForRun(locality.slug)

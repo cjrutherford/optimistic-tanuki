@@ -22,6 +22,12 @@ export interface OcrOptions {
   psm?: number;
   cacheDir?: string;
   cachePath?: string;
+  cache?: boolean;
+  signal?: AbortSignal;
+}
+
+function throwIfAborted(signal?: AbortSignal): void {
+  if (signal?.aborted) throw signal.reason ?? new Error('OCR aborted');
 }
 
 /**
@@ -33,12 +39,16 @@ export async function ocrPdf(
   pdfPath: string,
   opts: OcrOptions = {}
 ): Promise<string> {
+  throwIfAborted(opts.signal);
   const { lang = 'eng', dpi = 300, maxPages = 12, psm = 6 } = opts;
   const outputCachePath = opts.cachePath ?? `${pdfPath}.ocr.txt`;
-  if (existsSync(outputCachePath)) {
+  if (opts.cache !== false && existsSync(outputCachePath)) {
     try {
       const cached = readFileSync(outputCachePath, 'utf8');
-      if (cached.trim()) return cached;
+      if (cached.trim()) {
+        throwIfAborted(opts.signal);
+        return cached;
+      }
     } catch {
       // fall through to re-ocr
     }
@@ -46,29 +56,37 @@ export async function ocrPdf(
   const workdir = mkdtempSync(join(tmpdir(), 'civic-ocr-'));
   const prefix = join(workdir, 'page');
   try {
-    await execFileAsync('pdftoppm', [
-      '-png',
-      '-r',
-      String(dpi),
-      '-f',
-      '1',
-      '-l',
-      String(maxPages),
-      pdfPath,
-      prefix,
-    ]);
+    throwIfAborted(opts.signal);
+    await execFileAsync(
+      'pdftoppm',
+      [
+        '-png',
+        '-r',
+        String(dpi),
+        '-f',
+        '1',
+        '-l',
+        String(maxPages),
+        pdfPath,
+        prefix,
+      ],
+      { signal: opts.signal }
+    );
+    throwIfAborted(opts.signal);
     const pages = readdirSync(workdir)
       .filter((f) => f.endsWith('.png'))
       .sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
     if (pages.length === 0) throw new Error('pdftoppm produced no pages');
     const texts: string[] = [];
     for (const page of pages) {
+      throwIfAborted(opts.signal);
       const imagePath = join(workdir, page);
       const { stdout } = await execFileAsync(
         'tesseract',
         [imagePath, 'stdout', '-l', lang, '--psm', String(psm)],
         {
           maxBuffer: 10 * 1024 * 1024,
+          signal: opts.signal,
         }
       );
       texts.push(stdout.trim());
@@ -79,7 +97,8 @@ export async function ocrPdf(
       .replace(/[ \t]+\n/g, '\n')
       .replace(/\n{3,}/g, '\n\n')
       .trim();
-    if (combined.length > 0) {
+    throwIfAborted(opts.signal);
+    if (combined.length > 0 && opts.cache !== false) {
       try {
         mkdirSync(dirname(outputCachePath), { recursive: true });
         writeFileSync(outputCachePath, combined);
@@ -108,7 +127,9 @@ export async function ocrPdfBytes(
   const cacheDir = opts.cacheDir ?? join(process.cwd(), 'data', 'ocr-cache');
   const cachePath =
     opts.cachePath ??
-    join(cacheDir, 'sha256', digest.slice(0, 2), `${digest}.txt`);
+    (opts.cache === false
+      ? join(workdir, 'ocr.txt')
+      : join(cacheDir, 'sha256', digest.slice(0, 2), `${digest}.txt`));
   try {
     writeFileSync(pdfPath, bytes);
     return await ocrPdf(pdfPath, { ...opts, cachePath });

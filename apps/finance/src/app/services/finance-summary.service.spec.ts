@@ -85,6 +85,75 @@ describe('FinanceSummaryService', () => {
     expect(state.availableWorkspaces).toEqual([]);
   });
 
+  it('keeps decimal cents exact across balances, recorded spending and net worth', async () => {
+    accountService.findAll.mockResolvedValue([
+      { balance: '0.10', workspace: 'personal' },
+      { balance: '0.20', workspace: 'personal' },
+      { balance: '-0.05', workspace: 'personal' },
+    ]);
+    transactionService.findAll.mockResolvedValue([
+      {
+        amount: '0.10',
+        type: 'debit',
+        category: 'food',
+        workspace: 'personal',
+      },
+      {
+        amount: '0.20',
+        type: 'debit',
+        category: 'food',
+        workspace: 'personal',
+      },
+      { amount: '99.99', type: 'credit', workspace: 'personal' },
+      { amount: '99.99', type: 'debit', workspace: 'business' },
+    ]);
+    budgetService.findAll.mockResolvedValue([]);
+    inventoryItemService.findAll.mockResolvedValue([
+      { totalValue: '0.05', workspace: 'personal' },
+    ]);
+    recurringItemService.findAll.mockResolvedValue([]);
+    const summary = await service.getWorkspaceSummary(
+      { userId: 'u', profileId: 'p', appScope: 'finance' },
+      'personal'
+    );
+    expect(summary.metrics.totalBalance).toBe(0.25);
+    expect(summary.metrics.monthlySpend).toBe(0.3);
+    expect(summary.metrics.netWorth).toBe(0.3);
+    expect(summary.metrics.liabilityValue).toBe(0.05);
+  });
+
+  it('flags a budget at exactly eighty percent without floating point threshold drift', async () => {
+    accountService.findAll.mockResolvedValue([
+      { balance: 1, workspace: 'personal', lastReviewedAt: new Date() },
+    ]);
+    transactionService.findAll.mockResolvedValue([
+      {
+        amount: '0.08',
+        type: 'debit',
+        category: 'food',
+        workspace: 'personal',
+      },
+    ]);
+    budgetService.findAll.mockResolvedValue([
+      {
+        category: 'food',
+        limit: '0.10',
+        workspace: 'personal',
+        isActive: true,
+      },
+    ]);
+    inventoryItemService.findAll.mockResolvedValue([]);
+    recurringItemService.findAll.mockResolvedValue([]);
+    const summary = await service.getWorkspaceSummary(
+      { userId: 'u', profileId: 'p', appScope: 'finance' },
+      'personal'
+    );
+    expect(summary.metrics.budgetsAtRiskCount).toBe(1);
+    expect(
+      summary.coachCards.some((card) => card.ruleId === 'budget-near-limit')
+    ).toBe(true);
+  });
+
   it('prioritizes uncategorized transactions ahead of budget warnings in the work queue', async () => {
     accountService.findAll.mockResolvedValue([
       {

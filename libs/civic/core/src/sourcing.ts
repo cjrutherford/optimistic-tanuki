@@ -1,16 +1,18 @@
 import { createHash } from 'node:crypto';
 import { normalizedAddress } from './locality-registry.js';
 import {
-  parseRobots,
-  robotsAllows,
-  type PublisherRobots,
-} from './publisher-resolver.js';
+  createDiscoveryHttpClient,
+  DiscoveryDeadlineError,
+  DiscoveryRequestLimitError,
+} from './discovery-http.js';
 import { getAdapter } from './registry.js';
 import {
   findRestrictedPublisher,
   restrictedPublisherDomains,
 } from './restricted-publishers.js';
 import { STATE_NAMES, type OfficialSite } from './directories.js';
+import { createScanningBlobStore } from './scanning-blob-store.js';
+import type { ContentScanner } from './scanning-blob-store.js';
 import type {
   BlobRef,
   BlobStore,
@@ -45,8 +47,13 @@ export const DISCOVERY_HISTORY_DAYS = 180;
 const USER_AGENT = 'civic-pipeline/0.1 (civic intelligence POC)';
 /** Pages the crawl may read per town. Enough to reach a site's boards through its menus. */
 const DEFAULT_PAGE_BUDGET = 150;
+const MAX_PAGE_ATTEMPT_BUDGET = 500;
+const DEFAULT_CRAWL_PHASE_MS = 90_000;
+const MAX_CRAWL_PHASE_MS = 120_000;
 const MAX_DEPTH = 2;
 const TRIAL_DOCUMENTS = 6;
+const TRIAL_DOCUMENT_BYTES = 32 * 1024 * 1024;
+const TRIAL_INDEX_PAGES = 12;
 const DAY_MS = 86_400_000;
 /** The places a town's sources come from: itself and the local governments containing it. */
 const LOCAL_KINDS = new Set([
@@ -70,7 +77,10 @@ const OFFICIAL_ADAPTERS = new Set([
 /** A web search, when one is configured. It only supplies starting points; adoption is decided the same way. */
 export interface SearchProvider {
   name: string;
-  search(query: string): Promise<{ url: string; title: string }[]>;
+  search(
+    query: string,
+    signal?: AbortSignal
+  ): Promise<{ url: string; title: string }[]>;
 }
 
 export interface SourcingInput {
@@ -95,6 +105,17 @@ export interface SourcingInput {
   >;
   now?: Date;
   pageBudget?: number;
+  /** Required to qualify document sources; missing or unavailable scanners fail closed. */
+  trialScanner?: ContentScanner;
+  /** Hard cap over all discovery HTTP requests, including failed and trial requests. */
+  requestBudget?: number;
+  /** Discovery-wide hard deadline for HTTP work; defaults to five minutes. */
+  deadlineMs?: number;
+  /** Soft crawl-phase allowance; qualification trials still run after it expires. */
+  crawlDeadlineMs?: number;
+  /** Clock/wait seams for bounded discovery policy tests. */
+  requestClock?: () => number;
+  requestWait?: (milliseconds: number, signal: AbortSignal) => Promise<void>;
 }
 
 export interface Candidate {
@@ -125,58 +146,150 @@ export async function discoverSources(input: SourcingInput): Promise<{
   decisions: SourcingDecision[];
   searched: string | null;
   pagesRead: number;
+  requestCount: number;
+  requestBudget: number;
+  incomplete: boolean;
+  incompleteReason: string | null;
 }> {
   const now = input.now ?? new Date();
-  const seeds = await seedsFor(input);
-  const crawl = await crawlFrom(
-    seeds,
-    input.httpClient,
-    input.pageBudget ?? DEFAULT_PAGE_BUDGET
+  const pageAttemptBudget = boundedLimit(
+    input.pageBudget,
+    DEFAULT_PAGE_BUDGET,
+    MAX_PAGE_ATTEMPT_BUDGET
   );
-  // A site the directories or configured sources mark as a place's own is
-  // its own however the crawl reached it, search included.
-  const officialHosts = new Set(
-    seeds.filter((seed) => seed.official).map((seed) => hostOf(seed.url))
+  const crawlDeadlineMs = boundedLimit(
+    input.crawlDeadlineMs,
+    DEFAULT_CRAWL_PHASE_MS,
+    MAX_CRAWL_PHASE_MS
   );
-  for (const candidate of crawl.candidates)
-    if (officialHosts.has(hostOf(candidate.source.url)))
-      candidate.official = true;
-  const homepages = new Map<string, string | null>();
-  const known = new Set(
-    input.existing.flatMap((source) => [
-      source.sourceKey,
-      normalizedAddress(source.url),
-    ])
-  );
-  const decisions: SourcingDecision[] = [];
-  const seen = new Set<string>();
-  for (const candidate of crawl.candidates) {
-    const address = normalizedAddress(candidate.source.url);
-    if (seen.has(address)) continue;
-    seen.add(address);
-    if (known.has(address) || known.has(candidate.source.sourceKey)) continue; // already configured: not a decision worth logging
-    const decision = await judge(
-      candidate,
-      {
-        ...input,
-        existing: [
-          ...input.existing,
-          ...decisions
-            .filter((made) => made.adopted)
-            .map((made) => made.source),
-        ],
-      },
-      now,
-      crawl.robots,
-      homepages
+  const discoveryHttp = createDiscoveryHttpClient(input.httpClient, {
+    requestBudget: input.requestBudget,
+    deadlineMs: input.deadlineMs,
+    robotsPolicy: {
+      allowPublicCrossOriginRedirects: true,
+      deniedRegistrableDomains: restrictedPublisherDomains(),
+    },
+    now: input.requestClock,
+    wait: input.requestWait,
+  });
+  let searchFailure: string | null = null;
+  const discoveryInput = {
+    ...input,
+    discoverySignal: discoveryHttp.signal,
+    httpClient: discoveryHttp.httpClient,
+    search: input.search
+      ? {
+          name: input.search.name,
+          search: async (query: string) => {
+            try {
+              return await withAbortSignal(
+                () => input.search!.search(query, discoveryHttp.signal),
+                discoveryHttp.signal
+              );
+            } catch (error) {
+              searchFailure = `Search provider unavailable: ${
+                error instanceof Error ? error.message : String(error)
+              }`;
+              throw error;
+            }
+          },
+        }
+      : input.search,
+  };
+  let crawl: Crawl = {
+    candidates: [],
+    pagesRead: 0,
+    attempts: 0,
+    pageBudgetExhausted: false,
+    crawlDeadlineExceeded: false,
+  };
+  let decisions: SourcingDecision[] = [];
+  try {
+    const seeds = await withAbortSignal(
+      () => seedsFor(discoveryInput),
+      discoveryHttp.signal
     );
-    decisions.push(decision);
+    crawl = await crawlFrom(
+      seeds,
+      discoveryHttp.httpClient,
+      pageAttemptBudget,
+      crawlDeadlineMs,
+      input.requestClock ?? Date.now
+    );
+    // A site the directories or configured sources mark as a place's own is
+    // its own however the crawl reached it, search included.
+    const officialHosts = new Set(
+      seeds.filter((seed) => seed.official).map((seed) => hostOf(seed.url))
+    );
+    for (const candidate of crawl.candidates)
+      if (officialHosts.has(hostOf(candidate.source.url)))
+        candidate.official = true;
+    const homepages = new Map<string, string | null>();
+    const known = new Set(
+      input.existing.flatMap((source) => [
+        source.sourceKey,
+        normalizedAddress(source.url),
+      ])
+    );
+    const seen = new Set<string>();
+    for (const candidate of crawl.candidates) {
+      const address = normalizedAddress(candidate.source.url);
+      if (seen.has(address)) continue;
+      seen.add(address);
+      if (known.has(address) || known.has(candidate.source.sourceKey)) continue; // already configured: not a decision worth logging
+      const decision = await judge(
+        candidate,
+        {
+          ...discoveryInput,
+          existing: [
+            ...input.existing,
+            ...decisions
+              .filter((made) => made.adopted)
+              .map((made) => made.source),
+          ],
+        },
+        now,
+        homepages
+      );
+      decisions.push(decision);
+    }
+  } catch (error) {
+    if (
+      !(error instanceof DiscoveryDeadlineError) &&
+      !(error instanceof DiscoveryRequestLimitError)
+    )
+      throw error;
+  } finally {
+    discoveryHttp.close();
   }
+  const requestStatus = discoveryHttp.snapshot();
+  const incompleteReason = requestStatus.deadlineExceeded
+    ? 'Discovery reached its deadline before all work completed.'
+    : requestStatus.budgetExhausted
+    ? `Discovery reached its total HTTP request budget (${requestStatus.requestBudget}).`
+    : crawl.pageBudgetExhausted
+    ? `Discovery reached its page-attempt budget (${pageAttemptBudget}).`
+    : crawl.crawlDeadlineExceeded
+    ? 'Discovery stopped crawling after its crawl-phase allowance; candidate qualification continued.'
+    : searchFailure;
   return {
     decisions,
     searched: input.search ? input.search.name : null,
     pagesRead: crawl.pagesRead,
+    requestCount: requestStatus.requests,
+    requestBudget: requestStatus.requestBudget,
+    incomplete: incompleteReason !== null,
+    incompleteReason,
   };
+}
+
+function boundedLimit(
+  value: number | undefined,
+  fallback: number,
+  maximum: number
+): number {
+  if (value === undefined || !Number.isFinite(value)) return fallback;
+  return Math.min(maximum, Math.max(1, Math.floor(value)));
 }
 
 /** Where to start: what the directories list, the places' own sites, the origins of sources they already have, and search results. */
@@ -259,59 +372,107 @@ async function seedsFor(input: SourcingInput): Promise<Seed[]> {
 
 interface Crawl {
   candidates: Candidate[];
-  robots: Map<string, PublisherRobots | null>;
   pagesRead: number;
+  attempts: number;
+  pageBudgetExhausted: boolean;
+  crawlDeadlineExceeded: boolean;
 }
 
 /** Breadth-first from the seeds, same site only, two links deep, within a page budget. */
 async function crawlFrom(
   seeds: readonly Seed[],
   httpClient: HttpClient,
-  budget: number
+  budget: number,
+  crawlDeadlineMs: number,
+  clock: () => number
 ): Promise<Crawl> {
-  const robots = new Map<string, PublisherRobots | null>();
   const candidates: Candidate[] = [];
   const visited = new Set<string>();
   const queue: { url: string; depth: number; seed: Seed }[] = seeds.map(
     (seed) => ({ url: seed.url, depth: 0, seed })
   );
   let pagesRead = 0;
-  while (queue.length && pagesRead < budget) {
-    const { url, depth, seed } = queue.shift()!;
-    const key = normalizedAddress(url);
-    if (visited.has(key)) continue;
-    visited.add(key);
-    // A directory may list a site as http:// or under the wrong www; the
-    // outbound policy will not follow a redirect to another origin, so the
-    // likely addresses are tried in turn, each checked against its own robots.txt.
-    let page: Page | null = null;
-    for (const address of depth === 0 ? addressesToTry(url) : [url]) {
-      if (!(await allowed(address, httpClient, robots))) break;
-      page = await fetchPage(address, httpClient);
-      if (page) break;
+  let attempts = 0;
+  let budgetStopped = false;
+  const phase = new AbortController();
+  const startedAt = clock();
+  const phaseTimer = setTimeout(
+    () => phase.abort(new Error('discovery crawl phase timed out')),
+    crawlDeadlineMs
+  );
+  phaseTimer.unref?.();
+  let crawlDeadlineExceeded = false;
+  const expired = () => {
+    if (clock() - startedAt >= crawlDeadlineMs || phase.signal.aborted) {
+      phase.abort();
+      crawlDeadlineExceeded = true;
+      return true;
     }
-    if (!page) continue;
-    pagesRead += 1;
-    candidates.push(...candidatesOn(page, seed));
-    if (depth >= MAX_DEPTH) continue;
-    for (const link of promisingLinks(page)) {
-      // The site the page came from: a listed domain may redirect to the
-      // government's new one (cityofadel.us to cityofadelga.gov).
-      if (!sameSite(link, page.url)) continue;
-      // Meeting records first: an agenda centre's boards before a news page,
-      // so the budget is spent where the records are.
-      const entry = { url: link, depth: depth + 1, seed };
-      if (MEETING_LINK.test(link)) {
-        const at = queue.findIndex(
-          (queued) =>
-            !MEETING_LINK.test(queued.url) && queued.depth >= entry.depth
-        );
-        if (at < 0) queue.push(entry);
-        else queue.splice(at, 0, entry);
-      } else queue.push(entry);
+    return false;
+  };
+  try {
+    while (queue.length && attempts < budget && !expired()) {
+      const { url, depth, seed } = queue.shift()!;
+      const key = normalizedAddress(url);
+      if (visited.has(key)) continue;
+      visited.add(key);
+      // A directory may list a site as http:// or under the wrong www; the
+      // outbound policy will not follow a redirect to another origin, so the
+      // likely addresses are tried in turn, each checked against its own robots.txt.
+      let page: Page | null = null;
+      const addresses = depth === 0 ? addressesToTry(url) : [url];
+      for (const address of addresses) {
+        if (attempts >= budget) {
+          budgetStopped = true;
+          break;
+        }
+        attempts += 1;
+        try {
+          if (!((await httpClient.isAllowed?.(address, phase.signal)) ?? true))
+            break;
+          page = await fetchPage(address, httpClient, phase.signal);
+        } catch (error) {
+          if (phase.signal.aborted) {
+            crawlDeadlineExceeded = true;
+            break;
+          }
+          throw error;
+        }
+        if (expired()) break;
+        if (page) break;
+      }
+      if (!page) continue;
+      pagesRead += 1;
+      candidates.push(...candidatesOn(page, seed));
+      if (depth >= MAX_DEPTH) continue;
+      for (const link of promisingLinks(page)) {
+        // The site the page came from: a listed domain may redirect to the
+        // government's new one (cityofadel.us to cityofadelga.gov).
+        if (!sameSite(link, page.url)) continue;
+        // Meeting records first: an agenda centre's boards before a news page,
+        // so the budget is spent where the records are.
+        const entry = { url: link, depth: depth + 1, seed };
+        if (MEETING_LINK.test(link)) {
+          const at = queue.findIndex(
+            (queued) =>
+              !MEETING_LINK.test(queued.url) && queued.depth >= entry.depth
+          );
+          if (at < 0) queue.push(entry);
+          else queue.splice(at, 0, entry);
+        } else queue.push(entry);
+      }
     }
+  } finally {
+    clearTimeout(phaseTimer);
   }
-  return { candidates, robots, pagesRead };
+  return {
+    candidates,
+    pagesRead,
+    attempts,
+    pageBudgetExhausted:
+      budgetStopped || (queue.length > 0 && attempts >= budget),
+    crawlDeadlineExceeded,
+  };
 }
 
 interface Page {
@@ -323,7 +484,8 @@ interface Page {
 
 async function fetchPage(
   url: string,
-  httpClient: HttpClient
+  httpClient: HttpClient,
+  incomingSignal?: AbortSignal
 ): Promise<Page | null> {
   try {
     // Town sites are often served from their CMS vendor's host (Tift County's
@@ -332,7 +494,9 @@ async function fetchPage(
     // are still refused by the policy.
     const response = await httpClient.fetch(url, {
       headers: { 'User-Agent': USER_AGENT, Accept: 'text/html' },
-      signal: AbortSignal.timeout(20_000),
+      signal: incomingSignal
+        ? AbortSignal.any([incomingSignal, AbortSignal.timeout(20_000)])
+        : AbortSignal.timeout(20_000),
       policy: {
         allowPublicCrossOriginRedirects: true,
         deniedRegistrableDomains: restrictedPublisherDomains(),
@@ -371,43 +535,6 @@ function addressesToTry(url: string): string[] {
   } catch {
     return [url];
   }
-}
-
-/** Whether robots.txt lets this pipeline read the page. One robots.txt per origin; unreadable means allowed, as the standard says. */
-async function allowed(
-  url: string,
-  httpClient: HttpClient,
-  cache: Map<string, PublisherRobots | null>
-): Promise<boolean> {
-  let parsed: URL;
-  try {
-    parsed = new URL(url);
-  } catch {
-    return false;
-  }
-  if (!cache.has(parsed.origin)) {
-    const robotsUrl = `${parsed.origin}/robots.txt`;
-    try {
-      const response = await httpClient.fetch(robotsUrl, {
-        headers: { 'User-Agent': USER_AGENT },
-        signal: AbortSignal.timeout(10_000),
-        policy: {
-          allowPublicCrossOriginRedirects: true,
-          deniedRegistrableDomains: restrictedPublisherDomains(),
-        },
-      });
-      cache.set(
-        parsed.origin,
-        response.ok ? parseRobots(await response.text(), robotsUrl) : null
-      );
-    } catch {
-      cache.set(parsed.origin, null);
-    }
-  }
-  const robots = cache.get(parsed.origin);
-  return robots
-    ? robotsAllows(robots, `${parsed.pathname}${parsed.search}`)
-    : true;
 }
 
 /** Links worth following toward a source: meetings, agendas, boards, news. */
@@ -585,9 +712,8 @@ function candidatesOn(page: Page, seed: Seed): Candidate[] {
  */
 async function judge(
   candidate: Candidate,
-  input: SourcingInput,
+  input: SourcingInput & { discoverySignal?: AbortSignal },
   now: Date,
-  robots: Map<string, PublisherRobots | null>,
   homepages: Map<string, string | null> = new Map()
 ): Promise<SourcingDecision> {
   const refuse = (...reasons: string[]): SourcingDecision => ({
@@ -695,7 +821,7 @@ async function judge(
       } restricts how its work may be used, so it is only read snippet-only through a source configured by hand.`
     );
   }
-  if (!(await allowed(candidate.source.url, input.httpClient, robots))) {
+  if (!((await input.httpClient.isAllowed?.(candidate.source.url)) ?? true)) {
     return refuse('Its robots.txt does not allow this pipeline to read it.');
   }
   let adapter;
@@ -706,20 +832,53 @@ async function judge(
       `No adapter named ${candidate.source.adapter} is registered.`
     );
   }
+  if (candidate.source.adapter === 'document' && !input.trialScanner)
+    return refuse(
+      'A document trial was refused because the virus scanner is unavailable.'
+    );
   const since = new Date(now.getTime() - DISCOVERY_HISTORY_DAYS * DAY_MS)
     .toISOString()
     .slice(0, 10);
   const until = now.toISOString().slice(0, 10);
   let items: { title: string; date: string | null; text: string }[] = [];
+  const trialBlobs = memoryBlobStore();
+  const blobStore =
+    candidate.source.adapter === 'document'
+      ? createScanningBlobStore(trialBlobs, input.trialScanner!)
+      : trialBlobs;
+  const trialTimeout = AbortSignal.timeout(90_000);
+  const signal = input.discoverySignal
+    ? AbortSignal.any([trialTimeout, input.discoverySignal])
+    : trialTimeout;
   try {
-    const blobStore = memoryBlobStore();
-    const fetched = await adapter.fetch(candidate.source, {
-      locality: input.locality,
-      httpClient: input.httpClient,
-      blobStore,
-      coverageRange: { requestedStart: since, requestedEnd: until },
-      signal: AbortSignal.timeout(90_000),
-    });
+    const fetched = await withAbortSignal(
+      () =>
+        adapter.fetch(candidate.source, {
+          locality: input.locality,
+          httpClient: input.httpClient,
+          blobStore,
+          coverageRange: { requestedStart: since, requestedEnd: until },
+          signal,
+          ...(candidate.source.adapter === 'document'
+            ? {
+                documentTrial: {
+                  maxDocuments: TRIAL_DOCUMENTS,
+                  maxBytes: TRIAL_DOCUMENT_BYTES,
+                  maxIndexPages: TRIAL_INDEX_PAGES,
+                },
+              }
+            : {}),
+        }),
+      signal
+    );
+    const scanFailure = fetched.find(
+      (result) =>
+        result.kind === 'failed' &&
+        (result.error.code === 'infected' ||
+          result.error.code === 'scanner-unavailable')
+    );
+    if (scanFailure?.kind === 'failed')
+      return refuse(`A trial read was refused: ${scanFailure.error.message}`);
     const documents = fetched
       .filter((result) => result.kind === 'fetched')
       .slice(0, TRIAL_DOCUMENTS);
@@ -733,15 +892,19 @@ async function judge(
     }
     for (const document of documents) {
       if (document.kind !== 'fetched') continue;
-      const drafts = await adapter.parse(
-        {
-          url: document.url,
-          contentType: document.contentType,
-          payload: document.payload,
-          fetchedAt: document.fetchedAt,
-        },
-        candidate.source,
-        { blobStore }
+      const drafts = await withAbortSignal(
+        () =>
+          adapter.parse(
+            {
+              url: document.url,
+              contentType: document.contentType,
+              payload: document.payload,
+              fetchedAt: document.fetchedAt,
+            },
+            candidate.source,
+            { blobStore, signal, ephemeral: true }
+          ),
+        signal
       );
       items.push(
         ...drafts.map((draft) => ({
@@ -757,6 +920,8 @@ async function judge(
         error instanceof Error ? error.message : String(error)
       }`
     );
+  } finally {
+    trialBlobs.clear();
   }
   items = items.filter((item) => item.title.trim());
   const recent = items.filter(
@@ -1105,10 +1270,12 @@ function sameSite(link: string, base: string): boolean {
 }
 
 /** Blobs for a trial read, kept only as long as the trial. */
-function memoryBlobStore(): BlobStore {
+function memoryBlobStore(): BlobStore & { clear(): void } {
   const blobs = new Map<string, Uint8Array>();
+  let closed = false;
   return {
     async put(input: Uint8Array, contentType: string): Promise<BlobRef> {
+      if (closed) throw new Error('trial blob store is closed');
       const sha256 = createHash('sha256').update(input).digest('hex');
       blobs.set(sha256, input);
       return {
@@ -1120,12 +1287,47 @@ function memoryBlobStore(): BlobStore {
       };
     },
     async get(ref: BlobRef): Promise<Uint8Array> {
+      if (closed) throw new Error('trial blob store is closed');
       const blob = blobs.get(ref.sha256);
       if (!blob) throw new Error('blob not found');
       return blob;
     },
     async has(ref: BlobRef): Promise<boolean> {
-      return blobs.has(ref.sha256);
+      return !closed && blobs.has(ref.sha256);
+    },
+    clear(): void {
+      closed = true;
+      blobs.clear();
     },
   };
+}
+
+function withAbortSignal<T>(
+  start: () => Promise<T>,
+  signal: AbortSignal
+): Promise<T> {
+  if (signal.aborted)
+    return Promise.reject(signal.reason ?? new Error('trial timed out'));
+  return new Promise<T>((resolve, reject) => {
+    const onAbort = () => reject(signal.reason ?? new Error('trial timed out'));
+    signal.addEventListener('abort', onAbort, { once: true });
+    let operation: Promise<T>;
+    try {
+      operation = start();
+    } catch (error) {
+      signal.removeEventListener('abort', onAbort);
+      reject(error);
+      return;
+    }
+    operation.then(
+      (value) => {
+        signal.removeEventListener('abort', onAbort);
+        resolve(value);
+      },
+      (error: unknown) => {
+        signal.removeEventListener('abort', onAbort);
+        reject(error);
+      }
+    );
+  });
 }

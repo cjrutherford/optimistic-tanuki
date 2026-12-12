@@ -326,8 +326,13 @@ export async function inspectSite({
   siteUrl,
   expectedRevision = null,
 }) {
-  if (!['OT', 'TS'].includes(product))
-    throw new Error('product must be OT or TS');
+  const apps = {
+    OT: 'client-interface',
+    TS: 'local-hub',
+    FORGE: 'forgeofwill',
+  };
+  if (!Object.hasOwn(apps, product))
+    throw new Error('product must be OT, TS or FORGE');
   if (expectedRevision !== null && !/^[a-f0-9]{40}$/i.test(expectedRevision)) {
     throw new Error('expectedRevision must be a full 40-character Git SHA');
   }
@@ -377,7 +382,7 @@ export async function inspectSite({
     try {
       manifest = validateServedManifest(
         JSON.parse(manifestResponse.bytes.toString('utf8')),
-        product === 'OT' ? 'client-interface' : 'local-hub'
+        apps[product]
       );
     } catch (error) {
       result.status = 'failed';

@@ -11,7 +11,11 @@ import { EntitySchema } from 'typeorm';
  *   `localDate` is what `sourcingDue` reads as `lastSearched`; `detail` holds
  *   the run summary. The source-specific columns are null.
  */
-export type SourcingDecisionKind = 'adopted' | 'refused' | 'searched';
+export type SourcingDecisionKind =
+  | 'adopted'
+  | 'refused'
+  | 'searched'
+  | 'refreshed';
 
 export interface SourcingDecisionRow {
   id?: number;

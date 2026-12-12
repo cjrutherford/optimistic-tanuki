@@ -41,6 +41,11 @@ export class SourceOpsController {
     return this.guard(() => this.service.health(payload.slug));
   }
 
+  @MessagePattern({ cmd: CivicBriefingCommands.SOURCE_REFRESH })
+  refresh(@Payload() payload: { slug: string; reason: string; actor: string }) {
+    return this.guard(() => this.service.refreshSources(payload));
+  }
+
   @MessagePattern({ cmd: CivicBriefingCommands.SOURCE_REQUESTS })
   requests(
     @Payload() payload?: PageInput & { slug?: string; status?: string }

@@ -17,6 +17,7 @@ import {
   type SearchProvider,
   type SourcingDecision,
   type BlobStore,
+  type ContentScanner,
 } from '@optimistic-tanuki/civic-core';
 import {
   GatewaySummarizer,
@@ -91,7 +92,9 @@ export class DailySchedule {
     /** The platform's virus-scanning blob store (D22); runs never use another. */
     private readonly blobStore?: BlobStore,
     /** Civic Core, when this deployment reads it: a matched tenant is adopted as the town's own source. */
-    private readonly civicCore?: CivicCoreClient
+    private readonly civicCore?: CivicCoreClient,
+    /** The same fail-closed scanner used by durable ingestion, for ephemeral discovery trials. */
+    private readonly trialScanner?: ContentScanner
   ) {
     this.store = new SourcingStore(dataSource);
     this.search = searchProviderFromEnvironment();
@@ -235,16 +238,18 @@ export class DailySchedule {
       );
       if (!plan.due) continue;
       const searched = await this.lastSearched(town.slug);
+      const retryAt = await this.nextSourcingAt(town.slug);
       const sourceless = searched !== null && this.sourceless(town);
       // A town searched and left with no sources is searched again on the
       // interval, not on every tick, and has nothing to run in between (D32).
-      const needsSourcing =
-        (plan.fresh && !sourceless) ||
-        sourcingDue(
-          searched,
-          clock.localDate,
-          this.config.sourcingIntervalDays
-        );
+      const needsSourcing = retryAt
+        ? now.getTime() >= Date.parse(retryAt)
+        : (plan.fresh && !sourceless) ||
+          sourcingDue(
+            searched,
+            clock.localDate,
+            this.config.sourcingIntervalDays
+          );
       if (sourceless && !needsSourcing) {
         this.noSources(town);
         continue;
@@ -413,6 +418,8 @@ export class DailySchedule {
           last = { periodEnd, cadence };
       let written = 0;
       let failures = 0;
+      let incomplete = 0;
+      let terminalAction = false;
       for (
         let day = shiftDate(today, -days);
         day <= today;
@@ -449,15 +456,32 @@ export class DailySchedule {
           last = { periodEnd: day, cadence: plan.cadence };
           written += 1;
           failures = 0;
-        } else if (++failures >= 3) {
-          done.push({
-            town: town.slug,
-            action: `backfill stopped at ${day} after 3 failures in a row; ${written} edition(s) written`,
-          });
-          break;
+        } else {
+          incomplete += 1;
+          if (status === 'deferred' || status === 'skipped-overlap') {
+            done.push({
+              town: town.slug,
+              action: `backfill ${status} at ${day}; ${written} edition(s) written`,
+            });
+            terminalAction = true;
+            break;
+          }
+          if (countsAsRunFailure(status) && ++failures >= 3) {
+            done.push({
+              town: town.slug,
+              action: `backfill stopped at ${day} after 3 failures in a row; ${written} edition(s) written`,
+            });
+            terminalAction = true;
+            break;
+          }
         }
       }
-      if (failures < 3)
+      if (!terminalAction && incomplete)
+        done.push({
+          town: town.slug,
+          action: `backfill failed: ${incomplete} due day(s) not published; ${written} edition(s) written`,
+        });
+      else if (!terminalAction)
         done.push({
           town: town.slug,
           action: `backfill of ${days} days: ${written} edition(s) written`,
@@ -508,6 +532,10 @@ export class DailySchedule {
    */
   protected async refreshRegistry(): Promise<void> {
     await this.registrySource.refresh({ sync: false });
+  }
+
+  protected nextSourcingAt(slug: string): Promise<string | null> {
+    return this.store.nextSourcingAt(slug);
   }
 
   protected lastSearched(slug: string): Promise<string | null> {
@@ -661,7 +689,7 @@ export class DailySchedule {
         );
         return result.status;
       }
-      this.failed(town.slug, localDate);
+      if (countsAsRunFailure(result.status)) this.failed(town.slug, localDate);
       this.logger.warn(
         `${town.slug}: ${result.status}${
           result.blockedReason ? ` (${result.blockedReason})` : ''
@@ -719,19 +747,27 @@ export class DailySchedule {
         officialSites: directories.sites,
         governmentDomains: directories.governmentDomains,
         pageBudget: this.config.sourcingPageBudget,
+        trialScanner: this.trialScanner,
       });
       const { searched, pagesRead } = discovery;
       const found = [...discovery.decisions];
+      const incompleteReasons = [...directories.notes];
+      if (discovery.incompleteReason)
+        incompleteReasons.push(discovery.incompleteReason);
       if (this.civicCore) {
         const civic = await civicCoreDecisions(
           this.civicCore,
           town,
           this.registry.all()
         );
-        if (civic.unreachable)
+        if (civic.unreachable) {
+          incompleteReasons.push(
+            `Civic Core unreachable: ${civic.unreachable}`
+          );
           this.logger.warn(
             `${town.slug}: Civic Core unreachable, skipped: ${civic.unreachable}`
           );
+        }
         found.push(...civic.decisions);
       }
       // An operator's block or pin outranks what discovery decided (SD.6).
@@ -750,13 +786,22 @@ export class DailySchedule {
           searched,
           adopted: adopted.length,
           refused: decisions.length - adopted.length,
+          outcome:
+            discovery.incomplete || incompleteReasons.length
+              ? 'incomplete'
+              : added || !this.sourceless(town)
+              ? 'complete'
+              : 'no-results',
+          reasons: incompleteReasons,
+          requestCount: discovery.requestCount,
           officialSites: directories.sites.map((site) => ({
             url: site.url,
             ownerSlug: site.ownerSlug,
             via: site.via,
           })),
         },
-        at
+        at,
+        this.config.sourcingIntervalDays
       );
       for (const decision of decisions)
         await this.store.recordDecision(town.slug, decision, at);
@@ -776,8 +821,21 @@ export class DailySchedule {
             : ''
         }`
       );
-      return summary;
+      return discovery.incomplete || incompleteReasons.length
+        ? `sourcing incomplete: ${
+            incompleteReasons.join('; ') || 'request budget exhausted'
+          }; ${summary}`
+        : summary;
     } catch (error) {
+      await this.store.recordSearch(town.slug, localDate, {
+        pagesRead: 0,
+        searched: null,
+        adopted: 0,
+        refused: 0,
+        officialSites: [],
+        outcome: 'failed',
+        reasons: [error instanceof Error ? error.message : String(error)],
+      });
       this.logger.error(
         `${town.slug}: sourcing failed: ${
           error instanceof Error ? error.message : String(error)
@@ -802,4 +860,9 @@ interface RunMode {
   pullOnly?: boolean;
   /** Write the edition for this past local date from stored records. */
   periodEnd?: string;
+}
+
+/** Lock deferral and overlap are not failed run attempts. */
+export function countsAsRunFailure(status: string): boolean {
+  return status === 'failed' || status === 'blocked';
 }
