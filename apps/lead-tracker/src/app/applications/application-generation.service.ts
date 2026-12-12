@@ -104,6 +104,33 @@ export class ApplicationGenerationService {
     // that is a bug worth surfacing rather than hiding.
     const guardedResume = guardResume(resume, facts);
     const guardedLetter = guardCoverLetter(coverLetter, facts);
+    // A syntactically valid model response can become empty after verification.
+    // Keep the guard's evidence even when we restore the candidate's own text.
+    const cv = guardedResume.value;
+    const letter = guardedLetter.value;
+    const hasLetter = Boolean(
+      letter.opening?.trim() || letter.body.some((line) => line.trim())
+    );
+    const hasResume = Boolean(
+      cv.skills.length ||
+        cv.summary?.trim() ||
+        cv.roles.length ||
+        cv.certifications.length
+    );
+    modelGenerated = modelGenerated && (hasResume || hasLetter);
+    if (!cv.skills.length || !hasResume) {
+      const trusted = guardResume(
+        this.buildResumeDeterministically(profile, lead),
+        facts
+      ).value;
+      if (!hasResume) guardedResume.value = trusted;
+      else cv.skills = trusted.skills;
+    }
+    if (!hasLetter)
+      guardedLetter.value = guardCoverLetter(
+        this.buildCoverLetterDeterministically(profile, lead),
+        facts
+      ).value;
     const removedClaims = [
       ...guardedResume.removedClaims,
       ...guardedLetter.removedClaims,
@@ -148,6 +175,7 @@ Certifications: ${
         ...(profile.resumeDerivedCertifications || []),
       ].join(', ') || 'none'
     }
+Experience: ${(profile.resumeDerivedExperience || []).join('; ')}
 Roles:
 ${roles || '(none parsed)'}`;
   }
@@ -165,17 +193,39 @@ out entirely — do not imply it. Inventing content makes the document unusable.
     lead: Lead,
     postingText: string
   ): Promise<TailoredResume> {
+    const skills = Array.from(
+      new Set(
+        [
+          ...(profile.skills || []),
+          ...(profile.resumeDerivedSkills || []),
+        ].filter((s) => s.trim())
+      )
+    );
+    const schema = skills.length
+      ? {
+          ...RESUME_SCHEMA,
+          properties: {
+            ...RESUME_SCHEMA.properties,
+            skills: {
+              type: 'array',
+              minItems: 1,
+              maxItems: skills.length,
+              items: { type: 'string', enum: skills },
+            },
+          },
+        }
+      : RESUME_SCHEMA;
     return this.llm.generateJson<TailoredResume>(
       `You tailor an existing resume to one job posting.
 
 ${this.antiFabricationRule}
 
 Select and order the candidate's real highlights by relevance to the posting.
-Order their real skills by relevance. Keep the summary to two sentences.`,
+Copy skill names exactly as supplied and order them by relevance. Keep the summary to two sentences.`,
       `POSTING:\n${postingText}\n\nCANDIDATE MATERIAL:\n${this.describeProfile(
         profile
       )}`,
-      RESUME_SCHEMA
+      schema
     );
   }
 
@@ -277,8 +327,15 @@ Two to four body paragraphs. Every claim must trace to the candidate material.`,
       greeting: lead.company
         ? `Dear ${lead.company} hiring team,`
         : 'Dear hiring team,',
-      opening: profile.resumeParseSummary || profile.madLibSummary || '',
-      body: topHighlights,
+      opening:
+        profile.resumeParseSummary ||
+        profile.madLibSummary ||
+        (profile.skills?.length
+          ? 'I have experience with ' + profile.skills.join(', ')
+          : ''),
+      body: topHighlights.length
+        ? topHighlights
+        : (profile.resumeDerivedExperience || []).slice(0, 3),
       closing: '',
       signOff: 'Sincerely,',
     };

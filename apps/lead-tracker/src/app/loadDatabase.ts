@@ -61,6 +61,8 @@ const loadDatabase = (config: ConfigService) => {
   ];
   const ormConfig: PostgresConnectionOptions = {
     type: 'postgres',
+    // Bound pool checkout under load, including the connection held by a job claim.
+    connectTimeoutMS: 4000,
     host: database.host,
     port: database.port,
     username: database.username,
