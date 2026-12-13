@@ -1036,6 +1036,8 @@ services:
         condition: service_started
       statocyst:
         condition: service_started
+      sanctuary-sync:
+        condition: service_started
       leads-app:
         condition: service_started
       lead-tracker:
@@ -1507,6 +1509,40 @@ services:
     environment:
       - NODE_ENV=development
       - PORT=3030
+    depends_on:
+      postgres:
+        condition: service_healthy
+      db-setup:
+        condition: service_completed_successfully
+
+  sanctuary-sync:
+    container_name: ot_sanctuary_sync
+    user: '${LOCAL_UID:-1000}:${LOCAL_GID:-1000}'
+    build:
+      context: .
+      dockerfile: ./docker/dev/node-runtime.Dockerfile
+    volumes:
+      - ./dist/apps:/usr/src/app/dist/apps
+      - /usr/src/app/node_modules
+    command:
+      [
+        'dumb-init',
+        './node_modules/.bin/nodemon',
+        '--watch',
+        '/usr/src/app/dist/apps/sanctuary-sync',
+        '--ext',
+        'js,json',
+        '--exec',
+        'node --inspect=0.0.0.0:9258',
+        '-L',
+        'dist/apps/sanctuary-sync/main.js',
+      ]
+    ports:
+      - '9258:9258'
+    environment:
+      - NODE_ENV=development
+      - LISTEN_PORT=3031
+      - DATABASE_NAME=ot_sanctuary_sync
     depends_on:
       postgres:
         condition: service_healthy

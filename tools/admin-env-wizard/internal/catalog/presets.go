@@ -781,6 +781,40 @@ func (c *Catalog) initServices() {
 			},
 		},
 		{
+			ID:       "sanctuary-sync",
+			Name:     "Sanctuary Sync Service",
+			Category: CategoryService,
+			Compose: ComposeMetadata{
+				BuildContext:  ".",
+				Dockerfile:    "./apps/sanctuary-sync/Dockerfile",
+				ContainerPort: 3031,
+				ExternalPort:  3031,
+				DependsOn:     []string{"postgres"},
+				EnvDefaults: map[string]string{
+					"NODE_ENV":      "production",
+					"LISTEN_PORT":   "3031",
+					"DATABASE_NAME": "ot_sanctuary_sync",
+				},
+			},
+			K8s: K8sMetadata{
+				Replicas:     1,
+				InternalPort: 3031,
+				ServiceType:  "ClusterIP",
+				Resources: ResourceLimits{
+					Requests: MemoryCPU{Memory: "128Mi", CPU: "100m"},
+					Limits:   MemoryCPU{Memory: "512Mi", CPU: "500m"},
+				},
+				Probes: ProbesConfig{
+					Liveness:  ProbeConfig{Port: 3031, Initial: 30, Period: 10},
+					Readiness: ProbeConfig{Port: 3031, Initial: 10, Period: 5},
+				},
+			},
+			Image: ImageMetadata{Name: "cjrutherford/optimistic_tanuki_sanctuary_sync", Tag: "latest"},
+			Dependencies: []Dependency{
+				{ServiceID: "postgres", Required: true, Database: domain.InfraPostgres},
+			},
+		},
+		{
 			ID:       "payments",
 			Name:     "Payments Service",
 			Category: CategoryService,

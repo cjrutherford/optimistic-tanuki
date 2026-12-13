@@ -85,6 +85,11 @@ services:
     transport: TCP
     host: statocyst
     port: 3030
+  sanctuary_sync:
+    name: sanctuary_sync
+    transport: TCP
+    host: sanctuary-sync
+    port: 3031
   wellness:
     name: wellness
     transport: TCP

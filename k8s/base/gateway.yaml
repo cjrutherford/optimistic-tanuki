@@ -53,6 +53,10 @@ spec:
               value: 'profile'
             - name: PROFILE_PORT
               value: '3002'
+            - name: SANCTUARY_SYNC_HOST
+              value: 'sanctuary-sync'
+            - name: SANCTUARY_SYNC_PORT
+              value: '3031'
             - name: ASSET_HOST
               value: 'asset'
             - name: ASSET_PORT

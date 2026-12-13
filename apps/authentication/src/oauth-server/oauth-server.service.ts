@@ -15,6 +15,8 @@ import { LessThan, Repository } from 'typeorm';
 import {
   STATOCYST_OAUTH_CLIENT_ID,
   statocystRedirectUris,
+  SANCTUARY_CLIENT_ID,
+  sanctuaryRedirects,
 } from '@optimistic-tanuki/constants';
 import { AccountDeletionFenceService } from '../account-deletion/account-deletion-fence.service';
 import { UserEntity } from '../user/entities/user.entity';
@@ -166,6 +168,7 @@ const text = (value: unknown): string | undefined =>
 @Injectable()
 export class OAuthServerService {
   private readonly logger = new Logger(OAuthServerService.name);
+  private readonly sanctuaryUris: Set<string>;
   private readonly redirectUris: Set<string>;
 
   constructor(
@@ -182,6 +185,9 @@ export class OAuthServerService {
     @Inject(OAUTH_SIGNING_KEY)
     private readonly signingKey: OAuthSigningKey | null
   ) {
+    this.sanctuaryUris = sanctuaryRedirects(
+      this.config.get<string>('OT_OAUTH_SANCTUARY_EXTRA_REDIRECTS')
+    );
     this.redirectUris = statocystRedirectUris(
       this.config.get<string>('OT_OAUTH_STATOCYST_EXTRA_REDIRECTS') ??
         process.env['OT_OAUTH_STATOCYST_EXTRA_REDIRECTS']
@@ -203,7 +209,16 @@ export class OAuthServerService {
     return resolveOAuthIssuer(this.config.get<string>('OT_OAUTH_ISSUER'));
   }
 
+  async sanctuaryActor(token: string) {
+    const actor = await this.actor(token, SANCTUARY_CLIENT_ID);
+    return actor ? { userId: actor.userId } : null;
+  }
+
   async statocystActor(token: string) {
+    return this.actor(token, STATOCYST_CLIENT_ID);
+  }
+
+  private async actor(token: string, client: string) {
     if (!this.signingKey || typeof token !== 'string' || token.length > 8192)
       return null;
     const parts = token.split('.');
@@ -227,8 +242,8 @@ export class OAuthServerService {
         h.typ !== 'JWT' ||
         h.kid !== this.key.kid ||
         c.iss !== this.issuer ||
-        c.aud !== STATOCYST_AUDIENCE ||
-        c.client_id !== STATOCYST_CLIENT_ID ||
+        c.aud !== client ||
+        c.client_id !== client ||
         !Number.isSafeInteger(c.exp) ||
         c.exp <= Date.now() / 1000 ||
         typeof c.sub !== 'string' ||
@@ -257,10 +272,17 @@ export class OAuthServerService {
     clientError?: boolean;
     redirectError?: string;
   } {
-    if (params.client_id !== STATOCYST_CLIENT_ID) {
+    const redirects =
+      params.client_id === SANCTUARY_CLIENT_ID
+        ? this.sanctuaryUris
+        : this.redirectUris;
+    if (
+      params.client_id !== STATOCYST_CLIENT_ID &&
+      params.client_id !== SANCTUARY_CLIENT_ID
+    ) {
       return { valid: false, clientError: true, reason: 'Unknown client.' };
     }
-    if (!params.redirect_uri || !this.redirectUris.has(params.redirect_uri)) {
+    if (!params.redirect_uri || !redirects.has(params.redirect_uri)) {
       return {
         valid: false,
         clientError: true,
@@ -335,8 +357,15 @@ export class OAuthServerService {
     }
     const clientId = text(body['client_id']);
     if (!clientId) return { ok: false, error: 'invalid_request' };
-    if (clientId !== STATOCYST_CLIENT_ID) {
+    if (clientId !== STATOCYST_CLIENT_ID && clientId !== SANCTUARY_CLIENT_ID) {
       return { ok: false, error: 'invalid_client' };
+    }
+    if (
+      clientId === SANCTUARY_CLIENT_ID &&
+      grantType !== 'authorization_code' &&
+      grantType !== 'refresh_token'
+    ) {
+      return { ok: false, error: 'unsupported_grant_type' };
     }
     switch (grantType) {
       case 'authorization_code':
@@ -659,7 +688,8 @@ export class OAuthServerService {
     const row = await this.codes.findOne({
       where: { codeHash: sha256Hex(code) },
     });
-    if (!row) return { ok: false, error: 'invalid_grant' };
+    if (!row || row.clientId !== body['client_id'])
+      return { ok: false, error: 'invalid_grant' };
     if (row.usedAt) {
       // A replayed code: assume it leaked and kill whatever it already minted.
       await this.revokeFamily(row.familyId);
@@ -678,7 +708,6 @@ export class OAuthServerService {
     }
     if (
       row.expiresAt.getTime() < Date.now() ||
-      row.clientId !== STATOCYST_CLIENT_ID ||
       row.redirectUri !== redirectUri
     ) {
       return { ok: false, error: 'invalid_grant' };
@@ -692,10 +721,14 @@ export class OAuthServerService {
     }
     const user = await this.activeUser(row.userId);
     if (!user) return { ok: false, error: 'invalid_grant' };
-    const refresh = await this.mintRefreshToken(row.userId, row.familyId);
+    const refresh = await this.mintRefreshToken(
+      row.userId,
+      row.familyId,
+      row.clientId
+    );
     return {
       ok: true,
-      body: this.tokenResponse(user, refresh),
+      body: this.tokenResponse(user, refresh, row.clientId),
     };
   }
 
@@ -708,7 +741,8 @@ export class OAuthServerService {
       ok: true,
       body: this.tokenResponse(
         rotated.context.user,
-        rotated.context.refreshToken
+        rotated.context.refreshToken,
+        rotated.context.clientId
       ),
     };
   }
@@ -717,7 +751,10 @@ export class OAuthServerService {
   private async rotateCore(
     body: Record<string, unknown>
   ): Promise<
-    | { ok: true; context: { user: UserEntity; refreshToken: string } }
+    | {
+        ok: true;
+        context: { user: UserEntity; refreshToken: string; clientId: string };
+      }
     | OAuthFailure
   > {
     const presented = text(body['refresh_token']);
@@ -725,7 +762,7 @@ export class OAuthServerService {
     const row = await this.refreshTokens.findOne({
       where: { tokenHash: sha256Hex(presented) },
     });
-    if (!row || row.clientId !== STATOCYST_CLIENT_ID || row.revokedAt) {
+    if (!row || row.clientId !== body['client_id'] || row.revokedAt) {
       return { ok: false, error: 'invalid_grant' };
     }
     if (row.rotatedAt) {
@@ -753,18 +790,31 @@ export class OAuthServerService {
       await this.revokeFamily(row.familyId);
       return { ok: false, error: 'invalid_grant' };
     }
-    const refresh = await this.mintRefreshToken(row.userId, row.familyId);
-    return { ok: true, context: { user, refreshToken: refresh } };
+    const refresh = await this.mintRefreshToken(
+      row.userId,
+      row.familyId,
+      row.clientId
+    );
+    return {
+      ok: true,
+      context: { user, refreshToken: refresh, clientId: row.clientId },
+    };
   }
 
   /** Always succeeds from the caller's view; revoking a refresh token kills its family. */
   async revoke(input: { token?: unknown; client_id?: unknown }): Promise<void> {
     const token = text(input.token);
-    if (!token || input.client_id !== STATOCYST_CLIENT_ID) return;
+    if (
+      !token ||
+      (input.client_id !== STATOCYST_CLIENT_ID &&
+        input.client_id !== SANCTUARY_CLIENT_ID)
+    )
+      return;
     const row = await this.refreshTokens.findOne({
       where: { tokenHash: sha256Hex(token) },
     });
-    if (row) await this.revokeFamily(row.familyId);
+    if (row && row.clientId === input.client_id)
+      await this.revokeFamily(row.familyId);
   }
 
   private async revokeFamily(familyId: string): Promise<void> {
@@ -787,14 +837,15 @@ export class OAuthServerService {
 
   private async mintRefreshToken(
     userId: string,
-    familyId: string
+    familyId: string,
+    clientId: string
   ): Promise<string> {
     const token = randomBytes(48).toString('base64url');
     await this.refreshTokens.save(
       this.refreshTokens.create({
         tokenHash: sha256Hex(token),
         familyId,
-        clientId: STATOCYST_CLIENT_ID,
+        clientId,
         userId,
         expiresAt: new Date(Date.now() + REFRESH_TOKEN_TTL_MS),
         rotatedAt: null,
@@ -806,14 +857,15 @@ export class OAuthServerService {
 
   private tokenResponse(
     user: UserEntity,
-    refreshToken: string
+    refreshToken: string,
+    clientId: string
   ): OAuthTokenResponse {
     return {
-      access_token: this.signAccessToken(user),
+      access_token: this.signAccessToken(user, clientId),
       token_type: 'Bearer',
       expires_in: ACCESS_TOKEN_TTL_S,
       refresh_token: refreshToken,
-      scope: STATOCYST_SCOPE,
+      scope: clientId,
     };
   }
 
@@ -837,16 +889,20 @@ export class OAuthServerService {
     return `${signingInput}.${signature.toString('base64url')}`;
   }
 
-  private signAccessToken(user: UserEntity): string {
+  private signAccessToken(
+    user: UserEntity,
+    clientId: string = STATOCYST_CLIENT_ID
+  ): string {
     const claims: Record<string, unknown> = {
       iss: this.issuer,
-      aud: STATOCYST_AUDIENCE,
+      aud: clientId,
       sub: user.id,
       ...this.timestamps(ACCESS_TOKEN_TTL_S),
       jti: randomUUID(),
-      client_id: STATOCYST_CLIENT_ID,
+      client_id: clientId,
     };
-    if (user.email && user.emailVerifiedAt) claims['email'] = user.email;
+    if (clientId === STATOCYST_CLIENT_ID && user.email && user.emailVerifiedAt)
+      claims['email'] = user.email;
     return this.signJwt(
       { alg: 'EdDSA', typ: 'JWT', kid: this.key.kid },
       claims

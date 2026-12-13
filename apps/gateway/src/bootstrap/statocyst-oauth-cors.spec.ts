@@ -89,3 +89,27 @@ it('allows bearer playlist writes only for registered origins', () => {
     )
   ).toBe(false);
 });
+
+it('limits sanctuary origins to their own account and common OAuth endpoints', () => {
+  for (const origin of [
+    'https://cjrutherford.github.io',
+    'https://localhost',
+    'aetheria://bundle',
+  ]) {
+    for (const endpoint of ['token', 'revoke', 'sanctuary']) {
+      expect(
+        run('OPTIONS', '/api/oauth/' + endpoint, origin).res.statusCode
+      ).toBe(204);
+    }
+    expect(run('OPTIONS', '/api/oauth/playlists', origin).res.ended).toBe(
+      false
+    );
+  }
+  expect(
+    run('OPTIONS', '/api/oauth/sanctuary', 'https://play.statocyst.app').res
+      .ended
+  ).toBe(false);
+  expect(
+    run('OPTIONS', '/api/oauth/sanctuary', 'https://wrong.example').res.ended
+  ).toBe(false);
+});

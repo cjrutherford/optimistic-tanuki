@@ -1053,3 +1053,92 @@ describe('OAuthServerService without a signing key', () => {
     }
   });
 });
+
+describe('sanctuary public client', () => {
+  const client_id = 'something-in-the-static';
+  const redirect_uri =
+    'https://cjrutherford.github.io/something-in-the-static/play.html';
+  const params = {
+    response_type: 'code',
+    client_id,
+    redirect_uri,
+    code_challenge: challenge(verifier),
+    code_challenge_method: 'S256',
+  };
+  it('isolates callbacks, including the two native shells, and requires PKCE', () => {
+    const { service } = setup();
+    for (const uri of [redirect_uri, 'com.aetheria.vpet://auth/callback']) {
+      expect(
+        service.validateAuthorizeRequest({ ...params, redirect_uri: uri }).valid
+      ).toBe(true);
+      expect(
+        service.validateAuthorizeRequest({
+          ...params,
+          client_id: 'statocyst',
+          redirect_uri: uri,
+        }).valid
+      ).toBe(false);
+    }
+    expect(
+      service.validateAuthorizeRequest({ ...params, redirect_uri: REDIRECT })
+        .valid
+    ).toBe(false);
+    expect(
+      service.validateAuthorizeRequest({
+        ...params,
+        code_challenge_method: 'plain',
+      }).valid
+    ).toBe(false);
+  });
+  it('binds codes, actors, rotation and revocation to the client and rejects relay grants', async () => {
+    const s = setup();
+    const { code } = await s.service.issueAuthorizationCode({
+      userId: s.user.id,
+      clientId: client_id,
+      redirectUri: redirect_uri,
+      codeChallenge: challenge(verifier),
+    });
+    expect((await exchange(s, code, { redirect_uri })).ok).toBe(false);
+    const first: any = await exchange(s, code, { client_id, redirect_uri });
+    expect(first.body.scope).toBe(client_id);
+    expect(await s.service.sanctuaryActor(first.body.access_token)).toEqual({
+      userId: s.user.id,
+    });
+    expect(await s.service.statocystActor(first.body.access_token)).toBeNull();
+    const stat: any = await exchange(s, await authorize(s));
+    expect(await s.service.sanctuaryActor(stat.body.access_token)).toBeNull();
+    const refresh = {
+      client_id,
+      grant_type: 'refresh_token',
+      refresh_token: first.body.refresh_token,
+    };
+    expect(
+      (await s.service.token({ ...refresh, client_id: 'statocyst' })).ok
+    ).toBe(false);
+    expect(
+      (
+        await s.service.token({
+          ...refresh,
+          grant_type: 'urn:statocyst:params:oauth:grant-type:pairing',
+        })
+      ).ok
+    ).toBe(false);
+    await s.service.revoke({
+      client_id: 'statocyst',
+      token: first.body.refresh_token,
+    });
+    const second: any = await s.service.token(refresh);
+    expect(await s.service.sanctuaryActor(second.body.access_token)).toEqual({
+      userId: s.user.id,
+    });
+    await s.service.revoke({ client_id, token: second.body.refresh_token });
+    expect(
+      (
+        await s.service.token({
+          ...refresh,
+          refresh_token: second.body.refresh_token,
+        })
+      ).ok
+    ).toBe(false);
+  });
+});

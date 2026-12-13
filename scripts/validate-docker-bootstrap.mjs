@@ -182,6 +182,7 @@ const phasedStartupServices = [
   'system-configurator-api',
   'finance',
   'statocyst',
+  'sanctuary-sync',
   'payments',
   'store',
   'assets',

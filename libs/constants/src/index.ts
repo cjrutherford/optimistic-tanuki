@@ -43,6 +43,14 @@ export {
   STATOCYST_APP_SCOPE,
   STATOCYST_SETTINGS_MAX_BYTES,
 } from './lib/libs/statocyst';
+export { SanctuarySyncCommands } from './lib/libs/sanctuary-sync';
+export type {
+  SanctuaryCompanionSnapshot,
+  SanctuarySnapshot,
+  SanctuarySyncActor,
+  SanctuarySyncResult,
+  SanctuarySyncWrite,
+} from './lib/libs/sanctuary-sync';
 export {
   GatewayComposition,
   GATEWAY_SERVICE_IDS,
@@ -227,3 +235,4 @@ export * from './lib/libs/nexus';
 export * from './lib/libs/civic';
 export * from './lib/libs/civic-briefing';
 export * from './lib/libs/statocyst-oauth';
+export * from './lib/libs/sanctuary-oauth';

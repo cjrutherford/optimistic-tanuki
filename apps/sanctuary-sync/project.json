@@ -1,0 +1,106 @@
+{
+  "name": "sanctuary-sync",
+  "$schema": "../../node_modules/nx/schemas/project-schema.json",
+  "sourceRoot": "apps/sanctuary-sync/src",
+  "projectType": "application",
+  "tags": ["type:app", "scope:sanctuary-sync", "platform:server", "visibility:internal"],
+  "targets": {
+    "build": {
+      "executor": "nx:run-commands",
+      "options": {
+        "command": "webpack-cli build",
+        "args": [
+          "--node-env=production"
+        ],
+        "cwd": "apps/sanctuary-sync"
+      },
+      "configurations": {
+        "development": {
+          "args": [
+            "--node-env=development"
+          ]
+        }
+      }
+    },
+    "prune-lockfile": {
+      "dependsOn": [
+        "build"
+      ],
+      "cache": true,
+      "executor": "@nx/js:prune-lockfile",
+      "outputs": [
+        "{workspaceRoot}/dist/apps/sanctuary-sync/package.json",
+        "{workspaceRoot}/dist/apps/sanctuary-sync/pnpm-lock.yaml"
+      ],
+      "options": {
+        "buildTarget": "build"
+      }
+    },
+    "copy-workspace-modules": {
+      "dependsOn": [
+        "build"
+      ],
+      "cache": true,
+      "outputs": [
+        "{workspaceRoot}/dist/apps/sanctuary-sync/workspace_modules"
+      ],
+      "executor": "@nx/js:copy-workspace-modules",
+      "options": {
+        "buildTarget": "build"
+      }
+    },
+    "prune": {
+      "dependsOn": [
+        "prune-lockfile",
+        "copy-workspace-modules"
+      ],
+      "executor": "nx:noop"
+    },
+    "serve": {
+      "continuous": true,
+      "executor": "@nx/js:node",
+      "defaultConfiguration": "development",
+      "dependsOn": [
+        "build"
+      ],
+      "options": {
+        "buildTarget": "sanctuary-sync:build",
+        "runBuildTargetDependencies": false
+      },
+      "configurations": {
+        "development": {
+          "buildTarget": "sanctuary-sync:build:development"
+        },
+        "production": {
+          "buildTarget": "sanctuary-sync:build:production"
+        }
+      }
+    },
+    "test": {
+      "executor": "@nx/jest:jest",
+      "outputs": [
+        "{workspaceRoot}/coverage/{projectRoot}"
+      ],
+      "options": {
+        "jestConfig": "apps/sanctuary-sync/jest.config.ts",
+        "passWithNoTests": true
+      }
+    },
+    "typeorm:migration:generate": {
+      "executor": "nx:run-commands",
+      "options": {
+        "command": "node -r ts-node/register -r tsconfig-paths/register ../../node_modules/typeorm/cli.js -d src/app/staticDatabase.ts migration:generate src/migrations/{args.name}",
+        "cwd": "apps/sanctuary-sync",
+        "env": { "TS_NODE_PROJECT": "tsconfig.app.json", "DATABASE_HOST": "127.0.0.1", "DATABASE_NAME": "ot_sanctuary_sync" }
+      }
+    },
+    "typeorm:migration:run": {
+      "executor": "nx:run-commands",
+      "options": {
+        "command": "node -r ts-node/register -r tsconfig-paths/register ../../node_modules/typeorm/cli.js -d src/app/staticDatabase.ts migration:run",
+        "cwd": "apps/sanctuary-sync",
+        "env": { "TS_NODE_PROJECT": "tsconfig.app.json", "DATABASE_HOST": "127.0.0.1", "DATABASE_NAME": "ot_sanctuary_sync" }
+      }
+    }
+  }
+}
