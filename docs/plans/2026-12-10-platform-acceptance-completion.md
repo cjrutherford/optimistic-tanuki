@@ -1,5 +1,7 @@
 # Platform acceptance completion plan
 
+See the [December 12 remaining work by product and dependency](../audits/2026-12-12-remaining-release-work.md) for the current release decisions, evidence through Opportunity Compass R07L and initial findings for R08–R10.
+
 **Goal:** Complete release qualification by product family and repair the confirmed Setup Console and HAI Store defects.
 
 **Architecture:** Keep existing shared UI, domain services and deployment units. Count supporting editors, runtimes and operators with their owning product; validate the complete deployed outcome and negative authorization paths.
