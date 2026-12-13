@@ -2,6 +2,12 @@
 
 Structs let you create custom data types with named fields.
 
+## Read the syntax
+
+The declaration `struct User { name: String }` gives the field a type. The expression `User { name: value }` instead supplies a value. Moving an owned String into the field transfers responsibility for it to the new object.
+
+Methods live in an impl block. A receiver written &self borrows the instance, &mut self borrows it exclusively and self takes it by value. Read the receiver before deciding whether a method can be called twice.
+
 ## Defining and Using Structs
 
 ```rust
@@ -103,3 +109,14 @@ let user2 = User {
 ```
 
 > **Challenge**: Implement a method on the `Rectangle` struct.
+
+## Practice · Choose a receiver
+
+A rectangle needs area, resize and into_parts operations. Decide which should borrow, mutate or consume the value. Test whether printing the rectangle after each operation should compile.
+
+<details>
+<summary>Walk through the result</summary>
+
+Use &self for a read, &mut self for a change and self to consume an owned rectangle. With a non-Copy type the last operation moves the value. Returning dimensions by value is often clearer than exposing references to internal fields.
+
+</details>

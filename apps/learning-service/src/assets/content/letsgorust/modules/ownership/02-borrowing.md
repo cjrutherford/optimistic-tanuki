@@ -73,3 +73,14 @@ let slice = &a[1..3];  // [2, 3]
 ```
 
 > **Challenge**: Write a function that borrows a String and returns its length.
+
+## Practice · Shorten a borrow
+
+Take a reference to the first word of a String, append a suffix to the owner, then print the reference. Why can this fail to compile? Make the smallest change that avoids allocating a copy.
+
+<details>
+<summary>Walk through the result</summary>
+
+Appending may move the backing bytes. Use the borrowed word for the last time before modifying the owner. If the old word really must survive the mutation, make an owned copy of that word and explain why the extra allocation is needed.
+
+</details>

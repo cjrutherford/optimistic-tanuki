@@ -1,6 +1,12 @@
 # ES Modules in TypeScript
 
-TypeScript uses ES module syntax exclusively. This lesson covers everything you need to know about working with modules in a TypeScript project.
+This lesson uses ES module syntax. TypeScript also supports projects that use CommonJS. The module settings and the runtime determine how imports are emitted and loaded.
+
+## Read the syntax
+
+The braces in `import { add as sum }` select a named export and give it a local spelling. They do not create an object. A default import uses a local name without braces. The path tells the tools which module to load.
+
+A type-only import can disappear from emitted code. Import a runtime value when you actually need a function call. Check the resulting file to see which dependency must be present when the program starts.
 
 ## Named Exports and Imports
 
@@ -71,3 +77,14 @@ const module = (await import('./data')) as typeof import('./data');
 ## Summary
 
 ES modules in TypeScript are straightforward — the key addition is `import type` for type-only imports that disappear at runtime.
+
+## Practice · Trace a renamed import
+
+A file exports a named function called round and a default formatter. A consumer imports the default as money and the named function as nearest. List the two local names. Then rename the exported function to roundPrice. Which line must change in the consumer?
+
+<details>
+<summary>Walk through the result</summary>
+
+The consumer knows money and nearest. Write `import money, { roundPrice as nearest } from "./prices.js"` after renaming the export. The default can keep its local name. An import that only describes the result belongs in `import type` and cannot be called at runtime.
+
+</details>

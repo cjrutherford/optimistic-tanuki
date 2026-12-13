@@ -99,3 +99,14 @@ match pair {
 ```
 
 > **Challenge**: Implement FizzBuzz using control flow.
+
+## Practice · Check the intersection first
+
+Trace a FizzBuzz function for 3, 5, 15 and 16. If the test for divisibility by 3 returns immediately, which case becomes impossible to distinguish?
+
+<details>
+<summary>Walk through the result</summary>
+
+15 would stop at Fizz. Match the pair of remainders, putting the both-zero pattern first. The other outputs should be Fizz, Buzz and the string 16. Check 30 too so a special case for 15 cannot pass.
+
+</details>

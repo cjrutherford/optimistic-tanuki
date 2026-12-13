@@ -82,6 +82,17 @@ app.use((err: unknown, req: Request, res: Response, _next: NextFunction) => {
 
 TypeScript + Express creates a type-safe API layer. Typed request handlers prevent accessing non-existent properties and guide you toward correct API design.
 
+## Practice · Follow an invalid request
+
+An endpoint accepts a count of at most ten. Trace a request containing the string "4" and one containing the number 4. Decide when the storage function can run and what should happen after sending an error response.
+
+<details>
+<summary>Walk through the result</summary>
+
+For a numeric contract, reject the string and return immediately after sending the client error. Store only the numeric request. A handler that writes an error and falls through may still save bad data. Use a fake store and check both the response and the call count.
+
+</details>
+
 ## Check your understanding
 
 Your handler expects a number. A client sends the string "five". What checks the value before you use it?

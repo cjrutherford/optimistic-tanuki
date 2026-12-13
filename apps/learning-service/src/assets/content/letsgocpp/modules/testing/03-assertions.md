@@ -167,6 +167,29 @@ TEST_CASE("range generator") {
 5. **Test exceptions** — verify your code throws when it should
 6. **Use matchers** for readable, self-documenting assertions
 
+## Independent project · Build an exception-safe reading log
+
+Own a vector of accepted readings. A batch is valid only when every entry is between 0 and 100 inclusive. If one reading fails, throw std::invalid_argument and preserve the prior contents. Expose a const method returning the total.
+
+### Run locally
+
+Create log.cpp in an empty folder. Use a C++17 compiler and plain assertions for a standalone check with `g++ -std=c++17 -Wall -Wextra log.cpp -o check && ./check`. If using Catch2, translate the same checks into separate sections with a fresh log.
+
+### Write these checks first
+
+Add 10 and 20. Try a batch of 5 and 101. The total should remain 30 and the size should remain two. Add 0 and 100 next. Expect four readings totaling 130. An empty batch must do nothing.
+
+<details>
+<summary>Review the design after your first attempt</summary>
+
+Copy existing readings into a temporary vector. Validate and append each item there. Swap only after the whole batch succeeds. Stack unwinding destroys the temporary on failure. Updating the live vector first would leave the 5 behind. Avoid retaining references into storage across a swap.
+
+</details>
+
+### Explain your result
+
+Compare copying the existing log with first validating the incoming batch. Which work grows with history? State whether your alternative also protects against allocation failure.
+
 ## Check your understanding
 
 A test checks that a list has one element and then reads its first element. Which Catch2 assertion belongs first?

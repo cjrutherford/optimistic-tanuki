@@ -409,6 +409,37 @@ describe('the catalog only ever grows', () => {
     });
   });
 
+  it.each([...tutorialProgramTracks, ...localLanguageTracks])(
+    'introduces the language and explains new syntax in $id',
+    (track) => {
+      const modules = track.offerings[0].modules;
+      const local = localLanguageTracks.includes(track);
+      for (const module of modules) {
+        for (const lesson of local
+          ? module.lessons
+          : module.lessons.slice(0, 1)) {
+          const path = lesson.content[0].sourcePath;
+          if (!path) throw new Error(lesson.id);
+          const text = readFileSync(
+            join(
+              CONTENT_ROOT,
+              track.contentCollection!,
+              path.replace('src/content/', '')
+            ),
+            'utf8'
+          );
+          expect(text).toContain('## Read the syntax');
+          if (lesson === modules[0].lessons[0]) {
+            expect(text).toContain('## Why learn ' + track.displayName + '?');
+            expect(text).toContain('## How this program runs');
+            expect(text).toContain('## Predict before you run');
+            expect(text).toContain('<summary>Check the reasoning</summary>');
+          }
+        }
+      }
+    }
+  );
+
   it('includes five local languages without advertising runner support', () => {
     expect(
       localLanguageTracks.map((track) => track.supportedLanguageIds?.[0]).sort()
@@ -419,7 +450,7 @@ describe('the catalog only ever grows', () => {
       expect(ProgramTrackSchema.parse(track).id).toBe(track.id);
       const offering = track.offerings[0];
       const lessons = offering.modules.flatMap((module) => module.lessons);
-      expect(lessons).toHaveLength(5);
+      expect(lessons).toHaveLength(10);
       for (const lesson of lessons) {
         const practice = offering.activities.filter(
           (a) => a.lessonId === lesson.id

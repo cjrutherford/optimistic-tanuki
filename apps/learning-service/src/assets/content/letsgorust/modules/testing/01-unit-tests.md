@@ -2,6 +2,12 @@
 
 Rust has built-in testing support — no external framework needed!
 
+## Read the syntax
+
+The attribute `#[cfg(test)]` includes a module in test builds. Inside it `use super::*;` brings names from the parent module into scope. The separate attribute `#[test]` registers a function with the harness.
+
+Read `assert_eq!(actual, expected)` as a macro invocation. If the operands differ the test reports their values and fails. Test a boundary case first so you know what behavior motivated the implementation.
+
 ## Writing Tests
 
 Tests are functions annotated with `#[test]` inside a `#[cfg(test)]` module:
@@ -97,3 +103,14 @@ fn expensive_test() {
 ```
 
 > **Challenge**: Implement a temperature converter with built-in tests.
+
+## Practice · Turn a regression into a boundary check
+
+A validator accepts names containing at least three characters. Test two letters, three letters and a two-character string made of accented letters. Why could a byte-length test fail?
+
+<details>
+<summary>Walk through the result</summary>
+
+UTF-8 can take multiple bytes per character. If the rule counts Unicode scalar values, use chars().count(). If it counts user-perceived characters, that is a different rule requiring grapheme segmentation. Record the chosen contract in the test names.
+
+</details>

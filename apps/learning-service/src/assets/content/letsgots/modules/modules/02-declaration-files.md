@@ -56,3 +56,14 @@ Reference other declaration files:
 ## Summary
 
 Declaration files are TypeScript's bridge to the JavaScript ecosystem. Understanding them helps you type any library you encounter.
+
+## Practice · Find the lie in a declaration
+
+A module declares that lookup returns a string. With an unknown key it actually returns undefined. Predict what happens to a call to lookup followed by toUpperCase. Fix the declaration and choose a fallback.
+
+<details>
+<summary>Walk through the result</summary>
+
+A declaration is a promise to the checker. It supplies no implementation. The original call can compile and still fail at runtime. Declare the return type as `string | undefined` and use `lookup(key)?.toUpperCase() ?? "UNKNOWN"`. Test an existing key, a missing key and a deliberately empty string.
+
+</details>

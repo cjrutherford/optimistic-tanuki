@@ -131,6 +131,17 @@ func OAuth() *oauth2.Config {
 6. **Use secure headers**
 7. **Keep dependencies updated**
 
+## Practice · Separate response headers from access decisions
+
+A test verifies response headers on a successful page. List two more results that should carry the same headers. What other observation tells you whether private data was actually withheld?
+
+<details>
+<summary>Walk through the result</summary>
+
+Check a missing route and a denied request too. Verify the status and body independently. A response can set every expected header and still contain data that the current user should never receive.
+
+</details>
+
 ## Code Playground
 
 Secure your applications!

@@ -2,6 +2,10 @@
 
 The array owns three numbers. Passing its address to a slice parameter gives the function a view with a length. The loop visits each count. Only the running sum needs to change.
 
+## Trace the example
+
+Follow sum through 0, 2, 6 and 9. A slice borrows storage, so this calculation needs neither a copy of the array nor an allocation. A u16 total is safe for these small groups. For a full event with many groups, choose a larger total or check for overflow first.
+
 ## Run on your computer
 
 Use the setup from the first lesson. Replace the entire example file for this exercise.
@@ -30,6 +34,12 @@ Run `zig run main.zig` from the project folder.
 ```text
 9
 ```
+
+## Read the syntax
+
+The underscore in `[_]u16` tells Zig to count the initializer elements and infer an array length. Contrast that with `[]const u16`, a slice carrying a pointer and a length. The function can read elements through this slice but cannot write through it. `&groups` takes the address of the array, which can become the slice expected by total.
+
+The bars in `for (groups) |n|` give the current element a temporary name. Each iteration copies one integer into n. `sum += n` updates the running total. Passing a view avoids allocating another array, but the original storage must stay alive while the view is used.
 
 ## Try a change
 

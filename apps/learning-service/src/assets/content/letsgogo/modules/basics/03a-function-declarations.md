@@ -86,6 +86,17 @@ func foo(int) int { return 0 }  // ERROR
 
 Write a function that takes a first name and last name, and returns a full name with proper formatting.
 
+## Practice · Make failure observable
+
+A ratio function has to handle a zero denominator. Choose return values that distinguish failure from a legitimate result of zero. Trace 0 divided by 5 and 5 divided by 0.
+
+<details>
+<summary>Walk through the result</summary>
+
+Return a number and an error. The first pair is zero and nil. The second is zero and a non-nil error. Test the error before using the number. Checking the number alone confuses these two inputs.
+
+</details>
+
 ## Check your understanding
 
 Declare a Go function called fullName that accepts two strings and returns one. What should fullName("Ada", "Lovelace") produce?

@@ -2,6 +2,12 @@
 
 C++11 introduced two features that make C++ code dramatically cleaner: `auto` type deduction and **lambda expressions**.
 
+## Read the syntax
+
+The keyword auto asks the compiler to deduce a type. A declaration with `auto x = item` usually copies the value. Use `auto& x = item` when the name should refer to the existing object.
+
+In `[limit](int n) { return n > limit; }`, square brackets capture a copy of limit from the surrounding scope. Parentheses declare the argument. A reference capture can observe later changes but must never outlive what it refers to.
+
 ## `auto` Type Deduction
 
 `auto` lets the compiler infer the type from the initializer:

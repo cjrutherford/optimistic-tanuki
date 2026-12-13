@@ -2,6 +2,12 @@
 
 Go has an automatic garbage collector that manages memory for you. Understanding how it works helps you write more efficient code.
 
+## Read the syntax
+
+The expression `new(int)` supplies a pointer to a zero-valued integer. Taking an address with & describes a relationship between values. Neither spelling alone tells you where the compiler will place the storage.
+
+The compiler analyzes which values can outlive their current context. The runtime follows references from live roots to find reachable heap objects. Setting one pointer to nil removes one path. Other references may still keep the object alive.
+
 ## The Basics
 
 Go's garbage collector has evolved:

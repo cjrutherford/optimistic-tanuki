@@ -81,3 +81,14 @@ fn word_count(text: &str) -> HashMap<&str, usize> {
     map
 }
 ```
+
+## Practice · Make a count reproducible
+
+Count pear, fig, pear and apple using entry. Before printing, predict which part of the output is stable. Design a check that succeeds regardless of iteration order.
+
+<details>
+<summary>Walk through the result</summary>
+
+The counts are fixed at two, one and one. A HashMap gives no sorted traversal guarantee. Compare values by key or sort the collected keys before formatting. A count obtained from entry is a mutable reference, so update the pointed-to value.
+
+</details>

@@ -2,6 +2,12 @@
 
 Conditional types let you define types that depend on other types — like ternary operators, but for the type system. They're a key building block of TypeScript's advanced utility types.
 
+## Read the syntax
+
+In `T extends string ? "yes" : "no"`, T stands for a type supplied by a caller. The checker asks whether T is assignable to string and selects a result type. The question mark and colon resemble a JavaScript conditional, but no branch runs in the emitted program.
+
+Try a union of string and number. When T appears on its own to the left of extends, the check distributes over the alternatives. Each contributes its own result.
+
 ## Basic Syntax
 
 ```typescript

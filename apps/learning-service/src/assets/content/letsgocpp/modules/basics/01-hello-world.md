@@ -1,6 +1,16 @@
 # Hello World
 
-Welcome to C++! Let's write the classic first program every developer writes when learning a new language.
+## Why learn C++?
+
+C++ lets you combine precise control of storage and object lifetime with reusable abstractions such as vectors, algorithms and smart pointers. Consider an application recording a large batch of readings. You may need to know when a buffer grows, whether a function copies it and what happens to the memory if a calculation fails.
+
+A guiding idea is to make resource ownership part of an object. A vector owns its storage. When the vector’s lifetime ends, its destructor releases that storage. This is an example of RAII, the practice of tying resource acquisition and release to object lifetime. The benefit is predictable cleanup. The responsibility is keeping references valid as owners change or disappear.
+
+## How this program runs
+
+For this course the compiler targets C++17. First the preprocessor handles directives such as include. The compiler checks each source file with the declarations it can see and generates object code. A linker connects the objects and required libraries into a native executable. Starting it runs initialization and eventually calls main.
+
+A compiler error about an unknown name means the declaration may be missing. A linker error about an undefined reference can mean a declaration was visible but the compiled definition was never linked. Identifying the stage saves time when a project grows beyond one file.
 
 ## Your First C++ Program
 
@@ -12,6 +22,30 @@ int main() {
     return 0;
 }
 ```
+
+## Read the syntax
+
+| In the program        | How to read it                                                                                                                                                      |
+| --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `#include <iostream>` | Ask the preprocessor for the standard stream header. The angle brackets here identify a header. In a later vector declaration they enclose a type argument instead. |
+| `int main()`          | The entry function takes no arguments in this version and returns an integer exit status to its environment.                                                        |
+| `std::cout`           | The double colon looks up cout inside the standard library namespace std. The stream represents standard output.                                                    |
+| `<<`                  | With a stream on the left this operator writes a value and yields the stream again. That is why several insertions can be chained.                                  |
+| `std::endl`           | Write a newline and flush the stream. For a newline alone, use `'\n'`.                                                                                              |
+| `return 0;`           | Finish successfully. The number is the exit status, separate from the text you displayed.                                                                           |
+
+## Predict before you run
+
+Replace the greeting with a different string and change the return value to 1. What will a person see, and what will a script waiting for the process see?
+
+<details>
+<summary>Check the reasoning</summary>
+
+The person sees the new text. A script can separately observe a nonzero exit status and treat the command as unsuccessful. Printing "success" would not change that status. Restore zero for a successful run.
+
+</details>
+
+Further reading in the [language documentation](https://isocpp.github.io/CppCoreGuidelines/CppCoreGuidelines).
 
 ### Expected Output
 

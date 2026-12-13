@@ -310,10 +310,10 @@ describe('AppService', () => {
     const dashboard = await service.getDashboard('reader');
     expect(dashboard).toHaveLength(5);
     for (const entry of dashboard) {
-      expect(entry.totals).toMatchObject({ exercises: 5, points: 5 });
+      expect(entry.totals).toMatchObject({ exercises: 10, points: 10 });
       expect(entry.progress).toMatchObject({
-        completedExercises: 5,
-        points: 5,
+        completedExercises: 10,
+        points: 10,
       });
     }
     expect(await service.getProgress('other')).toEqual([]);

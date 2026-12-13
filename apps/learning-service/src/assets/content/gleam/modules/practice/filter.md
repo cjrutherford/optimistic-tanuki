@@ -2,6 +2,10 @@
 
 A list holds values of one type. The anonymous function inside filter tests each entry. Only scores that satisfy the comparison reach length.
 
+## Trace the example
+
+The predicate is evaluated once per entry. Its answers are false, true, true and false. The new list is [7, 5]. Only after filtering do you count it. Looking at the intermediate list helps distinguish a broken comparison from a broken count.
+
 ## Run on your computer
 
 Use the setup from the first lesson. Replace the entire example file for this exercise.
@@ -29,6 +33,12 @@ Run `gleam run --target javascript` from the project folder.
 ```text
 2
 ```
+
+## Read the syntax
+
+Square brackets form a list. The expression `fn(score) { score >= 5 }` creates an anonymous function with one parameter and a Boolean result. Here the compiler infers the parameter type from the list and the comparison.
+
+The pipe puts the list in the first argument position. Read the call as list.filter applied to a list and a predicate. A predicate is a function that answers a yes-or-no question. The original list remains available even when the returned list is shorter.
 
 ## Try a change
 

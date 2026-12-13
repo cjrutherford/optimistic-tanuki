@@ -2,6 +2,10 @@
 
 Combine the previous steps. Ignore nonpositive quantities, then use sumOf to add each line total. Try tracing the list before you run it.
 
+## Trace the example
+
+The first line contributes 375 cents and the second contributes 400. The third is removed before multiplication. Subtracting 80 would treat invalid input as a refund. If returns become a requirement, give them their own operation and checks.
+
 ## Run on your computer
 
 Use the setup from the first lesson. Replace the entire example file for this exercise.
@@ -26,6 +30,12 @@ Run `kotlinc Main.kt -include-runtime -d lesson.jar && java -jar lesson.jar` fro
 ```text
 775 cents
 ```
+
+## Read the syntax
+
+The dot at the start of the sumOf line continues the previous expression. The first lambda takes an Item and returns a Boolean. The next takes an Item and returns an Int. The library uses those different result types to decide what to keep and what to add.
+
+Think of the chain as two separate statements with a name for the intermediate filtered list. This makes it easier to debug. Kotlin’s ordinary list filter produces a list before the sum starts, so chaining does not imply a single traversal.
 
 ## Try a change
 

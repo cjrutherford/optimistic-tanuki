@@ -2,6 +2,12 @@
 
 Node.js and TypeScript work great together. This lesson covers setting up a type-safe Node.js project.
 
+## Read the syntax
+
+In `process.env.PORT`, the dots follow runtime properties. A setting might be absent, so a checked project has to handle undefined. Installing type declarations tells the checker what APIs Node provides. It cannot supply an environment variable or load a missing file.
+
+Keep the compiler configuration and the actual module format in agreement. A successful editor lookup and a successful Node import are two separate checks.
+
 ## Project Setup
 
 ```bash
@@ -69,3 +75,14 @@ function handleError(err: unknown): string {
 ## Summary
 
 TypeScript in Node.js gives you the same safety as frontend TypeScript. Start strict and use `@types/node` for full Node.js API types.
+
+## Practice · Parse configuration once
+
+The environment contains PORT as text. Try missing, empty, "0", "8080" and "80x". Specify the cases that should start a server if you permit only explicit ports from 1 to 65535 and default a missing port to 3000.
+
+<details>
+<summary>Walk through the result</summary>
+
+Accept missing as 3000 and "8080" as 8080. Reject the other three. Check for undefined before parsing. Reject non-digit input and check the numeric range. A type assertion does not convert text, and parseInt alone accepts a numeric prefix.
+
+</details>

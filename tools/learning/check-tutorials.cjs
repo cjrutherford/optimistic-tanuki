@@ -1,48 +1,15 @@
 // Run with ts-node and the learning-service tsconfig after building learning.
 const { chromium } = require('@playwright/test');
-const express = require('express');
-const path = require('node:path');
+const { coursePreview } = require('./course-preview.cjs');
 const assert = require('node:assert/strict');
 const { builtInProgramTracks } = require('@optimistic-tanuki/learning-domain');
-const {
-  AppService,
-} = require('../../apps/learning-service/src/app/app.service');
-process.env.LEARNING_CONTENT_ROOT = path.resolve(
-  'apps/learning-service/src/assets/content'
-);
 const tracks = process.argv.includes('--local-practice')
   ? builtInProgramTracks.filter((track) =>
       track.offerings.some((o) => o.outcomeTags.includes('local-practice'))
     )
   : builtInProgramTracks;
 assert(tracks.length);
-const lessons = new AppService({ listPrograms: async () => tracks }, {});
-const app = express();
-const root = path.resolve('dist/apps/learning/browser');
-app.use(express.static(root));
-app.get('/api/learning/programs/:track/lessons/:lesson', async (req, res) => {
-  try {
-    res.json(
-      await lessons.getLesson(
-        req.params.track,
-        req.params.lesson,
-        {},
-        req.query.offeringId,
-        req.query.moduleId
-      )
-    );
-  } catch {
-    res.sendStatus(404);
-  }
-});
-app.get('/api/learning/me', (_req, res) => res.json(null));
-app.get('/api/learning/me/progress', (_req, res) => res.json([]));
-app.get('/api/learning/dashboard', (_req, res) => res.json([]));
-app.use((req, res) =>
-  req.path.startsWith('/api/')
-    ? res.sendStatus(404)
-    : res.sendFile(path.join(root, 'index.csr.html'))
-);
+const app = coursePreview(tracks);
 const server = app.listen(0, '127.0.0.1');
 async function check(browser, track, width) {
   const origin = 'http://127.0.0.1:' + server.address().port;
@@ -122,6 +89,19 @@ async function check(browser, track, width) {
           'Lesson ' + (index + 1) + ' of ' + route.length,
           url
         );
+        if (index === 0 && track.supportedLanguageIds?.length) {
+          const prose = page.locator('otlearn-lesson-prose');
+          const text = await prose.innerText();
+          assert(text.includes('Why learn ' + track.displayName + '?'), url);
+          assert(text.includes('How this program runs'), url);
+          assert(text.includes('Read the syntax'), url);
+          assert((await prose.locator('table tbody tr').count()) >= 3, url);
+          const prediction = prose
+            .locator('summary')
+            .filter({ hasText: 'Check the reasoning' });
+          await prediction.press('Enter');
+          assert(await prediction.evaluate((el) => el.parentElement.open), url);
+        }
         assert.equal(state.editors, state.exercises, url);
         if (state.project)
           assert.match(
@@ -137,6 +117,16 @@ async function check(browser, track, width) {
           activities++;
           if (offering.outcomeTags.includes('local-practice')) {
             const prose = page.locator('otlearn-lesson-prose');
+            if (lesson.title.startsWith('Independent project')) {
+              const reference = prose
+                .locator('summary')
+                .filter({ hasText: 'Show a reference implementation' });
+              await reference.press('Enter');
+              assert(
+                await reference.evaluate((el) => el.parentElement.open),
+                url
+              );
+            }
             assert.equal(await prose.locator('pre').count(), 2, url);
             const summary = prose
               .locator('details summary')

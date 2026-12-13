@@ -55,3 +55,14 @@ With `"moduleResolution": "node16"`:
 ## Summary
 
 Use `"moduleResolution": "bundler"` for frontend projects with Vite/webpack, and configure path aliases to keep imports clean.
+
+## Practice · Diagnose a build that only works in the editor
+
+A paths alias makes an import starting with @components resolve to a local folder. Type checking succeeds. After compilation, starting the emitted file reports a missing module. Inspect the emitted import before changing any compiler settings. What would you expect to find?
+
+<details>
+<summary>Walk through the result</summary>
+
+The alias can still appear verbatim. The compiler found the file for type checking, but the runtime needs its own mapping. Try a relative import that resolves from the emitted location, or configure the bundler to resolve the alias. Verify by starting the actual artifact from a clean directory.
+
+</details>

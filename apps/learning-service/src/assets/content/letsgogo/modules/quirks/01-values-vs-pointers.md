@@ -2,6 +2,12 @@
 
 One of the most important concepts in Go is understanding when you're working with a value or a pointer. This is different from JavaScript/TypeScript where objects are always passed by reference.
 
+## Read the syntax
+
+A parameter written `p Person` receives a copy of the structure. In `p *Person`, the star is part of a pointer type. The argument `&person` supplies an address. Go copies the pointer itself, so both pointers can refer to the same person.
+
+In an expression `*p` reads the pointed-to value. A selector such as p.Name follows the pointer automatically. Copying a struct that contains a slice can still share underlying data, so check what each field contains.
+
 ## Value Types vs Reference Types
 
 In Go:

@@ -2,6 +2,12 @@
 
 The most commonly used packages in Go's standard library.
 
+## Read the syntax
+
+A package qualifier before the dot identifies who provides an operation. In `n, err := strconv.Atoi(text)`, the comma receives two results from a single call. The compiler checks that the assignment receives the right number of values.
+
+A blank identifier can discard one result, but discarding the conversion error would make a failed conversion easy to mistake for a real zero. Handle the error before formatting the integer.
+
 ## fmt Package
 
 ### Print functions

@@ -262,50 +262,75 @@ Follow the links to the lesson text. The last column identifies what a learner c
 
 ## Zig
 
-| Order | Module               | Lesson                                                                                                                      | Practice                      |
-| ----: | -------------------- | --------------------------------------------------------------------------------------------------------------------------- | ----------------------------- |
-|     1 | First steps          | [Count open seats](../../../../apps/learning-service/src/assets/content/zig/modules/first-steps/capacity.md)                | Local program and graded quiz |
-|     2 | First steps          | [Give the calculation a contract](../../../../apps/learning-service/src/assets/content/zig/modules/first-steps/function.md) | Local program and graded quiz |
-|     3 | Practice and project | [Add group reservations](../../../../apps/learning-service/src/assets/content/zig/modules/practice/slice.md)                | Local program and graded quiz |
-|     4 | Practice and project | [Reject overbooking](../../../../apps/learning-service/src/assets/content/zig/modules/practice/errors.md)                   | Local program and graded quiz |
-|     5 | Practice and project | [Project · Decide which groups fit](../../../../apps/learning-service/src/assets/content/zig/modules/practice/door.md)      | Local program and graded quiz |
+| Order | Module                         | Lesson                                                                                                                                   | Practice                      |
+| ----: | ------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------- |
+|     1 | First steps                    | [How Zig works · Count open seats](../../../../apps/learning-service/src/assets/content/zig/modules/first-steps/capacity.md)             | Local program and graded quiz |
+|     2 | First steps                    | [Give the calculation a contract](../../../../apps/learning-service/src/assets/content/zig/modules/first-steps/function.md)              | Local program and graded quiz |
+|     3 | Practice and project           | [Add group reservations](../../../../apps/learning-service/src/assets/content/zig/modules/practice/slice.md)                             | Local program and graded quiz |
+|     4 | Practice and project           | [Reject overbooking](../../../../apps/learning-service/src/assets/content/zig/modules/practice/errors.md)                                | Local program and graded quiz |
+|     5 | Practice and project           | [Project · Decide which groups fit](../../../../apps/learning-service/src/assets/content/zig/modules/practice/door.md)                   | Local program and graded quiz |
+|     6 | Working with data              | [Model a room as a value](../../../../apps/learning-service/src/assets/content/zig/modules/applied/records.md)                           | Local program and graded quiz |
+|     7 | Working with data              | [Find a room without inventing a sentinel](../../../../apps/learning-service/src/assets/content/zig/modules/applied/search.md)           | Local program and graded quiz |
+|     8 | Working with data              | [Parse a request before changing state](../../../../apps/learning-service/src/assets/content/zig/modules/applied/parse.md)               | Local program and graded quiz |
+|     9 | Checks and independent project | [Test a rejected reservation](../../../../apps/learning-service/src/assets/content/zig/modules/verification/invariants.md)               | Local program and graded quiz |
+|    10 | Checks and independent project | [Independent project · Assign a waiting list](../../../../apps/learning-service/src/assets/content/zig/modules/verification/dispatch.md) | Local program and graded quiz |
 
 ## Nim
 
-| Order | Module               | Lesson                                                                                                                          | Practice                      |
-| ----: | -------------------- | ------------------------------------------------------------------------------------------------------------------------------- | ----------------------------- |
-|     1 | First steps          | [Print a temperature](../../../../apps/learning-service/src/assets/content/nim/modules/first-steps/reading.md)                  | Local program and graded quiz |
-|     2 | First steps          | [Convert a reading](../../../../apps/learning-service/src/assets/content/nim/modules/first-steps/convert.md)                    | Local program and graded quiz |
-|     3 | Practice and project | [Collect warm days](../../../../apps/learning-service/src/assets/content/nim/modules/practice/sequence.md)                      | Local program and graded quiz |
-|     4 | Practice and project | [Distinguish a missing reading from zero](../../../../apps/learning-service/src/assets/content/nim/modules/practice/missing.md) | Local program and graded quiz |
-|     5 | Practice and project | [Project · Summarize a week](../../../../apps/learning-service/src/assets/content/nim/modules/practice/summary.md)              | Local program and graded quiz |
+| Order | Module                         | Lesson                                                                                                                               | Practice                      |
+| ----: | ------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------ | ----------------------------- |
+|     1 | First steps                    | [How Nim works · Print a temperature](../../../../apps/learning-service/src/assets/content/nim/modules/first-steps/reading.md)       | Local program and graded quiz |
+|     2 | First steps                    | [Convert a reading](../../../../apps/learning-service/src/assets/content/nim/modules/first-steps/convert.md)                         | Local program and graded quiz |
+|     3 | Practice and project           | [Collect warm days](../../../../apps/learning-service/src/assets/content/nim/modules/practice/sequence.md)                           | Local program and graded quiz |
+|     4 | Practice and project           | [Distinguish a missing reading from zero](../../../../apps/learning-service/src/assets/content/nim/modules/practice/missing.md)      | Local program and graded quiz |
+|     5 | Practice and project           | [Project · Summarize a week](../../../../apps/learning-service/src/assets/content/nim/modules/practice/summary.md)                   | Local program and graded quiz |
+|     6 | Working with data              | [Keep the day with the reading](../../../../apps/learning-service/src/assets/content/nim/modules/applied/objects.md)                 | Local program and graded quiz |
+|     7 | Working with data              | [Turn sensor text into a reading](../../../../apps/learning-service/src/assets/content/nim/modules/applied/parse.md)                 | Local program and graded quiz |
+|     8 | Working with data              | [Follow a collection through a procedure](../../../../apps/learning-service/src/assets/content/nim/modules/applied/change.md)        | Local program and graded quiz |
+|     9 | Checks and independent project | [Test an average without rounding it](../../../../apps/learning-service/src/assets/content/nim/modules/verification/checks.md)       | Local program and graded quiz |
+|    10 | Checks and independent project | [Independent project · Detect a warm spell](../../../../apps/learning-service/src/assets/content/nim/modules/verification/streak.md) | Local program and graded quiz |
 
 ## Mojo with Python
 
-| Order | Module               | Lesson                                                                                                                   | Practice                      |
-| ----: | -------------------- | ------------------------------------------------------------------------------------------------------------------------ | ----------------------------- |
-|     1 | First steps          | [Compare two entry points](../../../../apps/learning-service/src/assets/content/mojo/modules/first-steps/main.md)        | Local program and graded quiz |
-|     2 | First steps          | [Write a typed helper](../../../../apps/learning-service/src/assets/content/mojo/modules/first-steps/typed.md)           | Local program and graded quiz |
-|     3 | Practice and project | [Call the Python standard library](../../../../apps/learning-service/src/assets/content/mojo/modules/practice/import.md) | Local program and graded quiz |
-|     4 | Practice and project | [Move values across the boundary](../../../../apps/learning-service/src/assets/content/mojo/modules/practice/values.md)  | Local program and graded quiz |
-|     5 | Practice and project | [Project · Compare shipment sizes](../../../../apps/learning-service/src/assets/content/mojo/modules/practice/report.md) | Local program and graded quiz |
+| Order | Module                         | Lesson                                                                                                                                         | Practice                      |
+| ----: | ------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------- |
+|     1 | First steps                    | [How Mojo works with Python · Compare two entry points](../../../../apps/learning-service/src/assets/content/mojo/modules/first-steps/main.md) | Local program and graded quiz |
+|     2 | First steps                    | [Write a typed helper](../../../../apps/learning-service/src/assets/content/mojo/modules/first-steps/typed.md)                                 | Local program and graded quiz |
+|     3 | Practice and project           | [Call the Python standard library](../../../../apps/learning-service/src/assets/content/mojo/modules/practice/import.md)                       | Local program and graded quiz |
+|     4 | Practice and project           | [Move values across the boundary](../../../../apps/learning-service/src/assets/content/mojo/modules/practice/values.md)                        | Local program and graded quiz |
+|     5 | Practice and project           | [Project · Compare shipment sizes](../../../../apps/learning-service/src/assets/content/mojo/modules/practice/report.md)                       | Local program and graded quiz |
+|     6 | Working with data              | [Accumulate counts in Mojo](../../../../apps/learning-service/src/assets/content/mojo/modules/applied/loop.md)                                 | Local program and graded quiz |
+|     7 | Working with data              | [Separate bad counts from empty boxes](../../../../apps/learning-service/src/assets/content/mojo/modules/applied/policy.md)                    | Local program and graded quiz |
+|     8 | Working with data              | [Read a structured Python result](../../../../apps/learning-service/src/assets/content/mojo/modules/applied/python-data.md)                    | Local program and graded quiz |
+|     9 | Checks and independent project | [Cross-check a calculation with Python](../../../../apps/learning-service/src/assets/content/mojo/modules/verification/parity.md)              | Local program and graded quiz |
+|    10 | Checks and independent project | [Independent project · Audit a shipment batch](../../../../apps/learning-service/src/assets/content/mojo/modules/verification/audit.md)        | Local program and graded quiz |
 
 ## Kotlin
 
-| Order | Module               | Lesson                                                                                                                  | Practice                      |
-| ----: | -------------------- | ----------------------------------------------------------------------------------------------------------------------- | ----------------------------- |
-|     1 | First steps          | [Label an item](../../../../apps/learning-service/src/assets/content/kotlin/modules/first-steps/main.md)                | Local program and graded quiz |
-|     2 | First steps          | [Calculate a line total](../../../../apps/learning-service/src/assets/content/kotlin/modules/first-steps/subtotal.md)   | Local program and graded quiz |
-|     3 | Practice and project | [Handle a missing quantity](../../../../apps/learning-service/src/assets/content/kotlin/modules/practice/nullable.md)   | Local program and graded quiz |
-|     4 | Practice and project | [Group fields with a data class](../../../../apps/learning-service/src/assets/content/kotlin/modules/practice/items.md) | Local program and graded quiz |
-|     5 | Practice and project | [Project · Total a basket](../../../../apps/learning-service/src/assets/content/kotlin/modules/practice/receipt.md)     | Local program and graded quiz |
+| Order | Module                         | Lesson                                                                                                                                    | Practice                      |
+| ----: | ------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------- |
+|     1 | First steps                    | [How Kotlin works · Label an item](../../../../apps/learning-service/src/assets/content/kotlin/modules/first-steps/main.md)               | Local program and graded quiz |
+|     2 | First steps                    | [Calculate a line total](../../../../apps/learning-service/src/assets/content/kotlin/modules/first-steps/subtotal.md)                     | Local program and graded quiz |
+|     3 | Practice and project           | [Handle a missing quantity](../../../../apps/learning-service/src/assets/content/kotlin/modules/practice/nullable.md)                     | Local program and graded quiz |
+|     4 | Practice and project           | [Group fields with a data class](../../../../apps/learning-service/src/assets/content/kotlin/modules/practice/items.md)                   | Local program and graded quiz |
+|     5 | Practice and project           | [Project · Total a basket](../../../../apps/learning-service/src/assets/content/kotlin/modules/practice/receipt.md)                       | Local program and graded quiz |
+|     6 | Working with data              | [Update an item without losing the original](../../../../apps/learning-service/src/assets/content/kotlin/modules/applied/copy.md)         | Local program and graded quiz |
+|     7 | Working with data              | [Represent a rejected order](../../../../apps/learning-service/src/assets/content/kotlin/modules/applied/result.md)                       | Local program and graded quiz |
+|     8 | Working with data              | [Combine repeated basket lines](../../../../apps/learning-service/src/assets/content/kotlin/modules/applied/group.md)                     | Local program and graded quiz |
+|     9 | Checks and independent project | [Check a discount boundary](../../../../apps/learning-service/src/assets/content/kotlin/modules/verification/test.md)                     | Local program and graded quiz |
+|    10 | Checks and independent project | [Independent project · Validate a checkout](../../../../apps/learning-service/src/assets/content/kotlin/modules/verification/checkout.md) | Local program and graded quiz |
 
 ## Gleam
 
-| Order | Module               | Lesson                                                                                                                    | Practice                      |
-| ----: | -------------------- | ------------------------------------------------------------------------------------------------------------------------- | ----------------------------- |
-|     1 | First steps          | [Print the scoreboard title](../../../../apps/learning-service/src/assets/content/gleam/modules/first-steps/main.md)      | Local program and graded quiz |
-|     2 | First steps          | [Pass a score through a pipeline](../../../../apps/learning-service/src/assets/content/gleam/modules/first-steps/pipe.md) | Local program and graded quiz |
-|     3 | Practice and project | [Keep qualifying scores](../../../../apps/learning-service/src/assets/content/gleam/modules/practice/filter.md)           | Local program and graded quiz |
-|     4 | Practice and project | [Parse a score safely](../../../../apps/learning-service/src/assets/content/gleam/modules/practice/result.md)             | Local program and graded quiz |
-|     5 | Practice and project | [Project · Score a round](../../../../apps/learning-service/src/assets/content/gleam/modules/practice/round.md)           | Local program and graded quiz |
+| Order | Module                         | Lesson                                                                                                                                        | Practice                      |
+| ----: | ------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------- |
+|     1 | First steps                    | [How Gleam works · Print the scoreboard title](../../../../apps/learning-service/src/assets/content/gleam/modules/first-steps/main.md)        | Local program and graded quiz |
+|     2 | First steps                    | [Pass a score through a pipeline](../../../../apps/learning-service/src/assets/content/gleam/modules/first-steps/pipe.md)                     | Local program and graded quiz |
+|     3 | Practice and project           | [Keep qualifying scores](../../../../apps/learning-service/src/assets/content/gleam/modules/practice/filter.md)                               | Local program and graded quiz |
+|     4 | Practice and project           | [Parse a score safely](../../../../apps/learning-service/src/assets/content/gleam/modules/practice/result.md)                                 | Local program and graded quiz |
+|     5 | Practice and project           | [Project · Score a round](../../../../apps/learning-service/src/assets/content/gleam/modules/practice/round.md)                               | Local program and graded quiz |
+|     6 | Working with data              | [Give a skipped round a name](../../../../apps/learning-service/src/assets/content/gleam/modules/applied/variants.md)                         | Local program and graded quiz |
+|     7 | Working with data              | [Reject invalid scores with a guard](../../../../apps/learning-service/src/assets/content/gleam/modules/applied/guards.md)                    | Local program and graded quiz |
+|     8 | Working with data              | [Trace the first valid score](../../../../apps/learning-service/src/assets/content/gleam/modules/applied/recursive.md)                        | Local program and graded quiz |
+|     9 | Checks and independent project | [Track two results in one fold](../../../../apps/learning-service/src/assets/content/gleam/modules/verification/pair.md)                      | Local program and graded quiz |
+|    10 | Checks and independent project | [Independent project · Publish a round summary](../../../../apps/learning-service/src/assets/content/gleam/modules/verification/standings.md) | Local program and graded quiz |

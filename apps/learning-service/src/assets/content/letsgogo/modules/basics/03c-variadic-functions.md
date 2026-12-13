@@ -98,6 +98,17 @@ func max(nums ...int) int {
 2. Use it when number of arguments is unknown
 3. Remember it's converted to a slice inside the function
 
+## Practice · Pass a slice through a variadic call
+
+Write a sum function taking a variadic list of integers. Predict what happens when you pass a slice, expand the slice, or supply no arguments.
+
+<details>
+<summary>Walk through the result</summary>
+
+Use `sum(values...)` to pass the elements. Passing values directly supplies a slice where an integer is expected. An empty call should return zero. If the function edits an expanded slice the caller may see those edits, so accumulate in a separate variable.
+
+</details>
+
 ## Check your understanding
 
 Given func sum(nums ...int) int and a slice called scores, how would you pass every score in one call?

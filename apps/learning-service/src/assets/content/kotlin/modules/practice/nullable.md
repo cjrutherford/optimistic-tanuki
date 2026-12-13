@@ -2,6 +2,10 @@
 
 Input may contain text. toIntOrNull returns an Int? so failure is visible to the caller. The Elvis operator ?: supplies a fallback only for null.
 
+## Trace the example
+
+Trace the expression in two steps. Parsing "none" yields null, so the right side of ?: supplies one. Parsing "0" gives an actual integer, so the fallback is skipped. The default is a business rule. A checkout that must reject unknown quantities needs a different rule.
+
 ## Run on your computer
 
 Use the setup from the first lesson. Replace the entire example file for this exercise.
@@ -26,6 +30,12 @@ Run `kotlinc Main.kt -include-runtime -d lesson.jar && java -jar lesson.jar` fro
 1
 0
 ```
+
+## Read the syntax
+
+The question mark in `Int?` expands the choices to an integer or null. The function toIntOrNull advertises that possibility in its result. A non-null Int cannot receive the missing value directly.
+
+Read `text.toIntOrNull() ?: 1` as parse the text, then use the right side only if parsing gave null. The entire expression has type Int because both remaining paths supply a number. The related operator `?.` calls a member only if its receiver is present.
 
 ## Try a change
 

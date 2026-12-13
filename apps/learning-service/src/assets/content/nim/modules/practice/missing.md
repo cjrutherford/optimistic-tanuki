@@ -2,6 +2,10 @@
 
 An absent sensor value and a real zero need different representations. Option[int] can contain an integer or nothing. Check isSome before calling get.
 
+## Trace the example
+
+There are two questions. Was a reading recorded? If so, what number was recorded? Calling get before deciding the first question breaks the program on a missing value. Replacing missing readings with zero would quietly lower the average in the next exercise.
+
 ## Run on your computer
 
 Use the setup from the first lesson. Replace the entire example file for this exercise.
@@ -29,6 +33,12 @@ Run `nim c -r --hints:off main.nim` from the project folder.
 missing
 0 C
 ```
+
+## Read the syntax
+
+The slash in `import std/options` locates the options module in the standard library. `Option[int]` chooses the integer version of a container that represents presence or absence. The compiler can infer that type from `some(0)`. With no value to infer from, `none(int)` names the type explicitly.
+
+The expression `value.isSome` reads like a field but calls a procedure with value as its argument. The same shortcut applies to get. The missing return type on report means the procedure is used for its effect, printing a line.
 
 ## Try a change
 

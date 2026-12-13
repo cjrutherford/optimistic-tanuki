@@ -2,6 +2,12 @@
 
 When working with concurrent code, you'll often need to coordinate between goroutines. Go provides several synchronization primitives in the `sync` package.
 
+## Read the syntax
+
+The expression `var wg sync.WaitGroup` creates a usable zero value. A dot selects a method. Register work before launching it, then use `defer wg.Done()` inside the worker to record completion when the worker returns.
+
+Wait tells you when the work ends. A mutex answers a different question, who can touch a shared value at this moment. Waiting for all the workers does not undo an earlier race.
+
 ## sync.WaitGroup
 
 WaitGroup waits for a collection of goroutines to finish.

@@ -2,6 +2,10 @@
 
 Compute the units in each shipment with a Mojo function. Pass only the three totals to Python. This lets you check each calculation independently before combining them.
 
+## Trace the example
+
+Keep a small ledger on paper with one row per shipment. The products are 12, 15 and 24, so the middle value is 15. Multiplying the total number of boxes by a single size would ignore that the middle shipment uses a different size.
+
 ## Run on your computer
 
 Use the setup from the first lesson. Replace the entire example file for this exercise.
@@ -30,6 +34,12 @@ Run `mojo main.mojo` from the project folder.
 ```text
 15
 ```
+
+## Read the syntax
+
+There are two kinds of call inside `totals.append(units(2, 6))`. The typed helper computes 12 first. The outer call hands that value to a Python list. In the final print call the direction reverses and a Python result is displayed from Mojo.
+
+The helper needs no raises declaration for its simple arithmetic. The function that imports modules and calls Python does. Keeping that distinction visible lets you test the arithmetic without loading a Python library at all.
 
 ## Try a change
 

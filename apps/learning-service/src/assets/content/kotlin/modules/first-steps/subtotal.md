@@ -2,6 +2,10 @@
 
 Keep prices in whole cents for this small example. A single expression after = supplies the function result. Braces around the call let a string template evaluate an expression.
 
+## Trace the example
+
+A subtotal of 375 means three lots of 125. No division or rounding is needed. This example assumes small quantities. When accepting arbitrary input, decide how to reject negative counts and how to handle products that exceed the integer range.
+
 ## Run on your computer
 
 Use the setup from the first lesson. Replace the entire example file for this exercise.
@@ -24,6 +28,12 @@ Run `kotlinc Main.kt -include-runtime -d lesson.jar && java -jar lesson.jar` fro
 ```text
 375 cents
 ```
+
+## Read the syntax
+
+In `fun subtotal(cents: Int, count: Int): Int`, parameter names come before their types. The type after the closing parenthesis describes the result. The equals sign starts an expression body. Kotlin returns that expression’s value without a return statement.
+
+Inside a string, a dollar sign followed by a simple name is sufficient for one value. The form `${subtotal(125, 3)}` uses braces because a function call is an expression with its own arguments. Kotlin evaluates it before inserting the result into the surrounding text.
 
 ## Try a change
 

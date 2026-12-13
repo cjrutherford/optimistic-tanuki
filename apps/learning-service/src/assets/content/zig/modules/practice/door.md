@@ -2,6 +2,10 @@
 
 Admit groups in order. This time a rejected group should leave the remaining capacity unchanged. The loop handles errors by continuing with the next group.
 
+## Trace the example
+
+Track the free seats after each group. The count moves from 10 to 7, stays at 7 when nine people arrive and ends at 3. A break in place of continue would turn away the last group even though four people still fit.
+
 ## Run on your computer
 
 Use the setup from the first lesson. Replace the entire example file for this exercise.
@@ -33,6 +37,12 @@ Run `zig run main.zig` from the project folder.
 ```text
 3
 ```
+
+## Read the syntax
+
+In `left = admit(left, n) catch continue;` the right side is evaluated before the assignment. On success you get a new count and store it. On error, continue transfers control to the next iteration before the assignment. The semicolon closes the whole statement.
+
+The function parameter named left is local to the call. It receives the current number by value. The function proposes a new count, while the loop owns the decision to accept it. Put a print before and after this statement to see which line a rejection skips.
 
 ## Try a change
 

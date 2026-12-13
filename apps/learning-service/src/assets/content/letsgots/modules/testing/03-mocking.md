@@ -53,3 +53,14 @@ consoleSpy.mockRestore();
 ## Summary
 
 Vitest's mocking APIs are fully typed — TypeScript catches incorrect mock implementations before your tests even run.
+
+## Practice · Catch a duplicate notification
+
+A checkout calls send after saving an order. Make the first save reject and the second resolve. Predict how often send should run, and decide what to assert besides the number of calls.
+
+<details>
+<summary>Walk through the result</summary>
+
+Check zero calls after the rejection, then exactly one with the saved order id after the retry. Checking only the final count misses an early send followed by silence. Reset the fake between tests and restore spies so the next test starts with ordinary behavior.
+
+</details>

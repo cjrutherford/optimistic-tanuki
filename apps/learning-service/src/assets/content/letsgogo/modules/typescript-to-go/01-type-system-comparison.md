@@ -2,6 +2,12 @@
 
 Coming from TypeScript, you'll find Go's type system both familiar and surprising. Let's explore the key differences that matter most for your day-to-day work.
 
+## Read the syntax
+
+In `type Person struct { Name string }`, the field name comes before its type. Go uses this order for parameters as well. A capitalized name is exported from a package. A lowercase name remains internal.
+
+The short form `p := Person{Name: "Ada"}` declares a local variable and infers its type. Using `p = ...` later replaces its value. Unlike a TypeScript interface, this struct declaration defines a concrete data representation.
+
 ## The Big Picture
 
 ### TypeScript: Gradual Typing with Flexibility

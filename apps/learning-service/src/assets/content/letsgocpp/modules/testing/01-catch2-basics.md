@@ -2,6 +2,12 @@
 
 **Catch2** is the most popular C++ testing framework. It's lightweight, expressive, and uses a natural English-style syntax that makes tests easy to read and write.
 
+## Read the syntax
+
+A Catch2 TEST_CASE is a macro that registers a test. A quoted description names it. In `REQUIRE(result == 5)`, the double equals sign compares values. Failure stops the current test path. CHECK lets later independent checks run.
+
+Test registration depends on a test runner supplying main. The embedded course grader provides that runner on submission. In a separate project link the Catch2 implementation once to avoid conflicting definitions.
+
 ## Why Catch2?
 
 - **Single header** — easy to include in any project

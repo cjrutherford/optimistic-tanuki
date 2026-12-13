@@ -1,6 +1,16 @@
 # Hello World
 
-Welcome to Go! Let's start with the classic first program that every programmer writes when learning a new language.
+## Why learn Go?
+
+Go is designed for building and maintaining programs that teams can read, compile and operate together. Think of a service that accepts requests, checks input and sends work to a background task. A reader needs to see where work begins, how it can fail and who waits for it.
+
+Three recurring choices follow from that goal. Ordinary failures often travel back as an error value beside a result. A type can satisfy an interface by providing its methods without naming the interface in advance. A go statement can start a concurrent task. This makes the code direct, but you still have to check errors and arrange for tasks to finish.
+
+## How this program runs
+
+The go tool collects the files of the package, checks them against their imports and builds an executable. With `go run .` the tool builds and starts the command. With `go build .` you keep an executable for a main package. Run these commands from a module containing your program.
+
+The executable includes a runtime. It initializes packages, schedules lightweight tasks called goroutines and reclaims unreachable memory using a garbage collector. The main goroutine calls main. When main returns the process exits, even if a background task still has work to do. Later examples use explicit waiting for that reason.
 
 ## Your First Go Program
 
@@ -13,6 +23,28 @@ func main() {
     fmt.Println("Hello, World!")
 }
 ```
+
+## Read the syntax
+
+| In the program                 | How to read it                                                                                                                                     |
+| ------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `package main`                 | Declare this file as part of the executable package. A package is a group of files compiled together.                                              |
+| `import "fmt"`                 | Make a package available by its import path. The quotes around fmt belong to the import syntax.                                                    |
+| `func main()`                  | Define the entry function. No parameters or result are declared. The opening brace belongs on this line because of Go’s semicolon insertion rules. |
+| `fmt.Println("Hello, World!")` | The dot selects an exported name from fmt. Its capital P makes it accessible from outside the package. The parentheses supply the text to print.   |
+
+## Predict before you run
+
+Move the print call into a function named greet. Leave main empty. Does declaring greet make the message appear? What changes if you write `go greet()` instead of `greet()` inside main?
+
+<details>
+<summary>Check the reasoning</summary>
+
+An unused function need never run. A direct call finishes before main continues. A go statement schedules separate work, so main might return before the line is printed. For one greeting a direct call expresses the intended order.
+
+</details>
+
+Further reading in the [language documentation](https://go.dev/doc/faq).
 
 ### Expected Output
 

@@ -101,3 +101,14 @@ if let Some(max) = config_max {
 ```
 
 > **Challenge**: Implement a function that calculates the area of a Shape enum.
+
+## Practice · Handle a new state
+
+A download is either waiting or complete with a file path. Add a failed variant containing a message. Compare a match listing both original states with one using a wildcard.
+
+<details>
+<summary>Walk through the result</summary>
+
+The explicit match now needs a failure branch. The wildcard keeps compiling but may show a failure as waiting. Prefer exhaustive handling when each state needs a different action. Test that retry appears only after failure.
+
+</details>

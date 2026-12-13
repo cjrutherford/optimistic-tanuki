@@ -58,6 +58,17 @@ const diff: number = differenceInDays(future, new Date());
 
 The TypeScript ecosystem is rich with well-typed libraries. Prioritize libraries with first-class TypeScript support for the best developer experience.
 
+## Practice · Choose a cache key
+
+Two organizations each have an invoice numbered 7. A detail view caches requests by invoice number alone. Draw the cache after switching organizations and decide what belongs in the key.
+
+<details>
+<summary>Walk through the result</summary>
+
+Both lookups occupy the same slot. Include the organization and invoice identifiers, for example `["invoice", orgId, 7]`, and clear private cached data on sign-out. Server authorization is still required. Test the switch in both directions with different fixture amounts.
+
+</details>
+
 ## Check your understanding
 
 Two date libraries accept strings. How would you compare them before adding one to a project?

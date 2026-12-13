@@ -2,6 +2,12 @@
 
 Understanding where your data lives in memory is crucial for writing correct, performant C++ programs.
 
+## Read the syntax
+
+The declaration `int value = 7;` inside a function normally gives the object automatic storage duration. Its lifetime ends on leaving the block. The expression `new int(7)` creates a dynamically allocated integer and gives back a pointer. The pointer and the object have different lifetimes.
+
+A local unique_ptr can own a dynamic object. When the owner leaves scope, its destructor releases the object. Think in terms of lifetime and ownership before relying on a drawing of a stack and heap.
+
 ## The Stack
 
 The **stack** is a contiguous block of memory managed automatically by the CPU. Variables allocated on the stack are cleaned up when they go out of scope.

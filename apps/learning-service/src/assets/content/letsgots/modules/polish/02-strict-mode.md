@@ -73,3 +73,14 @@ if (!ctx2) throw new Error('Canvas 2D not supported');
 ## Summary
 
 Strict mode is TypeScript at its best. The small upfront investment in writing stricter code pays massive dividends in avoided runtime errors.
+
+## Practice · Keep a deliberate zero
+
+A configuration allows a retry count of zero. Test a missing configuration, an empty object and an explicit zero against a default of 3. Compare the results of logical OR and nullish coalescing.
+
+<details>
+<summary>Walk through the result</summary>
+
+Both give 3 for missing values. Only `config?.retries ?? 3` preserves the supplied zero. A logical OR default would unexpectedly re-enable retries. Test the effect on the number of calls, too, because the printed configuration might differ from the value passed to the caller.
+
+</details>

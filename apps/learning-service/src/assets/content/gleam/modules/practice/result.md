@@ -2,6 +2,10 @@
 
 Parsing text can fail. The Result returned by int.parse has two cases. A case expression must cover both. The underscore ignores the error details here.
 
+## Trace the example
+
+The text "8" produces Ok(8). Pattern matching gives the name score to the inner integer. The word "eight" instead produces an Error. Both paths return a string so that the caller can print the result without checking it again.
+
 ## Run on your computer
 
 Use the setup from the first lesson. Replace the entire example file for this exercise.
@@ -33,6 +37,12 @@ Run `gleam run --target javascript` from the project folder.
 Score 8
 Check input
 ```
+
+## Read the syntax
+
+The type of a parsing result has two alternatives. `Ok(score)` is a pattern that matches success and binds the number inside it. `Error(_)` matches failure and deliberately ignores the payload. The underscore gives you no name to use later.
+
+Each arrow separates a pattern from its result. The operator `<>` joins strings, so the integer must first pass through int.to_string. If one branch returned an integer and the other returned text, the whole case would have no single result type.
 
 ## Try a change
 

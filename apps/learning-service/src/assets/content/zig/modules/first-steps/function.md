@@ -2,6 +2,10 @@
 
 Move subtraction into a function. Each argument has a type, and the type after the closing parenthesis describes the returned value. For this version, take care to pass at most as many reservations as seats.
 
+## Trace the example
+
+Think of each call as a new pair of local names. In free(20, 8), seats receives 20 and taken receives 8. The caller gets a number back and decides how to display it. Keeping printing outside the function lets you reuse the result in a later booking rule.
+
 ## Run on your computer
 
 Use the setup from the first lesson. Replace the entire example file for this exercise.
@@ -27,6 +31,12 @@ Run `zig run main.zig` from the project folder.
 ```text
 12
 ```
+
+## Read the syntax
+
+Read `fn free(seats: u16, taken: u16) u16` as a contract. The parentheses hold two name-and-type pairs. The type after them describes the one result. The body starts at the opening brace. `return` ends this call and sends a value back to the expression that called it.
+
+The call `free(20, 8)` supplies values by position. Both arguments have the same type, so reversing them can still type-check. Names help a reader see the intended order. The compiler can check representation but cannot tell that an event has more attendees than seats.
 
 ## Try a change
 

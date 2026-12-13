@@ -2,6 +2,12 @@
 
 Templates allow you to write **generic** code that works with any type. They are the foundation of the STL and are resolved entirely at **compile time**.
 
+## Read the syntax
+
+In `template <typename T>`, T stands for a type supplied or deduced when a template is used. A function parameter written `const T&` borrows a value and prevents changes through that reference.
+
+A call with two different types can give conflicting deductions for a single T. The compiler also checks that the operations used in the instantiated body exist for the selected type. A generic name does not make every operation valid.
+
 ## Basic Function Template
 
 ```cpp

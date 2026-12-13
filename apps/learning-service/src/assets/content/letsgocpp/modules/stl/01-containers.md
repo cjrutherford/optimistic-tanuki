@@ -2,6 +2,12 @@
 
 The C++ Standard Template Library provides a rich set of container types that handle memory management automatically.
 
+## Read the syntax
+
+In `std::vector<int> values{2, 3};`, std names the namespace, vector is a class template, int is the element type and the braces supply two elements. Compare parentheses in `std::vector<int> values(2, 3);`, which create two copies of 3.
+
+A vector can relocate its elements while growing. A saved pointer into the old buffer may become invalid. Prefer an index or reacquire the iterator after a change when you cannot guarantee stability.
+
 ## `std::vector` — Dynamic Array
 
 The most commonly used container. Like a resizable array.

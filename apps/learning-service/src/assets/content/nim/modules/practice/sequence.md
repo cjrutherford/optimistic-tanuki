@@ -2,6 +2,10 @@
 
 The @ prefix creates a sequence. Start with an empty typed sequence because there are no values from which to infer its element type. Add only readings at or above the threshold.
 
+## Trace the example
+
+Start with an empty result. The first day fails the comparison, the second contributes 22, the third contributes exactly 20 and the last fails. The order is preserved. Appending to a separate sequence also leaves the original available for checking the rejected days.
+
 ## Run on your computer
 
 Use the setup from the first lesson. Replace the entire example file for this exercise.
@@ -24,6 +28,12 @@ Run `nim c -r --hints:off main.nim` from the project folder.
 ```text
 @[22, 20]
 ```
+
+## Read the syntax
+
+Compare `[16, 22]`, a fixed array, with `@[16, 22]`, a sequence that can grow. In `seq[int]` the brackets specify the element type. In `days[0]` they instead select an element. Empty `@[]` has no first element to reveal its type.
+
+The colon after `for day in days` opens a block. A second level of indentation places the add call inside the condition. Nim can read `warm.add(day)` as `add(warm, day)`. The dot is a convenient way to put the thing being changed first.
 
 ## Try a change
 

@@ -70,3 +70,14 @@ function List<T>({ items, renderItem, keyExtractor }: ListProps<T>) {
 ## Summary
 
 TypeScript patterns like generic components and compound components make React UIs both flexible and type-safe. The type system guides consumers toward correct usage.
+
+## Practice · Reject an impossible button
+
+List four possible combinations of href and a submit handler, including neither and both. A link needs exactly an href. A submit button needs exactly a handler. How many combinations should your type accept?
+
+<details>
+<summary>Walk through the result</summary>
+
+Two. Give each case a distinct literal kind. For stronger checks on values passed through variables, mark the other property as optional never. Narrow on kind before using the required field. Check a mixed object stored in a variable as well as an inline object.
+
+</details>

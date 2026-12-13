@@ -2,6 +2,12 @@
 
 TypeScript gives you two ways to describe object shapes: `interface` and `type`. Understanding when to use each is one of the most common questions for TypeScript learners.
 
+## Read the syntax
+
+Read `interface User { name: string }` as the list of properties a value must provide. In `type User = { name: string }`, the equals sign gives the object type a name. Neither statement constructs a JavaScript object.
+
+A useful test is whether you need alternatives. A type alias can describe a union of successful and failed responses. An interface can be extended or reopened to include more properties. In both cases assignability normally depends on structure.
+
 ## Interfaces
 
 Interfaces define the shape of an object. They're the primary tool for describing object types in TypeScript.
