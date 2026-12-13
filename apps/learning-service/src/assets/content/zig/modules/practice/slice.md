@@ -1,5 +1,11 @@
 # Add group reservations
 
+## Why this step matters
+
+Yesterday three groups arrived. Tomorrow there might be forty. A function with a separate input for every group would have to change every day. An array stores several values in order. Picture a row of numbered lockers. A slice tells us where to begin and how many lockers to visit. The function can read the row without making another copy.
+
+Start with `[_]u16{ 2, 4, 3 }`. The underscore asks Zig to count the entries for us. The ampersand in `&groups` points to the original row. In `[]const u16` the brackets leave the length open and const prevents edits through this view. Follow `|n|` as a temporary name for the current entry. On each visit `sum += n` means `sum = sum + n`. Write the changing total on paper before looking at the output.
+
 The array owns three numbers. Passing its address to a slice parameter gives the function a view with a length. The loop visits each count. Only the running sum needs to change.
 
 ## Trace the example

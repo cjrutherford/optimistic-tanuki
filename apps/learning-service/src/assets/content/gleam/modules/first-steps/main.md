@@ -14,6 +14,8 @@ The first example prints a line, which changes the outside world. Later you will
 
 ## Run on your computer
 
+If you completed the opening module, keep the same folder and tools. Replace the previous program with this one. The setup below is for readers starting here.
+
 Install [Gleam](https://gleam.run/getting-started/installing/) and Node.js. Check `gleam --version` and `node --version`. These examples use Gleam 1.19.2 with the JavaScript target. In a terminal run `gleam new practice`, then `cd practice`. Stay beside gleam.toml and allow the first run to download dependencies.
 
 Save this as `src/practice.gleam`. Let’s Go grades the quiz below. Your program runs locally.

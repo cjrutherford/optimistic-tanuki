@@ -14,6 +14,8 @@ Top-level statements in this file run in order. No explicit main function is nee
 
 ## Run on your computer
 
+If you completed the opening module, keep the same folder and tools. Replace the previous program with this one. The setup below is for readers starting here.
+
 Install [Nim](https://nim-lang.org/install.html) and check `nim --version`. These examples use Nim 2.2.4 and a C compiler. Work in an empty folder. The c command compiles the file and -r runs the result. Keep indentation consistent inside each block.
 
 Save this as `main.nim`. Let’s Go grades the quiz below. Your program runs locally.

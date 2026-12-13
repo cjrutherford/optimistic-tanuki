@@ -1,5 +1,11 @@
 # Convert a reading
 
+## Why this step matters
+
+A visitor asks for Fahrenheit every morning. You could repeat the formula beside each measurement, or give the instruction “convert to Fahrenheit” a precise meaning once. The word `proc` introduces a procedure, a reusable group of instructions. Defining it puts the rule on file. Calling it asks for an answer.
+
+Start with `fahrenheit(20.0)` on the last line. The parentheses hand 20.0 to the procedure. Inside it the temporary name `c` now stands for 20.0. The first `float` says that the input can have a fractional part. The second says the answer can too. The equals sign introduces the instructions. Multiply by 1.8 first, then add 32. The last expression gives its value back to echo. Try tracing where the result would go if you used the call twice.
+
 A proc gives a calculation a name. The colon after the parameter list declares its return type. Nim returns the final expression. Use floating point numbers to keep fractional degrees.
 
 ## Trace the example

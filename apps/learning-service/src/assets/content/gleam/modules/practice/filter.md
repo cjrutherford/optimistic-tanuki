@@ -1,5 +1,11 @@
 # Keep qualifying scores
 
+## Why this step matters
+
+A referee has four score slips and needs to count the ones worth at least five points. Square brackets keep the slips in order. The commas show where one score ends and the next begins. A filter makes a new list by asking the same yes-or-no question of each slip.
+
+Inside filter, `fn(score) { score >= 5 }` is a small function written exactly where we need it. It has no separate name. Each time the function runs, score refers to one entry. The two marks `>=` mean greater than or equal to. Circle each qualifying slip. Now put the original list aside. The next step, length, counts the circled slips. It never adds their points.
+
 A list holds values of one type. The anonymous function inside filter tests each entry. Only scores that satisfy the comparison reach length.
 
 ## Trace the example

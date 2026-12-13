@@ -1,5 +1,11 @@
 # Pass a score through a pipeline
 
+## Why this step matters
+
+Last time we put one pair of parentheses inside another. Now imagine three volunteers in a line. One adds a bonus, one writes the result as digits and one displays it. The mark `|>` means “hand the answer on the left to the job on the right.” We can follow the work in the same order it happens.
+
+The new function `bonus` names a rule. Its input has a temporary name, score. The colon says score must be an integer. The arrow says an integer comes back. Its body ends with the answer, so `bonus(7)` gives 9. Read `7 |> bonus` as another spelling of that call. Now cover everything to the right of bonus, slide your finger one stage at a time and say whether you are holding a number or text.
+
 The last expression in a function supplies its result. The pipe operator passes that result to the next call as its first argument. Convert the integer to a string before printing.
 
 ## Trace the example

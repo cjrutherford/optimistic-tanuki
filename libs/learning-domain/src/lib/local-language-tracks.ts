@@ -7,6 +7,46 @@ const courses = [
     name: 'Zig',
     outcome:
       'Build a capacity checker using typed integers, slices and explicit error handling.',
+    introduction: [
+      {
+        slug: 'purpose',
+        title: 'Why Zig makes you spell things out',
+        prompt: 'Why is a message visible when main returns void?',
+        choices: [
+          'void prints the message',
+          'Writing to the terminal is an action inside main',
+          'The import writes every string',
+        ],
+        key: 1,
+      },
+      {
+        slug: 'names',
+        title: 'Give the sign a number',
+        prompt: 'Which change affects only the wording?',
+        choices: [
+          'Change 12 to 10',
+          'Remove the value from the bundle',
+          'Change Seats inside the quotes to Places',
+        ],
+        key: 2,
+      },
+      {
+        slug: 'calculation',
+        title: 'Follow a count as it changes',
+        prompt:
+          'What does the second of two consecutive inside = inside + 1 instructions read if inside began at 4?',
+        choices: ['5', '4', '12'],
+        key: 0,
+      },
+      {
+        slug: 'decisions',
+        title: 'Decide before subtracting',
+        prompt:
+          'Which input distinguishes greater than from greater than or equal to when seats is 12?',
+        choices: ['11', '12', '13'],
+        key: 1,
+      },
+    ],
     lessons: [
       {
         slug: 'capacity',
@@ -114,6 +154,49 @@ const courses = [
     name: 'Nim',
     outcome:
       'Write a temperature report using procedures, sequences and optional values.',
+    introduction: [
+      {
+        slug: 'purpose',
+        title: 'Why Nim cares about the shape of a page',
+        prompt: 'How would you display the word echo?',
+        choices: ['echo', 'echo "echo"', '"echo"'],
+        key: 1,
+      },
+      {
+        slug: 'names',
+        title: 'Tell a reading from its label',
+        prompt: 'What does Nim infer from let reading = 18?',
+        choices: [
+          'A whole number',
+          'The letters reading',
+          'Text containing the digits 18',
+        ],
+        key: 0,
+      },
+      {
+        slug: 'calculation',
+        title: 'Keep yesterday and calculate today',
+        prompt: 'When is raw + 2 evaluated here?',
+        choices: [
+          'Every time raw changes',
+          'Only when echo runs',
+          'When corrected is created',
+        ],
+        key: 2,
+      },
+      {
+        slug: 'decisions',
+        title: 'Make the indentation tell the truth',
+        prompt:
+          'How can you make Close vent run every morning while keeping Cover plants conditional?',
+        choices: [
+          'Add more spaces before Close vent',
+          'Move its echo to the left edge',
+          'Change 5 to 4',
+        ],
+        key: 1,
+      },
+    ],
     lessons: [
       {
         slug: 'reading',
@@ -204,6 +287,49 @@ const courses = [
     name: 'Mojo with Python',
     outcome:
       'Call Python modules from Mojo and combine a typed calculation with Python statistics.',
+    introduction: [
+      {
+        slug: 'purpose',
+        title: 'Why combine Python and Mojo?',
+        prompt: 'Why is the print line indented in this Mojo file?',
+        choices: [
+          'To put spaces in the output',
+          'To load Python',
+          'To place it inside main',
+        ],
+        key: 2,
+      },
+      {
+        slug: 'names',
+        title: 'Choose a name and a kind of value',
+        prompt: 'What does Int tell the compiler?',
+        choices: [
+          'The value is a whole number',
+          'The box holds three things',
+          'The word boxes should be printed',
+        ],
+        key: 0,
+      },
+      {
+        slug: 'calculation',
+        title: 'Separate the calculation from the label',
+        prompt: 'Which edit would display the formula as words and symbols?',
+        choices: [
+          'print(total)',
+          'print("boxes * jars_per_box")',
+          'print(boxes * jars_per_box)',
+        ],
+        key: 1,
+      },
+      {
+        slug: 'decisions',
+        title: 'Check an order before you count it',
+        prompt:
+          'Which count tests the difference between rejecting negative orders and rejecting all orders of zero or fewer?',
+        choices: ['-1', '1', '0'],
+        key: 2,
+      },
+    ],
     lessons: [
       {
         slug: 'main',
@@ -307,6 +433,42 @@ const courses = [
     name: 'Kotlin',
     outcome:
       'Create a shopping list summary using nullable values, data classes and collection operations.',
+    introduction: [
+      {
+        slug: 'purpose',
+        title: 'Why Kotlin asks what could go wrong',
+        prompt: 'Why compile again after editing Main.kt?',
+        choices: [
+          'To change the name of the file',
+          'Java runs the instructions in the built package',
+          'To install a new JVM',
+        ],
+        key: 1,
+      },
+      {
+        slug: 'names',
+        title: 'Give a product a stable name',
+        prompt:
+          'What would println("item") show after you change Tea to Coffee?',
+        choices: ['item', 'Coffee', '$item'],
+        key: 0,
+      },
+      {
+        slug: 'calculation',
+        title: 'Count cups without changing the price',
+        prompt:
+          'What does the expression inside the template produce when cups is 4?',
+        choices: ['4 cents', '125', '500'],
+        key: 2,
+      },
+      {
+        slug: 'decisions',
+        title: 'Give a missing name a meaning',
+        prompt: 'Which supplied value selects the fallback in name ?: "Guest"?',
+        choices: ['Empty text', 'null', 'The text "null"'],
+        key: 1,
+      },
+    ],
     lessons: [
       {
         slug: 'main',
@@ -401,6 +563,53 @@ const courses = [
     name: 'Gleam',
     outcome:
       'Process scores using pipelines, lists, pattern matching and Result.',
+    introduction: [
+      {
+        slug: 'purpose',
+        title: 'Why Gleam keeps the original score',
+        prompt: 'Which part tells Gleam where to find println?',
+        choices: [
+          'The text Ready',
+          'The braces around main',
+          'The io name introduced by the import',
+        ],
+        key: 2,
+      },
+      {
+        slug: 'names',
+        title: 'Join words without losing the originals',
+        prompt: 'Which operation creates the longer message?',
+        choices: [
+          'Joining two strings with <>',
+          'Importing io',
+          'Displaying the team',
+        ],
+        key: 0,
+      },
+      {
+        slug: 'calculation',
+        title: 'Keep two versions of a score',
+        prompt:
+          'What is handed to the outer println in io.println(int.to_string(after))?',
+        choices: [
+          'The int module',
+          'The text representation of the score',
+          'The addition instruction',
+        ],
+        key: 1,
+      },
+      {
+        slug: 'decisions',
+        title: 'Choose a message for every outcome',
+        prompt: 'Why put the underscore last?',
+        choices: [
+          'It converts a score to text',
+          'It only matches positive numbers',
+          'It would otherwise take the cases meant for more specific rules',
+        ],
+        key: 2,
+      },
+    ],
     lessons: [
       {
         slug: 'main',
@@ -489,14 +698,19 @@ const courses = [
 ];
 
 export const localLanguageTracks: ProgramTrack[] = courses.map(
-  ({ language, name, outcome, lessons }): ProgramTrack => {
+  ({ language, name, outcome, introduction, lessons }): ProgramTrack => {
     const id = `${language}-foundations`;
     const offeringId = `${id}-100-core`;
     const lessonId = (slug: string) => `${id}-${slug}`;
     const modules = [
       {
+        slug: 'before-the-project',
+        title: 'Start here · Read your first program',
+        entries: introduction,
+      },
+      {
         slug: 'first-steps',
-        title: 'First steps',
+        title: 'Start the project',
         entries: lessons.slice(0, 2),
       },
       {
@@ -553,17 +767,19 @@ export const localLanguageTracks: ProgramTrack[] = courses.map(
               ],
             })),
           })),
-          activities: lessons.map(({ slug, prompt, choices, key }) => ({
-            type: 'quiz.mcq',
-            id: `${lessonId(slug)}-quiz`,
-            lessonId: lessonId(slug),
-            prompt,
-            options: choices.map((text, index) => ({
-              id: String(index + 1),
-              text,
+          activities: modules
+            .flatMap((module) => module.entries)
+            .map(({ slug, prompt, choices, key }) => ({
+              type: 'quiz.mcq',
+              id: `${lessonId(slug)}-quiz`,
+              lessonId: lessonId(slug),
+              prompt,
+              options: choices.map((text, index) => ({
+                id: String(index + 1),
+                text,
+              })),
+              correctOptionIds: [String(key + 1)],
             })),
-            correctOptionIds: [String(key + 1)],
-          })),
         },
       ],
       requirements: {

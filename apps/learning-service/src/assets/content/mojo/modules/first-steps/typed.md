@@ -1,5 +1,11 @@
 # Write a typed helper
 
+## Why this step matters
+
+The packing station handles boxes of different sizes. We need one rule we can reuse for each order. A function definition is like a blank order form. A parameter is a named blank on that form. An argument is the actual value you supply when you use it.
+
+Begin with main. In `units(6, 4)` the first number fills boxes and the second fills size. Move up to the definition of units and substitute those numbers. `-> Int` promises a whole-number answer. Read `return` as “send this result back to the line that asked.” Replace `units(6, 4)` in your head with that result. The surrounding print now has one number to display. You can use the same function from another calculation without displaying anything.
+
 Keep reusable arithmetic separate from printing. Each parameter and the return value is an Int. The arrow describes what callers receive.
 
 ## Trace the example

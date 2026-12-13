@@ -1,5 +1,11 @@
 # Give the calculation a contract
 
+## Why this step matters
+
+Imagine calculating free seats at three doors. If you write the subtraction three times, a policy change means finding three places to edit. A function lets you name the rule once and ask for its answer at any door.
+
+Start reading at `main` even though `free` appears above it. The call `free(20, 8)` means “pause here and use the rule named free.” Pair each number with a name by position. The first number becomes seats and the second becomes taken. Those local names, called parameters, last for this call. The supplied numbers are called arguments. `return` sends the answer back to the place that asked. Imagine replacing the call with 12. Only the surrounding print instruction writes that number to the terminal.
+
 Move subtraction into a function. Each argument has a type, and the type after the closing parenthesis describes the returned value. For this version, take care to pass at most as many reservations as seats.
 
 ## Trace the example

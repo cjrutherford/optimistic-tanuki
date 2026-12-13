@@ -1,5 +1,11 @@
 # Collect warm days
 
+## Why this step matters
+
+One thermometer reading needed one name. A week of readings needs an order as well. Picture a row of diary entries called days and an empty page called warm. A sequence is a row that can grow. Square brackets surround the entries and commas divide them.
+
+A loop repeats an instruction. Read `for day in days` as “take the next entry, temporarily call it day, and do the indented work.” Now follow the indentation twice. Every entry gets compared, but only a qualifying entry reaches `warm.add(day)`. The dot directs add to the warm page. The test `>=` includes equality. On paper draw four rows and mark which ones reach the deepest indentation.
+
 The @ prefix creates a sequence. Start with an empty typed sequence because there are no values from which to infer its element type. Add only readings at or above the threshold.
 
 ## Trace the example

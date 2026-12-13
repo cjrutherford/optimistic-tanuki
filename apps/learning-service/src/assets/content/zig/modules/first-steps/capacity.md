@@ -14,6 +14,8 @@ The command `zig run` builds a native executable for the machine and runs it. Th
 
 ## Run on your computer
 
+If you completed the opening module, keep the same folder and tools. Replace the previous program with this one. The setup below is for readers starting here.
+
 Install [Zig](https://ziglang.org/learn/getting-started/) and check `zig version`. These examples use 0.15.2. Create an empty folder and open a terminal there. Zig prints debug messages to standard error, so look in the terminal even when a redirected output file is empty.
 
 Save this as `main.zig`. Let’s Go grades the quiz below. Your program runs locally.

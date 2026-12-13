@@ -1,5 +1,11 @@
 # Calculate a line total
 
+## Why this step matters
+
+The shop wants the same calculation on the screen and on the receipt. A function is one named rule both places can use. Think of `subtotal(cents: Int, count: Int)` as two labeled spaces on a form. The names are called parameters. The numbers supplied when using the form are arguments.
+
+Start inside main with `subtotal(125, 3)`. Match numbers to spaces from left to right. The colon after the closing parenthesis says the answer will also be a whole number. For a single calculation Kotlin lets you put the answer after an equals sign. Replace the call inside the template with the result. Only now do the digits become part of the receipt text. If you swapped the numbers, multiplication would hide the mistake. A discount based on item count would expose it.
+
 Keep prices in whole cents for this small example. A single expression after = supplies the function result. Braces around the call let a string template evaluate an expression.
 
 ## Trace the example

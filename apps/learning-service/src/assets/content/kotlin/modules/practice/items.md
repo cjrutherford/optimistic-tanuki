@@ -1,5 +1,11 @@
 # Group fields with a data class
 
+## Why this step matters
+
+If names, prices and counts live in three separate lists, removing a name could pair the wrong price with the next item. A data class is a pattern for a single record. One Item keeps all three facts together. Read `Item("tea", 125, 3)` by matching each value to the names in the definition, from left to right.
+
+The listOf call puts two records in order. Imagine laying their slips on a counter. The braces after filter describe a question asked of each slip. The word `it` means the slip currently in your hand. The dot picks one fact from it. Keep the slips whose count is positive. Then map takes each kept slip and gives us just its name. Filtering changes which records survive. Mapping changes what we take from each survivor.
+
 A data class keeps the name, price and count together. Each list element is an Item. Inside the filter predicate, it refers to the current item.
 
 ## Trace the example

@@ -14,6 +14,8 @@ The JVM loads the program and starts main. It manages memory for objects through
 
 ## Run on your computer
 
+If you completed the opening module, keep the same folder and tools. Replace the previous program with this one. The setup below is for readers starting here.
+
 Install a JDK and the [Kotlin command-line compiler](https://kotlinlang.org/docs/command-line.html). Check `java -version` and `kotlinc -version`. These examples use Kotlin/JVM 2.1.10. In a new folder compile the file before each run. The second command runs the jar only after compilation succeeds.
 
 Save this as `Main.kt`. Let’s Go grades the quiz below. Your program runs locally.

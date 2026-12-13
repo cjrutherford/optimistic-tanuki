@@ -1,5 +1,11 @@
 # Call the Python standard library
 
+## Why this step matters
+
+Suppose we want to arrange 81 jars in a square. How many belong along one edge? Nine times nine is 81. Python already supplies a tool for this question. For a number between squares, such as 82, it gives the largest whole side length that fits. This is a reason to reuse a library instead of writing and checking a new algorithm.
+
+There are two separate steps. The first line makes Mojo’s bridge to Python available. Inside main, the quoted name `"math"` asks Python to load its math tools. Keep the result under the name math, then use the dot to pick isqrt. Loading a module depends on what is installed and can fail when the program runs. The word `raises` lets a failure travel out of main. For a useful experiment, compare 80, 81 and 82 on both sides of the bridge.
+
 Python.import_module returns a Python object. The call can fail, so main declares raises. The Python math module provides isqrt, the integer square root. Compare with python -c "import math; print(math.isqrt(81))".
 
 ## Trace the example

@@ -14,6 +14,8 @@ The first program uses only Mojo operations. Later, Python.import_module asks a 
 
 ## Run on your computer
 
+If you completed the opening module, keep the same folder and tools. Replace the previous program with this one. The setup below is for readers starting here.
+
 Create a Python 3.13 virtual environment with `python3.13 -m venv .venv`. On Linux or macOS activate it with `source .venv/bin/activate`, then run `python -m pip install mojo==1.2.0`. Check `mojo --version` in that same terminal. This course uses [Python from Mojo](https://mojolang.org/docs/manual/python/). Keep the environment active for every lesson.
 
 Save this as `main.mojo`. Let’s Go grades the quiz below. Your program runs locally.

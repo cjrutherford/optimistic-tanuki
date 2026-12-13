@@ -450,7 +450,14 @@ describe('the catalog only ever grows', () => {
       expect(ProgramTrackSchema.parse(track).id).toBe(track.id);
       const offering = track.offerings[0];
       const lessons = offering.modules.flatMap((module) => module.lessons);
-      expect(lessons).toHaveLength(10);
+      expect(lessons).toHaveLength(14);
+      expect(offering.modules[0].lessons.map(({ slug }) => slug)).toEqual([
+        'purpose',
+        'names',
+        'calculation',
+        'decisions',
+      ]);
+      expect(new Set(lessons.map(({ id }) => id)).size).toBe(lessons.length);
       for (const lesson of lessons) {
         const practice = offering.activities.filter(
           (a) => a.lessonId === lesson.id
