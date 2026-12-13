@@ -5,14 +5,12 @@ import {
 } from '../data/material-format-presets';
 import {
   AUDIENCE_PERSONAS,
-  CAMPAIGN_INTENT_LABELS,
   CHANNEL_LABELS,
   OFFERING_PRESETS,
 } from '../data/presets';
 import {
   CampaignAsset,
   CampaignConcept,
-  CampaignIntent,
   ChannelType,
   ChannelOutput,
   ChannelOutputBlock,
@@ -106,27 +104,42 @@ export class MarketingGeneratorService {
     const concepts = CONCEPT_ANGLES.map((angle, index) => {
       const narrative = this.resolveOfferingNarrative(offering, request);
       const channelLabel = CHANNEL_LABELS[request.channel];
-      const audienceLabel = audience.label;
+      const audienceLabel =
+        request.customers?.trim() ||
+        (request.offeringKind === 'custom-app'
+          ? 'General public'
+          : offering.audienceHint) ||
+        audience.label;
       const archetype = this.selectAdArchetype(narrative, index);
+      const focus = request.promotion?.trim() || offering.summary;
+      const place = request.location?.trim();
+      const intro = request.campaignIntent === 'launch' ? 'Introducing ' : '';
       const headline =
         [
-          offering.name + ' for ' + audienceLabel.toLowerCase(),
-          'Get started with ' + offering.name,
-          offering.name + ' · ' + offering.features[0],
+          intro + offering.name + ' — ' + focus,
+          offering.differentiators[0],
+          offering.features[0],
           'Meet ' + offering.name,
-          offering.name + ' · ' + offering.summary,
-          offering.name + ' · ' + offering.differentiators[0],
-        ][index] ?? offering.name;
+          focus,
+          offering.name + ' — ' + offering.differentiators[0],
+        ][index] || offering.name;
       const subheadline =
         [
-          offering.summary,
-          offering.features[0],
-          offering.differentiators[0],
-          offering.summary,
-          offering.features.join(' · '),
-          offering.summary,
-        ][index] || offering.summary;
-      const cta = this.ctaFor(request.channel, request.campaignIntent);
+          !headline.includes(offering.name) ? offering.name : '',
+          !headline.includes(offering.summary) ? offering.summary : '',
+          place && !headline.toLowerCase().includes(place.toLowerCase())
+            ? place
+            : '',
+          request.customers?.trim()
+            ? 'For ' +
+              request.customers
+                .trim()
+                .replace(/^[A-Z](?=[a-z])/, (c) => c.toLowerCase())
+            : '',
+        ]
+          .filter(Boolean)
+          .join(' · ') || offering.category;
+      const cta = this.action(request);
 
       return {
         id: `${offering.id}-${angle.id}-${index}`,
@@ -154,32 +167,19 @@ export class MarketingGeneratorService {
           },
           {
             title: 'Objective alignment',
-            body: `${
-              angle.label
-            } supports ${narrative.objectives[0].toLowerCase()} while keeping the message concrete for ${audience.label.toLowerCase()}.`,
+            body: cta,
           },
           {
             title: 'Ad archetype',
-            body: `${archetype} gives this direction a recognizable campaign frame for ${audience.label.toLowerCase()}.`,
+            body: archetype,
           },
           {
             title: 'Proof points',
             body: narrative.proofPoints.slice(0, 2).join(' '),
           },
           {
-            title: 'Why it lands',
-            body: `${
-              CAMPAIGN_INTENT_LABELS[request.campaignIntent]
-            } concepts for ${
-              request.channel
-            } should center ${offering.features[0].toLowerCase()} and ${
-              offering.features[1]?.toLowerCase() ||
-              offering.features[0].toLowerCase()
-            }.`,
-          },
-          {
-            title: 'Audience trigger',
-            body: `${audience.desiredOutcome} while keeping the promise concrete: ${angle.hook}`,
+            title: 'Audience',
+            body: audienceLabel,
           },
           ...(narrative.deliveryModel
             ? [
@@ -240,39 +240,22 @@ export class MarketingGeneratorService {
     output: ChannelOutput,
     block: ChannelOutputBlock
   ): Promise<string> {
-    const contextLead =
-      block.role === 'subject'
-        ? `${concept.headline} for ${concept.audienceLabel}`
-        : block.role === 'cta'
-        ? this.ctaFor(request.channel, request.campaignIntent)
-        : `${concept.headline} ${concept.subheadline}`.trim();
-    const proofLead =
-      concept.proofPoints?.[0] || concept.sections[0]?.body || '';
-
+    const offer = this.resolveOffering(request);
     switch (block.role) {
       case 'hero':
       case 'hook':
-        return `${
-          concept.headline
-        } with ${concept.angle.toLowerCase()} clarity for ${concept.audienceLabel.toLowerCase()}.`;
       case 'subject':
-        return `${this.resolveOffering(request).name}: ${concept.angle} for ${
-          concept.audienceLabel
-        }`;
+        return offer.name + ': ' + offer.differentiators[0];
       case 'preview':
-        return `${
-          concept.angle
-        } for ${concept.audienceLabel.toLowerCase()}. ${proofLead}`.trim();
+        return offer.differentiators.join(' · ');
       case 'proof':
-        return `${proofLead} ${concept.valueProposition || ''}`.trim();
+        return offer.features.join(' · ');
       case 'cta':
-        return this.ctaFor(request.channel, request.campaignIntent);
-      case 'caption':
-        return `${contextLead} ${
-          concept.valueProposition || ''
-        } ${proofLead}`.trim();
+        return this.action(request);
       default:
-        return `${contextLead} ${concept.valueProposition || ''}`.trim();
+        return [concept.subheadline, offer.differentiators.join(' · ')].join(
+          ' — '
+        );
     }
   }
 
@@ -283,26 +266,20 @@ export class MarketingGeneratorService {
     surface: MaterialSurface,
     block: MaterialTextBlock
   ): Promise<string> {
-    const brandName =
-      request.brand.businessName || this.resolveOffering(request).name;
-    const proofLead =
-      concept.proofPoints?.[0] || concept.sections[0]?.body || '';
-
+    const offer = this.resolveOffering(request);
     switch (block.role) {
       case 'headline':
-        return `${brandName}: ${concept.angle} for ${concept.audienceLabel}`;
+        return offer.name + ': ' + offer.features[0];
       case 'subheadline':
-        return `${
-          concept.subheadline
-        } Built for ${asset.label.toLowerCase()} ${surface.label.toLowerCase()}.`;
+        return concept.subheadline;
       case 'body':
-        return `${proofLead} ${concept.valueProposition || ''}`.trim();
+        return [...offer.features, ...offer.differentiators].join(' · ');
       case 'cta':
-        return this.ctaFor(request.channel, request.campaignIntent);
+        return this.action(request);
       case 'contact':
-        return `${brandName} | ${concept.audienceLabel} | ${
-          concept.objectives?.[0] || concept.angle
-        }`;
+        return [offer.name, request.location?.trim()]
+          .filter(Boolean)
+          .join(' · ');
     }
   }
 
@@ -317,25 +294,12 @@ export class MarketingGeneratorService {
         summary:
           request.customApp.summary.trim() ||
           'a configurable product concept for a defined audience.',
-        differentiators: this.splitOrFallback(
-          request.customApp.differentiators,
-          'clearer positioning, faster understanding, stronger audience fit'
-        ),
-        features: this.splitOrFallback(
-          request.customApp.features,
-          'workflow clarity, structured messaging, fast concept iteration'
-        ),
-        audienceHint: request.customApp.primaryGoal.trim() || 'Earn response',
-        positioning:
-          'A custom software product shaped for a specific audience and a clear operating goal.',
-        valueProposition:
-          request.customApp.primaryGoal.trim() ||
-          'Turn a custom product brief into a campaign system with concrete outputs.',
-        objectives: [
-          'Clarify the custom product promise quickly',
-          'Show why the offer is relevant to the chosen audience',
-          'Create campaign-ready material from the brief',
-        ],
+        differentiators: [request.customApp.differentiators.trim()],
+        features: [request.customApp.features.trim()],
+        audienceHint: request.customers?.trim() || 'General public',
+        positioning: request.customApp.summary.trim(),
+        valueProposition: request.customApp.differentiators.trim(),
+        objectives: [request.customApp.primaryGoal.trim()],
         proofPoints: this.splitOrFallback(
           request.customApp.features,
           'workflow clarity, structured messaging, fast concept iteration'
@@ -345,8 +309,6 @@ export class MarketingGeneratorService {
           'offer clarification',
           'audience-fit campaign',
         ],
-        deliveryModel: 'hosted',
-        pricingModel: 'subscription-unlimited',
       };
     }
 
@@ -442,12 +404,21 @@ export class MarketingGeneratorService {
       : fallback.split(',').map((part) => part.trim());
   }
 
-  private ctaFor(_channel: string, intent: CampaignIntent): string {
-    return intent === 'conversion'
-      ? 'Book a planning call'
-      : intent === 'launch'
-      ? 'See the campaign build'
-      : 'Explore the offer';
+  private sentences(parts: string[]): string {
+    return parts
+      .map((part) => part.trim())
+      .filter(Boolean)
+      .map((part) => (/[.!?…]$/.test(part) ? part : part + '.'))
+      .join(' ');
+  }
+
+  private action(request: GenerationRequest): string {
+    if (
+      request.offeringKind === 'custom-app' &&
+      request.customApp.primaryGoal.trim()
+    )
+      return request.customApp.primaryGoal.trim();
+    return 'Learn more about ' + this.resolveOffering(request).name;
   }
 
   private buildChannelOutputs(
@@ -548,18 +519,11 @@ export class MarketingGeneratorService {
         : type === 'email-sequence'
         ? 'Email sequence draft'
         : 'Social campaign draft';
-    const summary =
-      type === 'landing-page'
-        ? `A web-first story arc for ${audience.label.toLowerCase()} anchored in ${angle.label.toLowerCase()}.`
-        : type === 'email-sequence'
-        ? `A short nurture sequence that translates ${angle.label.toLowerCase()} into inbox-ready copy.`
-        : `A social-first campaign set that turns ${angle.label.toLowerCase()} into fast-hook messaging.`;
-
     return {
       id,
       type,
       label,
-      summary: `${summary} ${narrative.valueProposition} Archetype: ${archetype}.`,
+      summary: headline,
       isPrimary,
       blocks: this.buildChannelBlocks(
         id,
@@ -602,17 +566,16 @@ export class MarketingGeneratorService {
           id: `${outputId}-supporting`,
           role: 'supporting',
           label: 'Hero support',
-          value: `${subheadline} ${
-            narrative.valueProposition
-          } Built for ${audience.desiredOutcome.toLowerCase()} through the ${archetype} frame.`,
+          value: subheadline,
         },
         {
           id: `${outputId}-proof`,
           role: 'proof',
           label: 'Proof strip',
-          value: `${narrative.proofPoints[0]} ${
-            narrative.proofPoints[1] || ''
-          }`.trim(),
+          value: this.sentences([
+            ...offering.features,
+            ...offering.differentiators,
+          ]),
         },
         {
           id: `${outputId}-cta`,
@@ -629,19 +592,19 @@ export class MarketingGeneratorService {
           id: `${outputId}-subject`,
           role: 'subject',
           label: 'Email subject',
-          value: `${offering.name}: ${request.campaignIntent} message for ${audience.label}`,
+          value: headline,
         },
         {
           id: `${outputId}-preview`,
           role: 'preview',
           label: 'Preview line',
-          value: `${angle.hook} ${narrative.proofPoints[0]} Archetype: ${archetype}.`,
+          value: offering.differentiators.join(' · '),
         },
         {
           id: `${outputId}-supporting`,
           role: 'supporting',
           label: 'Email body',
-          value: `${headline}. ${narrative.valueProposition} ${narrative.proofPoints[0]} ${archetype}.`,
+          value: this.sentences([subheadline, ...offering.features]),
         },
         {
           id: `${outputId}-cta`,
@@ -663,15 +626,13 @@ export class MarketingGeneratorService {
         id: `${outputId}-caption`,
         role: 'caption',
         label: 'Primary caption',
-        value: `${subheadline} ${angle.hook} ${narrative.valueProposition} ${archetype}.`,
+        value: this.sentences([subheadline, ...offering.differentiators]),
       },
       {
         id: `${outputId}-proof`,
         role: 'proof',
         label: 'Proof line',
-        value: `${
-          narrative.proofPoints[0]
-        } for ${audience.desiredOutcome.toLowerCase()}.`,
+        value: offering.features.join(' · '),
       },
       {
         id: `${outputId}-cta`,
@@ -843,25 +804,22 @@ export class MarketingGeneratorService {
         id: `${surfaceId}-headline`,
         role: 'headline',
         label: `${rolePrefix} headline`,
-        value:
-          surfaceType === 'front' || surfaceType === 'single'
-            ? `${headline} ${archetype}`.trim()
-            : `${offering.name}: ${angle} for ${audienceLabel}`,
+        value: headline,
       },
       {
         id: `${surfaceId}-subheadline`,
         role: 'subheadline',
         label: `${rolePrefix} subheadline`,
-        value:
-          surfaceType === 'back' ? narrative.valueProposition : subheadline,
+        value: subheadline,
       },
       {
         id: `${surfaceId}-body`,
         role: 'body',
         label: `${rolePrefix} body`,
-        value: `${`${narrative.proofPoints[0]} ${
-          narrative.proofPoints[1] || ''
-        }`.trim()} ${archetype}`.trim(),
+        value: this.sentences([
+          ...offering.features,
+          ...offering.differentiators,
+        ]),
       },
       {
         id: `${surfaceId}-cta`,
@@ -873,7 +831,7 @@ export class MarketingGeneratorService {
         id: `${surfaceId}-contact`,
         role: 'contact',
         label: `${rolePrefix} contact line`,
-        value: `${offering.name} | ${audienceLabel} | ${narrative.objectives[0]}`,
+        value: offering.name,
       },
     ];
   }

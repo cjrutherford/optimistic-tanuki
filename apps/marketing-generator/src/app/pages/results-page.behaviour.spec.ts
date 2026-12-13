@@ -1202,11 +1202,8 @@ describe('ResultsPageComponent behaviour', () => {
       expect(payload).toContain(
         'Keep execution and context in one operating surface.'
       );
-      expect(payload).toContain('Hero headline: Keep execution and context');
-      expect(payload).toContain('Layout: hero-focus');
-      expect(payload).toContain(
-        'Image: Operator console | complete | Remote URL: https://cdn.example.com/hero.png'
-      );
+      expect(payload).toContain('hello@forgeofwill.dev');
+      expect(payload).not.toContain('Prompt:');
       expect(feedbackText(fixture)).toContain(
         'Strategy and outputs copied to clipboard.'
       );
@@ -1223,11 +1220,7 @@ describe('ResultsPageComponent behaviour', () => {
       fixture.detectChanges();
 
       expect(writeText).toHaveBeenCalledWith(
-        [
-          'Email sequence draft',
-          'A supporting nurture sequence.',
-          'Email subject: Execution and context, in one surface.',
-        ].join('\n')
+        'Execution and context, in one surface.'
       );
       expect(insights.logEvent).toHaveBeenCalledWith(
         expect.objectContaining({
@@ -1248,7 +1241,7 @@ describe('ResultsPageComponent behaviour', () => {
       await component.copyMaterial(buildCardAsset());
 
       expect(writeText).toHaveBeenCalledWith(
-        expect.stringContaining('Contact: hello@forgeofwill.dev')
+        expect.stringContaining('hello@forgeofwill.dev')
       );
       expect(insights.logEvent).toHaveBeenCalledWith(
         expect.objectContaining({
@@ -1267,7 +1260,7 @@ describe('ResultsPageComponent behaviour', () => {
       await component.copyActiveSurface();
 
       expect(writeText).toHaveBeenCalledWith(
-        expect.stringContaining('Social hook: One operating surface.')
+        expect.stringContaining('One operating surface.')
       );
     });
 
@@ -1280,7 +1273,7 @@ describe('ResultsPageComponent behaviour', () => {
       await component.copyActiveSurface();
 
       expect(writeText).toHaveBeenCalledWith(
-        expect.stringContaining('Business Card')
+        expect.stringContaining('hello@forgeofwill.dev')
       );
     });
 
@@ -1313,7 +1306,7 @@ describe('ResultsPageComponent behaviour', () => {
   });
 
   describe('downloads', () => {
-    it('keeps markup inert and exports every channel summary with matching file paths', async () => {
+    it('keeps markup inert and omits internal channel summaries with matching file paths', async () => {
       const { component, state, fixture } = await setup();
       fixture.detectChanges();
       const concept = state.concepts()[0];
@@ -1334,7 +1327,7 @@ describe('ResultsPageComponent behaviour', () => {
         const html = bundle.json.files.find(
           (f) => f.path === channel.id + '.html'
         )!.content;
-        expect(html).toContain(channel.summary);
+        expect(html).not.toContain(channel.summary);
         expect(html).not.toContain('javascript:');
       }
       expect(bundle.json.files[1].content).toContain('https://example.org');
@@ -1426,14 +1419,14 @@ describe('ResultsPageComponent behaviour', () => {
       );
     });
 
-    it('renders social-campaign channel exports with the dark chrome', async () => {
+    it('renders social-campaign channel exports with the social hook', async () => {
       const { fixture, component } = await setup();
       fixture.detectChanges();
 
       component.downloadOutputHtml(buildChannelOutputs()[2]);
 
       await expect(readBlob(downloads[0].blob)).resolves.toContain(
-        'linear-gradient(155deg, #111827, #1f2937)'
+        '<h1>One operating surface.</h1>'
       );
     });
 
@@ -1446,11 +1439,11 @@ describe('ResultsPageComponent behaviour', () => {
       expect(downloads[0].filename).toBe('forgeofwill-flyer.html');
       const html = await readBlob(downloads[0].blob);
       expect(html).toContain('<img src="https://cdn.example.com/hero.png"');
-      // The relative URL and the malformed base64 payload must both degrade to
-      // the prompt placeholder rather than reaching the src attribute.
+      // The relative URL and the malformed base64 payload must be omitted.
       expect(html).not.toContain('/local/only.png');
       expect(html).not.toContain('not-base64');
-      expect(html).toContain('<strong>Wireframe grid</strong>');
+      expect(html).not.toContain('Wireframe grid');
+      expect(html).not.toContain('Prompt:');
       expect(insights.logEvent).toHaveBeenCalledWith(
         expect.objectContaining({
           type: 'material_downloaded',
@@ -1844,9 +1837,7 @@ describe('ResultsPageComponent behaviour', () => {
         fixture.nativeElement.querySelector('.empty-state')
       ).not.toBeNull();
       expect(fixture.nativeElement.querySelector('.results-layout')).toBeNull();
-      expect(fixture.nativeElement.textContent).toContain(
-        'Open an offer workspace first.'
-      );
+      expect(fixture.nativeElement.textContent).toContain('Choose a campaign.');
     });
   });
 });

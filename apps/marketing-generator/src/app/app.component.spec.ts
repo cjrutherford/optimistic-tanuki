@@ -117,7 +117,9 @@ describe('AppComponent', () => {
 
     expect(fixture.nativeElement.textContent).toContain('Launch Sprint');
     expect(fixture.nativeElement.textContent).toContain('Browser storage only');
-    expect(fixture.nativeElement.textContent).toContain('offer workspaces');
+    expect(fixture.nativeElement.textContent).toContain(
+      'Back up current offer'
+    );
   });
 
   it('renders shared platform chrome for navigation and theming', async () => {
@@ -149,11 +151,11 @@ describe('AppComponent', () => {
     const fixture = TestBed.createComponent(AppComponent);
     fixture.detectChanges();
 
-    expect(fixture.nativeElement.querySelector('otui-app-bar')).not.toBeNull();
     expect(
-      fixture.nativeElement.querySelector('otui-nav-sidebar')
+      fixture.nativeElement.querySelector('lib-theme-toggle')
     ).not.toBeNull();
-    expect(fixture.nativeElement.textContent).toContain('Offers');
-    expect(fixture.nativeElement.textContent).toContain('New Offer');
+    expect(fixture.nativeElement.querySelector('nav.topnav')).not.toBeNull();
+    expect(fixture.nativeElement.textContent).toContain('Campaigns');
+    expect(fixture.nativeElement.textContent).toContain('New campaign');
   });
 });

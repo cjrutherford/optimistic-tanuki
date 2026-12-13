@@ -24,7 +24,12 @@ describe('CreatePageComponent', () => {
     const fixture = TestBed.createComponent(CreatePageComponent);
     fixture.detectChanges();
 
-    expect(fixture.nativeElement.textContent).toContain('Offer brief');
+    expect(fixture.nativeElement.textContent).toContain('Create a campaign');
+    expect(fixture.componentInstance['canAdvance']()).toBe(false);
+    fixture.componentInstance.selectPreset(
+      fixture.componentInstance['offerings'][0]
+    );
+    fixture.detectChanges();
     expect(fixture.nativeElement.textContent).toContain('Message context');
     expect(fixture.nativeElement.textContent).toContain('Positioning snapshot');
   });
@@ -56,6 +61,11 @@ describe('CreatePageComponent', () => {
     });
 
     const fixture = TestBed.createComponent(CreatePageComponent);
+    fixture.componentInstance.selectPreset(
+      fixture.componentInstance['offerings'].find(
+        (o) => o.id === 'billing-service'
+      )!
+    );
     fixture.detectChanges();
 
     expect(fixture.nativeElement.textContent).toContain('Delivery model');
@@ -92,6 +102,10 @@ describe('CreatePageComponent', () => {
     const fixture = TestBed.createComponent(CreatePageComponent);
     fixture.detectChanges();
 
+    fixture.componentInstance.selectPreset(
+      fixture.componentInstance['offerings'][0]
+    );
+    fixture.detectChanges();
     expect(fixture.nativeElement.textContent).toContain('Bundle scope');
     expect(fixture.nativeElement.textContent).toContain('Bundled channels');
     expect(fixture.nativeElement.textContent).toContain('Web, Email, Social');
@@ -141,6 +155,9 @@ describe('CreatePageComponent', () => {
 
     expect(fixture.componentInstance['request'].includeAiPolish).toBe(false);
     fixture.componentInstance['request'].includeAiPolish = true;
+    fixture.componentInstance.selectPreset(
+      fixture.componentInstance['offerings'][0]
+    );
     await fixture.componentInstance.generate();
 
     expect(generateConcepts).toHaveBeenCalled();
@@ -197,6 +214,9 @@ describe('CreatePageComponent', () => {
 
     expect(fixture.componentInstance['request'].includeAiPolish).toBe(false);
     fixture.componentInstance['request'].includeAiPolish = true;
+    fixture.componentInstance.selectPreset(
+      fixture.componentInstance['offerings'][0]
+    );
     await fixture.componentInstance.generate();
 
     expect(generateConcepts).toHaveBeenCalled();
@@ -235,6 +255,9 @@ describe('CreatePageComponent', () => {
     const fixture = TestBed.createComponent(CreatePageComponent);
     fixture.detectChanges();
 
+    fixture.componentInstance.selectPreset(
+      fixture.componentInstance['offerings'][0]
+    );
     await fixture.componentInstance.generate();
 
     expect(generateConcepts).not.toHaveBeenCalled();

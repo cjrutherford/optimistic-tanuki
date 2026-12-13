@@ -26,3 +26,17 @@ export function imageSource(
     return null;
   }
 }
+
+export function actionUrl(value?: string): string {
+  const input = value?.trim() || '';
+  if (/^tel:\+?[\d ().-]*\d[\d ().-]*$/i.test(input))
+    return input.replace(/[ ().-]/g, '');
+  if (/^mailto:[\w.+-]+@[\w.-]+\.[a-z]{2,}$/i.test(input)) return input;
+  if (!/^https:\/\//i.test(input)) return '';
+  try {
+    const url = new URL(input);
+    return url.hostname && !url.username && !url.password ? url.href : '';
+  } catch {
+    return '';
+  }
+}

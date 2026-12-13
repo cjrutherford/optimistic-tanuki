@@ -18,7 +18,7 @@ tags:
 
 The app currently supports:
 
-- a six-step brief for offer, audience, strategy, outputs, brand, and review
+- a five-step brief covering business, audience, formats, design and review
 - six strategy directions per generation run
 - coordinated multi-channel output bundles across web, email, and social
 - editable material assets for flyer, brochure, business card, and web ad formats
@@ -26,38 +26,21 @@ The app currently supports:
 - named workspaces with duplication, version snapshots, and restore
 - concept compare, shortlist, and winner selection workflow
 - editable imagery prompts, alt text, and optional rendered image URLs for material surfaces
-- export/download for markdown bundles, JSON bundles, manifests, and production-ready HTML assets for channel and material outputs
+- export/download for markdown bundles, JSON bundles, manifests, and standalone HTML drafts for channel and material outputs
 - local-first telemetry for selections, exports, edits, regenerations, and workspace activity
 - concept feedback capture and per-block regeneration on channel and material copy
 - prompt preparation for image generation, without rendered-image fulfillment
 
-## Product Model
+## Create a campaign
 
-Signal Foundry is a guided workbench, not a one-shot prompt toy. The app keeps three layers visible:
+1. Select **Create a campaign**. Enter the business, what you are promoting, what is included, the distinguishing detail and the exact action you want people to take. The sample catalog is optional. You can reuse details from the current custom campaign.
+2. Under **Audience**, enter the people you want to reach and their location. These details can appear in public copy. Use a customer-facing description and omit private notes. Add a destination beginning with `https://`, `tel:` or `mailto:` to make the action clickable. Without a destination, it appears as plain text.
+3. Under **Formats**, choose the main draft, any additional channels and any print materials. **Design** includes optional settings for image prompts and model suggestions where available.
+4. Check **Review** and select **Create drafts**. Edit and download a draft on the results page. Expand the comparison section to switch concepts, manage versions or download a bundle.
 
-1. the brief that defines the campaign request
-2. the concept gallery used to compare and choose a direction
-3. the editing workspace where channel drafts and material copy are refined, exported, and measured
+Individual HTML files are for review outside the application. Check the actual contact details, links, images and printed layout. A missing image is omitted. JSON, backups and combined strategy documents can contain internal notes and should be kept private.
 
-## Main Workflows
-
-### Create a workbench
-
-Users complete the brief on `/create`, select one primary channel plus optional bundled supporting channels, choose material outputs, then generate a concept set.
-
-### Decide on a direction
-
-Users review the generated concept gallery on `/offers/:offerId`, shortlist directions, compare two concepts side by side, and choose a winner. The winner state and decision summary persist in the active workspace.
-
-### Refine and export
-
-Users can edit channel blocks and material copy directly in a WYSIWYG editor, tune imagery prompts and URLs, regenerate individual blocks, record concept feedback, and export:
-
-- markdown bundles
-- JSON bundles
-- manifest JSON
-- individual draft markdown
-- branded material HTML
+Run `node tools/marketing/check-campaigns.cjs` after the production build to exercise the three sample businesses in Chrome. See the [product assessment](../../docs/audits/2026-12-13-signal-foundry-product-fit.md) for the first-use trial.
 
 ## Persistence and Insights
 

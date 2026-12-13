@@ -1,3 +1,6 @@
+import { ButtonComponent } from '@optimistic-tanuki/common-ui';
+import { actionUrl } from '../services/export-content';
+import { TextInputComponent } from '@optimistic-tanuki/form-ui';
 import { CommonModule } from '@angular/common';
 import { Component, DestroyRef, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
@@ -24,18 +27,14 @@ function cloneRequest(request: GenerationRequest): GenerationRequest {
 
 @Component({
   selector: 'app-create-page',
-  imports: [CommonModule, FormsModule],
+  imports: [CommonModule, FormsModule, TextInputComponent, ButtonComponent],
   template: `
     <section class="studio-shell">
       <article class="wizard-panel">
         <div class="panel-head">
-          <span class="eyebrow">Offer brief</span>
-          <h1>Build one coordinated asset bundle around the offer.</h1>
+          <h1>Create a campaign</h1>
           <p>
-            Define the offer, audience, bundle scope, and brand cues. The result
-            is a versioned offer workspace with generated bundle directions,
-            coordinated channel drafts, and material-ready assets you can refine
-            in one place.
+            Start with your business. You can edit every draft before sharing.
           </p>
         </div>
 
@@ -44,7 +43,11 @@ function cloneRequest(request: GenerationRequest): GenerationRequest {
             *ngFor="let label of stepLabels; let idx = index"
             type="button"
             [class.active]="step() === idx"
-            [disabled]="generating() || (idx > 0 && !canAdvance())"
+            [disabled]="
+              generating() ||
+              (idx > 0 && !canAdvance()) ||
+              (idx > 1 && invalidLink())
+            "
             (click)="step.set(idx)"
           >
             {{ idx + 1 }}. {{ label }}
@@ -54,80 +57,87 @@ function cloneRequest(request: GenerationRequest): GenerationRequest {
         <form (ngSubmit)="generate()" class="wizard-form">
           <ng-container [ngSwitch]="step()">
             <section *ngSwitchCase="0" class="block">
-              <h2>Offer</h2>
-              <div class="selection-grid">
-                <button
-                  *ngFor="let offering of offerings"
-                  type="button"
-                  class="selection-card"
-                  [class.selected]="
-                    request.selectedOfferingId === offering.id &&
-                    request.offeringKind !== 'custom-app'
-                  "
-                  (click)="selectPreset(offering)"
-                >
-                  <span class="badge">{{ offeringBadge(offering) }}</span>
-                  <strong>{{ offering.name }}</strong>
-                  <small>{{ offering.summary }}</small>
-                </button>
-
-                <button
-                  type="button"
-                  class="selection-card custom-card"
-                  [class.selected]="request.offeringKind === 'custom-app'"
-                  (click)="selectCustomApp()"
-                >
-                  <span class="badge">Custom</span>
-                  <strong>Custom app brief</strong>
-                  <small
-                    >Define a product from scratch for this campaign run.</small
+              @if(previousBrief(); as prior){
+              <otui-button tone="neutral" (action)="reuseBusiness(prior)"
+                >Reuse details for {{ prior.customApp.name }}</otui-button
+              >
+              }
+              <details>
+                <summary>
+                  Use a sample product or switch back to your business
+                </summary>
+                <div class="selection-grid">
+                  <button
+                    *ngFor="let offering of offerings"
+                    type="button"
+                    class="selection-card"
+                    [class.selected]="
+                      request.selectedOfferingId === offering.id &&
+                      request.offeringKind !== 'custom-app'
+                    "
+                    (click)="selectPreset(offering)"
                   >
-                </button>
-              </div>
+                    <span class="badge">{{ offeringBadge(offering) }}</span>
+                    <strong>{{ offering.name }}</strong>
+                    <small>{{ offering.summary }}</small>
+                  </button>
 
+                  <button
+                    type="button"
+                    class="selection-card custom-card"
+                    [class.selected]="request.offeringKind === 'custom-app'"
+                    (click)="selectCustomApp()"
+                  >
+                    <span class="badge">Custom</span>
+                    <strong>Your business</strong>
+                    <small>Write your own brief.</small>
+                  </button>
+                </div>
+              </details>
               <div
                 *ngIf="request.offeringKind === 'custom-app'"
                 class="brief-form"
               >
-                <h3>Custom app brief</h3>
+                <h3>Your business</h3>
                 <label>
-                  <span>Name</span>
+                  <span>Business name</span>
                   <input [(ngModel)]="request.customApp.name" name="name" />
                 </label>
                 <label>
-                  <span>Category</span>
+                  <span>Type of business</span>
                   <input
                     [(ngModel)]="request.customApp.category"
                     name="category"
                   />
                 </label>
                 <label>
-                  <span>Summary</span>
+                  <span>What are you promoting?</span>
                   <textarea
                     [(ngModel)]="request.customApp.summary"
                     name="summary"
                   ></textarea>
                 </label>
                 <label>
-                  <span>Features</span>
+                  <span>What’s included?</span>
                   <textarea
                     [(ngModel)]="request.customApp.features"
                     name="features"
-                    placeholder="Shared boards, checkout routing, daily planning…"
+                    placeholder="Flat tire repairs and brake adjustments"
                   ></textarea>
                 </label>
                 <label>
-                  <span>Differentiators</span>
+                  <span>What makes it special?</span>
                   <textarea
                     [(ngModel)]="request.customApp.differentiators"
                     name="differentiators"
-                    placeholder="Faster synthesis, clearer buy path, stronger handoff…"
+                    placeholder="Walk-ins welcome until 5 pm"
                   ></textarea>
                 </label>
                 <label>
-                  <span>Primary goal</span>
+                  <span>What should customers do? Use the exact wording.</span>
                   <input
                     [(ngModel)]="request.customApp.primaryGoal"
+                    placeholder="Call 555-0142 to book a repair"
                     name="primaryGoal"
                   />
                 </label>
@@ -137,42 +147,78 @@ function cloneRequest(request: GenerationRequest): GenerationRequest {
                 class="validation-copy"
                 *ngIf="request.offeringKind === 'custom-app' && !canAdvance()"
               >
-                Complete the custom app brief before moving forward.
+                Fill in each business detail to continue.
               </p>
             </section>
 
             <section *ngSwitchCase="1" class="block">
-              <h2>Audience</h2>
-              <div class="persona-grid">
-                <button
-                  *ngFor="let persona of personas"
-                  type="button"
-                  class="persona-card"
-                  [class.selected]="request.audienceId === persona.id"
-                  (click)="request.audienceId = persona.id"
-                >
-                  <strong>{{ persona.label }}</strong>
-                  <p>{{ persona.profile }}</p>
-                  <small>{{ persona.desiredOutcome }}</small>
-                </button>
-              </div>
+              <h2>Who do you want to reach?</h2>
+              <lib-text-input
+                label="Who is this for? (optional)"
+                name="customers"
+                placeholder="People who cycle to work"
+                [(ngModel)]="request.customers"
+              />
+              <lib-text-input
+                label="Location (optional)"
+                name="location"
+                placeholder="Tifton, Georgia"
+                [(ngModel)]="request.location"
+              />
+              <lib-text-input
+                label="Link for your call to action (optional)"
+                name="destination"
+                placeholder="https://, tel: or mailto:"
+                [hasError]="invalidLink()"
+                [errorMessage]="
+                  invalidLink()
+                    ? 'Enter a full https://, tel: or mailto: link.'
+                    : ''
+                "
+                [(ngModel)]="request.destination"
+              />
+              <details>
+                <summary>Choose an audience example</summary>
+                <div class="persona-grid">
+                  <button
+                    *ngFor="let persona of personas"
+                    type="button"
+                    class="persona-card"
+                    [class.selected]="request.audienceId === persona.id"
+                    (click)="
+                      request.audienceId = persona.id;
+                      request.customers = persona.label
+                    "
+                  >
+                    <strong>{{ persona.label }}</strong>
+                    <p>{{ persona.profile }}</p>
+                    <small>{{ persona.desiredOutcome }}</small>
+                  </button>
+                </div>
+              </details>
             </section>
 
             <section *ngSwitchCase="2" class="block matrix">
-              <h2>Bundle scope</h2>
+              <h2>What do you want to make?</h2>
+              <lib-text-input
+                label="Campaign focus (optional)"
+                name="promotion"
+                placeholder="Spring sale, opening day or a new service"
+                [(ngModel)]="request.promotion"
+              />
               <label>
-                <span>Objective</span>
+                <span>Campaign goal</span>
                 <select
                   [(ngModel)]="request.campaignIntent"
                   name="campaignIntent"
                 >
-                  <option value="awareness">Awareness</option>
-                  <option value="conversion">Conversion</option>
-                  <option value="launch">Launch</option>
+                  <option value="awareness">Introduce my business</option>
+                  <option value="conversion">Encourage a response</option>
+                  <option value="launch">Announce a launch</option>
                 </select>
               </label>
               <label>
-                <span>Primary channel</span>
+                <span>Main format</span>
                 <select [(ngModel)]="request.channel" name="channel">
                   <option value="web">Web</option>
                   <option value="email">Email</option>
@@ -180,15 +226,15 @@ function cloneRequest(request: GenerationRequest): GenerationRequest {
                 </select>
               </label>
               <label>
-                <span>Message context</span>
+                <span>Notes for image prompts (optional)</span>
                 <textarea
                   [(ngModel)]="request.visualDirection"
                   name="visualDirection"
-                  placeholder="Core promise, proof, objections, or message hierarchy notes for this offer…"
+                  placeholder="For example, a bike workshop with natural light"
                 ></textarea>
               </label>
               <div class="channel-bundle-block">
-                <span>Bundled supporting channels</span>
+                <span>Also create</span>
                 <div class="channel-toggle-grid">
                   <label
                     class="checkbox"
@@ -213,18 +259,7 @@ function cloneRequest(request: GenerationRequest): GenerationRequest {
                   <option value="warm">Warm</option>
                 </select>
               </label>
-              <p class="section-copy">
-                The primary channel always produces a native draft. Choose the
-                supporting bundled channels and material outputs you want in the
-                same run.
-              </p>
-
-              <div class="channel-banner">
-                <span class="badge">Primary channel</span>
-                <strong>{{ request.channel | titlecase }}</strong>
-                <small>{{ currentChannelOutputLabel() }}</small>
-              </div>
-
+              <p>Optional extras for print and advertising</p>
               <div class="deliverable-grid">
                 <button
                   *ngFor="let option of deliverableOptions"
@@ -340,19 +375,28 @@ function cloneRequest(request: GenerationRequest): GenerationRequest {
               </p>
               <div class="review-card">
                 <p><strong>Offer:</strong> {{ summaryOffering() }}</p>
+                <p *ngIf="request.offeringKind === 'custom-app'">
+                  {{ request.customApp.summary }} ·
+                  {{ request.customApp.primaryGoal }}
+                </p>
+                <p>
+                  {{ request.location }} {{ request.promotion }}
+                  {{ request.destination }}
+                </p>
                 <p><strong>Audience:</strong> {{ summaryAudience() }}</p>
                 <p>
-                  <strong>Strategy:</strong> {{ request.campaignIntent }} /
+                  <strong>Plan:</strong> {{ request.campaignIntent }} /
                   {{ request.channel }} / {{ request.tone }}
                 </p>
                 <p>
-                  <strong>Outputs:</strong> {{ selectedDeliverableSummary() }}
+                  <strong>Formats:</strong>
+                  {{ bundledChannelSummary() }}
+                  @if(request.deliverables.length){ ·
+                  {{ selectedDeliverableSummary() }} }
                 </p>
                 <p>
                   <strong>Brand:</strong>
-                  {{
-                    request.brand.businessName || 'Unspecified brand profile'
-                  }}
+                  {{ request.brand.businessName || 'Default design' }}
                 </p>
               </div>
             </section>
@@ -372,23 +416,26 @@ function cloneRequest(request: GenerationRequest): GenerationRequest {
               class="ghost"
               (click)="next()"
               *ngIf="step() < stepLabels.length - 1"
-              [disabled]="step() === 0 && !canAdvance()"
+              [disabled]="
+                (step() === 0 && !canAdvance()) ||
+                (step() === 1 && invalidLink())
+              "
             >
               Next
             </button>
             <button
               type="submit"
-              [disabled]="generating() || !canAdvance()"
+              [disabled]="generating() || invalidLink() || !canAdvance()"
               class="primary"
               *ngIf="step() === stepLabels.length - 1"
             >
-              {{ generating() ? 'Preparing campaign…' : 'Generate workbench' }}
+              {{ generating() ? 'Preparing campaign…' : 'Create drafts' }}
             </button>
           </div>
         </form>
       </article>
 
-      <aside class="summary-panel">
+      <aside class="summary-panel" *ngIf="selectedOffering()">
         <span class="eyebrow">Live brief</span>
         <h2>{{ summaryOffering() }}</h2>
         <p>{{ summaryAudience() }}</p>
@@ -513,7 +560,7 @@ function cloneRequest(request: GenerationRequest): GenerationRequest {
 
       .panel-head h1 {
         font-size: clamp(2.5rem, 5vw, 4.7rem);
-        max-width: 10ch;
+        max-width: 26ch;
       }
 
       .panel-head p,
@@ -796,14 +843,42 @@ function cloneRequest(request: GenerationRequest): GenerationRequest {
         }
       }
     `,
+    `
+      .steps button.active,
+      .actions button.primary {
+        background: var(--foreground);
+        color: var(--background);
+      }
+      .studio-shell {
+        grid-template-columns: minmax(0, 1fr);
+        max-width: 860px;
+        margin: auto;
+      }
+      .panel-head h1 {
+        font-size: clamp(1.65rem, 4vw, 2.4rem);
+      }
+      summary {
+        cursor: pointer;
+        padding: 0.75rem 0;
+      }
+      .steps button {
+        padding: 0.55rem;
+      }
+      .brief-form {
+        gap: 0.7rem;
+      }
+      textarea {
+        min-height: 4rem;
+      }
+    `,
   ],
 })
 export class CreatePageComponent {
   protected readonly stepLabels = [
-    'Offer',
+    'Business',
     'Audience',
-    'Bundle',
-    'Brand',
+    'Formats',
+    'Design',
     'Review',
   ];
   protected readonly offerings = OFFERING_PRESETS;
@@ -812,6 +887,21 @@ export class CreatePageComponent {
   protected readonly step = signal(0);
   protected readonly request = cloneRequest({
     ...inject(MarketingStateService).request(),
+    offeringKind: 'custom-app',
+    selectedOfferingId: null,
+    customers: '',
+    location: '',
+    promotion: '',
+    destination: '',
+    customApp: {
+      name: '',
+      category: '',
+      summary: '',
+      features: '',
+      differentiators: '',
+      primaryGoal: '',
+    },
+    visualDirection: '',
     includeAiPolish: false,
   });
   protected readonly deliverableOptions = this.buildDeliverableOptions();
@@ -824,8 +914,7 @@ export class CreatePageComponent {
           (offering) => offering.id === this.request.selectedOfferingId
         )?.name || 'Select an offering';
   protected readonly summaryAudience = () =>
-    this.personas.find((persona) => persona.id === this.request.audienceId)
-      ?.profile || 'Choose an audience';
+    this.request.customers?.trim() || 'General public';
   protected readonly customBriefMissingFields = () => {
     if (this.request.offeringKind !== 'custom-app') {
       return [];
@@ -840,6 +929,8 @@ export class CreatePageComponent {
       this.request.customApp.primaryGoal,
     ].filter((value) => !value.trim());
   };
+  protected readonly invalidLink = () =>
+    !!this.request.destination?.trim() && !actionUrl(this.request.destination);
   protected readonly canAdvance = () =>
     this.request.offeringKind !== 'custom-app' ||
     this.customBriefMissingFields().length === 0;
@@ -854,6 +945,20 @@ export class CreatePageComponent {
 
   private readonly router = inject(Router);
   private readonly state = inject(MarketingStateService);
+  protected readonly previousBrief = () => {
+    const prior = this.state.request();
+    return prior.offeringKind === 'custom-app' && prior.customApp.name.trim()
+      ? prior
+      : null;
+  };
+  protected reuseBusiness(prior: GenerationRequest) {
+    this.selectCustomApp();
+    this.request.customApp = { ...prior.customApp };
+    this.request.customers = prior.customers;
+    this.request.location = prior.location;
+    this.request.destination = prior.destination;
+    this.request.audienceId = prior.audienceId;
+  }
   private readonly generator = inject(MarketingGeneratorService);
   private readonly enrichmentApi = inject(MarketingEnrichmentApiService);
   protected readonly aiEnabled = this.enrichmentApi.enabled ?? signal(false);
@@ -892,11 +997,13 @@ export class CreatePageComponent {
   }
 
   selectPreset(offering: OfferingPreset): void {
+    this.request.customers = offering.audienceHint;
     this.request.offeringKind = offering.kind;
     this.request.selectedOfferingId = offering.id;
   }
 
   selectCustomApp(): void {
+    this.request.customers = '';
     this.request.offeringKind = 'custom-app';
     this.request.selectedOfferingId = null;
   }
@@ -1028,7 +1135,7 @@ export class CreatePageComponent {
   }
 
   async generate(): Promise<void> {
-    if (this.generating() || !this.canAdvance()) {
+    if (this.generating() || this.invalidLink() || !this.canAdvance()) {
       return;
     }
 

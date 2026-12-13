@@ -70,7 +70,7 @@ describe('product-personalities', () => {
     expect(getProductThemeDefaults('marketing-generator')).toEqual({
       personalityId: 'control-center',
       mode: 'dark',
-      primaryColor: '#facc15',
+      primaryColor: '#22d3ee',
     });
   });
 

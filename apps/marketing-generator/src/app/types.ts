@@ -115,6 +115,10 @@ export interface BrandProfile {
 }
 
 export interface GenerationRequest {
+  customers?: string;
+  location?: string;
+  destination?: string;
+  promotion?: string;
   offeringKind: OfferingKind;
   selectedOfferingId: string | null;
   customApp: CustomAppBrief;

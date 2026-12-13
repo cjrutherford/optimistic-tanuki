@@ -42,13 +42,9 @@ describe('OffersPageComponent', () => {
     const fixture = TestBed.createComponent(OffersPageComponent);
     fixture.detectChanges();
 
-    expect(fixture.nativeElement.textContent).toContain('Offer workspaces');
+    expect(fixture.nativeElement.textContent).toContain('Saved campaigns');
     expect(fixture.nativeElement.textContent).toContain('Forge of Will');
-    expect(fixture.nativeElement.textContent).toContain(
-      'Open bundle workspace'
-    );
-    expect(fixture.nativeElement.textContent).toContain(
-      'Start a new offer brief'
-    );
+    expect(fixture.nativeElement.textContent).toContain('Open campaign');
+    expect(fixture.nativeElement.textContent).toContain('Create a campaign');
   });
 });

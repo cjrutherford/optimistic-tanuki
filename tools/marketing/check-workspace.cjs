@@ -69,7 +69,6 @@ async function check(browser, width) {
     return fs.readFile(await file.path(), 'utf8');
   }
   const p = await open();
-  await p.locator('.custom-card').click();
   await p.locator('.brief-form').waitFor();
   assert(await button(p, '5. Review').isDisabled());
   for (const [name, value] of Object.entries({
@@ -81,18 +80,19 @@ async function check(browser, width) {
     primaryGoal: 'Try it',
   }))
     await p.locator('[name="' + name + '"]').fill(value);
-  await button(p, '3. Bundle').click();
+  await button(p, '3. Formats').click();
   for (const name of ['Email', 'Social'])
     await p
       .locator('.channel-toggle-grid')
       .getByRole('checkbox', { name })
       .check();
   if (live) {
-    await button(p, '4. Brand').click();
+    await button(p, '4. Design').click();
     await p.locator('[name="includeAiPolish"]').check();
   }
   await button(p, '5. Review').click();
-  await button(p, 'Generate workbench').click();
+  await button(p, 'Create drafts').click();
+  await p.locator('details.advanced summary').first().click({ timeout: 35000 });
   if (live) {
     await p.locator('.concept-card').first().waitFor({ timeout: 35000 });
     const { workspace } = JSON.parse(
@@ -186,6 +186,7 @@ async function check(browser, width) {
         .innerText === 'Edited web'
   );
   await p.reload();
+  await p.locator('details.advanced summary').first().click();
   await p.locator('.concept-card.selected').waitFor();
   assert.equal(await edit.first().innerText(), 'Edited web');
   assert.equal(await edit.nth(count).innerText(), 'Edited flyer');
@@ -228,7 +229,7 @@ async function check(browser, width) {
     .first()
     .waitFor();
   await load(backup);
-  await fresh.locator('.concept-card.selected').waitFor();
+  await fresh.locator('.draft-preview').waitFor();
   await fresh.reload();
   assert.equal(
     await fresh
@@ -249,7 +250,10 @@ async function check(browser, width) {
   await scan(p, 'editor');
   for (const path of ['/', '/offers', '/offers/new']) {
     await p.goto(base + path);
-    await p.getByText('Browser storage only').first().waitFor();
+    await p
+      .getByText(/Browser storage only/)
+      .first()
+      .waitFor();
     await scan(p, path);
   }
   if (width === 1280) {
@@ -277,9 +281,11 @@ async function check(browser, width) {
         .getByText(/unsaved|unreadable/)
         .first()
         .waitFor();
+      await damaged.locator('details summary').first().click();
+      await damaged.locator('.selection-card').first().click();
       await button(damaged, '5. Review').click();
-      await button(damaged, 'Generate workbench').click();
-      await damaged.locator('.concept-card.selected').waitFor();
+      await button(damaged, 'Create drafts').click();
+      await damaged.locator('.draft-preview').waitFor();
       assert(
         JSON.parse(await download(damaged, 'Back up current offer')).workspace
           .concepts.length

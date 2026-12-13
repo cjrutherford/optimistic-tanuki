@@ -135,7 +135,7 @@ describe('MarketingGeneratorService', () => {
     );
   });
 
-  it('varies generated concept and material copy using offering ad archetypes', async () => {
+  it('keeps internal archetypes in strategy notes and out of public materials', async () => {
     const [communityConcept] = await service.generateConcepts({
       ...request,
       selectedOfferingId: 'client-interface',
@@ -161,12 +161,12 @@ describe('MarketingGeneratorService', () => {
       communityConcept.materialOutputs[0].surfaces[0].textBlocks.some((block) =>
         block.value.toLowerCase().includes('owned community network')
       )
-    ).toBe(true);
+    ).toBe(false);
     expect(
       billingConcept.materialOutputs[0].surfaces[0].textBlocks.some((block) =>
         block.value.toLowerCase().includes('managed billing backend')
       )
-    ).toBe(true);
+    ).toBe(false);
   });
 
   it('can regenerate a single channel block without rebuilding the full concept set', async () => {
@@ -205,5 +205,54 @@ describe('MarketingGeneratorService', () => {
     expect(regenerated).not.toBe(block.value);
     expect(regenerated.includes('<')).toBe(false);
     expect(regenerated.toLowerCase()).toContain('fin commander');
+  });
+
+  it('keeps the exact customer action on every surface, including after regeneration', async () => {
+    const brief: GenerationRequest = {
+      ...request,
+      offeringKind: 'custom-app',
+      selectedOfferingId: null,
+      secondaryChannels: ['email', 'social'],
+      customers: 'Local cyclists',
+      location: 'Tifton',
+      promotion: 'Spring tune-ups',
+      customApp: {
+        name: 'Pine Street Bikes',
+        category: 'Bike repair',
+        summary: 'Same-day service',
+        features: 'Brakes, tires and chains',
+        differentiators: 'Walk-ins welcome',
+        primaryGoal: 'Call 555-0142 to book a repair',
+      },
+    };
+    const concepts = await service.generateConcepts(brief);
+    expect(concepts).toHaveLength(6);
+    for (const concept of concepts) {
+      expect(concept.audienceLabel).toEqual(brief.customers);
+      expect(concept.pricingModel).toBeUndefined();
+      for (const output of concept.channelOutputs) {
+        const action = output.blocks.find((block) => block.role === 'cta')!;
+        expect(action.value).toBe(brief.customApp.primaryGoal);
+        expect(
+          await service.regenerateChannelBlock(brief, concept, output, action)
+        ).toBe(action.value);
+      }
+      for (const asset of concept.materialOutputs)
+        for (const surface of asset.surfaces) {
+          const action = surface.textBlocks.find(
+            (block) => block.role === 'cta'
+          )!;
+          expect(action.value).toBe(brief.customApp.primaryGoal);
+          expect(
+            await service.regenerateMaterialTextBlock(
+              brief,
+              concept,
+              asset,
+              surface,
+              action
+            )
+          ).toBe(action.value);
+        }
+    }
   });
 });
