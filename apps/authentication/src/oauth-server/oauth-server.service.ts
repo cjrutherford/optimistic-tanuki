@@ -748,9 +748,7 @@ export class OAuthServerService {
   }
 
   /** Validates and rotates a refresh token, with reuse detection. */
-  private async rotateCore(
-    body: Record<string, unknown>
-  ): Promise<
+  private async rotateCore(body: Record<string, unknown>): Promise<
     | {
         ok: true;
         context: { user: UserEntity; refreshToken: string; clientId: string };
