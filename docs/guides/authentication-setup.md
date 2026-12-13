@@ -102,6 +102,8 @@ The gateway exposes an OAuth2 authorization server for the single public client 
 
 The device flow (`urn:ietf:params:oauth:grant-type:device_code`) returns an access token only, never a refresh token, and delivers the decision once. The pairing grant (`urn:statocyst:params:oauth:grant-type:pairing`) takes `refresh_token`, `connector_id` (at most 128 characters) and `channel_binding` (base64url of exactly 32 bytes), rotates the refresh token with reuse detection, and returns `{pairing_assertion, refresh_token}`; the assertion is an EdDSA JWT (`typ` `statocyst-pair+jwt`, `aud` `statocyst-pair`, `cnf.tls-exporter`, 120 second lifetime).
 
+Apps that only need to know who signed in (currently `wild-accord`) are listed in `IDENTITY_OAUTH_CLIENTS` (`libs/constants/src/lib/libs/identity-oauth.ts`) with their exact redirect URIs. They use the same sign-in page and PKCE rules, but only the `authorization_code` grant, and receive a single access token whose `sub` is the account id: no refresh token and no email.
+
 Signing key: set `OT_OAUTH_ED25519_PRIVATE_KEY` to a PKCS8 PEM on the authentication service.
 
 ```bash

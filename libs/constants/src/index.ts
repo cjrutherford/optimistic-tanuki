@@ -227,6 +227,7 @@ export * from './lib/libs/nexus';
 export * from './lib/libs/civic';
 export * from './lib/libs/civic-briefing';
 export * from './lib/libs/statocyst-oauth';
+export * from './lib/libs/identity-oauth';
 
 /** Stable OAuth audience and profile scope, independent of the public brand. */
 export const RETUMBL_OAUTH_CLIENT_ID = 'retumbl';

@@ -31,6 +31,11 @@ export const OAUTH_CLIENT_THEMES: Record<string, OAuthClientTheme> = {
     personalityId: 'electric',
     primaryColor: STATOCYST_PRIMARY_COLOR,
   },
+  'wild-accord': {
+    brand: 'Wild Accord',
+    personalityId: 'canopy',
+    primaryColor: '#9fd7a8',
+  },
 };
 
 /** Optimistic Tanuki's own look (client-interface defaults). */
