@@ -1151,7 +1151,8 @@ describe('ResultsPageComponent behaviour', () => {
 
       expect(enrichment.generateConcepts).toHaveBeenCalledWith(
         expect.objectContaining({ secondaryChannels: ['email'] }),
-        baseConcepts
+        baseConcepts,
+        true
       );
       expect(
         state.concepts().map((concept) => concept.generationProvenance)
@@ -1169,7 +1170,7 @@ describe('ResultsPageComponent behaviour', () => {
       );
     });
 
-    it('falls back to ai-fallback provenance when enrichment did not apply', async () => {
+    it('keeps the original drafts when requested copy is unavailable', async () => {
       const { component, generator, enrichment, state } = await setup({
         request: buildRequest({ includeAiPolish: true }),
       });
@@ -1180,12 +1181,13 @@ describe('ResultsPageComponent behaviour', () => {
         generationApplied: false,
       });
 
+      const original = state.concepts();
       component.useModel = true;
       await component.regenerate();
-
-      expect(
-        state.concepts().map((concept) => concept.generationProvenance)
-      ).toEqual(['ai-fallback', 'ai-fallback']);
+      expect(state.concepts()).toBe(original);
+      expect(component['copiedMessage']()).toContain(
+        'existing campaign was kept'
+      );
     });
   });
 

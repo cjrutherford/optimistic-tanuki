@@ -44,6 +44,12 @@ const modelEnabled =
   /^https?:$/.test(new URL(modelUrl).protocol);
 const enrichmentServer = modelEnabled ? new MarketingEnrichmentServer() : null;
 
+// A second, operator-configured model is only used on explicit selection.
+const localWriter =
+  modelEnabled && process.env['SIGNAL_FOUNDRY_LOCAL_WRITER'] === 'true'
+    ? new MarketingEnrichmentServer({ baseUrl: 'http://127.0.0.1:11434' })
+    : null;
+
 type LlmEndpoint = 'enrich' | 'generate';
 
 const recordUsage = (endpoint: LlmEndpoint, result: LlmConceptResult): void => {
@@ -120,9 +126,31 @@ const imagesEnabled = imageProviders.length > 0;
 app.get('/api/marketing-generator/capabilities', (_req, res) =>
   res.json({
     modelEnabled,
+    ...(localWriter ? { localWriter: true } : {}),
     ...(imagesEnabled ? { imagesEnabled, imageProviders } : {}),
   })
 );
+// Check reachability on demand without sending any brief, prompt or model job.
+app.get('/api/marketing-generator/availability', async (_req, res) => {
+  const probe = async (url: string | undefined, path: string) => {
+    if (!url) return false;
+    try {
+      const response = await fetch(new URL(path, url), {
+        redirect: 'error',
+        signal: AbortSignal.timeout(2500),
+      });
+      await response.body?.cancel();
+      return response.ok;
+    } catch {
+      return false;
+    }
+  };
+  const [writer, fooocus] = await Promise.all([
+    modelEnabled && probe(modelUrl, '/api/tags'),
+    imageProviders.includes('Fooocus') && probe(imageConfig.fooocus, '/health'),
+  ]);
+  res.json({ writer, fooocus });
+});
 app.use(
   express.static(browserDistFolder, {
     maxAge: '1y',
@@ -175,7 +203,9 @@ app.post('/api/marketing-generator/artwork', async (req, res) => {
 const modelLimit = new ModelLimit();
 for (const endpoint of ['generate', 'enrich'] as const) {
   app.post('/api/marketing-generator/' + endpoint, async (req, res) => {
-    if (!enrichmentServer) {
+    const writer =
+      req.body?.localWriter === true ? localWriter : enrichmentServer;
+    if (!writer) {
       res.status(503).json({ error: 'AI is disabled. Use browser templates.' });
       return;
     }
@@ -203,10 +233,11 @@ for (const endpoint of ['generate', 'enrich'] as const) {
       return;
     }
     try {
-      const result = await enrichmentServer[endpoint](
-        request.data,
-        concepts.data
-      );
+      const result = await writer[
+        endpoint === 'generate' && req.body?.scope === 'campaign'
+          ? 'writeCampaign'
+          : endpoint
+      ](request.data, concepts.data);
       recordUsage(endpoint, result);
       res.json({
         concepts: result.concepts,

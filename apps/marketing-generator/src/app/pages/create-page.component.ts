@@ -1,3 +1,10 @@
+import { computed } from '@angular/core';
+import {
+  GeneratedPicture,
+  requestPicture,
+  withPicture,
+} from '../services/campaign-image';
+import type { MaterialSurface } from '../types';
 import {
   palettes,
   colorFields,
@@ -69,6 +76,7 @@ function cloneRequest(request: GenerationRequest): GenerationRequest {
             type="button"
             [class.active]="step() === idx"
             [disabled]="
+              drawing() ||
               generating() ||
               (idx > 0 && !canAdvance()) ||
               (idx > 1 && invalidLink()) ||
@@ -85,6 +93,103 @@ function cloneRequest(request: GenerationRequest): GenerationRequest {
           (ngSubmit)="step() === 4 ? generate() : next()"
           class="wizard-form"
         >
+          @if(step()===3 || step()===4){
+          <section class="generation-options" aria-label="Campaign generation">
+            <div>
+              <h2>Campaign copy</h2>
+              @if(aiEnabled()&&availability()?.writer===false&&!useLocalWriter){
+              <otui-state-message
+                tone="warning"
+                headline="The primary Ollama server did not respond. Check the connection or use templates."
+              />
+              } @if(hasLocalWriter()){
+              <lib-checkbox
+                name="localWriter"
+                [(ngModel)]="useLocalWriter"
+                [disabled]="generating()"
+                label="Use Ollama on this app server instead of the primary server"
+              />
+              }
+              <lib-checkbox
+                name="includeAiPolish"
+                [(ngModel)]="request.includeAiPolish"
+                [disabled]="!aiEnabled() || generating()"
+                (ngModelChange)="copyError.set('')"
+                [label]="
+                  aiEnabled()
+                    ? 'Write campaign copy with Ollama'
+                    : 'Ollama is unavailable on this host'
+                "
+              />
+              <p>
+                {{
+                  request.includeAiPolish
+                    ? 'Create drafts sends your brief and template drafts to the server. Ollama writes the first direction’s headline, front-facing material copy and selected channels. Your exact call to action stays in place. Five alternatives use local templates.'
+                    : 'Copy will use local templates. No text model request will be sent.'
+                }}
+              </p>
+            </div>
+            <div>
+              <h2>Campaign picture</h2>
+              @if(renderer()==='Fooocus'&&availability()?.fooocus===false){
+              <otui-state-message
+                tone="warning"
+                headline="Fooocus did not respond. Choose another generator or use a local illustration."
+              />
+              } @if(imageProviders().length){
+              <lib-select
+                label="Image generator"
+                name="wizardProvider"
+                [options]="providerOptions()"
+                [ngModel]="renderer()"
+                (ngModelChange)="chosenProvider.set($event)"
+                [disabled]="drawing() || generating()"
+              />
+              <lib-text-area
+                name="imagePrompt"
+                label="Image description"
+                [(ngModel)]="imagePrompt"
+                [rows]="3"
+                [maxlength]="600"
+                [disabled]="drawing() || generating()"
+              />
+              <p>
+                Only this description goes to {{ renderer() }} when you generate
+                a picture. It may be retained. The first direction will use it
+                on each design’s front.
+              </p>
+              <otui-button
+                [disabled]="drawing() || generating() || !imagePrompt.trim()"
+                (action)="generatePicture()"
+                >{{
+                  drawing()
+                    ? 'Generating picture…'
+                    : 'Generate image with ' + renderer()
+                }}</otui-button
+              >
+              @if(picture();as art){
+              <p role="status">
+                {{ art.provider }} picture ready. Check the preview before
+                creating drafts.
+              </p>
+              <otui-button
+                tone="neutral"
+                [disabled]="drawing() || generating()"
+                (action)="picture.set(null); refreshPreview()"
+                >Use local illustration instead</otui-button
+              >
+              } @if(pictureError()){<otui-state-message
+                tone="warning"
+                [headline]="pictureError()"
+              />} }@else{
+              <p>
+                Image generation is unavailable on this host. Your campaign will
+                use local illustrations.
+              </p>
+              }
+            </div>
+          </section>
+          }
           <ng-container [ngSwitch]="step()">
             <section *ngSwitchCase="0" class="block">
               @if(previousBrief(); as prior){
@@ -386,8 +491,8 @@ function cloneRequest(request: GenerationRequest): GenerationRequest {
                     [alt]="summaryOffering() + ' design preview'"
                   />}
                   <figcaption>
-                    Local first draft. Change the picture and copy after
-                    drafting.
+                    First direction preview. AI copy is written when you create
+                    drafts.
                   </figcaption>
                 </figure>
               </div>
@@ -434,33 +539,9 @@ function cloneRequest(request: GenerationRequest): GenerationRequest {
                   />
                 </div>
               </details>
-              <div class="model-choice">
-                <lib-checkbox
-                  name="includeAiPolish"
-                  [(ngModel)]="request.includeAiPolish"
-                  [disabled]="!aiEnabled()"
-                  [label]="
-                    aiEnabled()
-                      ? 'Suggest headlines with AI'
-                      : 'This host uses local templates only'
-                  "
-                />
-                <p>
-                  AI suggestions send the brief and drafts to the configured
-                  text model. Image generation is a separate choice after
-                  drafting.
-                </p>
-              </div>
             </section>
             <section *ngSwitchCase="4" class="block">
               <h2>Review</h2>
-              <p>
-                {{
-                  request.includeAiPolish
-                    ? 'AI enabled. Your brief and draft concepts will go to the server and configured model. Turn AI off in the previous step to stay local.'
-                    : 'Using browser templates. Your brief stays in this browser.'
-                }}
-              </p>
               <p>
                 Check claims and links before publishing. Generate to create a
                 local project. Changes to this form are temporary until then.
@@ -524,12 +605,20 @@ function cloneRequest(request: GenerationRequest): GenerationRequest {
             </section>
           </ng-container>
 
+          @if(copyError()){<otui-state-message
+            tone="warning"
+            [headline]="copyError()"
+          />} @if(generating() && request.includeAiPolish){
+          <p role="status">
+            Ollama is writing your campaign. Allow up to two minutes.
+          </p>
+          }
           <div class="actions">
             <button
               type="button"
               class="ghost"
               (click)="back()"
-              [disabled]="step() === 0"
+              [disabled]="step() === 0 || drawing() || generating()"
             >
               Back
             </button>
@@ -541,7 +630,7 @@ function cloneRequest(request: GenerationRequest): GenerationRequest {
               [disabled]="
                 (step() === 0 && !canAdvance()) ||
                 (step() === 1 && invalidLink()) ||
-                (step() === 3 && invalidColors())
+                (step() === 3 && (drawing() || invalidColors()))
               "
             >
               Next
@@ -549,6 +638,7 @@ function cloneRequest(request: GenerationRequest): GenerationRequest {
             <button
               type="submit"
               [disabled]="
+                drawing() ||
                 generating() ||
                 invalidLink() ||
                 invalidColors() ||
@@ -557,7 +647,13 @@ function cloneRequest(request: GenerationRequest): GenerationRequest {
               class="primary"
               *ngIf="step() === stepLabels.length - 1"
             >
-              {{ generating() ? 'Preparing campaign…' : 'Create drafts' }}
+              {{
+                generating()
+                  ? 'Preparing campaign…'
+                  : copyError()
+                  ? 'Retry AI copy'
+                  : 'Create drafts'
+              }}
             </button>
           </div>
         </form>
@@ -972,6 +1068,27 @@ function cloneRequest(request: GenerationRequest): GenerationRequest {
       }
     `,
     `
+      .generation-options {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr));
+        gap: 1.5rem;
+        padding: 1rem 0;
+        border-bottom: 1px solid var(--border);
+      }
+      .generation-options > div {
+        min-width: 0;
+        display: grid;
+        gap: 0.75rem;
+        align-content: start;
+      }
+      .generation-options p,
+      .generation-options h2 {
+        margin: 0;
+      }
+      .generation-options p {
+        font-size: 0.92rem;
+        line-height: 1.5;
+      }
       .palette-grid {
         display: grid;
         grid-template-columns: repeat(auto-fit, minmax(min(100%, 8rem), 1fr));
@@ -1197,6 +1314,80 @@ export class CreatePageComponent {
   private readonly generator = inject(MarketingGeneratorService);
   private readonly enrichmentApi = inject(MarketingEnrichmentApiService);
   protected readonly aiEnabled = this.enrichmentApi.enabled ?? signal(false);
+  protected readonly availability =
+    this.enrichmentApi.availability ?? signal(null);
+  protected readonly hasLocalWriter =
+    this.enrichmentApi.localWriter ?? signal(false);
+  protected useLocalWriter = false;
+  protected readonly imageProviders =
+    this.enrichmentApi.imageProviders ?? signal<string[]>([]);
+  protected readonly chosenProvider = signal('');
+  protected readonly providerOptions = computed(() =>
+    this.imageProviders().map((value) => ({ value, label: value }))
+  );
+  protected readonly renderer = computed(() =>
+    this.imageProviders().includes(this.chosenProvider())
+      ? this.chosenProvider()
+      : this.imageProviders()[0]
+  );
+  protected readonly drawing = signal(false);
+  protected readonly picture = signal<GeneratedPicture | null>(null);
+  protected readonly pictureError = signal('');
+  protected readonly copyError = signal('');
+  protected imagePrompt = '';
+  private previousPrompt = '';
+  private preparePrompt() {
+    if (this.imagePrompt && this.imagePrompt !== this.previousPrompt) return;
+    const r = this.request;
+    this.imagePrompt = [
+      r.offeringKind === 'custom-app'
+        ? r.customApp.category
+        : this.summaryOffering(),
+      r.offeringKind === 'custom-app' ? r.customApp.summary : '',
+      r.promotion,
+      r.brand.visualStyle,
+      r.visualDirection,
+      'Wide editorial photograph, clear central subject, natural light, no text or logos.',
+    ]
+      .filter(Boolean)
+      .join('. ')
+      .slice(0, 600);
+    this.previousPrompt = this.imagePrompt;
+  }
+  protected async generatePicture() {
+    if (this.drawing() || this.generating() || !this.imagePrompt.trim()) return;
+    this.drawing.set(true);
+    this.pictureError.set('');
+    try {
+      const picture = await requestPicture(
+        this.imagePrompt.trim(),
+        this.renderer()
+      );
+      if (this.lifetime.destroyed) return;
+      this.picture.set(picture);
+      this.refreshPreview();
+    } catch (error) {
+      this.pictureError.set(
+        error instanceof Error
+          ? error.message
+          : 'Image generation failed. Please retry.'
+      );
+    } finally {
+      this.drawing.set(false);
+    }
+  }
+  private attachPicture(surface: MaterialSurface) {
+    const art = this.picture();
+    return art
+      ? withPicture(
+          surface,
+          art.src,
+          art.provider,
+          art.description,
+          this.summaryOffering()
+        )
+      : surface;
+  }
   private readonly insights = inject(MarketingInsightsService);
 
   private withMarketingDefaults(
@@ -1301,6 +1492,8 @@ export class CreatePageComponent {
         steps.scrollIntoView?.({ block: 'start' });
     }
     if (index === 3 || index === 4) {
+      this.preparePrompt();
+      this.enrichmentApi.checkProviders?.();
       this.previewOptions = this.deliverableOptions
         .filter((o) => this.isDeliverableSelected(o.type, o.formatId))
         .map((o) => ({ label: o.label, value: o.formatId }));
@@ -1333,7 +1526,7 @@ export class CreatePageComponent {
       try {
         const request = this.normalizedRequest();
         request.includeAiPolish = false;
-        const [{ drawArtwork, compose, paint }, concepts] = await Promise.all([
+        const [{ artwork, compose, paint }, concepts] = await Promise.all([
           import('../services/campaign-document'),
           this.generator.generateConcepts(request),
         ]);
@@ -1343,10 +1536,11 @@ export class CreatePageComponent {
           concepts[0].materialOutputs.find(
             (a) => a.formatId === this.previewFormat
           ) ?? concepts[0].materialOutputs[0];
-        const surface = asset.surfaces[0];
+        const surface = this.attachPicture(asset.surfaces[0]);
         const page = paint(
-          compose(asset, surface, request, drawArtwork(request, surface))
+          compose(asset, surface, request, await artwork(request, surface))
         );
+        if (revision !== this.previewRevision) return;
         this.preview.set(page.toDataURL('image/jpeg', 0.88));
       } catch (e) {
         this.preview.set('');
@@ -1360,6 +1554,7 @@ export class CreatePageComponent {
   }
   next(): void {
     if (
+      this.drawing() ||
       !this.canAdvance() ||
       (this.step() === 1 && this.invalidLink()) ||
       (this.step() === 3 && this.invalidColors())
@@ -1477,6 +1672,7 @@ export class CreatePageComponent {
 
   async generate(): Promise<void> {
     if (
+      this.drawing() ||
       this.generating() ||
       this.invalidLink() ||
       this.invalidColors() ||
@@ -1487,6 +1683,7 @@ export class CreatePageComponent {
 
     const normalizedRequest = this.normalizedRequest();
     const workspaceName = this.summaryOffering();
+    this.copyError.set('');
     this.generating.set(true);
     try {
       const baseConcepts = await this.generator.generateConcepts(
@@ -1495,7 +1692,9 @@ export class CreatePageComponent {
       const generationResult = normalizedRequest.includeAiPolish
         ? await this.enrichmentApi.generateConcepts(
             normalizedRequest,
-            baseConcepts
+            baseConcepts,
+            true,
+            this.useLocalWriter
           )
         : null;
       const concepts = generationResult
@@ -1506,6 +1705,18 @@ export class CreatePageComponent {
           )
         : this.applyProvenance(baseConcepts, false, false);
       if (this.lifetime.destroyed) return;
+      if (generationResult && !generationResult.generationApplied) {
+        this.copyError.set(
+          'Ollama did not return usable campaign copy. Your brief and picture are still here. Retry or turn off AI copy to use templates.'
+        );
+        return;
+      }
+      if (this.picture() && concepts[0]) {
+        for (const design of concepts[0].materialOutputs) {
+          if (design.surfaces.length)
+            design.surfaces[0] = this.attachPicture(design.surfaces[0]);
+        }
+      }
       this.state.createWorkspace(workspaceName, normalizedRequest, concepts);
       this.insights.logEvent({
         type: 'generation_requested',

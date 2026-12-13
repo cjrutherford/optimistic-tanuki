@@ -1,4 +1,9 @@
 import {
+  requestPicture,
+  pictureData,
+  withPicture,
+} from '../services/campaign-image';
+import {
   Component,
   effect,
   input,
@@ -324,7 +329,8 @@ export class MaterialTemplatePreviewComponent {
     input.value = '';
     if (!file) return;
     try {
-      await this.install(file, this.surface(), file.name);
+      const surface = this.surface();
+      this.install(await pictureData(file), surface, file.name);
     } catch (e) {
       this.report(e);
     }
@@ -336,79 +342,33 @@ export class MaterialTemplatePreviewComponent {
     this.busy.set(true);
     this.error.set('');
     try {
-      const response = await fetch('/api/marketing-generator/artwork', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          consent: true,
-          description,
-          provider: this.renderer(),
-        }),
-        signal: AbortSignal.timeout(190000),
-      });
-      if (!response.ok)
-        throw new Error(
-          response.status === 429
-            ? 'The renderer is busy. Try again in a minute.'
-            : 'That renderer could not finish. Choose another generator or a built-in illustration. Your existing picture is unchanged.'
-        );
-      const provider = response.headers.get('X-Image-Provider');
-      if (provider !== 'Fooocus' && provider !== 'ComfyUI')
-        throw new Error('Unexpected renderer response.');
-      await this.install(await response.blob(), surface, description, provider);
+      const picture = await requestPicture(description, this.renderer());
+      this.install(picture.src, surface, description, picture.provider);
     } catch (e) {
       this.report(e);
     } finally {
       this.busy.set(false);
     }
   }
-  private async install(
-    blob: Blob,
+  private install(
+    src: string,
     surface: MaterialSurface,
     alt: string,
     provider: 'Fooocus' | 'ComfyUI' | 'Upload' = 'Upload'
   ) {
-    if (!/^image\/(jpeg|png|webp)$/.test(blob.type) || blob.size > 12000000)
-      throw new Error('Choose a PNG, JPEG or WebP under 12 MB.');
-    const image = await createImageBitmap(blob);
-    try {
-      if (surface !== this.surface())
-        throw new Error(
-          'The design changed while the image loaded. Choose it again.'
-        );
-      const scale = Math.min(1, 1600 / Math.max(image.width, image.height));
-      const canvas = document.createElement('canvas');
-      canvas.width = Math.max(1, Math.round(image.width * scale));
-      canvas.height = Math.max(1, Math.round(image.height * scale));
-      const c = canvas.getContext('2d')!;
-      c.fillStyle = 'white';
-      c.fillRect(0, 0, canvas.width, canvas.height);
-      c.drawImage(image, 0, 0, canvas.width, canvas.height);
-      const slot = surface.imageSlots[0] || {
-        id: surface.id + '-art',
-        prompt: '',
-      };
-      this.changeArt.emit({
-        ...surface,
-        artProvider: provider,
-        imageSlots: [
-          {
-            ...slot,
-            imageUrl: null,
-            imageBase64: canvas.toDataURL('image/jpeg', 0.88),
-            alt:
-              provider === 'Upload'
-                ? ''
-                : this.request()?.customApp.name || 'Campaign image',
-            prompt: provider === 'Upload' ? '' : alt,
-            status: 'complete',
-          },
-          ...surface.imageSlots.slice(1),
-        ],
-      });
-    } finally {
-      image.close();
-    }
+    if (surface !== this.surface())
+      throw new Error(
+        'The design changed while the picture loaded. Please try again.'
+      );
+    this.changeArt.emit(
+      withPicture(
+        surface,
+        src,
+        provider,
+        alt,
+        this.request()?.customApp.name || 'Campaign image'
+      )
+    );
   }
   async save(kind: 'pdf' | 'png' | 'art') {
     const a = this.asset(),

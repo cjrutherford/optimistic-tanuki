@@ -70,3 +70,13 @@ For repeatable visual review, the five-format run replayed the saved second pict
 The production build, Compose configuration and all 166 unit tests passed. The campaign check exercised all three sample briefs at 390 and 1440 pixels with and without shared pictures. The workspace check passed offline fallback, local recovery, edits, exports and automated accessibility scans. Nx Cloud remote caching was unavailable. Shared style budget warnings remain.
 
 Keep public release on hold. The wizard still relies on templates for most copy. A first-use trial, review of each channel by a marketer, physical print and fold checks, and email client compatibility checks remain open. The sample uses invented contact information. No email was sent and no campaign was published.
+
+## Custom campaign generation · December 13
+
+Earlier artwork tests used the results editor. A custom brief could skip Design, the wizard did not offer picture generation and the model contract requested only headlines. One previous headline call took 24.6 seconds against a 25-second deadline. A separate failed request cannot be attributed to a particular user.
+
+Design and Review now expose separate image and text actions. Ollama writes selected channels and the lead direction’s headline and front-facing material copy. Existing proof blocks, the call to action and five template alternatives are retained. Failed writing stays in the wizard for retry. The browser adds picture data after the text request.
+
+A fresh synthetic bicycle shop campaign skipped the catalog and went directly from Formats to Review on the development server. The Fooocus call returned HTTP 502 after the remote host stopped responding. The private tunnel dropped. SSH and primary Ollama were also unreachable. The cause on the remote host is unknown.
+
+A separate run explicitly selected ComfyUI and the local Qwen 2.5 7B Ollama model. Rendering took 76.6 seconds and writing took 27.4 seconds. The response contained distinct web, email, social and print text. The flyer and square ad were in the ZIP, archive integrity passed, and the artwork hash matched after reload. This verifies the local path only. The production build, 171 unit tests and workspace checks passed. Keep the public release on hold pending remote provider recovery, copy quality review and the earlier print, email and first-use checks.

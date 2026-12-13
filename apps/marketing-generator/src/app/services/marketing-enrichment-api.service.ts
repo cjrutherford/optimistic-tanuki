@@ -24,6 +24,21 @@ export interface MarketingGenerationResult {
 export class MarketingEnrichmentApiService {
   readonly enabled = signal(false);
   readonly imageProviders = signal<string[]>([]);
+  readonly localWriter = signal(false);
+  readonly availability = signal<{ writer: boolean; fooocus: boolean } | null>(
+    null
+  );
+  checkProviders() {
+    this.http
+      .get<{ writer: boolean; fooocus: boolean }>(
+        '/api/marketing-generator/availability'
+      )
+      .pipe(
+        timeout(4000),
+        catchError(() => of(null))
+      )
+      .subscribe((result) => this.availability.set(result));
+  }
   readonly imagesEnabled = signal(false);
   constructor(private readonly http: HttpClient) {}
 
@@ -31,6 +46,7 @@ export class MarketingEnrichmentApiService {
     this.http
       .get<{
         modelEnabled: boolean;
+        localWriter?: boolean;
         imagesEnabled?: boolean;
         imageProviders?: string[];
       }>('/api/marketing-generator/capabilities')
@@ -45,6 +61,9 @@ export class MarketingEnrichmentApiService {
             Array.isArray(result.imageProviders)
             ? result.imageProviders
             : []
+        );
+        this.localWriter.set(
+          !!result && 'localWriter' in result && result.localWriter === true
         );
         this.enabled.set(result?.modelEnabled === true);
         this.imagesEnabled.set(
@@ -85,18 +104,22 @@ export class MarketingEnrichmentApiService {
 
   async generateConcepts(
     request: GenerationRequest,
-    concepts: CampaignConcept[]
+    concepts: CampaignConcept[],
+    campaign = false,
+    localWriter = false
   ): Promise<MarketingGenerationResult> {
     const fallback = { concepts, generationApplied: false, usage: null };
     if (!request.includeAiPolish) return fallback;
     const response = await firstValueFrom(
       this.http
         .post<MarketingGenerationResult>('/api/marketing-generator/generate', {
+          ...(campaign ? { scope: 'campaign' } : {}),
+          ...(localWriter ? { localWriter: true } : {}),
           request,
           concepts,
         })
         .pipe(
-          timeout(30000),
+          timeout(campaign ? 120000 : 30000),
           catchError(() =>
             of({ concepts, generationApplied: false, usage: null })
           )

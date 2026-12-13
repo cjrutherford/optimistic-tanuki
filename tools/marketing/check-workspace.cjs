@@ -133,18 +133,23 @@ async function check(browser, width) {
   assert.equal(calls.length, 0);
   await scan(p, 'Design');
   if (live) {
-    await p.getByText('Suggest headlines with AI', { exact: true }).click();
+    await p
+      .getByText('Write campaign copy with Ollama', { exact: true })
+      .click();
   }
   await button(p, '5. Review').click();
   await button(p, 'Create drafts').click();
-  await p.locator('details.advanced summary').first().click({ timeout: 35000 });
+  await p
+    .locator('details.advanced summary')
+    .first()
+    .click({ timeout: 130000 });
   if (live) {
-    await p.locator('.concept-card').first().waitFor({ timeout: 35000 });
+    await p.locator('.concept-card').first().waitFor({ timeout: 130000 });
     const { workspace } = JSON.parse(
       await download(p, 'Back up current offer')
     );
     const leads = workspace.concepts.filter(
-      (c) => c.generationProvenance === 'ai-enriched'
+      (c) => c.generationProvenance === 'ai-generated'
     );
     console.log(
       'Live leads',
@@ -160,8 +165,8 @@ async function check(browser, width) {
         const response = await p.request.post(
           base + '/api/marketing-generator/generate',
           {
-            data: { request: payload.request, concepts: payload.concepts },
-            timeout: 35000,
+            data: payload,
+            timeout: 130000,
           }
         );
         return {

@@ -153,6 +153,56 @@ describe('MarketingEnrichmentServer', () => {
     },
   ];
 
+  it('writes customer copy for the lead direction without changing the alternatives or its CTA', async () => {
+    const copy = {
+      headline: 'Make your first cut count',
+      body: 'Stream your latest edits.',
+      web: 'Share your next edit with your audience.',
+    };
+    const send = jest.fn().mockResolvedValue({
+      ok: true,
+      json: async () => ({ message: { content: JSON.stringify(copy) } }),
+    });
+    const server = new MarketingEnrichmentServer({ fetchImpl: send });
+    const result = await server.writeCampaign(request, [
+      concepts[0],
+      { ...concepts[0], id: 'second' },
+    ]);
+    expect(result.applied).toBe(true);
+    expect(result.concepts[0].channelOutputs[0].blocks[1].value).toBe(copy.web);
+    expect(
+      result.concepts[0].materialOutputs[0].surfaces[0].textBlocks[1].value
+    ).toBe(copy.body);
+    expect(result.concepts[0].cta).toBe(concepts[0].cta);
+    expect(result.concepts[1].headline).toBe(concepts[0].headline);
+    expect(JSON.parse(send.mock.calls[0][1].body).format.required).toEqual([
+      'headline',
+      'body',
+      'web',
+    ]);
+  });
+  it.each(['<b>Sale</b>', 'Save 90% today', ''])(
+    'rejects unusable campaign copy %s',
+    async (body) => {
+      const send = jest.fn().mockResolvedValue({
+        ok: true,
+        json: async () => ({
+          message: {
+            content: JSON.stringify({
+              headline: 'Headline',
+              body,
+              web: 'Web copy',
+            }),
+          },
+        }),
+      });
+      const result = await new MarketingEnrichmentServer({
+        fetchImpl: send,
+      }).writeCampaign(request, concepts);
+      expect(result.applied).toBe(false);
+      expect(result.concepts).toBe(concepts);
+    }
+  );
   const enrichmentPayloadResponse = {
     ok: true,
     json: async () => ({

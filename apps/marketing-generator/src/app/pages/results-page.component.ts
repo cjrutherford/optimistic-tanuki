@@ -495,7 +495,7 @@ interface EditorSurface {
               [(ngModel)]="useModel"
               [label]="
                 aiEnabled()
-                  ? 'Send the brief and new drafts to the server for AI headline suggestions'
+                  ? 'Have Ollama write the first direction’s campaign copy from the brief and drafts'
                   : 'This host uses local templates only'
               "
             />
@@ -2418,7 +2418,8 @@ export class ResultsPageComponent {
     const generationResult = normalizedRequest.includeAiPolish
       ? await this.enrichmentApi.generateConcepts(
           normalizedRequest,
-          baseConcepts
+          baseConcepts,
+          true
         )
       : null;
     const concepts = generationResult
@@ -2434,6 +2435,29 @@ export class ResultsPageComponent {
     ) {
       this.copiedMessage.set('The draft changed. Your edits were kept.');
       return;
+    }
+    if (generationResult && !generationResult.generationApplied) {
+      this.copiedMessage.set(
+        'AI copy was unavailable. Your existing campaign was kept.'
+      );
+      return;
+    }
+    // Carry chosen pictures to the matching designs on the new lead draft.
+    const previous = original.find((c) => c.id === regeneratedConceptId);
+    for (const design of concepts[0]?.materialOutputs ?? []) {
+      const source = previous?.materialOutputs.find(
+        (a) => a.formatId === design.formatId
+      );
+      for (const surface of design.surfaces) {
+        const prior = source?.surfaces.find((s) => s.type === surface.type);
+        if (
+          prior?.imageSlots[0]?.imageBase64 ||
+          prior?.imageSlots[0]?.imageUrl
+        ) {
+          surface.imageSlots = cloneRequest(prior.imageSlots);
+          surface.artProvider = prior.artProvider;
+        }
+      }
     }
     this.state.saveWorkspaceVersion?.('Before regeneration');
     this.state.setRequest(normalizedRequest);

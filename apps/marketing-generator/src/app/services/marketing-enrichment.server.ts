@@ -1,3 +1,4 @@
+import { copyPlan } from './campaign-copy.server';
 import { loadConfig } from '../config';
 import {
   CampaignConcept,
@@ -95,6 +96,35 @@ export class MarketingEnrichmentServer {
     });
   }
 
+  async writeCampaign(
+    request: GenerationRequest,
+    concepts: CampaignConcept[]
+  ): Promise<LlmConceptResult> {
+    const plan = copyPlan(this.sanitizeRequest(request), concepts[0]);
+    let usage: LlmUsage | null = null;
+    try {
+      const result = await this.invokeModel(
+        plan.system,
+        plan.user,
+        undefined,
+        plan.format
+      );
+      usage = this.extractUsage(result);
+      const written = plan.merge(this.extractContent(result));
+      return {
+        concepts: [written, ...concepts.slice(1)],
+        applied: true,
+        usage,
+      };
+    } catch {
+      return {
+        concepts,
+        applied: false,
+        usage,
+        failureReason: usage ? 'invalid' : 'unavailable',
+      };
+    }
+  }
   private async runPass<
     S extends z.ZodType<EnrichmentPayload | GenerationPayload>
   >(concepts: CampaignConcept[], pass: LlmPass<S>): Promise<LlmConceptResult> {
@@ -159,10 +189,14 @@ export class MarketingEnrichmentServer {
   private async invokeModel(
     systemContent: string,
     userContent: string,
-    ids?: string[]
+    ids?: string[],
+    campaignFormat?: object
   ): Promise<unknown> {
     const controller = new AbortController();
-    const timeout = setTimeout(() => controller.abort(), this.timeoutMs);
+    const timeout = setTimeout(
+      () => controller.abort(),
+      campaignFormat ? 115000 : this.timeoutMs
+    );
 
     try {
       const response = await this.fetchImpl(`${this.baseUrl}/api/chat`, {
@@ -175,24 +209,26 @@ export class MarketingEnrichmentServer {
           model: this.model,
           stream: false,
           think: false,
-          format: ids
-            ? {
-                type: 'object',
-                required: ids,
-                additionalProperties: false,
-                properties: Object.fromEntries(
-                  ids.map((id) => [
-                    id,
-                    {
-                      type: 'object',
-                      required: ['headline'],
-                      additionalProperties: false,
-                      properties: { headline: { type: 'string' } },
-                    },
-                  ])
-                ),
-              }
-            : 'json',
+          format:
+            campaignFormat ??
+            (ids
+              ? {
+                  type: 'object',
+                  required: ids,
+                  additionalProperties: false,
+                  properties: Object.fromEntries(
+                    ids.map((id) => [
+                      id,
+                      {
+                        type: 'object',
+                        required: ['headline'],
+                        additionalProperties: false,
+                        properties: { headline: { type: 'string' } },
+                      },
+                    ])
+                  ),
+                }
+              : 'json'),
           options: {
             temperature: this.temperature,
             num_predict: 1024,

@@ -38,9 +38,9 @@ Turn a structured brief into strategy directions, coordinated channel drafts, ma
 
 ## Generation Modes
 
-The wizard builds six editable directions from the brief. On an enabled host, the user can request headline suggestions from a language model. The server validates suggestions and keeps the original copy when a suggestion fails. Other copy in this workflow comes from templates and user edits. Usage events are available in operator logs. Full campaign authorship remains a product goal.
+The wizard builds six editable directions. On enabled hosts, users can ask Ollama to write the lead direction’s headline, front-facing material copy, and selected web, email and social copy. The remaining five alternatives use local templates. The call to action stays as supplied. If the model fails, the user can retry or choose templates.
 
-For the picture, choose a local illustration, upload a photo or explicitly send an editable description to an available Fooocus or ComfyUI renderer. The picture can follow the campaign across formats in one download.
+Design and Review both include an editable picture description and a separate generation action. On configured hosts, Fooocus or ComfyUI can supply the first picture for each design in the lead direction. The results editor also supports local illustrations, uploads and individual picture replacement.
 
 ## Proof
 
@@ -50,7 +50,7 @@ For the picture, choose a local illustration, upload a photo or explicitly send 
 - editable flyer, brochure, business-card, and web-ad materials with export support
 - workspace history, restore points, and local-first refinement telemetry
 - a ZIP containing printable PDFs, page PNGs, HTML, plain text and an unsent email draft when email is selected
-- opt-in headline suggestions and image generation with separate controls
+- opt-in copywriting and image generation with separate controls
 
 ## Deployment Posture
 

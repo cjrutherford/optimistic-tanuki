@@ -213,7 +213,7 @@ describe('CreatePageComponent', () => {
     );
   });
 
-  it('marks concepts ai-fallback when LLM authorship is unavailable', async () => {
+  it('keeps the wizard open for retry when requested writing fails', async () => {
     const generateConcepts = jest
       .fn()
       .mockImplementation(async (_request, concepts) => ({
@@ -253,13 +253,9 @@ describe('CreatePageComponent', () => {
     await fixture.componentInstance.generate();
 
     expect(generateConcepts).toHaveBeenCalled();
-    const concepts = state.concepts();
-    expect(concepts.length).toBeGreaterThan(0);
-    expect(
-      concepts.every(
-        (concept) => concept.generationProvenance === 'ai-fallback'
-      )
-    ).toBe(true);
+    expect(fixture.componentInstance['copyError']()).toContain('Retry');
+    expect(fixture.componentInstance['request'].includeAiPolish).toBe(true);
+    expect(fixture.componentInstance['generating']()).toBe(false);
   });
 
   it('marks concepts template-only and skips LLM authorship when AI polish is disabled', async () => {
