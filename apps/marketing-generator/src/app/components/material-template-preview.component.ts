@@ -58,6 +58,17 @@ import {
     </figure>
     <div class="tools">
       <h2>Campaign artwork</h2>
+      <p>
+        Current image ·
+        {{
+          surface().artProvider ||
+            (surface().imageSlots[0]?.imageUrl
+              ? 'Linked photo'
+              : surface().imageSlots[0]?.imageBase64
+              ? 'Saved image'
+              : 'Built-in illustration')
+        }}
+      </p>
       <lib-select
         label="Design"
         [options]="choices()"
@@ -88,17 +99,27 @@ import {
         />
       </div>
       @if(imagesEnabled()){
+      <lib-select
+        label="Image generator"
+        [options]="providerOptions()"
+        [ngModel]="renderer()"
+        (ngModelChange)="selectedProvider.set($event)"
+        [disabled]="busy()"
+      />
+      <otui-button tone="neutral" (action)="suggestPrompt()"
+        >Use my brief for the description</otui-button
+      >
       <lib-text-input
-        label="Describe an image for ComfyUI"
+        label="Describe your image"
         name="artDescription"
         [(ngModel)]="prompt"
         [maxlength]="600"
         placeholder="A turquoise bicycle parked outside a sunny shop"
       />
       <p>
-        Generate sends only this description to the configured image server. It
-        may keep a copy. A new image replaces the current one. Allow a minute or
-        two before editing this design.
+        Generate sends only this description to {{ renderer() }}. It may keep a
+        copy. A new image replaces the current one. Allow a minute or two before
+        editing this design.
       </p>
       <otui-button
         tone="neutral"
@@ -199,6 +220,35 @@ export class MaterialTemplatePreviewComponent {
   readonly request = input<GenerationRequest>();
   readonly designs = input<CampaignAsset[]>([]);
   readonly imagesEnabled = input(false);
+  readonly providers = input<string[]>([]);
+  readonly selectedProvider = signal('');
+  readonly providerOptions = computed(() =>
+    this.providers().map((value) => ({ value, label: value }))
+  );
+  readonly renderer = computed(() =>
+    this.providers().includes(this.selectedProvider())
+      ? this.selectedProvider()
+      : this.providers()[0]
+  );
+  suggestPrompt() {
+    const request = this.request();
+    if (!request) return;
+    const subject =
+      request.offeringKind === 'custom-app'
+        ? [request.customApp.category, request.customApp.summary]
+        : [this.surface().textBlocks.find((b) => b.role === 'headline')?.value];
+    this.prompt = [
+      ...subject,
+      request.promotion,
+      request.location,
+      request.brand.visualStyle,
+      request.visualDirection,
+      'Wide editorial photograph, single clear subject in the center, natural lighting, no lettering or watermarks.',
+    ]
+      .filter(Boolean)
+      .join('. ')
+      .slice(0, 600);
+  }
   readonly choose = output<string>();
   readonly changeArt = output<MaterialSurface>();
   readonly choices = computed(() =>
@@ -258,6 +308,7 @@ export class MaterialTemplatePreviewComponent {
     const s = this.surface();
     this.changeArt.emit({
       ...s,
+      artProvider: undefined,
       artSubject: subject,
       artVersion: (s.artVersion || 0) + 1,
       imageSlots: s.imageSlots.map((slot) => ({
@@ -288,23 +339,35 @@ export class MaterialTemplatePreviewComponent {
       const response = await fetch('/api/marketing-generator/artwork', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ consent: true, description }),
+        body: JSON.stringify({
+          consent: true,
+          description,
+          provider: this.renderer(),
+        }),
         signal: AbortSignal.timeout(190000),
       });
       if (!response.ok)
         throw new Error(
           response.status === 429
             ? 'The renderer is busy. Try again in a minute.'
-            : 'The image server could not complete this drawing. Try a built-in illustration.'
+            : 'That renderer could not finish. Choose another generator or a built-in illustration. Your existing picture is unchanged.'
         );
-      await this.install(await response.blob(), surface, description);
+      const provider = response.headers.get('X-Image-Provider');
+      if (provider !== 'Fooocus' && provider !== 'ComfyUI')
+        throw new Error('Unexpected renderer response.');
+      await this.install(await response.blob(), surface, description, provider);
     } catch (e) {
       this.report(e);
     } finally {
       this.busy.set(false);
     }
   }
-  private async install(blob: Blob, surface: MaterialSurface, alt: string) {
+  private async install(
+    blob: Blob,
+    surface: MaterialSurface,
+    alt: string,
+    provider: 'Fooocus' | 'ComfyUI' | 'Upload' = 'Upload'
+  ) {
     if (!/^image\/(jpeg|png|webp)$/.test(blob.type) || blob.size > 12000000)
       throw new Error('Choose a PNG, JPEG or WebP under 12 MB.');
     const image = await createImageBitmap(blob);
@@ -327,12 +390,17 @@ export class MaterialTemplatePreviewComponent {
       };
       this.changeArt.emit({
         ...surface,
+        artProvider: provider,
         imageSlots: [
           {
             ...slot,
             imageUrl: null,
             imageBase64: canvas.toDataURL('image/jpeg', 0.88),
-            alt,
+            alt:
+              provider === 'Upload'
+                ? ''
+                : this.request()?.customApp.name || 'Campaign image',
+            prompt: provider === 'Upload' ? '' : alt,
             status: 'complete',
           },
           ...surface.imageSlots.slice(1),

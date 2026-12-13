@@ -1,4 +1,7 @@
-import { renderImage } from './app/services/comfy-art.server';
+import {
+  renderCampaignImage,
+  renderers,
+} from './app/services/image-renderer.server';
 import {
   AngularNodeAppEngine,
   createNodeRequestHandler,
@@ -107,16 +110,18 @@ app.use('/api/marketing-generator', (_req, res, next) => {
   res.set('Cache-Control', 'no-store');
   next();
 });
-const imageBase = process.env['SIGNAL_FOUNDRY_COMFY_URL'];
-const checkpoint = process.env['SIGNAL_FOUNDRY_COMFY_CHECKPOINT'];
-const imagesEnabled = !!(
-  imageBase &&
-  checkpoint &&
-  URL.canParse(imageBase) &&
-  /^https?:$/.test(new URL(imageBase).protocol)
-);
+const imageConfig = {
+  fooocus: process.env['SIGNAL_FOUNDRY_FOOOCUS_URL'],
+  comfy: process.env['SIGNAL_FOUNDRY_COMFY_URL'],
+  checkpoint: process.env['SIGNAL_FOUNDRY_COMFY_CHECKPOINT'],
+};
+const imageProviders = renderers(imageConfig);
+const imagesEnabled = imageProviders.length > 0;
 app.get('/api/marketing-generator/capabilities', (_req, res) =>
-  res.json({ modelEnabled, ...(imagesEnabled ? { imagesEnabled } : {}) })
+  res.json({
+    modelEnabled,
+    ...(imagesEnabled ? { imagesEnabled, imageProviders } : {}),
+  })
 );
 app.use(
   express.static(browserDistFolder, {
@@ -130,8 +135,13 @@ app.use(express.json({ limit: '1mb' }));
 
 const imageLimit = new ModelLimit();
 app.post('/api/marketing-generator/artwork', async (req, res) => {
-  if (!imagesEnabled || !imageBase || !checkpoint) {
+  if (!imagesEnabled) {
     res.sendStatus(503);
+    return;
+  }
+  const provider = req.body?.provider ?? imageProviders[0];
+  if (!imageProviders.includes(provider)) {
+    res.sendStatus(400);
     return;
   }
   const description = req.body?.description;
@@ -152,7 +162,10 @@ app.post('/api/marketing-generator/artwork', async (req, res) => {
   try {
     res
       .type('png')
-      .send(await renderImage(imageBase, checkpoint, description.trim()));
+      .set('X-Image-Provider', provider)
+      .send(
+        await renderCampaignImage(imageConfig, provider, description.trim())
+      );
   } catch {
     res.sendStatus(502);
   } finally {

@@ -1,3 +1,8 @@
+import {
+  ButtonComponent,
+  StateMessageComponent,
+} from '@optimistic-tanuki/common-ui';
+import { campaignPackage } from '../services/campaign-package';
 import { CheckboxComponent } from '@optimistic-tanuki/form-ui';
 import {
   actionUrl,
@@ -66,6 +71,8 @@ interface EditorSurface {
     CommonModule,
     FormsModule,
     CheckboxComponent,
+    ButtonComponent,
+    StateMessageComponent,
     RouterLink,
     MaterialRichTextEditorComponent,
     MaterialTemplatePreviewComponent,
@@ -86,10 +93,43 @@ interface EditorSurface {
         [request]="request"
         [designs]="selectedConcept().materialOutputs"
         [imagesEnabled]="imagesEnabled()"
+        [providers]="imageProviders()"
         (choose)="chooseDesign($event)"
         (changeArt)="changeArt($event)"
       />
       } }
+      <section aria-label="Campaign package">
+        <h2>Download the campaign</h2>
+        <p>
+          Get all {{ selectedConcept().materialOutputs.length }} designs as PDFs
+          and page-by-page PNGs, plus HTML and plain text for each selected
+          channel. Email includes an unsent .eml draft for compatible mail apps.
+          Unzip the folder before opening the files.
+        </p>
+        @if(selectedMaterialSurface()){
+        <lib-checkbox
+          name="sharePicture"
+          [(ngModel)]="sharePicture"
+          label="Use the current picture across this download"
+        />
+        <p>
+          When selected, the picture also appears in the HTML previews and email
+          draft. Your saved designs stay as they are.
+        </p>
+        }
+        <otui-button
+          tone="neutral"
+          [disabled]="packing()"
+          (action)="downloadCampaign()"
+          >{{
+            packing() ? 'Preparing files…' : 'Download campaign ZIP'
+          }}</otui-button
+        >
+        @if(packageError()){<otui-state-message
+          tone="warning"
+          [headline]="packageError()"
+        />}
+      </section>
       <details class="advanced">
         <summary>
           Compare versions, save a copy or change campaign settings
@@ -2153,6 +2193,8 @@ export class ResultsPageComponent {
     this.logEvent('concept_selected', { conceptId });
   }
 
+  protected readonly imageProviders =
+    this.enrichmentApi.imageProviders ?? signal<string[]>([]);
   protected readonly imagesEnabled =
     this.enrichmentApi.imagesEnabled ?? signal(false);
   chooseDesign(surfaceId: string) {
@@ -2309,6 +2351,56 @@ export class ResultsPageComponent {
     });
   }
 
+  sharePicture = false;
+  readonly packing = signal(false);
+  readonly packageError = signal('');
+  async downloadCampaign() {
+    if (this.packing()) return;
+    this.packing.set(true);
+    this.packageError.set('');
+    try {
+      const concept = this.selectedConcept();
+      const channels = concept.channelOutputs.map((output) => ({
+        type: output.type,
+        html: this.buildChannelExportHtml(output),
+        text: this.formatChannelOutput(output),
+        email:
+          output.type === 'email-sequence'
+            ? {
+                subject: this.plainText(
+                  output.blocks.find((b) => b.role === 'subject')?.value ??
+                    output.label
+                ),
+                body: this.formatChannelOutput({
+                  ...output,
+                  blocks: output.blocks.filter((b) => b.role !== 'subject'),
+                }),
+              }
+            : undefined,
+      }));
+      const blob = await campaignPackage(
+        cloneRequest(this.request),
+        concept.materialOutputs,
+        channels,
+        this.sharePicture
+          ? this.selectedMaterialSurface() ?? undefined
+          : undefined
+      );
+      const link = document.createElement('a');
+      link.href = URL.createObjectURL(blob);
+      link.download = 'signal-foundry-campaign.zip';
+      link.click();
+      setTimeout(() => URL.revokeObjectURL(link.href), 30000);
+    } catch (error) {
+      this.packageError.set(
+        error instanceof Error
+          ? error.message
+          : 'Could not prepare this campaign.'
+      );
+    } finally {
+      this.packing.set(false);
+    }
+  }
   useModel = false;
   async regenerate(): Promise<void> {
     const normalizedRequest = {
@@ -3201,6 +3293,8 @@ export class ResultsPageComponent {
                 surface.id === surfaceId
                   ? {
                       ...surface,
+                      artProvider:
+                        'imageUrl' in updates ? undefined : surface.artProvider,
                       imageSlots: surface.imageSlots.map((slot) =>
                         slot.id === slotId ? { ...slot, ...updates } : slot
                       ),

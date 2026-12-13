@@ -122,6 +122,64 @@ async function test(browser, base, width, row) {
   assert.deepEqual(pdf.getPage(0).getSize(), { width: 612, height: 792 });
   assert(pdf.getPage(0).node.Annots()?.size() > 0);
   const art = await fileBytes('Artwork only');
+  const {
+    ZipReader,
+    Uint8ArrayReader,
+    TextWriter,
+    Uint8ArrayWriter,
+  } = require('@zip.js/zip.js');
+  const shared = width === 390;
+  if (shared)
+    await p
+      .getByText('Use the current picture across this download', {
+        exact: true,
+      })
+      .click();
+  const zip = new ZipReader(
+    new Uint8ArrayReader(await fileBytes('Download campaign ZIP')),
+    { useWebWorkers: false }
+  );
+  const entries = await zip.getEntries();
+  assert.equal(entries.length, shared ? 10 : 9);
+  assert.equal(entries.filter((e) => e.filename.endsWith('.html')).length, 3);
+  assert.equal(entries.filter((e) => e.filename.endsWith('.txt')).length, 3);
+  for (const entry of entries) {
+    if (entry.filename.endsWith('.png')) {
+      const bytes = Buffer.from(await entry.getData(new Uint8ArrayWriter()));
+      assert(bytes.equals(entry.filename === 'artwork.png' ? art : poster));
+    } else if (entry.filename.endsWith('.eml')) {
+      const email = await entry.getData(new TextWriter());
+      assert(email.startsWith('X-Unsent: 1\r\nSubject: '));
+      assert.equal(
+        email.includes('Content-ID: <artwork@signal-foundry.local>'),
+        shared
+      );
+      const parts = email
+        .split('Content-Transfer-Encoding: base64\r\n\r\n')
+        .slice(1);
+      assert.equal(parts.length, shared ? 3 : 2);
+      const [plain, html] = parts.map((part) =>
+        Buffer.from(part.split('\r\n--')[0], 'base64').toString('utf8')
+      );
+      assert(plain.includes(primaryGoal) && html.includes(destination));
+      assert.equal(html.includes('cid:artwork@signal-foundry.local'), shared);
+    } else if (entry.filename.endsWith('.pdf')) {
+      const doc = await PDFDocument.load(
+        await entry.getData(new Uint8ArrayWriter())
+      );
+      assert.equal(doc.getPageCount(), 1);
+      assert(doc.getPage(0).node.Annots()?.size() > 0);
+    } else {
+      const copy = await entry.getData(new TextWriter());
+      assert(copy.includes(destination));
+      assert(!/prompt:|archetype:|imageBase64/i.test(copy));
+      assert.equal(
+        copy.includes('../artwork.png'),
+        shared && entry.filename.endsWith('.html')
+      );
+    }
+  }
+  await zip.close();
   await click('New illustration');
   await p.waitForFunction(
     () => document.querySelector('.template-preview img')?.complete

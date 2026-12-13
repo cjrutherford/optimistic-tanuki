@@ -117,7 +117,8 @@ export function compose(
   asset: CampaignAsset,
   surface: MaterialSurface,
   request: GenerationRequest,
-  art: HTMLCanvasElement
+  art: HTMLCanvasElement,
+  sharedPicture = false
 ): Sheet {
   const spec = findMaterialFormatPreset(asset.type, asset.formatId);
   if (!spec) throw new Error('Choose a supported print or ad size.');
@@ -125,6 +126,18 @@ export function compose(
     h = spec.height;
   const background = canvas(w, h);
   const c = background.getContext('2d')!;
+  const accent = pigment(request.brand.primaryColor, '#ed9745');
+  const bar = pigment(request.brand.secondaryColor, '#14272d');
+  const [red, green, blue] = [1, 3, 5].map((i) => {
+    const channel = parseInt(bar.slice(i, i + 2), 16) / 255;
+    return channel <= 0.04045
+      ? channel / 12.92
+      : ((channel + 0.055) / 1.055) ** 2.4;
+  });
+  const barText =
+    0.2126 * red + 0.7152 * green + 0.0722 * blue > 0.179
+      ? '#000000'
+      : '#ffffff';
   const paper = '#fffaf0',
     ink = '#14272d';
   c.fillStyle = paper;
@@ -132,25 +145,32 @@ export function compose(
   const strip = w / h > 4,
     side = w / h > 1.25;
   const margin = Math.round(Math.min(w, h) * 0.055);
+  const hasPhoto =
+    sharedPicture ||
+    !!(surface.imageSlots[0]?.imageBase64 || surface.imageSlots[0]?.imageUrl);
   const picture = side
     ? Math.round(w * (strip ? 0.22 : 0.36))
-    : Math.round(h * (asset.type === 'brochure' ? 0.31 : 0.435));
-  if (
-    side &&
-    !strip &&
-    !surface.imageSlots[0]?.imageBase64 &&
-    !surface.imageSlots[0]?.imageUrl
-  ) {
+    : Math.round(
+        h *
+          (asset.type === 'brochure'
+            ? 0.31
+            : hasPhoto && w === h
+            ? Math.min(0.58, Math.max(0.435, art.height / art.width))
+            : 0.435)
+      );
+  if (side && !strip) {
     c.fillStyle = pigment(request.brand.primaryColor, '#ed9745');
     c.fillRect(w - picture, 0, picture, h / 2);
     c.fillStyle = pigment(request.brand.secondaryColor, '#14272d');
     c.fillRect(w - picture, h / 2, picture, h / 2);
-    cover(c, art, w - picture, h / 2 - picture * 0.4, picture, picture * 0.8);
+    const framedHeight = hasPhoto
+      ? Math.min(h, (picture * art.height) / art.width)
+      : picture * 0.8;
+    cover(c, art, w - picture, (h - framedHeight) / 2, picture, framedHeight);
   } else if (side) cover(c, art, w - picture, 0, picture, h);
   else if (
     asset.type === 'brochure' &&
-    !surface.imageSlots[0]?.imageBase64 &&
-    !surface.imageSlots[0]?.imageUrl &&
+    !hasPhoto &&
     !surface.artVersion &&
     surface.type !== 'front'
   ) {
@@ -167,7 +187,34 @@ export function compose(
       w,
       picture
     );
+  } else if (
+    sharedPicture &&
+    asset.type === 'brochure' &&
+    surface.type.startsWith('inside-')
+  ) {
+    // Treat the two interior photo windows as opposite ends of a panorama.
+    const windowWidth = Math.min(art.width, (art.height * w) / picture);
+    c.drawImage(
+      art,
+      surface.type === 'inside-left' ? 0 : art.width - windowWidth,
+      0,
+      windowWidth,
+      art.height,
+      0,
+      0,
+      w,
+      picture
+    );
   } else cover(c, art, 0, 0, w, picture);
+  c.fillStyle = accent;
+  if (side)
+    c.fillRect(
+      w - picture - Math.ceil(margin * 0.2),
+      0,
+      Math.ceil(margin * 0.2),
+      h
+    );
+  else c.fillRect(0, picture, w, Math.ceil(margin * 0.15));
   const width = (side ? w - picture : w) - 2 * margin;
   const top = side ? margin : picture + margin * 0.75;
   const bottom = h - margin;
@@ -228,7 +275,7 @@ export function compose(
           y,
           size,
           bold,
-          color: cta ? paper : ink,
+          color: cta ? barText : ink,
           width: c.measureText(line).width,
           action: cta,
         });
@@ -253,7 +300,7 @@ export function compose(
         const group = lines.filter((l) => l.action);
         const delta = bottom - end.size * 0.75 - end.y;
         group.forEach((line) => (line.y += delta));
-        c.fillStyle = ink;
+        c.fillStyle = bar;
         const start = group[0].y - end.size * 1.5;
         c.fillRect(margin, start, width, bottom - start);
       }
@@ -288,10 +335,20 @@ export function png(canvas: HTMLCanvasElement): Promise<Blob> {
 }
 
 // Four editable panels and two full-art panels, imposed on US Letter landscape.
-async function* spreads(asset: CampaignAsset, request: GenerationRequest) {
+async function* spreads(
+  asset: CampaignAsset,
+  request: GenerationRequest,
+  shared?: HTMLCanvasElement
+) {
   if (asset.type !== 'brochure') {
     for (const surface of asset.surfaces)
-      yield compose(asset, surface, request, await artwork(request, surface));
+      yield compose(
+        asset,
+        surface,
+        request,
+        shared ?? (await artwork(request, surface)),
+        !!shared
+      );
     return;
   }
   for (const order of [
@@ -333,7 +390,8 @@ async function* spreads(asset: CampaignAsset, request: GenerationRequest) {
         asset,
         panel,
         request,
-        await artwork(request, panel)
+        shared ?? (await artwork(request, panel)),
+        !!shared
       );
       c.drawImage(sheet.background, offset, 0);
       lines.push(
@@ -346,7 +404,9 @@ async function* spreads(asset: CampaignAsset, request: GenerationRequest) {
 
 export async function printDocument(
   asset: CampaignAsset,
-  request: GenerationRequest
+  request: GenerationRequest,
+  shared?: HTMLCanvasElement,
+  onPage?: (page: number, blob: Blob) => Promise<void>
 ) {
   const { PDFDocument, StandardFonts, rgb, PDFName, PDFString } = await import(
     'pdf-lib'
@@ -356,7 +416,8 @@ export async function printDocument(
   pdf.setCreator('Signal Foundry');
   const regular = await pdf.embedFont(StandardFonts.Helvetica);
   const strong = await pdf.embedFont(StandardFonts.HelveticaBold);
-  for await (const sheet of spreads(asset, request)) {
+  for await (const sheet of spreads(asset, request, shared)) {
+    if (onPage) await onPage(pdf.getPageCount() + 1, await png(paint(sheet)));
     const scale = 72 / sheet.dpi;
     const width = sheet.background.width * scale,
       height = sheet.background.height * scale;

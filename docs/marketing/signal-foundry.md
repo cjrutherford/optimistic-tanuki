@@ -38,31 +38,19 @@ Turn a structured brief into strategy directions, coordinated channel drafts, ma
 
 ## Generation Modes
 
-Every concept starts from a deterministic six-angle template scaffold — the structure (ids,
-sections, channel blocks, material surfaces) that previews and exports depend on. An optional
-AI pass can then operate at one of two levels:
+The wizard builds six editable directions from the brief. On an enabled host, the user can request headline suggestions from a language model. The server validates suggestions and keeps the original copy when a suggestion fails. Other copy in this workflow comes from templates and user edits. Usage events are available in operator logs. Full campaign authorship remains a product goal.
 
-- **AI authorship** — an LLM writes the creative copy (headline, subheadline, section bodies,
-  channel output blocks, material text, image prompts) directly from the brief into the
-  scaffold. Labeled `AI-generated` in the UI.
-- **AI enrichment** — a lighter LLM pass polishes the template output without full authorship.
-  Labeled `AI-enriched`.
-
-Every LLM response is schema-validated (zod) before it is merged into a concept. If the model
-is unreachable or returns an invalid payload, generation falls back to the template scaffold
-and is labeled honestly as `AI-fallback` rather than silently pretending the AI pass ran.
-Token usage (prompt and completion counts) is captured for every LLM call, aggregated per
-process, and surfaced in the UI and at `GET /api/marketing-generator/usage`.
+For the picture, choose a local illustration, upload a photo or explicitly send an editable description to an available Fooocus or ComfyUI renderer. The picture can follow the campaign across formats in one download.
 
 ## Proof
 
-- six-step brief covering offer, audience, strategy, outputs, brand, and review
+- five-step brief covering the offer, audience, formats, design and review
 - concept gallery with shortlist, compare, and winner-selection workflow
 - coordinated bundles across web, email, and social channels
 - editable flyer, brochure, business-card, and web-ad materials with export support
 - workspace history, restore points, and local-first refinement telemetry
-- schema-validated AI authorship and enrichment passes with honest fallback labeling and
-  visible token-usage reporting
+- a ZIP containing printable PDFs, page PNGs, HTML, plain text and an unsent email draft when email is selected
+- opt-in headline suggestions and image generation with separate controls
 
 ## Deployment Posture
 

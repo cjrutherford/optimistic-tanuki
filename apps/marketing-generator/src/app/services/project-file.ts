@@ -48,6 +48,7 @@ export const requestSchema = z.object({
 });
 const block = { id, label: text, value: text };
 const surface = z.object({
+  artProvider: z.enum(['Fooocus', 'ComfyUI', 'Upload']).optional(),
   artSubject: text.optional(),
   artVersion: z.number().int().nonnegative().optional(),
   id,

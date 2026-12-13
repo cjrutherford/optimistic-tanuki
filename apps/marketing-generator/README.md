@@ -29,7 +29,7 @@ The app currently supports:
 - export/download for markdown bundles, JSON bundles, manifests, and standalone HTML drafts for channel and material outputs
 - local-first telemetry for selections, exports, edits, regenerations, and workspace activity
 - concept feedback capture and per-block regeneration on channel and material copy
-- local illustrations, uploaded photography and optional ComfyUI rendering
+- local illustrations, uploaded photography and optional Fooocus or ComfyUI rendering
 
 ## Create a campaign
 
@@ -50,11 +50,21 @@ The campaign design appears above the channel drafts. Select a material and side
 - **Download PNG** saves the selected panel at its preset pixel dimensions. **Artwork only** exports the picture. These downloads are separate from HTML and JSON.
 - The graphic layout uses its own typography and strips rich text markup. Standard Latin PDF text is selectable. If the PDF font cannot encode a page, that page is rasterized. Remote photos need HTTPS and cross-origin access. Photos and AI pictures are compressed in browser storage, which has limited capacity.
 
-### Optional ComfyUI
+### Campaign package
 
-Set both `SIGNAL_FOUNDRY_COMFY_URL` (operator-controlled internal server origin) and `SIGNAL_FOUNDRY_COMFY_CHECKPOINT` (installed SD 1.5 filename) on the app server. Leave both unset to disable AI pictures. The browser never needs direct access to ComfyUI. Keep the renderer private. Use a trusted checkpoint and disable custom nodes. The fixed workflow requests one 640 × 384 image, using 16 Euler steps and a fresh seed. A process admits one request at a time with a three-minute deadline. A timeout does not cancel a queued renderer job.
+Choose **Download campaign ZIP** below the artwork to export the current direction. Extract the folder before opening the HTML. Each design has a PDF and a PNG for every printed page, including both imposed brochure sheets. The copy folder contains plain text and HTML for each channel and an unsent .eml file for email. Mail clients vary in how they open drafts. Review the destination and add recipients yourself. The app never sends mail.
 
-**Generate AI image** sends the description to the configured renderer. ComfyUI may retain temporary images and history. Do not include private data. Check generated images before publishing. Restrict access at the upstream proxy before enabling this on a shared host. The local text model is configured independently.
+Select **Use the current picture across this download** to include artwork.png, reuse the picture in all designs and HTML previews, and embed it in the email. Leave this unchecked to keep the pictures on individual designs. The ZIP contains public-facing text and artwork. Keep the separate project backup private.
+
+### Optional image renderers
+
+Set `SIGNAL_FOUNDRY_FOOOCUS_URL` to a private server origin that accepts POST /v1/images/generations and returns a base64 PNG in data[0].b64_json. The app asks for one 1344 × 768 image. The interactive Fooocus web interface is a separate endpoint. Fooocus is selected first when configured. Choose ComfyUI explicitly to use it. Failed requests leave the current picture in place and never retry with a different provider.
+
+**Use my brief for the description** prepares editable text locally. Review it before generating, especially location or unpublished offer information. The current image label records which provider supplied a picture. It does not attest to accuracy or rights.
+
+Set both `SIGNAL_FOUNDRY_COMFY_URL` (operator-controlled internal server origin) and `SIGNAL_FOUNDRY_COMFY_CHECKPOINT` (installed SD 1.5 filename) on the app server. Leave all three image settings unset to disable AI pictures. The browser never needs direct access to ComfyUI. Keep the renderer private. Use a trusted checkpoint and disable custom nodes. The fixed workflow requests one 640 × 384 image, using 16 Euler steps and a fresh seed. A process admits one request at a time with a three-minute deadline. A timeout does not cancel a queued renderer job.
+
+**Generate AI image** sends the description to the configured renderer. Either provider may retain prompts, images and history. Do not include private data. Check generated images before publishing. Restrict access at the upstream proxy before enabling this on a shared host. The local text model is configured independently.
 
 ## Persistence and Insights
 

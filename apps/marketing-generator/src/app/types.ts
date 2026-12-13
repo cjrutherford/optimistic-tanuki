@@ -188,6 +188,7 @@ export interface MaterialImageSlot {
 }
 
 export interface MaterialSurface {
+  artProvider?: 'Fooocus' | 'ComfyUI' | 'Upload';
   artSubject?: string;
   artVersion?: number;
   id: string;
