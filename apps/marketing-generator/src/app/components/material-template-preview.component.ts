@@ -1,3 +1,4 @@
+import { imageSource } from '../services/export-content';
 import { CommonModule } from '@angular/common';
 import { Component, computed, input } from '@angular/core';
 import { CampaignAsset, MaterialImageSlot, MaterialSurface } from '../types';
@@ -275,17 +276,7 @@ export class MaterialTemplatePreviewComponent {
   }
 
   imageSrc(slot: MaterialImageSlot): string | null {
-    if (slot.imageBase64) {
-      return slot.imageBase64.startsWith('data:image/')
-        ? slot.imageBase64
-        : `data:image/png;base64,${slot.imageBase64}`;
-    }
-
-    if (/^(https?:)?\/\//i.test(slot.imageUrl || '')) {
-      return slot.imageUrl;
-    }
-
-    return null;
+    return imageSource(slot);
   }
 
   private looksLikeHtml(value: string): boolean {

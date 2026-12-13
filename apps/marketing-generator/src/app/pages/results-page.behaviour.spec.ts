@@ -930,6 +930,20 @@ describe('ResultsPageComponent behaviour', () => {
   });
 
   describe('regeneration', () => {
+    it('keeps an edit made while the local replacement is pending', async () => {
+      const { component, state, fixture } = await setup();
+      fixture.detectChanges();
+      const pending = component.regenerateSelectedChannelBlock(
+        'web-output',
+        'web-cta'
+      );
+      component.updateChannelBlock('web-output', 'web-cta', 'Later edit');
+      await pending;
+      expect(state.concepts()[0].channelOutputs[0].blocks[2].value).toBe(
+        'Later edit'
+      );
+    });
+
     it('regenerates a channel block and reports it', async () => {
       const { fixture, component, generator, state, insights } = await setup();
       fixture.detectChanges();
@@ -1130,7 +1144,10 @@ describe('ResultsPageComponent behaviour', () => {
         usage: { promptTokens: 320, completionTokens: 96, model: 'gemma3' },
       });
 
+      expect(component.useModel).toBe(false);
+      component.useModel = true;
       await component.regenerate();
+      expect(component.useModel).toBe(false);
 
       expect(enrichment.generateConcepts).toHaveBeenCalledWith(
         expect.objectContaining({ secondaryChannels: ['email'] }),
@@ -1163,6 +1180,7 @@ describe('ResultsPageComponent behaviour', () => {
         generationApplied: false,
       });
 
+      component.useModel = true;
       await component.regenerate();
 
       expect(
@@ -1187,7 +1205,7 @@ describe('ResultsPageComponent behaviour', () => {
       expect(payload).toContain('Hero headline: Keep execution and context');
       expect(payload).toContain('Layout: hero-focus');
       expect(payload).toContain(
-        'Image: Operator console | complete | https://cdn.example.com/hero.png'
+        'Image: Operator console | complete | Remote URL: https://cdn.example.com/hero.png'
       );
       expect(feedbackText(fixture)).toContain(
         'Strategy and outputs copied to clipboard.'
@@ -1266,14 +1284,14 @@ describe('ResultsPageComponent behaviour', () => {
       );
     });
 
-    it('routes back to the generator when no clipboard is available', async () => {
+    it('keeps the current draft open when no clipboard is available', async () => {
       const { fixture, component, navigate } = await setup();
       fixture.detectChanges();
 
       await component.copyConcept();
       fixture.detectChanges();
 
-      expect(navigate).toHaveBeenCalledWith(['/offers/new']);
+      expect(navigate).not.toHaveBeenCalled();
       expect(feedbackText(fixture)).toContain('Clipboard unavailable here.');
     });
 
@@ -1295,6 +1313,33 @@ describe('ResultsPageComponent behaviour', () => {
   });
 
   describe('downloads', () => {
+    it('keeps markup inert and exports every channel summary with matching file paths', async () => {
+      const { component, state, fixture } = await setup();
+      fixture.detectChanges();
+      const concept = state.concepts()[0];
+      concept.headline = '<img src=x> [open](bad)';
+      concept.channelOutputs[0].blocks[0].value =
+        '<a href="javascript:bad()">bad</a><a href="https://example.org">safe</a>';
+      concept.materialOutputs.push({
+        ...concept.materialOutputs[0],
+        id: 'another',
+      });
+      const bundle = component.buildConceptExportBundle();
+      expect(bundle.markdown).not.toContain('<img');
+      expect(bundle.markdown).not.toContain('[open]');
+      const paths = bundle.json.files.map((f) => f.path);
+      expect(paths).toEqual(bundle.manifest.exportFiles.map((f) => f.path));
+      expect(new Set(paths).size).toBe(paths.length);
+      for (const channel of concept.channelOutputs) {
+        const html = bundle.json.files.find(
+          (f) => f.path === channel.id + '.html'
+        )!.content;
+        expect(html).toContain(channel.summary);
+        expect(html).not.toContain('javascript:');
+      }
+      expect(bundle.json.files[1].content).toContain('https://example.org');
+    });
+
     it('downloads the markdown bundle and logs the export format', async () => {
       const { fixture, component, insights } = await setup();
       fixture.detectChanges();

@@ -62,7 +62,10 @@ export class MarketingEnrichmentServer {
       `http://${config.ollama.host}:${config.ollama.port}`;
     this.model = options?.model || config.ollama.model;
     this.temperature = options?.temperature ?? config.ollama.temperature;
-    this.timeoutMs = options?.timeoutMs || config.ollama.timeoutMs;
+    this.timeoutMs = Math.min(
+      options?.timeoutMs || config.ollama.timeoutMs,
+      25000
+    );
     this.fetchImpl = options?.fetchImpl || fetch;
   }
 

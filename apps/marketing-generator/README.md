@@ -47,7 +47,7 @@ Users complete the brief on `/create`, select one primary channel plus optional 
 
 ### Decide on a direction
 
-Users review the generated concept gallery on `/results`, shortlist directions, compare two concepts side by side, and choose a winner. The winner state and decision summary persist in the active workspace.
+Users review the generated concept gallery on `/offers/:offerId`, shortlist directions, compare two concepts side by side, and choose a winner. The winner state and decision summary persist in the active workspace.
 
 ### Refine and export
 
@@ -61,7 +61,17 @@ Users can edit channel blocks and material copy directly in a WYSIWYG editor, tu
 
 ## Persistence and Insights
 
-The app is local-first today.
+The app stores projects in the current browser profile. Anyone using that profile can open them. Generate a campaign before making a backup. Unsubmitted form changes are temporary.
+
+Use **Back up current offer** to save a private JSON file containing the brief, drafts, current choice and version history. **Import a copy** opens the file as a separate project. A campaign JSON export contains the selected direction, brief, manifest and output files. Use the project backup for recovery.
+
+If site storage is blocked, full or unreadable, download a backup before leaving. Open a separate browser profile with working storage and import the file there. Check the selected draft and version list after refreshing. Clearing site data removes local projects.
+
+### Optional model access
+
+New briefs and set regeneration start with AI off. Opting in sends the brief and template drafts to the server and its configured model. Each server process allows two simultaneous calls and six starts per rolling minute across generation and enrichment. A busy model, a failed request or a timeout leaves template copy available. Remote HTTPS images contact their host when displayed. Image prompts alone produce no artwork.
+
+### Local records
 
 - workspaces, selected concepts, and version history are stored in browser storage
 - usage events and feedback are stored locally through `MarketingInsightsService`

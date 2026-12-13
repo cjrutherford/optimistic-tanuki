@@ -37,23 +37,23 @@ The 34 Nx projects with names ending in `e2e` are separate test infrastructure. 
 
 A failed privacy, correctness or recovery requirement blocks launch regardless of the number of passing tests. A missing trial leaves the outcome unverified. Live means that the last recorded deployment served traffic. It does not certify every feature or a later build.
 
-| Decision                              | Applications                                                        | What determines the decision                                                                                               |
-| ------------------------------------- | ------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
-| Keep live and follow up               | Forge of Will, Optimistic Tanuki, Towne Square                      | The recorded rollout passed runtime checks. Verify the journeys below and correct Towne Square locality.                   |
-| Stage with synthetic data only        | Opportunity Compass                                                 | Local lifecycle, concurrency and rollback evidence is strong enough to test the intended infrastructure.                   |
-| Hold public release                   | FinCommander, Signal House, Open for Business and its Builder       | Financial consistency, account rights and operational gaps remain product-specific blockers.                               |
-| Hold public release                   | D6, Let's Go, Signal Foundry                                        | D6 needs full identity and data rights trials. Shared-device isolation and storage recovery remain open for the other two. |
-| Website acceptance pending            | HAI, Christopher Rutherford, Digital Grange                         | No current end-to-end evidence in this review closes delivery or publishing for these sites.                               |
-| Hold transactions                     | HAI Store, HAI Computer                                             | A working cart or quote alone cannot establish settlement, fulfillment or refunds.                                         |
-| Qualify per customer                  | Civic Core, Field Flow, Practice Vault, Project Nexus               | Each requires tenant-specific permissions, workflow and recovery evidence.                                                 |
-| Qualify with the consuming deployment | Setup Console, Configurable Client, Owner Console, Developer Portal | Setup has a local core install result. Prove each enabled configuration and privileged operation before exposing it.       |
+| Decision                              | Applications                                                        | What determines the decision                                                                                                                                        |
+| ------------------------------------- | ------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Keep live and follow up               | Forge of Will, Optimistic Tanuki, Towne Square                      | The recorded rollout passed runtime checks. Verify the journeys below and correct Towne Square locality.                                                            |
+| Stage with synthetic data only        | Opportunity Compass                                                 | Local lifecycle, concurrency and rollback evidence is strong enough to test the intended infrastructure.                                                            |
+| Hold public release                   | FinCommander, Signal House, Open for Business and its Builder       | Financial consistency, account rights and operational gaps remain product-specific blockers.                                                                        |
+| Hold public release                   | D6, Let's Go, Signal Foundry                                        | D6 needs full identity and data rights trials. Let's Go needs shared-device trials. Signal Foundry has local recovery evidence and needs hosted environment checks. |
+| Website acceptance pending            | HAI, Christopher Rutherford, Digital Grange                         | No current end-to-end evidence in this review closes delivery or publishing for these sites.                                                                        |
+| Hold transactions                     | HAI Store, HAI Computer                                             | A working cart or quote alone cannot establish settlement, fulfillment or refunds.                                                                                  |
+| Qualify per customer                  | Civic Core, Field Flow, Practice Vault, Project Nexus               | Each requires tenant-specific permissions, workflow and recovery evidence.                                                                                          |
+| Qualify with the consuming deployment | Setup Console, Configurable Client, Owner Console, Developer Portal | Setup has a local core install result. Prove each enabled configuration and privileged operation before exposing it.                                                |
 
 The two development tools have no public release decision. The backend table assigns the remaining projects to shared checks. No independent service approval is implied.
 
 ## Recommended order
 
 1. **Protect current users.** Keep R01–R03 operational follow-up active, particularly Daylight locality, source health and notifications. Resolve the staging overlay failure before relying on that delivery path.
-2. **Repair the three newly assessed products.** Follow the local R10 journal and R08 tutorial checks with real-session trials and R09 recovery. The lettered steps below describe remaining acceptance work.
+2. **Repair the three newly assessed products.** Follow the R10 journal and R08 tutorial checks with real-session trials. Qualify the R09 hosting configuration before offering model access. The lettered steps below describe remaining acceptance work.
 3. **Close known blockers on the four reviewed products.** Start with FinCommander transaction integrity and the two missing account-rights integrations. Opportunity Compass can enter controlled staging with synthetic data while external approvals are pending.
 4. **Qualify the websites and shared commercial flows.** W01–W03 can ship separately. C01 precedes paid Store, paid business modules and Field Flow deposits. C02 also depends on supplier provenance and installation.
 5. **Qualify templates against a chosen tenant.** Prioritize an actual customer commitment. Pull S01–S04 and the relevant service checks into each release as needed. Do not hold a website for an unrelated runner, bank or payments decision.
@@ -88,7 +88,7 @@ Evidence today includes [catalog, lesson rendering, installability and cache che
 
 ### R09 · Signal Foundry — marketing team
 
-**Recovery risk.** The [state service](../../apps/marketing-generator/src/app/services/marketing-state.service.ts) initializes its request signal by parsing `signal-foundry-request` without a fallback. Malformed JSON can interrupt startup before workspace recovery. Storage reads and writes can also throw when blocked or full. Preserve recoverable content, show unsaved changes and verify a clean-browser restore before promising durable projects.
+**R09A–D passed locally for browser projects and template generation.** The [verification record](evidence/2026-12-12-signal-foundry/README.md) covers keyboard edits, restoration, clean-profile import, downloads, unavailable AI and limits. Public rollout remains on hold pending deployment checks. A live model quality trial and assistive technology review remain open.
 
 This is [the marketing generator](../../apps/marketing-generator/README.md). Open for Business owns the separate business website product. **Recommended first scope: browser-local projects with portable backups.**
 

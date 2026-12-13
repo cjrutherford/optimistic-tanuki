@@ -13,7 +13,8 @@ import {
   LlmConceptResult,
   MarketingEnrichmentServer,
 } from './app/services/marketing-enrichment.server';
-import { CampaignConcept, GenerationRequest } from './app/types';
+import { ModelLimit } from './app/services/model-limit';
+import { requestSchema, conceptsSchema } from './app/services/project-file';
 import { startNodeRuntimeMonitoring } from '@optimistic-tanuki/common-ui/node-performance-monitor';
 import { applySsrProxyTrust } from '@optimistic-tanuki/common-ui/ssr-config';
 
@@ -87,7 +88,7 @@ const recordUsage = (endpoint: LlmEndpoint, result: LlmConceptResult): void => {
       completionTokens: result.usage?.completionTokens ?? 0,
       totalDurationMs: result.usage?.totalDurationMs ?? 0,
       applied: result.applied,
-      failureReason: result.failureReason ?? null,
+      failed: !!result.failureReason,
     })
   );
 };
@@ -145,49 +146,48 @@ app.use(
 
 app.use(express.json({ limit: '1mb' }));
 
-app.post('/api/marketing-generator/enrich', async (req, res) => {
-  const body = req.body as {
-    request?: GenerationRequest;
-    concepts?: CampaignConcept[];
-  };
-
-  if (!body?.request || !Array.isArray(body.concepts)) {
-    res.status(400).json({
-      error: 'Invalid enrichment payload.',
-    });
-    return;
-  }
-
-  const result = await enrichmentServer.enrich(body.request, body.concepts);
-  recordUsage('enrich', result);
-  res.json({
-    concepts: result.concepts,
-    enrichmentApplied: result.applied,
-    usage: result.usage,
+const modelLimit = new ModelLimit();
+for (const endpoint of ['generate', 'enrich'] as const) {
+  app.post('/api/marketing-generator/' + endpoint, async (req, res) => {
+    res.set('Cache-Control', 'no-store');
+    const request = requestSchema.safeParse(req.body?.request);
+    const concepts = conceptsSchema.safeParse(req.body?.concepts);
+    if (
+      !request.success ||
+      !request.data.includeAiPolish ||
+      !concepts.success ||
+      !concepts.data.length
+    ) {
+      res
+        .status(400)
+        .json({ error: 'A valid brief, draft and AI opt-in are required.' });
+      return;
+    }
+    const release = modelLimit.acquire();
+    if (!release) {
+      res
+        .set('Retry-After', '60')
+        .status(429)
+        .json({ error: 'Model busy. Use templates or retry in one minute.' });
+      return;
+    }
+    try {
+      const result = await enrichmentServer[endpoint](
+        request.data,
+        concepts.data
+      );
+      recordUsage(endpoint, result);
+      res.json({
+        concepts: result.concepts,
+        [endpoint === 'generate' ? 'generationApplied' : 'enrichmentApplied']:
+          result.applied,
+        usage: result.usage,
+      });
+    } finally {
+      release();
+    }
   });
-});
-
-app.post('/api/marketing-generator/generate', async (req, res) => {
-  const body = req.body as {
-    request?: GenerationRequest;
-    concepts?: CampaignConcept[];
-  };
-
-  if (!body?.request || !Array.isArray(body.concepts)) {
-    res.status(400).json({
-      error: 'Invalid generation payload.',
-    });
-    return;
-  }
-
-  const result = await enrichmentServer.generate(body.request, body.concepts);
-  recordUsage('generate', result);
-  res.json({
-    concepts: result.concepts,
-    generationApplied: result.applied,
-    usage: result.usage,
-  });
-});
+}
 
 app.get('/api/marketing-generator/usage', (_req, res) => {
   res.json(usageCounters);

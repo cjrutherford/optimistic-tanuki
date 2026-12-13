@@ -105,6 +105,7 @@ import { TiptapEditorDirective } from 'ngx-tiptap';
 export class MaterialRichTextEditorComponent implements OnDestroy {
   private readonly platformId = inject(PLATFORM_ID);
 
+  readonly label = input('Campaign copy');
   readonly content = input<string>('');
   readonly contentChange = output<string>();
   readonly editorBlur = output<void>();
@@ -125,6 +126,9 @@ export class MaterialRichTextEditorComponent implements OnDestroy {
         return;
       }
 
+      this.editor.view.dom.setAttribute('aria-label', this.label());
+      this.editor.view.dom.setAttribute('aria-multiline', 'true');
+      this.editor.view.dom.setAttribute('role', 'textbox');
       const nextContent = this.content() || '<p></p>';
       if (nextContent !== this.editor.getHTML()) {
         this.editor.commands.setContent(nextContent, { emitUpdate: false });

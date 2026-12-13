@@ -85,7 +85,7 @@ describe('MarketingInsightsService', () => {
 
     expect(service.events()).toEqual([]);
     expect(service.feedback()).toEqual([]);
-    expect(localStorage.getItem('signal-foundry-insights-events')).toBeNull();
-    expect(localStorage.getItem('signal-foundry-insights-feedback')).toBeNull();
+    expect(localStorage.getItem('signal-foundry-insights-events')).toBe('{');
+    expect(localStorage.getItem('signal-foundry-insights-feedback')).toBe('{');
   });
 });

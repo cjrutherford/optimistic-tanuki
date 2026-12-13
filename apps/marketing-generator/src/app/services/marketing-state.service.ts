@@ -1,4 +1,10 @@
 import {
+  conceptsSchema,
+  projectFile,
+  requestSchema,
+  workspaceSchema,
+} from './project-file';
+import {
   Injectable,
   PLATFORM_ID,
   computed,
@@ -41,7 +47,7 @@ const DEFAULT_REQUEST: GenerationRequest = {
   channel: 'web',
   secondaryChannels: [],
   tone: 'editorial',
-  includeAiPolish: true,
+  includeAiPolish: false,
   deliverables: [{ type: 'flyer', formatId: 'flyer-letter', quantity: 1 }],
   brand: DEFAULT_BRAND,
   visualDirection: '',
@@ -59,6 +65,8 @@ export class MarketingStateService {
   private readonly currentWorkspaceKey = 'signal-foundry-current-workspace';
   private readonly lastSavedAtKey = 'signal-foundry-last-saved-at';
 
+  readonly storageWarning = signal('');
+  private protectOriginal = false;
   readonly request = signal<GenerationRequest>(this.readRequest());
   readonly concepts = signal<CampaignConcept[]>(this.readConcepts());
   readonly workspaces = signal<MarketingWorkspace[]>(this.readWorkspaces());
@@ -95,14 +103,17 @@ export class MarketingStateService {
       return;
     }
 
-    if (!this.currentWorkspace()) {
+    const current = this.currentWorkspace();
+    if (current) {
+      this.request.set(current.request);
+      this.concepts.set(current.concepts);
+    } else {
       this.selectWorkspace(this.workspaces()[0]!.id);
     }
   }
 
   setRequest(request: GenerationRequest): void {
     this.request.set(request);
-    this.persist(this.requestKey, request);
     this.syncCurrentWorkspace({ request });
   }
 
@@ -124,7 +135,6 @@ export class MarketingStateService {
 
   setConcepts(concepts: CampaignConcept[]): void {
     this.concepts.set(concepts);
-    this.persist(this.conceptsKey, concepts);
     this.syncCurrentWorkspace({
       concepts,
       selectedConceptId:
@@ -145,18 +155,20 @@ export class MarketingStateService {
     );
   }
 
-  createWorkspace(name: string): void {
+  createWorkspace(
+    name: string,
+    request = this.request(),
+    concepts = this.concepts()
+  ): void {
     const workspace = this.buildWorkspace(
       name,
-      this.request(),
-      this.concepts(),
-      this.concepts()[0]?.id ?? ''
+      request,
+      concepts,
+      concepts[0]?.id ?? ''
     );
-
     this.workspaces.set([...this.workspaces(), workspace]);
-    this.currentWorkspaceId.set(workspace.id);
     this.persist(this.workspacesKey, this.workspaces());
-    this.persist(this.currentWorkspaceKey, workspace.id);
+    this.selectWorkspace(workspace.id);
   }
 
   renameCurrentWorkspace(name: string): void {
@@ -206,8 +218,6 @@ export class MarketingStateService {
     this.request.set(workspace.request);
     this.concepts.set(workspace.concepts);
     this.persist(this.currentWorkspaceKey, id);
-    this.persist(this.requestKey, workspace.request);
-    this.persist(this.conceptsKey, workspace.concepts);
   }
 
   setSelectedConceptId(conceptId: string): void {
@@ -262,8 +272,6 @@ export class MarketingStateService {
 
     this.request.set(version.request);
     this.concepts.set(version.concepts);
-    this.persist(this.requestKey, version.request);
-    this.persist(this.conceptsKey, version.concepts);
     this.replaceWorkspace(restored);
   }
 
@@ -280,68 +288,58 @@ export class MarketingStateService {
     });
   }
 
+  exportProject(): string {
+    return JSON.stringify({
+      format: 'signal-foundry',
+      version: 1,
+      workspace: this.currentWorkspace(),
+    });
+  }
+
+  importProject(source: string): string {
+    const { workspace } = projectFile.parse(JSON.parse(source));
+    const copy = this.hydrateWorkspace({
+      ...workspace,
+      id: this.newWorkspaceId(),
+      name: workspace.name + ' (imported)',
+    });
+    this.workspaces.set([...this.workspaces(), copy]);
+    this.persist(this.workspacesKey, this.workspaces());
+    this.selectWorkspace(copy.id);
+    return copy.id;
+  }
+
   private readRequest(): GenerationRequest {
-    if (!this.isBrowser()) {
-      return DEFAULT_REQUEST;
-    }
-
-    const value = localStorage.getItem(this.requestKey);
-    if (!value) {
-      return DEFAULT_REQUEST;
-    }
-
-    const parsed = JSON.parse(value) as Partial<GenerationRequest>;
-    return {
-      ...DEFAULT_REQUEST,
-      ...parsed,
-      customApp: {
-        ...DEFAULT_REQUEST.customApp,
-        ...(parsed.customApp || {}),
-      },
-      brand: {
-        ...DEFAULT_BRAND,
-        ...(parsed.brand || {}),
-      },
-      deliverables: parsed.deliverables?.length
-        ? parsed.deliverables
-        : DEFAULT_REQUEST.deliverables,
-    };
+    const stored = this.read(this.requestKey);
+    if (stored == null) return DEFAULT_REQUEST;
+    const parsed = requestSchema.safeParse(stored);
+    if (!parsed.success) this.recoveryWarning();
+    return parsed.success ? parsed.data : DEFAULT_REQUEST;
   }
 
   private readConcepts(): CampaignConcept[] {
-    if (!this.isBrowser()) {
-      return [];
-    }
-
-    return this.readStoredValue<CampaignConcept[]>(this.conceptsKey, []);
+    const parsed = conceptsSchema.safeParse(this.read(this.conceptsKey) ?? []);
+    if (!parsed.success) this.recoveryWarning();
+    return parsed.success ? parsed.data : [];
   }
 
   private readWorkspaces(): MarketingWorkspace[] {
-    if (!this.isBrowser()) {
-      return [];
-    }
-
-    return this.readStoredValue<MarketingWorkspace[]>(
-      this.workspacesKey,
-      []
-    ).map((workspace) => this.hydrateWorkspace(workspace));
+    const raw = this.read(this.workspacesKey);
+    if (raw === undefined) return [];
+    const recovered: MarketingWorkspace[] = [];
+    if (Array.isArray(raw)) {
+      for (const item of raw) {
+        const parsed = workspaceSchema.safeParse(item);
+        if (parsed.success) recovered.push(this.hydrateWorkspace(parsed.data));
+        else this.recoveryWarning(true);
+      }
+    } else this.recoveryWarning(true);
+    return recovered;
   }
 
   private readCurrentWorkspaceId(): string {
-    if (!this.isBrowser()) {
-      return '';
-    }
-
-    const value = localStorage.getItem(this.currentWorkspaceKey);
-    if (!value) {
-      return '';
-    }
-
-    try {
-      return JSON.parse(value) as string;
-    } catch {
-      return value;
-    }
+    const value = this.read(this.currentWorkspaceKey);
+    return typeof value === 'string' ? value : '';
   }
 
   private syncCurrentWorkspace(
@@ -442,28 +440,50 @@ export class MarketingStateService {
     };
   }
 
-  private persist(key: string, value: unknown): void {
-    if (!this.isBrowser()) {
-      return;
-    }
-
-    const savedAt = new Date().toISOString();
-    this.lastSavedAt.set(savedAt);
-    localStorage.setItem(key, JSON.stringify(value));
-    localStorage.setItem(this.lastSavedAtKey, JSON.stringify(savedAt));
+  private recoveryWarning(protect = false): void {
+    this.protectOriginal ||= protect;
+    this.storageWarning.set(
+      this.protectOriginal
+        ? 'Some project data is unreadable. Original storage preserved. Changes are in memory only. Download a backup before leaving.'
+        : 'Some saved data was unreadable. Check the recovered offer and download a backup.'
+    );
   }
 
-  private readStoredValue<T>(key: string, fallback: T): T {
-    const value = localStorage.getItem(key);
-    if (!value) {
-      return fallback;
-    }
-
+  private read(key: string): unknown {
+    if (!this.isBrowser()) return undefined;
     try {
-      return JSON.parse(value) as T;
+      const raw = localStorage.getItem(key);
+      if (raw === null) return undefined;
+      try {
+        return JSON.parse(raw);
+      } catch {
+        if (key === this.currentWorkspaceKey || key === this.lastSavedAtKey)
+          return raw;
+        this.recoveryWarning(key === this.workspacesKey);
+      }
     } catch {
-      localStorage.removeItem(key);
-      return fallback;
+      this.unsaved();
+    }
+    return undefined;
+  }
+
+  private unsaved(): void {
+    this.storageWarning.set(
+      'Browser storage is blocked or full. Changes may be unsaved. Download a backup before leaving.'
+    );
+  }
+
+  private persist(key: string, value: unknown): void {
+    if (!this.isBrowser() || this.protectOriginal) return;
+    try {
+      localStorage.setItem(key, JSON.stringify(value));
+      if (key === this.workspacesKey) {
+        const savedAt = new Date().toISOString();
+        localStorage.setItem(this.lastSavedAtKey, JSON.stringify(savedAt));
+        this.lastSavedAt.set(savedAt);
+      }
+    } catch {
+      this.unsaved();
     }
   }
 
@@ -481,19 +501,7 @@ export class MarketingStateService {
   }
 
   private readLastSavedAt(): string {
-    if (!this.isBrowser()) {
-      return '';
-    }
-
-    const value = localStorage.getItem(this.lastSavedAtKey);
-    if (!value) {
-      return '';
-    }
-
-    try {
-      return JSON.parse(value) as string;
-    } catch {
-      return value;
-    }
+    const value = this.read(this.lastSavedAtKey);
+    return typeof value === 'string' ? value : '';
   }
 }

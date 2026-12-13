@@ -144,19 +144,23 @@ export class MarketingInsightsService {
       return;
     }
 
-    localStorage.setItem(key, JSON.stringify(value));
+    try {
+      localStorage.setItem(key, JSON.stringify(value));
+    } catch {
+      /* Optional counters stay in memory. */
+    }
   }
 
   private readStoredValue<T>(key: string, fallback: T): T {
-    const value = localStorage.getItem(key);
-    if (!value) {
-      return fallback;
-    }
-
     try {
-      return JSON.parse(value) as T;
+      const raw = localStorage.getItem(key);
+      if (!raw) return fallback;
+      const items: unknown = JSON.parse(raw);
+      return Array.isArray(items) &&
+        items.every((item) => item && typeof item === 'object')
+        ? (items as T)
+        : fallback;
     } catch {
-      localStorage.removeItem(key);
       return fallback;
     }
   }

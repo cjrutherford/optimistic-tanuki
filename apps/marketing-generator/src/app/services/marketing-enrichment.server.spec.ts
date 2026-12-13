@@ -216,6 +216,30 @@ describe('MarketingEnrichmentServer', () => {
     }),
   };
 
+  it('aborts a stalled model and retains the complete template set', async () => {
+    jest.useFakeTimers();
+    try {
+      const server = new MarketingEnrichmentServer({
+        timeoutMs: 100,
+        fetchImpl: (_url, init) =>
+          new Promise((_resolve, reject) => {
+            init?.signal?.addEventListener('abort', () =>
+              reject(new Error('timed out'))
+            );
+          }),
+      });
+      const pending = server.generate(request, concepts);
+      jest.advanceTimersByTime(100);
+      expect(await pending).toMatchObject({
+        applied: false,
+        concepts,
+        usage: null,
+      });
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
   it('returns deterministic concepts and no usage when the model endpoint is unavailable', async () => {
     const server = new MarketingEnrichmentServer({
       model: 'gemma3',

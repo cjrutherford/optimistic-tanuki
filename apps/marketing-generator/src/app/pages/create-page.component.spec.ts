@@ -139,6 +139,8 @@ describe('CreatePageComponent', () => {
     const fixture = TestBed.createComponent(CreatePageComponent);
     fixture.detectChanges();
 
+    expect(fixture.componentInstance['request'].includeAiPolish).toBe(false);
+    fixture.componentInstance['request'].includeAiPolish = true;
     await fixture.componentInstance.generate();
 
     expect(generateConcepts).toHaveBeenCalled();
@@ -193,6 +195,8 @@ describe('CreatePageComponent', () => {
     const fixture = TestBed.createComponent(CreatePageComponent);
     fixture.detectChanges();
 
+    expect(fixture.componentInstance['request'].includeAiPolish).toBe(false);
+    fixture.componentInstance['request'].includeAiPolish = true;
     await fixture.componentInstance.generate();
 
     expect(generateConcepts).toHaveBeenCalled();

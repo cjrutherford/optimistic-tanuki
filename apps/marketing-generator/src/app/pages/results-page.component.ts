@@ -1,3 +1,5 @@
+import { CheckboxComponent } from '@optimistic-tanuki/form-ui';
+import { imageSource, markdownText } from '../services/export-content';
 import { CommonModule } from '@angular/common';
 import { Component, computed, effect, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
@@ -59,6 +61,7 @@ interface EditorSurface {
   imports: [
     CommonModule,
     FormsModule,
+    CheckboxComponent,
     RouterLink,
     MaterialRichTextEditorComponent,
     MaterialTemplatePreviewComponent,
@@ -137,22 +140,24 @@ interface EditorSurface {
         </div>
 
         <div class="gallery-grid">
-          <button
-            *ngFor="let concept of concepts()"
-            type="button"
-            class="concept-card"
-            [class.selected]="selectedConcept().id === concept.id"
-            (click)="selectConcept(concept.id)"
-          >
-            <span class="meta"
-              >{{ concept.channelLabel }} · {{ concept.generationMode }}</span
+          <article *ngFor="let concept of concepts()" class="concept-option">
+            <button
+              type="button"
+              class="concept-card"
+              [attr.aria-pressed]="selectedConcept().id === concept.id"
+              [class.selected]="selectedConcept().id === concept.id"
+              (click)="selectConcept(concept.id)"
             >
-            <span class="workflow-pill">{{
-              workflowLabel(concept.workflowStatus)
-            }}</span>
-            <strong>{{ concept.headline }}</strong>
-            <p>{{ concept.subheadline }}</p>
-            <small>{{ concept.angle }}</small>
+              <span class="meta"
+                >{{ concept.channelLabel }} · {{ concept.generationMode }}</span
+              >
+              <span class="workflow-pill">{{
+                workflowLabel(concept.workflowStatus)
+              }}</span>
+              <strong>{{ concept.headline }}</strong>
+              <p>{{ concept.subheadline }}</p>
+              <small>{{ concept.angle }}</small>
+            </button>
             <div class="concept-actions">
               <button
                 type="button"
@@ -182,7 +187,7 @@ interface EditorSurface {
                 Compare
               </button>
             </div>
-          </button>
+          </article>
         </div>
       </article>
 
@@ -216,7 +221,7 @@ interface EditorSurface {
               type="button"
               class="channel-card"
               [class.active]="workspace.id === currentWorkspaceId()"
-              (click)="loadWorkspace(workspace.id)"
+              [routerLink]="['/offers', workspace.id]"
             >
               <strong>{{ workspace.name }}</strong>
               <small>{{ workspace.concepts.length }} concepts</small>
@@ -301,7 +306,11 @@ interface EditorSurface {
           </div>
           <h2>{{ selectedConcept().headline }}</h2>
           <p class="detail-subhead">{{ selectedConcept().subheadline }}</p>
-          <p class="copy-feedback" *ngIf="workspaceDecisionSummary()">
+          <p
+            role="status"
+            class="copy-feedback"
+            *ngIf="workspaceDecisionSummary()"
+          >
             {{ workspaceDecisionSummary() }}
           </p>
           <div class="alignment-card">
@@ -427,7 +436,7 @@ interface EditorSurface {
               Edit offer brief
             </button>
           </div>
-          <p class="copy-feedback" *ngIf="copiedMessage()">
+          <p role="status" class="copy-feedback" *ngIf="copiedMessage()">
             {{ copiedMessage() }}
           </p>
           <div class="preview-frame">
@@ -469,6 +478,16 @@ interface EditorSurface {
               <option value="social">Social</option>
             </select>
           </label>
+          <lib-checkbox
+            name="useModel"
+            [(ngModel)]="useModel"
+            label="Send the brief and new drafts to the server and configured AI model"
+          />
+          <p>
+            Regenerating the set saves a version first. Individual block changes
+            use local templates. Remote image links can contact the image host
+            when previewed or opened.
+          </p>
           <button type="submit">Regenerate set</button>
         </form>
 
@@ -655,6 +674,7 @@ interface EditorSurface {
               <label class="inspector-field">
                 <span>Selected content</span>
                 <app-material-rich-text-editor
+                  [label]="region.label"
                   [content]="region.value"
                   (contentChange)="updateSelectedPreviewRegion($event)"
                   (editorBlur)="recordSelectedPreviewRegionEdit()"
@@ -738,7 +758,9 @@ interface EditorSurface {
               </div>
             </div>
             <div class="editor-grid">
-              <label *ngFor="let block of activeChannel.blocks">
+              <label
+                *ngFor="let block of activeChannel.blocks; trackBy: trackField"
+              >
                 <span class="field-row">
                   <span>{{ block.label }}</span>
                   <button
@@ -752,6 +774,7 @@ interface EditorSurface {
                   </button>
                 </span>
                 <app-material-rich-text-editor
+                  [label]="block.label"
                   [content]="block.value"
                   (contentChange)="
                     updateChannelBlock(activeChannel.id, block.id, $event)
@@ -848,7 +871,12 @@ interface EditorSurface {
               />
 
               <div class="editor-grid">
-                <label *ngFor="let block of activeSurface.textBlocks">
+                <label
+                  *ngFor="
+                    let block of activeSurface.textBlocks;
+                    trackBy: trackField
+                  "
+                >
                   <span class="field-row">
                     <span>{{ block.label }}</span>
                     <button
@@ -866,6 +894,7 @@ interface EditorSurface {
                     </button>
                   </span>
                   <app-material-rich-text-editor
+                    [label]="block.label"
                     [content]="block.value"
                     (contentChange)="
                       updateMaterialTextBlock(
@@ -892,7 +921,10 @@ interface EditorSurface {
               >
                 <div
                   class="image-editor-card"
-                  *ngFor="let slot of activeSurface.imageSlots"
+                  *ngFor="
+                    let slot of activeSurface.imageSlots;
+                    trackBy: trackField
+                  "
                 >
                   <div class="field-row">
                     <span>{{ slot.alt || 'Imagery' }}</span>
@@ -1119,6 +1151,12 @@ interface EditorSurface {
             var(--animation-easing, ease);
       }
 
+      .concept-option {
+        min-width: 0;
+      }
+      .concept-option .concept-card {
+        width: 100%;
+      }
       .concept-card.selected,
       .channel-card.active,
       .material-card.active {
@@ -1727,6 +1765,20 @@ interface EditorSurface {
       }
 
       @media (max-width: 1180px) {
+        :host {
+          overflow-wrap: anywhere;
+        }
+        .detail-panel,
+        .editor-stack,
+        .editor-workbench,
+        .editor-grid,
+        .editor-grid label,
+        .output-stack,
+        .detail-card,
+        .deck-card,
+        .gallery-panel {
+          min-width: 0;
+        }
         .command-deck,
         .results-layout,
         .gallery-grid,
@@ -1736,7 +1788,7 @@ interface EditorSurface {
         .alignment-grid,
         .editor-main,
         .inspector-meta {
-          grid-template-columns: 1fr;
+          grid-template-columns: minmax(0, 1fr);
         }
 
         .surface-canvas {
@@ -1993,6 +2045,11 @@ export class ResultsPageComponent {
     });
   }
 
+  // Immutable block edits must not replace the focused editor or its selection.
+  trackField(_: number, field: { id: string }): string {
+    return field.id;
+  }
+
   selectConcept(conceptId: string): void {
     this.selectedId.set(conceptId);
     this.state.setSelectedConceptId(conceptId);
@@ -2128,10 +2185,16 @@ export class ResultsPageComponent {
     this.updateMaterialImageSlot(materialId, surfaceId, slotId, { imageUrl });
   }
 
+  useModel = false;
   async regenerate(): Promise<void> {
-    const normalizedRequest = this.normalizedRequest();
+    const normalizedRequest = {
+      ...this.normalizedRequest(),
+      includeAiPolish: this.useModel,
+    };
+    this.useModel = false;
+    const original = this.concepts();
+    const workspace = this.currentWorkspaceId();
     const regeneratedConceptId = this.selectedConcept().id;
-    this.state.setRequest(normalizedRequest);
     const baseConcepts = await this.generator.generateConcepts(
       normalizedRequest
     );
@@ -2148,7 +2211,18 @@ export class ResultsPageComponent {
           generationResult.generationApplied
         )
       : this.applyProvenance(baseConcepts, false, false);
+    if (
+      this.concepts() !== original ||
+      workspace !== this.currentWorkspaceId()
+    ) {
+      this.copiedMessage.set('The draft changed. Your edits were kept.');
+      return;
+    }
+    this.state.saveWorkspaceVersion?.('Before regeneration');
+    this.state.setRequest(normalizedRequest);
+    this.request.includeAiPolish = normalizedRequest.includeAiPolish;
     this.state.setConcepts(concepts);
+    this.state.setSelectedConceptId(concepts[0]?.id ?? '');
     this.selectedId.set(concepts[0]?.id ?? '');
     this.copiedMessage.set('');
     this.logEvent('generation_regenerated', {
@@ -2278,7 +2352,7 @@ export class ResultsPageComponent {
     });
     this.downloadText(
       `${output.id}.md`,
-      this.formatChannelOutput(output),
+      markdownText(this.formatChannelOutput(output)),
       'text/markdown'
     );
   }
@@ -2360,15 +2434,23 @@ export class ResultsPageComponent {
         path: `${output.id}.md`,
         type: 'text/markdown',
         surface: 'channel' as const,
-        content: this.formatChannelOutput(output),
+        content: markdownText(this.formatChannelOutput(output)),
       },
     ]);
-    const assetFiles = concept.materialOutputs.map((asset) => ({
-      path: asset.downloadFileName + '.html',
-      type: 'text/html',
-      surface: 'material' as const,
-      content: this.buildMaterialExportHtml(asset),
-    }));
+    const usedPaths = new Set(channelFiles.map((file) => file.path));
+    const assetFiles = concept.materialOutputs.map((asset) => {
+      let path = asset.downloadFileName + '.html';
+      let suffix = 2;
+      while (usedPaths.has(path))
+        path = asset.downloadFileName + '-' + suffix++ + '.html';
+      usedPaths.add(path);
+      return {
+        path,
+        type: 'text/html',
+        surface: 'material' as const,
+        content: this.buildMaterialExportHtml(asset),
+      };
+    });
     const manifestExportFiles: Array<{
       path: string;
       type: string;
@@ -2407,7 +2489,9 @@ export class ResultsPageComponent {
       ...concept.materialOutputs.map((asset) =>
         this.formatMaterialOutput(asset)
       ),
-    ].join('\n\n');
+    ]
+      .map(markdownText)
+      .join('\n\n');
     const manifest = {
       conceptId: concept.id,
       headline: concept.headline,
@@ -2474,8 +2558,12 @@ export class ResultsPageComponent {
 <html>
   <head>
     <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="referrer" content="no-referrer" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; img-src https: data:; base-uri 'none'; form-action 'none'" />
     <title>${this.escapeHtml(asset.label)}</title>
     <style>
+      * { box-sizing: border-box; overflow-wrap: anywhere; }
       body {
         font-family: Inter, system-ui, sans-serif;
         margin: 0;
@@ -2485,10 +2573,10 @@ export class ResultsPageComponent {
       .shell {
         width: min(1080px, calc(100% - 3rem));
         margin: 2rem auto;
-        border: 2px solid ${this.escapeHtml(this.request.brand.primaryColor)};
+        border: 2px solid ${this.cssColor(this.request.brand.primaryColor)};
         border-radius: 24px;
         padding: 2rem;
-        background: linear-gradient(180deg, ${this.escapeHtml(
+        background: linear-gradient(180deg, ${this.cssColor(
           this.request.brand.accentColor
         )}22, transparent 24%);
         box-shadow: 0 24px 60px rgba(15, 23, 42, 0.18);
@@ -2499,7 +2587,7 @@ export class ResultsPageComponent {
         margin-bottom: 1rem;
         padding: 0.35rem 0.7rem;
         border-radius: 999px;
-        background: ${this.escapeHtml(this.request.brand.primaryColor)};
+        background: ${this.cssColor(this.request.brand.primaryColor)};
         color: white;
       }
       .surface-section { margin-top: 1.5rem; display: grid; gap: 1rem; }
@@ -2525,7 +2613,7 @@ export class ResultsPageComponent {
         width: fit-content;
         padding: 0.75rem 1rem;
         border-radius: 999px;
-        background: ${this.escapeHtml(this.request.brand.accentColor)};
+        background: ${this.cssColor(this.request.brand.accentColor)};
         color: #081018;
         font-weight: 700;
       }
@@ -2550,9 +2638,9 @@ export class ResultsPageComponent {
         padding: 1rem;
         display: grid;
         align-content: end;
-        background: linear-gradient(135deg, ${this.escapeHtml(
+        background: linear-gradient(135deg, ${this.cssColor(
           this.request.brand.primaryColor
-        )}22, ${this.escapeHtml(this.request.brand.accentColor)}22);
+        )}22, ${this.cssColor(this.request.brand.accentColor)}22);
       }
       .image-export-meta {
         display: grid;
@@ -2591,8 +2679,12 @@ export class ResultsPageComponent {
 <html>
   <head>
     <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="referrer" content="no-referrer" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; img-src https: data:; base-uri 'none'; form-action 'none'" />
     <title>${this.escapeHtml(output.label)}</title>
     <style>
+      * { box-sizing: border-box; overflow-wrap: anywhere; }
       body {
         margin: 0;
         font-family: Inter, system-ui, sans-serif;
@@ -2613,7 +2705,7 @@ export class ResultsPageComponent {
         margin-bottom: 1rem;
         padding: 0.3rem 0.65rem;
         border-radius: 999px;
-        background: ${this.escapeHtml(this.request.brand.primaryColor)};
+        background: ${this.cssColor(this.request.brand.primaryColor)};
         color: white;
         text-transform: uppercase;
         letter-spacing: 0.08em;
@@ -2640,7 +2732,7 @@ export class ResultsPageComponent {
         width: fit-content;
         padding: 0.75rem 1rem;
         border-radius: 999px;
-        background: ${this.escapeHtml(this.request.brand.accentColor)};
+        background: ${this.cssColor(this.request.brand.accentColor)};
         color: #081018;
         font-weight: 700;
       }
@@ -2669,6 +2761,7 @@ export class ResultsPageComponent {
     <article class="shell">
       <div class="meta">${this.escapeHtml(output.type)}</div>
       <h1>${this.escapeHtml(output.label)}</h1>
+      <p>${this.escapeHtml(output.summary)}</p>
       <div class="channel-stack">
         ${renderedBlocks}
       </div>
@@ -2680,7 +2773,8 @@ export class ResultsPageComponent {
   private buildImageExportHtml(
     slot: MaterialSurface['imageSlots'][number]
   ): string {
-    const imageSrc = this.safeImageUrl(slot.imageUrl, slot.imageBase64);
+    const source = imageSource(slot);
+    const imageSrc = source ? this.escapeHtml(source) : null;
     return `<article class="image-export-card">
   ${
     imageSrc
@@ -2692,6 +2786,13 @@ export class ResultsPageComponent {
   }
   <div class="image-export-meta">
     <p><strong>Alt:</strong> ${this.escapeHtml(slot.alt)}</p>
+    <p>${
+      source
+        ? slot.imageBase64
+          ? 'Embedded image'
+          : 'Remote image link · requires network access'
+        : 'No image included'
+    }</p>
     <p><strong>Status:</strong> ${this.escapeHtml(slot.status)}</p>
     <p><strong>Prompt:</strong> ${this.escapeHtml(slot.prompt)}</p>
   </div>
@@ -2767,7 +2868,7 @@ export class ResultsPageComponent {
   provenanceDescription(provenance: GenerationProvenance | undefined): string {
     switch (provenance) {
       case 'ai-generated':
-        return 'The local LLM authored this copy from the brief and it was schema-validated before merging into the workbench.';
+        return 'The configured model authored this copy from the brief and it was schema-validated before merging into the workbench.';
       case 'ai-enriched':
         return 'Hybrid assistance shaped this concept and the workbench is carrying the enriched copy forward.';
       case 'ai-fallback':
@@ -2849,6 +2950,7 @@ export class ResultsPageComponent {
             : 'candidate',
       }))
     );
+    this.useModel = false;
     this.compareConceptIds.set([]);
     this.state.setDecisionSummary(
       `Winner chosen: ${winner.headline} over ${
@@ -2901,6 +3003,7 @@ export class ResultsPageComponent {
     this.state.setRequest(this.normalizedRequest());
     this.state.setConcepts(this.state.concepts());
     this.state.createWorkspace(this.workspaceName() || 'New Workspace');
+    void this.router.navigate(['/offers', this.currentWorkspaceId()]);
   }
 
   renameWorkspace(): void {
@@ -2947,6 +3050,7 @@ export class ResultsPageComponent {
           this.state.concepts()[0]?.id ||
           ''
       );
+      this.useModel = false;
       this.compareConceptIds.set([]);
       this.copiedMessage.set('Workspace version restored.');
       this.logEvent('workspace_version_restored', {
@@ -2964,6 +3068,7 @@ export class ResultsPageComponent {
     this.selectedId.set(
       currentWorkspace?.selectedConceptId || this.state.concepts()[0]?.id || ''
     );
+    this.useModel = false;
     this.compareConceptIds.set([]);
   }
 
@@ -2996,6 +3101,8 @@ export class ResultsPageComponent {
       return;
     }
 
+    const original = this.selectedConcept();
+    const workspace = this.currentWorkspaceId();
     const value = await this.generator.regenerateChannelBlock(
       this.normalizedRequest(),
       this.selectedConcept(),
@@ -3003,6 +3110,15 @@ export class ResultsPageComponent {
       block
     );
 
+    if (
+      this.selectedConcept() !== original ||
+      workspace !== this.currentWorkspaceId()
+    ) {
+      this.copiedMessage.set(
+        'The draft changed. Your edits were kept. Regenerate again to try the new draft.'
+      );
+      return;
+    }
     this.updateChannelBlock(outputId, blockId, value);
     this.logEvent('block_regenerated', {
       conceptId: this.selectedConcept().id,
@@ -3010,7 +3126,9 @@ export class ResultsPageComponent {
       blockId,
       metadata: { surface: 'channel' },
     });
-    this.copiedMessage.set(`${block.label} regenerated.`);
+    this.copiedMessage.set(
+      `${block.label} regenerated. Used a local template.`
+    );
   }
 
   async regenerateSelectedPreviewRegion(): Promise<void> {
@@ -3050,6 +3168,8 @@ export class ResultsPageComponent {
       return;
     }
 
+    const original = this.selectedConcept();
+    const workspace = this.currentWorkspaceId();
     const value = await this.generator.regenerateMaterialTextBlock(
       this.normalizedRequest(),
       this.selectedConcept(),
@@ -3058,6 +3178,15 @@ export class ResultsPageComponent {
       block
     );
 
+    if (
+      this.selectedConcept() !== original ||
+      workspace !== this.currentWorkspaceId()
+    ) {
+      this.copiedMessage.set(
+        'The draft changed. Your edits were kept. Regenerate again to try the new draft.'
+      );
+      return;
+    }
     this.updateMaterialTextBlock(materialId, surfaceId, blockId, value);
     this.logEvent('block_regenerated', {
       conceptId: this.selectedConcept().id,
@@ -3065,7 +3194,9 @@ export class ResultsPageComponent {
       blockId,
       metadata: { surface: surfaceId },
     });
-    this.copiedMessage.set(`${block.label} regenerated.`);
+    this.copiedMessage.set(
+      `${block.label} regenerated. Used a local template.`
+    );
   }
 
   recordChannelBlockEdit(outputId: string, blockId: string): void {
@@ -3230,7 +3361,13 @@ export class ResultsPageComponent {
         ...surface.imageSlots.map(
           (slot) =>
             `Image: ${slot.alt} | ${slot.status} | ${
-              slot.imageUrl || slot.prompt
+              (imageSource(slot)
+                ? slot.imageBase64
+                  ? 'Embedded image'
+                  : 'Remote URL: ' + imageSource(slot)
+                : 'No image included') +
+              ' | Prompt: ' +
+              slot.prompt
             }`
         ),
       ]),
@@ -3270,7 +3407,8 @@ export class ResultsPageComponent {
         'span',
         'div',
       ],
-      ALLOWED_ATTR: ['href', 'title', 'target', 'rel', 'class'],
+      ALLOWED_ATTR: ['href', 'title'],
+      ALLOWED_URI_REGEXP: /^(?:https?:\/\/|mailto:|tel:|#)/i,
       ALLOW_DATA_ATTR: false,
       FORCE_BODY: false,
     });
@@ -3282,6 +3420,10 @@ export class ResultsPageComponent {
     );
   }
 
+  private cssColor(value: string): string {
+    return /^#(?:[a-f0-9]{3}|[a-f0-9]{6})$/i.test(value) ? value : '#111827';
+  }
+
   private escapeHtml(value: string): string {
     return value
       .replace(/&/g, '&amp;')
@@ -3289,32 +3431,6 @@ export class ResultsPageComponent {
       .replace(/>/g, '&gt;')
       .replace(/"/g, '&quot;')
       .replace(/'/g, '&#39;');
-  }
-
-  private safeImageUrl(
-    imageUrl?: string | null,
-    imageBase64?: string | null
-  ): string | null {
-    if (imageBase64) {
-      const dataUrl = imageBase64.startsWith('data:image/')
-        ? imageBase64
-        : `data:image/png;base64,${imageBase64}`;
-      // Validate: only allow well-formed data: image URLs with safe MIME types
-      // and base64-alphabet data content to prevent attribute injection.
-      const safeDataUrl =
-        /^data:image\/(png|jpeg|jpg|gif|webp|svg\+xml);base64,[A-Za-z0-9+/=\s]+$/.test(
-          dataUrl
-        )
-          ? dataUrl
-          : null;
-      return safeDataUrl;
-    }
-
-    if (!imageUrl) {
-      return null;
-    }
-
-    return /^(https?:)?\/\//i.test(imageUrl) ? this.escapeHtml(imageUrl) : null;
   }
 
   private applyProvenance(
@@ -3404,15 +3520,17 @@ export class ResultsPageComponent {
   }
 
   private async copyText(value: string, successMessage: string): Promise<void> {
-    if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
-      await navigator.clipboard.writeText(value);
-      this.copiedMessage.set(successMessage);
-      return;
+    try {
+      if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(value);
+        this.copiedMessage.set(successMessage);
+        return;
+      }
+    } catch {
+      /* Browser permissions can deny clipboard access. */
     }
-
     this.copiedMessage.set(
-      'Clipboard unavailable here. Returning to the generator.'
+      'Clipboard unavailable here. Download the file or select the text to copy it.'
     );
-    await this.router.navigate(['/offers/new']);
   }
 }

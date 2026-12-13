@@ -1,4 +1,4 @@
-import { of, throwError } from 'rxjs';
+import { NEVER, of, throwError } from 'rxjs';
 import {
   MarketingEnrichmentApiService,
   MarketingEnrichmentResult,
@@ -191,5 +191,37 @@ describe('MarketingEnrichmentApiService', () => {
       generationApplied: false,
       usage: null,
     });
+  });
+
+  it('sends nothing without consent and falls back on timeout or malformed responses', async () => {
+    const post = jest
+      .fn()
+      .mockReturnValueOnce(NEVER)
+      .mockReturnValueOnce(of({ concepts: [{}], generationApplied: true }));
+    const service = new MarketingEnrichmentApiService({ post } as any);
+    expect(
+      (
+        await service.generateConcepts(
+          { ...request, includeAiPolish: false },
+          concepts
+        )
+      ).concepts
+    ).toBe(concepts);
+    expect(post).not.toHaveBeenCalled();
+    jest.useFakeTimers();
+    try {
+      const pending = service.generateConcepts(request, concepts);
+      jest.advanceTimersByTime(30000);
+      expect(await pending).toEqual({
+        concepts,
+        generationApplied: false,
+        usage: null,
+      });
+      expect(
+        (await service.generateConcepts(request, concepts)).generationApplied
+      ).toBe(false);
+    } finally {
+      jest.useRealTimers();
+    }
   });
 });

@@ -14,7 +14,11 @@ import {
   NavItem,
   NavSidebarComponent,
 } from '@optimistic-tanuki/navigation-ui';
-import { MetricTileComponent } from '@optimistic-tanuki/common-ui';
+import {
+  ButtonComponent,
+  StateMessageComponent,
+  MetricTileComponent,
+} from '@optimistic-tanuki/common-ui';
 import { PersonalityBackdropComponent } from '@optimistic-tanuki/theme-ui';
 
 @Component({
@@ -26,6 +30,8 @@ import { PersonalityBackdropComponent } from '@optimistic-tanuki/theme-ui';
     RouterLinkActive,
     AppBarComponent,
     NavSidebarComponent,
+    ButtonComponent,
+    StateMessageComponent,
     MetricTileComponent,
     PersonalityBackdropComponent,
   ],
@@ -98,12 +104,45 @@ import { PersonalityBackdropComponent } from '@optimistic-tanuki/theme-ui';
       </section>
 
       <main class="page-shell">
+        <section class="project-files" aria-label="Project files">
+          <div>
+            Projects stay in this browser. Clearing site data removes them.
+            Backups include the brief and saved versions.
+          </div>
+          <otui-button (action)="backup()">Back up current offer</otui-button>
+          <otui-button (action)="picker.click()">Import a copy</otui-button>
+          <input
+            hidden
+            #picker
+            type="file"
+            accept=".json,application/json"
+            (change)="importFile(picker)"
+          />
+          <div role="status" aria-live="polite">
+            @if (warning(); as message) {
+            <otui-state-message tone="warning" [headline]="message" />
+            } @if (notice(); as message) {
+            <otui-state-message [headline]="message" />
+            }
+          </div>
+        </section>
         <router-outlet></router-outlet>
       </main>
     </div>
   `,
   styles: [
     `
+      .project-files {
+        display: flex;
+        align-items: center;
+        flex-wrap: wrap;
+        gap: 0.75rem;
+        margin-bottom: 1rem;
+        overflow-wrap: anywhere;
+      }
+      .project-files > div {
+        flex-basis: 100%;
+      }
       .app-shell {
         min-height: 100vh;
       }
@@ -270,6 +309,41 @@ export class AppComponent {
   private readonly router = inject(Router);
   protected readonly menuOpen = signal(false);
   protected readonly workspaceStatus = this.state.workspaceStatus;
+  protected readonly warning = this.state.storageWarning ?? signal('');
+  protected readonly notice = signal('');
+  protected backup(): void {
+    const url = URL.createObjectURL(
+      new Blob([this.state.exportProject()], { type: 'application/json' })
+    );
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = 'signal-foundry-project.json';
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    this.notice.set(
+      'Backup requested for ' +
+        this.workspaceStatus().currentWorkspaceName +
+        '. Keep the file private.'
+    );
+  }
+
+  protected async importFile(input: HTMLInputElement): Promise<void> {
+    const file = input.files?.[0];
+    input.value = '';
+    if (!file) return;
+    try {
+      const id = this.state.importProject(await file.text());
+      this.notice.set(
+        'Imported a separate copy. Existing projects are unchanged.'
+      );
+      await this.router.navigate(['/offers', id]);
+    } catch {
+      this.notice.set(
+        'Could not read this project. Choose a Signal Foundry project backup, not a campaign export.'
+      );
+    }
+  }
+
   private readonly currentUrl = signal(this.router.url);
   protected readonly navItems = computed<NavItem[]>(() => [
     {

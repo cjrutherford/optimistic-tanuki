@@ -1,7 +1,8 @@
+import { conceptsSchema } from './project-file';
 import { HttpClient } from '@angular/common/http';
 import { Injectable } from '@angular/core';
 import { firstValueFrom, of } from 'rxjs';
-import { catchError } from 'rxjs/operators';
+import { catchError, timeout } from 'rxjs/operators';
 import { CampaignConcept, GenerationRequest } from '../types';
 import type { LlmUsage } from './marketing-enrichment.server';
 
@@ -27,6 +28,8 @@ export class MarketingEnrichmentApiService {
     request: GenerationRequest,
     concepts: CampaignConcept[]
   ): Promise<MarketingEnrichmentResult> {
+    const fallback = { concepts, enrichmentApplied: false, usage: null };
+    if (!request.includeAiPolish) return fallback;
     const response = await firstValueFrom(
       this.http
         .post<MarketingEnrichmentResult>('/api/marketing-generator/enrich', {
@@ -34,14 +37,18 @@ export class MarketingEnrichmentApiService {
           concepts,
         })
         .pipe(
+          timeout(30000),
           catchError(() =>
             of({ concepts, enrichmentApplied: false, usage: null })
           )
         )
     );
 
+    const parsed = conceptsSchema.safeParse(response?.concepts);
+    if (!parsed.success || !parsed.data.length || !response?.enrichmentApplied)
+      return fallback;
     return {
-      concepts: response.concepts,
+      concepts: parsed.data,
       enrichmentApplied: !!response.enrichmentApplied,
       usage: response.usage ?? null,
     };
@@ -51,6 +58,8 @@ export class MarketingEnrichmentApiService {
     request: GenerationRequest,
     concepts: CampaignConcept[]
   ): Promise<MarketingGenerationResult> {
+    const fallback = { concepts, generationApplied: false, usage: null };
+    if (!request.includeAiPolish) return fallback;
     const response = await firstValueFrom(
       this.http
         .post<MarketingGenerationResult>('/api/marketing-generator/generate', {
@@ -58,14 +67,18 @@ export class MarketingEnrichmentApiService {
           concepts,
         })
         .pipe(
+          timeout(30000),
           catchError(() =>
             of({ concepts, generationApplied: false, usage: null })
           )
         )
     );
 
+    const parsed = conceptsSchema.safeParse(response?.concepts);
+    if (!parsed.success || !parsed.data.length || !response?.generationApplied)
+      return fallback;
     return {
-      concepts: response.concepts,
+      concepts: parsed.data,
       generationApplied: !!response.generationApplied,
       usage: response.usage ?? null,
     };

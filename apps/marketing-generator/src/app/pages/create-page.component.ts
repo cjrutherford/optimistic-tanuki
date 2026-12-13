@@ -1,5 +1,5 @@
 import { CommonModule } from '@angular/common';
-import { Component, computed, inject, signal } from '@angular/core';
+import { Component, DestroyRef, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
 import { AUDIENCE_PERSONAS, OFFERING_PRESETS } from '../data/presets';
@@ -44,6 +44,7 @@ function cloneRequest(request: GenerationRequest): GenerationRequest {
             *ngFor="let label of stepLabels; let idx = index"
             type="button"
             [class.active]="step() === idx"
+            [disabled]="generating() || (idx > 0 && !canAdvance())"
             (click)="step.set(idx)"
           >
             {{ idx + 1 }}. {{ label }}
@@ -308,13 +309,30 @@ function cloneRequest(request: GenerationRequest): GenerationRequest {
                     [(ngModel)]="request.includeAiPolish"
                     name="includeAiPolish"
                   />
-                  <span>Apply AI polish where available</span>
+                  <span>Use AI to write the campaign</span>
                 </label>
+                <p class="full-width">
+                  Templates run in this browser. AI sends your brief and draft
+                  concepts to the server and its configured model. Leave it off
+                  for private work. Image prompts are instructions for a
+                  designer. No artwork is generated.
+                </p>
               </div>
             </section>
 
             <section *ngSwitchCase="4" class="block">
               <h2>Review</h2>
+              <p>
+                {{
+                  request.includeAiPolish
+                    ? 'AI enabled. Your brief and draft concepts will go to the server and configured model. Turn AI off in the previous step to stay local.'
+                    : 'Using browser templates. Your brief stays in this browser.'
+                }}
+              </p>
+              <p>
+                Check claims and links before publishing. Generate to create a
+                local project. Changes to this form are temporary until then.
+              </p>
               <div class="review-card">
                 <p><strong>Offer:</strong> {{ summaryOffering() }}</p>
                 <p><strong>Audience:</strong> {{ summaryAudience() }}</p>
@@ -355,10 +373,11 @@ function cloneRequest(request: GenerationRequest): GenerationRequest {
             </button>
             <button
               type="submit"
+              [disabled]="generating() || !canAdvance()"
               class="primary"
               *ngIf="step() === stepLabels.length - 1"
             >
-              Generate workbench
+              {{ generating() ? 'Preparing campaign…' : 'Generate workbench' }}
             </button>
           </div>
         </form>
@@ -786,23 +805,23 @@ export class CreatePageComponent {
   protected readonly personas = AUDIENCE_PERSONAS;
   protected readonly channelOptions: ChannelType[] = ['web', 'email', 'social'];
   protected readonly step = signal(0);
-  protected readonly request = cloneRequest(
-    inject(MarketingStateService).request()
-  );
+  protected readonly request = cloneRequest({
+    ...inject(MarketingStateService).request(),
+    includeAiPolish: false,
+  });
   protected readonly deliverableOptions = this.buildDeliverableOptions();
-  protected readonly summaryOffering = computed(() =>
+  private readonly lifetime = inject(DestroyRef);
+  protected readonly generating = signal(false);
+  protected readonly summaryOffering = () =>
     this.request.offeringKind === 'custom-app'
       ? this.request.customApp.name || 'Custom app'
       : this.offerings.find(
           (offering) => offering.id === this.request.selectedOfferingId
-        )?.name || 'Select an offering'
-  );
-  protected readonly summaryAudience = computed(
-    () =>
-      this.personas.find((persona) => persona.id === this.request.audienceId)
-        ?.profile || 'Choose an audience'
-  );
-  protected readonly customBriefMissingFields = computed(() => {
+        )?.name || 'Select an offering';
+  protected readonly summaryAudience = () =>
+    this.personas.find((persona) => persona.id === this.request.audienceId)
+      ?.profile || 'Choose an audience';
+  protected readonly customBriefMissingFields = () => {
     if (this.request.offeringKind !== 'custom-app') {
       return [];
     }
@@ -815,22 +834,18 @@ export class CreatePageComponent {
       this.request.customApp.differentiators,
       this.request.customApp.primaryGoal,
     ].filter((value) => !value.trim());
-  });
-  protected readonly canAdvance = computed(
-    () =>
-      this.request.offeringKind !== 'custom-app' ||
-      this.customBriefMissingFields().length === 0
-  );
-  protected readonly selectedOffering = computed<OfferingPreset | undefined>(
-    () =>
-      this.request.offeringKind === 'custom-app'
-        ? undefined
-        : this.withMarketingDefaults(
-            this.offerings.find(
-              (offering) => offering.id === this.request.selectedOfferingId
-            )
+  };
+  protected readonly canAdvance = () =>
+    this.request.offeringKind !== 'custom-app' ||
+    this.customBriefMissingFields().length === 0;
+  protected readonly selectedOffering = () =>
+    this.request.offeringKind === 'custom-app'
+      ? undefined
+      : this.withMarketingDefaults(
+          this.offerings.find(
+            (offering) => offering.id === this.request.selectedOfferingId
           )
-  );
+        );
 
   private readonly router = inject(Router);
   private readonly state = inject(MarketingStateService);
@@ -1007,52 +1022,70 @@ export class CreatePageComponent {
   }
 
   async generate(): Promise<void> {
-    if (!this.canAdvance()) {
+    if (this.generating() || !this.canAdvance()) {
       return;
     }
 
     const normalizedRequest = this.normalizedRequest();
     const workspaceName = this.summaryOffering();
-    this.state.createWorkspace(workspaceName);
-    this.state.setRequest(normalizedRequest);
-    const baseConcepts = await this.generator.generateConcepts(
-      normalizedRequest
-    );
-    const generationResult = normalizedRequest.includeAiPolish
-      ? await this.enrichmentApi.generateConcepts(
-          normalizedRequest,
-          baseConcepts
-        )
-      : null;
-    const concepts = generationResult
-      ? this.applyProvenance(
-          generationResult.concepts,
-          true,
-          generationResult.generationApplied
-        )
-      : this.applyProvenance(baseConcepts, false, false);
-    this.state.setConcepts(concepts);
-    this.insights.logEvent({
-      type: 'generation_requested',
-      workspaceId: this.state.currentWorkspace()?.id || undefined,
-      metadata: {
-        channel: normalizedRequest.channel,
-        bundledChannels: normalizedRequest.secondaryChannels.join(','),
-        ...(generationResult?.usage
-          ? {
-              promptTokens: generationResult.usage.promptTokens,
-              completionTokens: generationResult.usage.completionTokens,
-              model: generationResult.usage.model,
-            }
-          : {}),
-      },
-    });
-    await this.router.navigate(['/offers', this.state.currentWorkspace()?.id]);
+    this.generating.set(true);
+    try {
+      const baseConcepts = await this.generator.generateConcepts(
+        normalizedRequest
+      );
+      const generationResult = normalizedRequest.includeAiPolish
+        ? await this.enrichmentApi.generateConcepts(
+            normalizedRequest,
+            baseConcepts
+          )
+        : null;
+      const concepts = generationResult
+        ? this.applyProvenance(
+            generationResult.concepts,
+            true,
+            generationResult.generationApplied
+          )
+        : this.applyProvenance(baseConcepts, false, false);
+      if (this.lifetime.destroyed) return;
+      this.state.createWorkspace(workspaceName, normalizedRequest, concepts);
+      this.insights.logEvent({
+        type: 'generation_requested',
+        workspaceId: this.state.currentWorkspace()?.id || undefined,
+        metadata: {
+          channel: normalizedRequest.channel,
+          bundledChannels: normalizedRequest.secondaryChannels.join(','),
+          ...(generationResult?.usage
+            ? {
+                promptTokens: generationResult.usage.promptTokens,
+                completionTokens: generationResult.usage.completionTokens,
+                model: generationResult.usage.model,
+              }
+            : {}),
+        },
+      });
+      await this.router.navigate([
+        '/offers',
+        this.state.currentWorkspace()?.id,
+      ]);
+    } finally {
+      this.generating.set(false);
+    }
   }
 
   private normalizedRequest(): GenerationRequest {
     return {
-      ...(this.request as GenerationRequest),
+      ...cloneRequest(this.request),
+      customApp:
+        this.request.offeringKind === 'custom-app'
+          ? { ...this.request.customApp }
+          : {
+              name: '',
+              category: '',
+              summary: '',
+              features: '',
+              differentiators: '',
+              primaryGoal: '',
+            },
       secondaryChannels: this.request.secondaryChannels.filter(
         (channel) => channel !== this.request.channel
       ),
