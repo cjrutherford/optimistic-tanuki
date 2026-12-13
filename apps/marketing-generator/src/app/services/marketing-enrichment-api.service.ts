@@ -1,6 +1,6 @@
 import { conceptsSchema } from './project-file';
 import { HttpClient } from '@angular/common/http';
-import { Injectable } from '@angular/core';
+import { Injectable, signal } from '@angular/core';
 import { firstValueFrom, of } from 'rxjs';
 import { catchError, timeout } from 'rxjs/operators';
 import { CampaignConcept, GenerationRequest } from '../types';
@@ -22,7 +22,18 @@ export interface MarketingGenerationResult {
   providedIn: 'root',
 })
 export class MarketingEnrichmentApiService {
+  readonly enabled = signal(false);
   constructor(private readonly http: HttpClient) {}
+
+  checkAvailability(): void {
+    this.http
+      .get<{ modelEnabled: boolean }>('/api/marketing-generator/capabilities')
+      .pipe(
+        timeout(4000),
+        catchError(() => of({ modelEnabled: false }))
+      )
+      .subscribe((result) => this.enabled.set(result?.modelEnabled === true));
+  }
 
   async enrichConcepts(
     request: GenerationRequest,

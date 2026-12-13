@@ -88,7 +88,7 @@ Evidence today includes [catalog, lesson rendering, installability and cache che
 
 ### R09 · Signal Foundry — marketing team
 
-**R09A–D passed locally for browser projects and template generation.** The [verification record](evidence/2026-12-12-signal-foundry/README.md) covers keyboard edits, restoration, clean-profile import, downloads, unavailable AI and limits. Public rollout remains on hold pending deployment checks. A live model quality trial and assistive technology review remain open.
+**R09A–D passed locally for browser projects and template generation.** The [verification record](evidence/2026-12-12-signal-foundry/README.md) covers keyboard edits, restoration, clean-profile import, downloads, unavailable AI and limits. The local production build and automated accessibility checks passed. The live model trial accepted one of six suggestions. Keep AI experimental and off by default. Verify the deployment host and manual screen-reader experience before public rollout.
 
 This is [the marketing generator](../../apps/marketing-generator/README.md). Open for Business owns the separate business website product. **Recommended first scope: browser-local projects with portable backups.**
 

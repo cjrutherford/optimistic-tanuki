@@ -31,54 +31,18 @@ startNodeRuntimeMonitoring({
   gatewayEndpoint: gatewayUrl,
   otlpEndpoint: process.env['OTEL_EXPORTER_OTLP_ENDPOINT'],
 });
-const enrichmentServer = new MarketingEnrichmentServer();
+const modelUrl = process.env['OLLAMA_BASE_URL'];
+const modelEnabled =
+  process.env['SIGNAL_FOUNDRY_AI_ENABLED'] === 'true' &&
+  !!process.env['OLLAMA_MODEL']?.trim() &&
+  !!modelUrl &&
+  URL.canParse(modelUrl) &&
+  /^https?:$/.test(new URL(modelUrl).protocol);
+const enrichmentServer = modelEnabled ? new MarketingEnrichmentServer() : null;
 
 type LlmEndpoint = 'enrich' | 'generate';
 
-interface EndpointUsageCounter {
-  calls: number;
-  applied: number;
-  failed: number;
-  promptTokens: number;
-  completionTokens: number;
-  lastModel: string | null;
-}
-
-// Per-process observability only. These counters reset on restart and are not
-// a billing source of truth; they surface token usage for operators/tests.
-const usageCounters: Record<LlmEndpoint, EndpointUsageCounter> = {
-  enrich: {
-    calls: 0,
-    applied: 0,
-    failed: 0,
-    promptTokens: 0,
-    completionTokens: 0,
-    lastModel: null,
-  },
-  generate: {
-    calls: 0,
-    applied: 0,
-    failed: 0,
-    promptTokens: 0,
-    completionTokens: 0,
-    lastModel: null,
-  },
-};
-
 const recordUsage = (endpoint: LlmEndpoint, result: LlmConceptResult): void => {
-  const counter = usageCounters[endpoint];
-  counter.calls += 1;
-  if (result.applied) {
-    counter.applied += 1;
-  } else {
-    counter.failed += 1;
-  }
-  if (result.usage) {
-    counter.promptTokens += result.usage.promptTokens;
-    counter.completionTokens += result.usage.completionTokens;
-    counter.lastModel = result.usage.model;
-  }
-
   console.info(
     JSON.stringify({
       event: 'marketing-generator.llm-usage',
@@ -118,7 +82,7 @@ const applyPublicAppSecurityHeaders: express.RequestHandler = (
       "font-src 'self' data: https:",
       "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
       "script-src 'self' 'unsafe-inline'",
-      "connect-src 'self' http: https: ws: wss:",
+      "connect-src 'self'",
       "object-src 'none'",
     ].join('; ')
   );
@@ -136,6 +100,15 @@ const applyPublicAppSecurityHeaders: express.RequestHandler = (
 
 app.disable('x-powered-by');
 app.use(applyPublicAppSecurityHeaders);
+app.get('/healthz', (_req, res) => res.json({ status: 'ok' }));
+app.get('/assets/config.yaml', (_req, res) => res.sendStatus(404));
+app.use('/api/marketing-generator', (_req, res, next) => {
+  res.set('Cache-Control', 'no-store');
+  next();
+});
+app.get('/api/marketing-generator/capabilities', (_req, res) =>
+  res.json({ modelEnabled })
+);
 app.use(
   express.static(browserDistFolder, {
     maxAge: '1y',
@@ -149,14 +122,19 @@ app.use(express.json({ limit: '1mb' }));
 const modelLimit = new ModelLimit();
 for (const endpoint of ['generate', 'enrich'] as const) {
   app.post('/api/marketing-generator/' + endpoint, async (req, res) => {
-    res.set('Cache-Control', 'no-store');
+    if (!enrichmentServer) {
+      res.status(503).json({ error: 'AI is disabled. Use browser templates.' });
+      return;
+    }
     const request = requestSchema.safeParse(req.body?.request);
     const concepts = conceptsSchema.safeParse(req.body?.concepts);
     if (
       !request.success ||
       !request.data.includeAiPolish ||
       !concepts.success ||
-      !concepts.data.length
+      !concepts.data.length ||
+      concepts.data.length > 6 ||
+      new Set(concepts.data.map((c) => c.id)).size !== concepts.data.length
     ) {
       res
         .status(400)
@@ -189,9 +167,8 @@ for (const endpoint of ['generate', 'enrich'] as const) {
   });
 }
 
-app.get('/api/marketing-generator/usage', (_req, res) => {
-  res.json(usageCounters);
-});
+// Model details and traffic counters belong in operator logs.
+app.use('/api/marketing-generator', (_req, res) => res.sendStatus(404));
 
 app.use(
   '/api',

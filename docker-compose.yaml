@@ -242,6 +242,10 @@ services:
     environment:
       NODE_ENV: ${NODE_ENV:-production}
       PORT: 4000
+      SIGNAL_FOUNDRY_AI_ENABLED: ${SIGNAL_FOUNDRY_AI_ENABLED:-false}
+      OLLAMA_BASE_URL: ${SIGNAL_FOUNDRY_OLLAMA_URL:-}
+      OLLAMA_MODEL: ${SIGNAL_FOUNDRY_MODEL:-}
+      OLLAMA_TEMPERATURE: ${SIGNAL_FOUNDRY_TEMPERATURE:-0}
       <<: *gateway_client_env
     depends_on:
       - gateway

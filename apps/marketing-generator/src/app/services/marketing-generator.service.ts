@@ -105,16 +105,27 @@ export class MarketingGeneratorService {
 
     const concepts = CONCEPT_ANGLES.map((angle, index) => {
       const narrative = this.resolveOfferingNarrative(offering, request);
-      const intentPrefix = this.intentPrefix(request.campaignIntent);
       const channelLabel = CHANNEL_LABELS[request.channel];
       const audienceLabel = audience.label;
       const archetype = this.selectAdArchetype(narrative, index);
-      const headline = `${
-        offering.name
-      } for ${audienceLabel.toLowerCase()} who need ${intentPrefix}`;
-      const subheadline = `${
-        offering.category
-      } built to ${offering.summary.toLowerCase()} ${angle.hook.toLowerCase()} Anchored in ${archetype}.`;
+      const headline =
+        [
+          offering.name + ' for ' + audienceLabel.toLowerCase(),
+          'Get started with ' + offering.name,
+          offering.name + ' · ' + offering.features[0],
+          'Meet ' + offering.name,
+          offering.name + ' · ' + offering.summary,
+          offering.name + ' · ' + offering.differentiators[0],
+        ][index] ?? offering.name;
+      const subheadline =
+        [
+          offering.summary,
+          offering.features[0],
+          offering.differentiators[0],
+          offering.summary,
+          offering.features.join(' · '),
+          offering.summary,
+        ][index] || offering.summary;
       const cta = this.ctaFor(request.channel, request.campaignIntent);
 
       return {
@@ -429,17 +440,6 @@ export class MarketingGeneratorService {
     return parsed.length > 0
       ? parsed
       : fallback.split(',').map((part) => part.trim());
-  }
-
-  private intentPrefix(intent: CampaignIntent): string {
-    switch (intent) {
-      case 'awareness':
-        return 'a sharper first impression';
-      case 'conversion':
-        return 'a reason to act now';
-      case 'launch':
-        return 'a clear introduction to something new';
-    }
   }
 
   private ctaFor(_channel: string, intent: CampaignIntent): string {

@@ -216,6 +216,53 @@ describe('MarketingEnrichmentServer', () => {
     }),
   };
 
+  it('applies distinct grounded leads only and retains the template structure', async () => {
+    const first = concepts[0];
+    const drafts = [
+      first,
+      { ...first, id: 'second' },
+      { ...first, id: 'third' },
+      { ...first, id: 'fourth' },
+    ];
+    const copy = {
+      headline: 'Video for creators',
+      subheadline: 'Stream your work',
+    };
+    const fetchImpl = jest.fn().mockResolvedValue({
+      ok: true,
+      json: async () => ({
+        message: {
+          content: JSON.stringify({
+            [first.id]: copy,
+            second: copy,
+            third: { ...copy, headline: 'Video with 99% more fans' },
+            fourth: { headline: 'Juggling', subheadline: 'Clowns on parade' },
+          }),
+        },
+      }),
+    });
+    const result = await new MarketingEnrichmentServer({ fetchImpl }).generate(
+      request,
+      drafts
+    );
+    expect(result.applied).toBe(true);
+    expect(result.concepts[0].generationMode).toBe('hybrid');
+    expect(result.concepts[0].subheadline).toBe(first.subheadline);
+    expect(result.concepts[0].channelOutputs[0].blocks[1]).toEqual(
+      first.channelOutputs[0].blocks[1]
+    );
+    expect(result.concepts[0].channelOutputs[0].blocks[0].value).toBe(
+      copy.headline
+    );
+    expect(
+      result.concepts[0].materialOutputs[0].surfaces[0].textBlocks[0].value
+    ).toBe(copy.headline);
+    expect(result.concepts.slice(1)).toEqual(drafts.slice(1));
+    const call = JSON.parse(fetchImpl.mock.calls[0][1].body);
+    expect(call.format.required).toEqual(drafts.map((d) => d.id));
+    expect(call.messages[1].content).not.toContain('Base web headline');
+  });
+
   it('aborts a stalled model and retains the complete template set', async () => {
     jest.useFakeTimers();
     try {

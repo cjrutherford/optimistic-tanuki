@@ -1,5 +1,4 @@
-import { z } from 'zod';
-import type { MarketingWorkspace } from '../types';
+import { z } from 'zod/v3';
 
 const text = z.string();
 const id = text.min(1);
@@ -165,7 +164,7 @@ const snapshot = z.object({
   selectedConceptId: text,
   decisionSummary: text.optional(),
 });
-export const workspaceSchema: z.ZodType<MarketingWorkspace> = snapshot.extend({
+export const workspaceSchema = snapshot.extend({
   updatedAt: timestamp,
   versions: z.array(snapshot).default([]),
 });

@@ -1,7 +1,24 @@
-// Run against a local production build with the model intentionally offline.
+// The default run simulates an outage. --live uses only synthetic data and local Ollama.
 const { chromium } = require('@playwright/test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs/promises');
+const live = process.argv.includes('--live');
+const disabled = process.argv.includes('--disabled');
+const { default: AxeBuilder } = require('@axe-core/playwright');
+async function scan(page, name) {
+  const report = await new AxeBuilder({ page })
+    .setLegacyMode()
+    .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
+    .analyze();
+  const findings = report.violations.map((v) => [
+    v.id,
+    v.nodes.length,
+    v.nodes[0].target.join(),
+    v.nodes[0].failureSummary.slice(0, 175),
+  ]);
+  console.log(name, findings);
+  assert.deepEqual(findings, []);
+}
 let base;
 async function check(browser, width) {
   const errors = [],
@@ -15,7 +32,7 @@ async function check(browser, width) {
     });
     p.on('request', (req) => {
       if (/marketing-generator\/(generate|enrich)/.test(req.url()))
-        calls.push(req.url());
+        calls.push(req);
     });
     if (mode)
       await p.addInitScript((mode) => {
@@ -70,8 +87,51 @@ async function check(browser, width) {
       .locator('.channel-toggle-grid')
       .getByRole('checkbox', { name })
       .check();
+  if (live) {
+    await button(p, '4. Brand').click();
+    await p.locator('[name="includeAiPolish"]').check();
+  }
   await button(p, '5. Review').click();
   await button(p, 'Generate workbench').click();
+  if (live) {
+    await p.locator('.concept-card').first().waitFor({ timeout: 35000 });
+    const { workspace } = JSON.parse(
+      await download(p, 'Back up current offer')
+    );
+    const leads = workspace.concepts.filter(
+      (c) => c.generationProvenance === 'ai-enriched'
+    );
+    console.log(
+      'Live leads',
+      leads.map((c) => [c.headline, c.subheadline])
+    );
+    assert(leads.length > 0);
+    assert.equal(new Set(leads.map((c) => c.headline)).size, leads.length);
+    assert.equal(calls.length, 1);
+    const payload = calls[0].postDataJSON();
+    const results = await Promise.all(
+      [0, 1, 2].map(async () => {
+        const start = Date.now();
+        const response = await p.request.post(
+          base + '/api/marketing-generator/generate',
+          {
+            data: { request: payload.request, concepts: payload.concepts },
+            timeout: 35000,
+          }
+        );
+        return {
+          status: response.status(),
+          applied: (await response.json()).generationApplied,
+          ms: Date.now() - start,
+        };
+      })
+    );
+    console.log('Concurrent trial', results);
+    assert.equal(results.filter((r) => r.status === 429).length, 2);
+    assert(results.some((r) => r.applied));
+    await p.close();
+    return;
+  }
   await p.locator('.concept-card').nth(1).click();
   await p
     .locator('.concept-card.selected')
@@ -186,6 +246,12 @@ async function check(browser, width) {
     'restore, reload, separate import, HTML, Markdown, manifest and JSON OK',
     bundle.files.length
   );
+  await scan(p, 'editor');
+  for (const path of ['/', '/offers', '/offers/new']) {
+    await p.goto(base + path);
+    await p.getByText('Browser storage only').first().waitFor();
+    await scan(p, path);
+  }
   if (width === 1280) {
     const api = base + '/api/marketing-generator/generate';
     async function send(enabled) {
@@ -235,7 +301,12 @@ async function check(browser, width) {
   await fresh.close();
 }
 (async () => {
-  process.env.OLLAMA_BASE_URL = 'http://127.0.0.1:1';
+  process.env.OLLAMA_TEMPERATURE = '0';
+  process.env.SIGNAL_FOUNDRY_AI_ENABLED = disabled ? 'false' : 'true';
+  process.env.OLLAMA_MODEL = live ? 'granite4.2:3b' : 'offline';
+  process.env.OLLAMA_BASE_URL = live
+    ? 'http://127.0.0.1:11434'
+    : 'http://127.0.0.1:1';
   const { reqHandler } = await import(
     '../../dist/apps/marketing-generator/server/server.mjs'
   );
@@ -243,9 +314,31 @@ async function check(browser, width) {
   await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
   base = 'http://127.0.0.1:' + server.address().port;
   try {
+    const cap = await fetch(base + '/api/marketing-generator/capabilities');
+    assert.equal(cap.headers.get('cache-control'), 'no-store');
+    assert.deepEqual(await cap.json(), { modelEnabled: !disabled });
+    assert.equal((await fetch(base + '/healthz')).status, 200);
+    for (const path of [
+      '/assets/config.yaml',
+      '/api/marketing-generator/usage',
+    ])
+      assert.equal((await fetch(base + path)).status, 404);
+    if (disabled) {
+      for (const endpoint of ['enrich', 'generate'])
+        assert.equal(
+          (
+            await fetch(base + '/api/marketing-generator/' + endpoint, {
+              method: 'POST',
+            })
+          ).status,
+          503
+        );
+      console.log('Template-only host OK');
+      return;
+    }
     const b = await chromium.launch({ channel: 'chrome' });
     try {
-      for (const w of [1280, 390]) await check(b, w);
+      for (const w of live ? [1280] : [1280, 390]) await check(b, w);
     } finally {
       await b.close();
     }

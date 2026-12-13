@@ -94,7 +94,7 @@ export const PRODUCT_THEME_DEFAULTS: Record<string, ProductThemeDefaults> = {
   'marketing-generator': {
     personalityId: 'control-center',
     mode: 'dark',
-    primaryColor: '#d97706',
+    primaryColor: '#facc15',
   },
 
   // Developer Portal - API docs and onboarding put clarity and a neutral

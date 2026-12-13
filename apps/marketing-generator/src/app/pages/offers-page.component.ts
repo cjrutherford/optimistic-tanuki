@@ -223,7 +223,7 @@ import { MarketingStateService } from '../services/marketing-state.service';
           var(--primary, #d97706) 16%,
           transparent
         );
-        color: var(--primary, #d97706);
+        color: var(--foreground, #fff);
       }
 
       .workspace-meta {

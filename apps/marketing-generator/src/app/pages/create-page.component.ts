@@ -308,8 +308,13 @@ function cloneRequest(request: GenerationRequest): GenerationRequest {
                     type="checkbox"
                     [(ngModel)]="request.includeAiPolish"
                     name="includeAiPolish"
+                    [disabled]="!aiEnabled()"
                   />
-                  <span>Use AI to write the campaign</span>
+                  <span>{{
+                    aiEnabled()
+                      ? 'Suggest headlines with AI'
+                      : 'This host uses local templates only'
+                  }}</span>
                 </label>
                 <p class="full-width">
                   Templates run in this browser. AI sends your brief and draft
@@ -610,8 +615,8 @@ function cloneRequest(request: GenerationRequest): GenerationRequest {
         display: inline-flex;
         padding: 0.3rem 0.55rem;
         border-radius: 999px;
-        background: color-mix(in srgb, var(--foreground, #fff) 8%, transparent);
-        color: var(--primary, #f59e0b);
+        background: var(--surface, #10151c);
+        color: var(--foreground, #fff);
       }
 
       .brief-form,
@@ -851,6 +856,7 @@ export class CreatePageComponent {
   private readonly state = inject(MarketingStateService);
   private readonly generator = inject(MarketingGeneratorService);
   private readonly enrichmentApi = inject(MarketingEnrichmentApiService);
+  protected readonly aiEnabled = this.enrichmentApi.enabled ?? signal(false);
   private readonly insights = inject(MarketingInsightsService);
 
   private withMarketingDefaults(

@@ -69,7 +69,17 @@ If site storage is blocked, full or unreadable, download a backup before leaving
 
 ### Optional model access
 
-New briefs and set regeneration start with AI off. Opting in sends the brief and template drafts to the server and its configured model. Each server process allows two simultaneous calls and six starts per rolling minute across generation and enrichment. A busy model, a failed request or a timeout leaves template copy available. Remote HTTPS images contact their host when displayed. Image prompts alone produce no artwork.
+The default deployment runs templates. The server requires an explicit opt-in, a model name and an HTTP or HTTPS Ollama endpoint. The wizard and regeneration panel check availability at startup. Each new offer and each regeneration requires a separate user choice. The browser sends the brief and template drafts to the server only when the user enables AI. The generation endpoint sends a reduced brief and direction IDs to the model. The separate enrichment endpoint can send full drafts.
+
+A small local model struggled to rewrite six complete campaigns within the request deadline. The wizard now requests headline suggestions. Accepted headlines appear in the chosen channel and material drafts with hybrid provenance. Other copy comes from the template. Rejecting duplicates, markup and some unsupported claims reduces mistakes, but writers must still check facts. Remote HTTPS images contact their host when displayed.
+
+### Hosting
+
+- For Compose set `SIGNAL_FOUNDRY_AI_ENABLED=true`, `SIGNAL_FOUNDRY_OLLAMA_URL` and `SIGNAL_FOUNDRY_MODEL` together only on a host approved for brief processing. Use a URL reachable from inside the container. Keep the model service on a private network. Compose defaults to temperature zero through `SIGNAL_FOUNDRY_TEMPERATURE`. The live check uses the same value. Treat suggestions as experimental and review every claim.
+- In the server environment the corresponding keys are `SIGNAL_FOUNDRY_AI_ENABLED`, `OLLAMA_BASE_URL` and `OLLAMA_MODEL`. Kubernetes ships with AI off. Each server process accepts one model operation at a time and six starts per rolling minute. With multiple replicas, enforce a shared upstream limit before enabling AI against one device. Busy requests return HTTP 429 and clients retain templates.
+- Route HTTPS to port 4000 in the container. Check `/healthz` for server availability and `/api/marketing-generator/capabilities` for the configured model switch. This switch reports configuration, not inference health. The model timeout is capped at 25 seconds and the client deadline is 30 seconds.
+- Keep request bodies out of proxy and model logs. Verify the deployed retention policy before processing private briefs. Application usage events contain model identity, timing, token counts and success indicators. The HTTP server no longer serves usage counters or the YAML config.
+- Run `node tools/marketing/check-workspace.cjs --disabled` after the production build to check default hosting. The same command without flags tests unavailable AI, restoration, exports and automated accessibility. The optional `--live` run uses a synthetic campaign and a local Ollama instance with `granite4.2:3b`.
 
 ### Local records
 

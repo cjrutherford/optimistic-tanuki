@@ -480,8 +480,13 @@ interface EditorSurface {
           </label>
           <lib-checkbox
             name="useModel"
+            [disabled]="!aiEnabled()"
             [(ngModel)]="useModel"
-            label="Send the brief and new drafts to the server and configured AI model"
+            [label]="
+              aiEnabled()
+                ? 'Send the brief and new drafts to the server for AI headline suggestions'
+                : 'This host uses local templates only'
+            "
           />
           <p>
             Regenerating the set saves a version first. Individual block changes
@@ -1287,7 +1292,7 @@ interface EditorSurface {
         padding: 0.3rem 0.6rem;
         border-radius: 999px;
         background: color-mix(in srgb, var(--foreground, #fff) 8%, transparent);
-        color: var(--primary, #f59e0b);
+        color: var(--foreground, #fff);
       }
 
       .preview-frame section + section {
@@ -1802,6 +1807,7 @@ export class ResultsPageComponent {
   private readonly state = inject(MarketingStateService);
   private readonly generator = inject(MarketingGeneratorService);
   private readonly enrichmentApi = inject(MarketingEnrichmentApiService);
+  protected readonly aiEnabled = this.enrichmentApi.enabled ?? signal(false);
   private readonly insights = inject(MarketingInsightsService);
   private readonly router = inject(Router);
   private readonly route = inject(ActivatedRoute);
@@ -2870,7 +2876,7 @@ export class ResultsPageComponent {
       case 'ai-generated':
         return 'The configured model authored this copy from the brief and it was schema-validated before merging into the workbench.';
       case 'ai-enriched':
-        return 'Hybrid assistance shaped this concept and the workbench is carrying the enriched copy forward.';
+        return 'AI helped write this draft. Templates supply the structure. Verify every claim against your brief before publishing.';
       case 'ai-fallback':
         return 'Template-safe copy is in place because enrichment was unavailable for this run.';
       default:

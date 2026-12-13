@@ -1,5 +1,8 @@
+import { MarketingEnrichmentApiService } from './services/marketing-enrichment-api.service';
 import {
   ApplicationConfig,
+  inject,
+  provideAppInitializer,
   provideBrowserGlobalErrorListeners,
   provideZoneChangeDetection,
 } from '@angular/core';
@@ -12,6 +15,10 @@ import { provideProductTheme } from '@optimistic-tanuki/theme-lib';
 export const appConfig: ApplicationConfig = {
   providers: [
     provideProductTheme('marketing-generator'),
+    provideAppInitializer(() => {
+      if (typeof window !== 'undefined')
+        inject(MarketingEnrichmentApiService).checkAvailability();
+    }),
     provideBrowserGlobalErrorListeners(),
     provideZoneChangeDetection({ eventCoalescing: true }),
     provideRouter(appRoutes),
