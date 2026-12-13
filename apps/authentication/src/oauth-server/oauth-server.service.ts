@@ -13,6 +13,7 @@ import {
 } from 'node:crypto';
 import { LessThan, Repository } from 'typeorm';
 import {
+  RETUMBL_OAUTH_CLIENT_ID,
   STATOCYST_OAUTH_CLIENT_ID,
   statocystRedirectUris,
 } from '@optimistic-tanuki/constants';
@@ -166,6 +167,7 @@ const text = (value: unknown): string | undefined =>
 @Injectable()
 export class OAuthServerService {
   private readonly logger = new Logger(OAuthServerService.name);
+  private readonly blogRedirects = new Set<string>();
   private readonly redirectUris: Set<string>;
 
   constructor(
@@ -182,6 +184,22 @@ export class OAuthServerService {
     @Inject(OAUTH_SIGNING_KEY)
     private readonly signingKey: OAuthSigningKey | null
   ) {
+    const redirects =
+      this.config.get<string>('OT_OAUTH_RETUMBL_REDIRECTS') ?? '';
+    for (const uri of redirects
+      .split(',')
+      .map((value) => value.trim())
+      .filter(Boolean)) {
+      const url = new URL(uri);
+      const local = ['localhost', '127.0.0.1', '[::1]'].includes(url.hostname);
+      if (
+        uri !== url.origin + '/api/auth/ot/callback' ||
+        !(url.protocol === 'https:' || (local && url.protocol === 'http:'))
+      ) {
+        throw new Error('Invalid registered reTumbl callback');
+      }
+      this.blogRedirects.add(uri);
+    }
     this.redirectUris = statocystRedirectUris(
       this.config.get<string>('OT_OAUTH_STATOCYST_EXTRA_REDIRECTS') ??
         process.env['OT_OAUTH_STATOCYST_EXTRA_REDIRECTS']
@@ -257,10 +275,14 @@ export class OAuthServerService {
     clientError?: boolean;
     redirectError?: string;
   } {
-    if (params.client_id !== STATOCYST_CLIENT_ID) {
+    const blog =
+      params.client_id === RETUMBL_OAUTH_CLIENT_ID &&
+      this.blogRedirects.size > 0;
+    const redirects = blog ? this.blogRedirects : this.redirectUris;
+    if (!blog && params.client_id !== STATOCYST_CLIENT_ID) {
       return { valid: false, clientError: true, reason: 'Unknown client.' };
     }
-    if (!params.redirect_uri || !this.redirectUris.has(params.redirect_uri)) {
+    if (!params.redirect_uri || !redirects.has(params.redirect_uri)) {
       return {
         valid: false,
         clientError: true,
@@ -335,6 +357,11 @@ export class OAuthServerService {
     }
     const clientId = text(body['client_id']);
     if (!clientId) return { ok: false, error: 'invalid_request' };
+    if (clientId === RETUMBL_OAUTH_CLIENT_ID && this.blogRedirects.size) {
+      if (grantType !== 'authorization_code')
+        return { ok: false, error: 'unsupported_grant_type' };
+      return this.exchangeCode(body);
+    }
     if (clientId !== STATOCYST_CLIENT_ID) {
       return { ok: false, error: 'invalid_client' };
     }
@@ -649,7 +676,10 @@ export class OAuthServerService {
 
   private async exchangeCode(
     body: Record<string, unknown>
-  ): Promise<{ ok: true; body: OAuthTokenResponse } | OAuthFailure> {
+  ): Promise<
+    | { ok: true; body: OAuthTokenResponse | OAuthDeviceTokenResponse }
+    | OAuthFailure
+  > {
     const code = text(body['code']);
     const redirectUri = text(body['redirect_uri']);
     const verifier = text(body['code_verifier']);
@@ -659,7 +689,13 @@ export class OAuthServerService {
     const row = await this.codes.findOne({
       where: { codeHash: sha256Hex(code) },
     });
-    if (!row) return { ok: false, error: 'invalid_grant' };
+    if (
+      !row ||
+      row.clientId !== body['client_id'] ||
+      (row.clientId === RETUMBL_OAUTH_CLIENT_ID &&
+        !this.blogRedirects.has(redirectUri))
+    )
+      return { ok: false, error: 'invalid_grant' };
     if (row.usedAt) {
       // A replayed code: assume it leaked and kill whatever it already minted.
       await this.revokeFamily(row.familyId);
@@ -678,7 +714,6 @@ export class OAuthServerService {
     }
     if (
       row.expiresAt.getTime() < Date.now() ||
-      row.clientId !== STATOCYST_CLIENT_ID ||
       row.redirectUri !== redirectUri
     ) {
       return { ok: false, error: 'invalid_grant' };
@@ -692,6 +727,18 @@ export class OAuthServerService {
     }
     const user = await this.activeUser(row.userId);
     if (!user) return { ok: false, error: 'invalid_grant' };
+    // The blog exchanges identity once and uses its own local session.
+    if (row.clientId === RETUMBL_OAUTH_CLIENT_ID) {
+      return {
+        ok: true,
+        body: {
+          access_token: this.signAccessToken(user, row.clientId),
+          token_type: 'Bearer',
+          expires_in: ACCESS_TOKEN_TTL_S,
+          scope: row.clientId,
+        },
+      };
+    }
     const refresh = await this.mintRefreshToken(row.userId, row.familyId);
     return {
       ok: true,
@@ -837,16 +884,20 @@ export class OAuthServerService {
     return `${signingInput}.${signature.toString('base64url')}`;
   }
 
-  private signAccessToken(user: UserEntity): string {
+  private signAccessToken(
+    user: UserEntity,
+    clientId: string = STATOCYST_CLIENT_ID
+  ): string {
     const claims: Record<string, unknown> = {
       iss: this.issuer,
-      aud: STATOCYST_AUDIENCE,
+      aud: clientId,
       sub: user.id,
       ...this.timestamps(ACCESS_TOKEN_TTL_S),
       jti: randomUUID(),
-      client_id: STATOCYST_CLIENT_ID,
+      client_id: clientId,
     };
-    if (user.email && user.emailVerifiedAt) claims['email'] = user.email;
+    if (clientId === STATOCYST_CLIENT_ID && user.email && user.emailVerifiedAt)
+      claims['email'] = user.email;
     return this.signJwt(
       { alg: 'EdDSA', typ: 'JWT', kid: this.key.kid },
       claims
