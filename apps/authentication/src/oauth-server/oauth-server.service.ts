@@ -13,6 +13,7 @@ import {
 } from 'node:crypto';
 import { LessThan, Repository } from 'typeorm';
 import {
+  IDENTITY_OAUTH_CLIENTS,
   STATOCYST_OAUTH_CLIENT_ID,
   statocystRedirectUris,
 } from '@optimistic-tanuki/constants';
@@ -257,10 +258,14 @@ export class OAuthServerService {
     clientError?: boolean;
     redirectError?: string;
   } {
-    if (params.client_id !== STATOCYST_CLIENT_ID) {
+    const redirectUris =
+      params.client_id === STATOCYST_CLIENT_ID
+        ? [...this.redirectUris]
+        : IDENTITY_OAUTH_CLIENTS.get(params.client_id ?? '');
+    if (!redirectUris) {
       return { valid: false, clientError: true, reason: 'Unknown client.' };
     }
-    if (!params.redirect_uri || !this.redirectUris.has(params.redirect_uri)) {
+    if (!params.redirect_uri || !redirectUris.includes(params.redirect_uri)) {
       return {
         valid: false,
         clientError: true,
@@ -335,6 +340,11 @@ export class OAuthServerService {
     }
     const clientId = text(body['client_id']);
     if (!clientId) return { ok: false, error: 'invalid_request' };
+    if (IDENTITY_OAUTH_CLIENTS.has(clientId)) {
+      return grantType === 'authorization_code'
+        ? this.exchangeCode(body)
+        : { ok: false, error: 'unsupported_grant_type' };
+    }
     if (clientId !== STATOCYST_CLIENT_ID) {
       return { ok: false, error: 'invalid_client' };
     }
@@ -649,7 +659,10 @@ export class OAuthServerService {
 
   private async exchangeCode(
     body: Record<string, unknown>
-  ): Promise<{ ok: true; body: OAuthTokenResponse } | OAuthFailure> {
+  ): Promise<
+    | { ok: true; body: OAuthTokenResponse | OAuthDeviceTokenResponse }
+    | OAuthFailure
+  > {
     const code = text(body['code']);
     const redirectUri = text(body['redirect_uri']);
     const verifier = text(body['code_verifier']);
@@ -659,7 +672,10 @@ export class OAuthServerService {
     const row = await this.codes.findOne({
       where: { codeHash: sha256Hex(code) },
     });
-    if (!row) return { ok: false, error: 'invalid_grant' };
+    // A code only works for the client it was issued to.
+    if (!row || row.clientId !== body['client_id']) {
+      return { ok: false, error: 'invalid_grant' };
+    }
     if (row.usedAt) {
       // A replayed code: assume it leaked and kill whatever it already minted.
       await this.revokeFamily(row.familyId);
@@ -678,7 +694,6 @@ export class OAuthServerService {
     }
     if (
       row.expiresAt.getTime() < Date.now() ||
-      row.clientId !== STATOCYST_CLIENT_ID ||
       row.redirectUri !== redirectUri
     ) {
       return { ok: false, error: 'invalid_grant' };
@@ -692,6 +707,17 @@ export class OAuthServerService {
     }
     const user = await this.activeUser(row.userId);
     if (!user) return { ok: false, error: 'invalid_grant' };
+    if (IDENTITY_OAUTH_CLIENTS.has(row.clientId)) {
+      return {
+        ok: true,
+        body: {
+          access_token: this.signAccessToken(user, row.clientId),
+          token_type: 'Bearer',
+          expires_in: ACCESS_TOKEN_TTL_S,
+          scope: row.clientId,
+        },
+      };
+    }
     const refresh = await this.mintRefreshToken(row.userId, row.familyId);
     return {
       ok: true,
@@ -837,16 +863,20 @@ export class OAuthServerService {
     return `${signingInput}.${signature.toString('base64url')}`;
   }
 
-  private signAccessToken(user: UserEntity): string {
+  private signAccessToken(
+    user: UserEntity,
+    clientId: string = STATOCYST_CLIENT_ID
+  ): string {
     const claims: Record<string, unknown> = {
       iss: this.issuer,
-      aud: STATOCYST_AUDIENCE,
+      aud: clientId,
       sub: user.id,
       ...this.timestamps(ACCESS_TOKEN_TTL_S),
       jti: randomUUID(),
-      client_id: STATOCYST_CLIENT_ID,
+      client_id: clientId,
     };
-    if (user.email && user.emailVerifiedAt) claims['email'] = user.email;
+    if (clientId === STATOCYST_CLIENT_ID && user.email && user.emailVerifiedAt)
+      claims['email'] = user.email;
     return this.signJwt(
       { alg: 'EdDSA', typ: 'JWT', kid: this.key.kid },
       claims
