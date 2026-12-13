@@ -3,15 +3,19 @@ const { chromium } = require('@playwright/test');
 const express = require('express');
 const path = require('node:path');
 const assert = require('node:assert/strict');
-const {
-  builtInProgramTracks: tracks,
-} = require('@optimistic-tanuki/learning-domain');
+const { builtInProgramTracks } = require('@optimistic-tanuki/learning-domain');
 const {
   AppService,
 } = require('../../apps/learning-service/src/app/app.service');
 process.env.LEARNING_CONTENT_ROOT = path.resolve(
   'apps/learning-service/src/assets/content'
 );
+const tracks = process.argv.includes('--local-practice')
+  ? builtInProgramTracks.filter((track) =>
+      track.offerings.some((o) => o.outcomeTags.includes('local-practice'))
+    )
+  : builtInProgramTracks;
+assert(tracks.length);
 const lessons = new AppService({ listPrograms: async () => tracks }, {});
 const app = express();
 const root = path.resolve('dist/apps/learning/browser');
@@ -129,8 +133,23 @@ async function check(browser, track, width) {
         assert.equal(state.exercise, state.practice, url);
         assert(state.overflow <= 1, url + ' overflows by ' + state.overflow);
         if (state.exercise) code++;
-        else if (state.activity) activities++;
-        else {
+        else if (state.activity) {
+          activities++;
+          if (offering.outcomeTags.includes('local-practice')) {
+            const prose = page.locator('otlearn-lesson-prose');
+            assert.equal(await prose.locator('pre').count(), 2, url);
+            const summary = prose
+              .locator('details summary')
+              .filter({ hasText: 'Compare your result' });
+            await summary.press('Enter');
+            assert(await summary.evaluate((el) => el.parentElement.open), url);
+            assert.equal(
+              await page.locator('otlearn-activity-answer input').count(),
+              3,
+              url
+            );
+          }
+        } else {
           const summary = page
             .locator('otlearn-lesson-prose details summary')
             .filter({ hasText: 'Compare your answer' });

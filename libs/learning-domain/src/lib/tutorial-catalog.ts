@@ -6,6 +6,7 @@
  * a file, and no file without an entry.
  */
 import { ProgramTrack } from './learning-domain';
+import { localLanguageTracks } from './local-language-tracks';
 import { techLiteracyTrack } from './tech-literacy';
 import { programmingConceptsTrack } from './programming-concepts';
 import { systemsDesignTrack } from './systems-design';
@@ -725,4 +726,5 @@ export const builtInProgramTracks: ProgramTrack[] = [
   techLiteracyTrack,
   programmingConceptsTrack,
   systemsDesignTrack,
+  ...localLanguageTracks,
 ];

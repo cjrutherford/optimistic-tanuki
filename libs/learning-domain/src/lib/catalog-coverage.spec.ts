@@ -4,6 +4,9 @@ import {
   builtInProgramTracks,
   tutorialProgramTracks,
 } from './tutorial-catalog';
+import { localLanguageTracks } from './local-language-tracks';
+import { gradeMultipleChoice } from './grading';
+import { ProgramTrackSchema, publicActivity } from './learning-domain';
 import { techLiteracyTrack } from './tech-literacy';
 import { programmingConceptsTrack } from './programming-concepts';
 import { systemsDesignTrack } from './systems-design';
@@ -379,7 +382,9 @@ describe('the catalog only ever grows', () => {
   });
 
   it('carries the new courses alongside them, not instead of them', () => {
-    expect(builtInProgramTracks).toHaveLength(tutorialProgramTracks.length + 3);
+    expect(builtInProgramTracks).toHaveLength(
+      tutorialProgramTracks.length + 3 + localLanguageTracks.length
+    );
     expect(builtInProgramTracks.map((track) => track.id)).toEqual(
       expect.arrayContaining([
         'tech-literacy',
@@ -402,6 +407,64 @@ describe('the catalog only ever grows', () => {
       'cpp-foundations': 24,
       'rust-foundations': 25,
     });
+  });
+
+  it('includes five local languages without advertising runner support', () => {
+    expect(
+      localLanguageTracks.map((track) => track.supportedLanguageIds?.[0]).sort()
+    ).toEqual(['gleam', 'kotlin', 'mojo', 'nim', 'zig']);
+    for (const track of localLanguageTracks) {
+      expect(builtInProgramTracks).toContain(track);
+      expect(track.source).toBeUndefined();
+      expect(ProgramTrackSchema.parse(track).id).toBe(track.id);
+      const offering = track.offerings[0];
+      const lessons = offering.modules.flatMap((module) => module.lessons);
+      expect(lessons).toHaveLength(5);
+      for (const lesson of lessons) {
+        const practice = offering.activities.filter(
+          (a) => a.lessonId === lesson.id
+        );
+        expect(practice.map((a) => a.type)).toEqual(['quiz.mcq']);
+        const content = lesson.content[0];
+        if (content.format !== 'file-variant' || !content.sourcePath)
+          throw new Error(lesson.id);
+        const text = readFileSync(
+          join(
+            CONTENT_ROOT,
+            track.contentCollection!,
+            content.sourcePath.replace('src/content/', '')
+          ),
+          'utf8'
+        );
+        for (const heading of [
+          '## Run on your computer',
+          '### Expected output',
+          '## Try a change',
+          'Compare your result',
+        ])
+          expect(text).toContain(heading);
+      }
+    }
+  });
+
+  it('marks every built-in quiz and withholds the key from learners', () => {
+    const activities = builtInProgramTracks.flatMap((t) =>
+      t.offerings.flatMap((o) => o.activities)
+    );
+    for (const quiz of activities) {
+      if (quiz.type !== 'quiz.mcq') continue;
+      expect(publicActivity(quiz)).not.toHaveProperty('correctOptionIds');
+      expect(gradeMultipleChoice(quiz, quiz.correctOptionIds).score).toBe(1);
+      expect(gradeMultipleChoice(quiz, []).score).toBe(0);
+      const wrong = quiz.options.find(
+        (o) => !quiz.correctOptionIds.includes(o.id)
+      );
+      expect(wrong).toBeDefined();
+      expect(gradeMultipleChoice(quiz, [wrong!.id]).score).toBe(0);
+      expect(
+        gradeMultipleChoice(quiz, [...quiz.correctOptionIds, wrong!.id]).score
+      ).toBe(0);
+    }
   });
 
   it('gives every track a distinct id', () => {

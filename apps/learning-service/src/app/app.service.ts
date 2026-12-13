@@ -72,6 +72,28 @@ interface RunnerRequest {
   supportingFiles?: Record<string, string>;
 }
 
+// A successful process is also the normal result of an ungraded Run.
+// Only an actual assessment can unlock progress.
+function passedAssessment(
+  result: RunnerResult,
+  assessment: Pick<RunnerRequest, 'expectedOutput' | 'verifier'>
+): boolean {
+  if (!result.success || result.timedOut || result.testsPassed === false)
+    return false;
+  const { verifier, expectedOutput } = assessment;
+  if (
+    verifier?.testCode?.trim() ||
+    verifier?.executionMode === 'test' ||
+    verifier?.executionMode === 'benchmark'
+  ) {
+    return result.testsPassed === true;
+  }
+  if (verifier?.validationPattern && result.testsPassed !== true) return false;
+  return expectedOutput?.trim()
+    ? result.output.trim() === expectedOutput.trim()
+    : Boolean(verifier?.validationPattern);
+}
+
 interface AuthoredCodeLocation {
   offering: ProgramTrack['offerings'][number];
   activity: CodeRunActivity;
@@ -554,11 +576,23 @@ export class AppService {
           // supportedLanguageIds directly, which throws on a track that has none.
           // strictNullChecks is off in this workspace, so nothing warned about it.
           const trackLanguageId = program.supportedLanguageIds?.[0];
-          const exercises = trackLanguageId
+          const codeExercises = trackLanguageId
             ? tutorialExercises.filter(
                 (exercise) => exercise.languageId === trackLanguageId
               )
             : [];
+          // Quizzes award one point through the same progress records as code.
+          const exercises = [
+            ...codeExercises,
+            ...offering.activities
+              .filter(
+                (activity) =>
+                  activity.type === 'quiz.mcq' &&
+                  activity.lessonId &&
+                  lessonIds.has(activity.lessonId)
+              )
+              .map((activity) => ({ id: activity.id, points: 1 })),
+          ];
           const completedExercises = exercises.filter((exercise) =>
             completedExerciseIds.includes(exercise.id)
           ).length;
@@ -876,13 +910,10 @@ export class AppService {
       },
       supportingFiles: exercise.supportingFiles,
     });
+    // The runner did not receive the private checks on this path.
     return {
       ...result,
-      testsPassed:
-        result.success &&
-        (result.testsPassed ??
-          (!exercise.expectedOutput ||
-            result.output.trim() === exercise.expectedOutput.trim())),
+      testsPassed: result.testResults?.length ? result.testsPassed : undefined,
     };
   }
 
@@ -910,12 +941,7 @@ export class AppService {
       expectedOutput: exercise.expectedOutput,
       supportingFiles: exercise.supportingFiles,
     });
-    const passed = Boolean(
-      result.success &&
-        (result.testsPassed ??
-          (!exercise.expectedOutput ||
-            result.output.trim() === exercise.expectedOutput.trim()))
-    );
+    const passed = passedAssessment(result, exercise);
     const previous = (await this.getProgress(profileId)).find(
       (item) =>
         item.lessonId === location.lesson.id &&
@@ -930,6 +956,13 @@ export class AppService {
       return {
         ...result,
         passed,
+        testsPassed: false,
+        errors:
+          result.success && !result.errors.length && !result.testResults?.length
+            ? [
+                'The output did not match. Check the required values, spelling and line breaks, then submit again.',
+              ]
+            : result.errors,
         awardedPoints: 0,
         progress:
           previous ??
@@ -1223,12 +1256,7 @@ export class AppService {
   ) {
     const code = typeof submission === 'string' ? submission : '';
     const result = await this.runCodeInRunnerForActivity(activity, code, true);
-    const passed = Boolean(
-      result.success &&
-        (result.testsPassed ??
-          (!activity.expectedOutput ||
-            result.output.trim() === activity.expectedOutput.trim()))
-    );
+    const passed = passedAssessment(result, activity);
     const outcome: GradeOutcome = {
       score: passed ? 1 : 0,
       maxScore: 1,
@@ -1285,7 +1313,7 @@ export class AppService {
       output: result.output,
       errors: result.errors,
       passed,
-      testsPassed: result.testsPassed ?? passed,
+      testsPassed: passed,
       awardedPoints: passed && !alreadyComplete ? outcome.score : 0,
       progress,
     };

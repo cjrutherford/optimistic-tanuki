@@ -280,6 +280,45 @@ describe('AppService', () => {
     ).toEqual(expect.arrayContaining(['go', 'typescript', 'cpp', 'rust']));
   });
 
+  it('grades every local language quiz and counts each solution once on the dashboard', async () => {
+    const local = builtInProgramTracks.filter((track) =>
+      track.offerings[0].outcomeTags.includes('local-practice')
+    );
+    expect(local).toHaveLength(5);
+    for (const track of local) {
+      repository.addProgram(track);
+      const offering = track.offerings[0];
+      await service.enrol('reader', offering.id);
+      for (const quiz of offering.activities) {
+        if (quiz.type !== 'quiz.mcq') throw new Error(quiz.id);
+        const answer = (choices: string[]) =>
+          service.answerActivity(
+            'reader',
+            'user',
+            quiz.id,
+            choices,
+            offering.id
+          );
+        const wrong = quiz.options.find(
+          (o) => !quiz.correctOptionIds.includes(o.id)
+        )!;
+        expect((await answer([wrong.id])).score).toBe(0);
+        expect((await answer(quiz.correctOptionIds)).score).toBe(1);
+        expect((await answer(quiz.correctOptionIds)).progress?.points).toBe(1);
+      }
+    }
+    const dashboard = await service.getDashboard('reader');
+    expect(dashboard).toHaveLength(5);
+    for (const entry of dashboard) {
+      expect(entry.totals).toMatchObject({ exercises: 5, points: 5 });
+      expect(entry.progress).toMatchObject({
+        completedExercises: 5,
+        points: 5,
+      });
+    }
+    expect(await service.getProgress('other')).toEqual([]);
+  });
+
   it('passes Go execution mode without exposing verifier code on plain runs', async () => {
     const originalFetch = global.fetch;
     const fetchMock = jest.fn().mockResolvedValue({
@@ -634,6 +673,73 @@ describe('AppService', () => {
         .catch(() => undefined);
 
       expect(await service.listEnrolments('profile-side')).toEqual([]);
+    });
+
+    it('does not award a hidden-test exercise when the runner omits its grade', async () => {
+      const exercise = goExercise();
+      expect(exercise.verifier.testCode).toBeTruthy();
+      (global.fetch as jest.Mock).mockResolvedValueOnce({
+        json: async () => ({
+          success: true,
+          output: exercise.expectedOutput,
+          errors: [],
+          timedOut: false,
+        }),
+      });
+      await service.enrol('profile-new', 'go-foundations-100-core');
+      const result = await service.submitExercise(
+        'profile-new',
+        'user-new',
+        exercise.id,
+        'package main'
+      );
+      expect(result).toMatchObject({
+        passed: false,
+        testsPassed: false,
+        awardedPoints: 0,
+      });
+      expect(result.progress.completedExerciseIds).not.toContain(exercise.id);
+    });
+
+    it('applies runner decisions to all exercises without awarding retries twice', async () => {
+      for (const track of tutorialProgramTracks) {
+        const offeringId = track.offerings[0].id;
+        await service.enrol('reader', offeringId);
+        for (const exercise of tutorialExercises.filter(
+          (e) => e.languageId === track.supportedLanguageIds?.[0]
+        )) {
+          const submit = (testsPassed: boolean) => {
+            (global.fetch as jest.Mock).mockResolvedValueOnce({
+              json: async () => ({
+                success: true,
+                testsPassed,
+                output: exercise.expectedOutput ?? '',
+                errors: [],
+                timedOut: false,
+              }),
+            });
+            return service.submitExercise(
+              'reader',
+              'user',
+              exercise.id,
+              'sample',
+              offeringId
+            );
+          };
+          expect(await submit(false)).toMatchObject({
+            passed: false,
+            awardedPoints: 0,
+          });
+          expect(await submit(true)).toMatchObject({
+            passed: true,
+            awardedPoints: exercise.points,
+          });
+          expect(await submit(true)).toMatchObject({
+            passed: true,
+            awardedPoints: 0,
+          });
+        }
+      }
     });
 
     it('accepts the submission once the learner has enrolled', async () => {
@@ -2142,6 +2248,25 @@ describe('AppService.answerActivity', () => {
           body: expect.not.stringContaining('expectedOutput'),
         })
       );
+    });
+
+    it('does not grant credit for a successful run without a grading rule', async () => {
+      const { service } = await build([
+        { ...codeRun, expectedOutput: undefined, verifier: undefined },
+      ]);
+      const result = await service.answerActivity(
+        'p1',
+        'u1',
+        'code-1',
+        'console.log("ok")',
+        'art-1'
+      );
+      expect(result).toMatchObject({
+        passed: false,
+        testsPassed: false,
+        score: 0,
+        awardedPoints: 0,
+      });
     });
 
     it('marks correct authored output and records progress on submit', async () => {

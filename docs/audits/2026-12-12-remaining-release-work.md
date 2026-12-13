@@ -70,7 +70,7 @@ The following Nx runs passed locally at the stated baseline with the daemon, plu
 
 ### R08 · Let's Go — learning team
 
-**Local tutorial review passed.** The [R08 evidence](evidence/2026-12-12-lets-go/README.md) and [lesson index](evidence/2026-12-12-lets-go/lessons.md) cover all 223 built-in lessons. All seven courses passed phone and desktop Chrome navigation checks. The 72 lessons without an attached activity now have a question and worked answer. Practice, independent projects and end-of-course navigation are explicit.
+**Local tutorial review passed.** The [R08 evidence](evidence/2026-12-12-lets-go/README.md) and [lesson index](evidence/2026-12-12-lets-go/lessons.md) cover all 248 built-in lessons. All 12 courses passed phone and desktop Chrome navigation checks. Local runner checks accepted 164 reference solutions and rejected 164 starters. Zig, Nim, Mojo with Python, Kotlin and Gleam have locally executed examples and in-app quizzes. Real accounts, persistence and deployment isolation remain open. The 72 lessons without an attached activity now have a question and worked answer. Practice, independent projects and end-of-course navigation are explicit.
 
 The [draft store](../../apps/learning/src/app/code-draft.store.ts) now scopes code to the profile, offering and exercise. Anonymous edits stay in memory. Older unowned drafts remain untouched. Full account switching and service-worker isolation still need a real-session trial.
 
