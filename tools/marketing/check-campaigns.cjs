@@ -100,6 +100,14 @@ async function test(browser, base, width, row) {
       .locator('.channel-toggle-grid')
       .getByRole('checkbox', { name })
       .check();
+  const allFormats = name === 'Pine Street Bikes';
+  if (allFormats) {
+    const cards = p.locator('.deliverable-card');
+    for (const card of await cards.all()) {
+      if ((await card.getAttribute('aria-pressed')) !== 'true')
+        await card.click();
+    }
+  }
   await click('5. Review');
   await click('Create drafts');
   await p.locator('.draft-preview').waitFor();
@@ -109,7 +117,7 @@ async function test(browser, base, width, row) {
   await fits();
   const fileBytes = async (name) => {
     const [file] = await Promise.all([
-      p.waitForEvent('download', { timeout: 25000 }),
+      p.waitForEvent('download', { timeout: 60000 }),
       click(name),
     ]);
     return readFile(await file.path());
@@ -140,13 +148,26 @@ async function test(browser, base, width, row) {
     { useWebWorkers: false }
   );
   const entries = await zip.getEntries();
-  assert.equal(entries.length, shared ? 10 : 9);
+  assert.equal(entries.length, (shared ? 10 : 9) + (allFormats ? 10 : 0));
+  const dimensions = [];
+  const styles = new Set();
+  const pageHashes = new Set();
   assert.equal(entries.filter((e) => e.filename.endsWith('.html')).length, 3);
   assert.equal(entries.filter((e) => e.filename.endsWith('.txt')).length, 3);
   for (const entry of entries) {
     if (entry.filename.endsWith('.png')) {
       const bytes = Buffer.from(await entry.getData(new Uint8ArrayWriter()));
-      assert(bytes.equals(entry.filename === 'artwork.png' ? art : poster));
+      if (entry.filename === 'artwork.png') assert(bytes.equals(art));
+      else {
+        dimensions.push(bytes.readUInt32BE(16) + 'x' + bytes.readUInt32BE(20));
+        pageHashes.add(
+          require('node:crypto')
+            .createHash('sha256')
+            .update(bytes)
+            .digest('hex')
+        );
+        if (entry.filename.includes('flyer')) assert(bytes.equals(poster));
+      }
     } else if (entry.filename.endsWith('.eml')) {
       const email = await entry.getData(new TextWriter());
       assert(email.startsWith('X-Unsent: 1\r\nSubject: '));
@@ -167,11 +188,16 @@ async function test(browser, base, width, row) {
       const doc = await PDFDocument.load(
         await entry.getData(new Uint8ArrayWriter())
       );
-      assert.equal(doc.getPageCount(), 1);
-      assert(doc.getPage(0).node.Annots()?.size() > 0);
+      assert.equal(
+        doc.getPageCount(),
+        /business-card|brochure/.test(entry.filename) ? 2 : 1
+      );
+      for (const page of doc.getPages()) assert(page.node.Annots()?.size() > 0);
     } else {
       const copy = await entry.getData(new TextWriter());
       assert(copy.includes(destination));
+      if (entry.filename.endsWith('.html'))
+        styles.add(copy.match(/<style>([\s\S]+?)<\/style>/)[1]);
       assert(!/prompt:|archetype:|imageBase64/i.test(copy));
       assert.equal(
         copy.includes('../artwork.png'),
@@ -179,6 +205,21 @@ async function test(browser, base, width, row) {
       );
     }
   }
+  assert.equal(styles.size, 3);
+  assert.equal(pageHashes.size, allFormats ? 7 : 1);
+  if (allFormats)
+    assert.deepEqual(
+      dimensions.sort(),
+      [
+        '1275x1650',
+        '1050x600',
+        '1050x600',
+        '1456x180',
+        '1080x1080',
+        '3300x2550',
+        '3300x2550',
+      ].sort()
+    );
   await zip.close();
   await click('New illustration');
   await p.waitForFunction(
@@ -195,10 +236,18 @@ async function test(browser, base, width, row) {
   ]);
   const bundle = JSON.parse(await readFile(await file.path(), 'utf8'));
   const html = bundle.files.filter((f) => f.type === 'text/html');
-  assert.equal(html.length, 4);
-  const outside = await browser.newPage();
+  assert.equal(html.length, allFormats ? 8 : 4);
+  const outside = await browser.newPage({ viewport: { width, height: 900 } });
+  const layouts = new Set();
   for (const f of html) {
     await outside.setContent(f.content);
+    layouts.add(await outside.locator('style').first().textContent());
+    assert(
+      await outside.evaluate(
+        () => document.documentElement.scrollWidth <= innerWidth + 1
+      ),
+      f.path
+    );
     const text = await outside.locator('body').innerText();
     assert(
       text.includes(primaryGoal) &&
@@ -219,6 +268,7 @@ async function test(browser, base, width, row) {
     if (width === 390 && name === 'Pine Street Bikes')
       console.log(f.path, text.replace(/\s+/g, ' ').slice(0, 220));
   }
+  assert.equal(layouts.size, html.length);
   console.log(name, {
     width,
     header,

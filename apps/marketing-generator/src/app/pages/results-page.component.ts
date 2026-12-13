@@ -2743,10 +2743,23 @@ export class ResultsPageComponent {
     };
   }
 
-  private documentHtml(title: string, body: string): string {
+  private documentHtml(title: string, body: string, format: string): string {
     const accent = /^#[0-9a-f]{6}$/i.test(this.request.brand.primaryColor)
       ? this.request.brand.primaryColor
       : '#14755e';
+    const styles: Record<string, string> = {
+      'landing-page': `article{max-width:70rem}h1{font:700 clamp(2.5rem,5.5vw,5rem)/1.02 Georgia,serif;margin:.35em 0}
+    @media(min-width:850px){article:has(>img){display:grid;grid-template-columns:1fr 1fr;column-gap:3rem;align-items:center}article>img{grid-column:2;grid-row:1/20}article>:not(img){grid-column:1;margin-block:.6rem;justify-self:start}}`,
+      'email-sequence': `body{background:#f0ede7;font:17px/1.6 Arial,sans-serif;padding:2rem 0}article{max-width:34rem;background:white;padding:clamp(1rem,5vw,2.5rem)}h1{font-size:1.85rem}h1+p{font-weight:bold}a.cta{display:block;text-align:center}`,
+      'social-campaign': `body{background:#121d29;color:white}article{max-width:31rem;text-align:center;padding:1.5rem}h1{font-size:clamp(2rem,7vw,2.75rem);margin-bottom:1rem}article>img{border-radius:1rem}.cta{border-radius:3rem;color:#121d29;background:#fffaf0;border-bottom:5px solid ${accent}}`,
+      'flyer-letter': `article{max-width:48rem;background:#fffaf0}h1{font:700 clamp(2.5rem,6vw,4.75rem)/1.03 Georgia,serif}article>img{width:100%}.cta{display:block;text-align:center;background:#121d29}`,
+      'business-card-standard': `article{max-width:30rem;padding:2rem;margin:1rem auto;border:1px solid #ddd;border-left:1rem solid ${accent}}article:first-child{background:#121d29;color:white}article:first-child h1{font-family:Georgia,serif}article:last-child{text-align:center}article>img{width:38%;float:right;margin-left:1rem}`,
+      'brochure-trifold': `body{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,21rem),1fr))}article{margin:0;padding:2rem}article:nth-child(odd){background:#121d29;color:white}h1{font-family:Georgia,serif}article:nth-child(even){background:#fffaf0}@media print{body{display:block}}`,
+      'web-ad-square': `article{background:#121d29;color:white;max-width:31rem;text-align:center;border-top-width:2rem;padding:2rem}.cta{background:white;color:#121d29}`,
+      'web-ad-leaderboard': `article{background:#121d29;color:white;max-width:78rem;padding:1.25rem;display:flow-root}h1{font-size:2rem;margin:0}article>img{width:30%;float:left;margin-right:1.5rem}p,.cta{margin:.35rem 0}.cta{background:white;color:#121d29}@media(max-width:650px){article>img{float:none;width:100%}}`,
+    };
+    const channelStyle =
+      typeof styles[format] === 'string' ? styles[format] : '';
     return `<!doctype html><html lang="en"><head><meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>${this.escapeHtml(title)}</title><style>
@@ -2754,6 +2767,7 @@ export class ResultsPageComponent {
     article{max-width:42rem;margin:auto;padding:clamp(1rem,6vw,4rem);border-top:8px solid ${accent}}
     h1{font-size:clamp(1.8rem,5vw,3rem);line-height:1.1;letter-spacing:-.03em}
     img{max-width:100%;height:auto}.cta{display:inline-block;margin:1rem 0;padding:.8rem 1rem;color:white;background:#105648;font-weight:bold}
+    ${channelStyle}
     @media print{article+article{break-before:page}.cta{color:black;border:1px solid}}
     </style></head><body>${body}</body></html>`;
   }
@@ -2796,14 +2810,16 @@ export class ResultsPageComponent {
             surface.textBlocks
           )}</article>`;
         })
-        .join('')
+        .join(''),
+      asset.formatId
     );
   }
 
   private buildChannelExportHtml(output: ChannelOutput): string {
     return this.documentHtml(
       output.label,
-      `<article>${this.publicBlocks(output.blocks)}</article>`
+      `<article>${this.publicBlocks(output.blocks)}</article>`,
+      output.type
     );
   }
 

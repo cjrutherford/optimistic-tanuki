@@ -50,11 +50,17 @@ The campaign design appears above the channel drafts. Select a material and side
 - **Download PNG** saves the selected panel at its preset pixel dimensions. **Artwork only** exports the picture. These downloads are separate from HTML and JSON.
 - The graphic layout uses its own typography and strips rich text markup. Standard Latin PDF text is selectable. If the PDF font cannot encode a page, that page is rasterized. Remote photos need HTTPS and cross-origin access. Photos and AI pictures are compressed in browser storage, which has limited capacity.
 
+### How the formats differ
+
+The flyer uses a masthead and serif headline. The square ad frames the picture above a centered message, while the wide banner separates the picture, copy and action into columns. The card uses a dark front and a light contact side. The brochure has a cover, back and two interior sections. Text fits each area independently. If copy is too long, shorten the indicated passage before downloading.
+
+Web, email and social HTML use a responsive landing page, a narrow message and a centered post respectively. The material HTML files are responsive review copies. Use the PDF or PNG for the designed print or advertising layout.
+
 ### Campaign package
 
 Choose **Download campaign ZIP** below the artwork to export the current direction. Extract the folder before opening the HTML. Each design has a PDF and a PNG for every printed page, including both imposed brochure sheets. The copy folder contains plain text and HTML for each channel and an unsent .eml file for email. Mail clients vary in how they open drafts. Review the destination and add recipients yourself. The app never sends mail.
 
-Select **Use the current picture across this download** to include artwork.png, reuse the picture in all designs and HTML previews, and embed it in the email. Leave this unchecked to keep the pictures on individual designs. The ZIP contains public-facing text and artwork. Keep the separate project backup private.
+Select **Use the current picture across this download** to include artwork.png, reuse the picture in all designs and HTML previews, and embed it in the email. On the brochure interior, matching contact lines, subheadings and calls to action move to the center fold above one panoramic picture. If those details differ, the two panels keep their own wording and layout. Leave the option unchecked to keep the pictures on individual designs. The ZIP contains public-facing text and artwork. Keep the separate project backup private.
 
 ### Optional image renderers
 

@@ -9,6 +9,7 @@ type Line = {
   y: number;
   size: number;
   bold: boolean;
+  serif: boolean;
   color: string;
   width: number;
   action: boolean;
@@ -109,7 +110,17 @@ function cover(
   );
   c.restore();
 }
-function font(size: number, bold: boolean) {
+function contrast(color: string) {
+  const [r, g, b] = [1, 3, 5].map((i) => {
+    const channel = parseInt(color.slice(i, i + 2), 16) / 255;
+    return channel <= 0.04045
+      ? channel / 12.92
+      : ((channel + 0.055) / 1.055) ** 2.4;
+  });
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b > 0.179 ? '#000000' : '#ffffff';
+}
+function font(size: number, bold: boolean, serif = false) {
+  if (serif) return 'bold ' + size + 'px "Times New Roman", serif';
   return (bold ? 'bold ' : '') + size + 'px Arial, sans-serif';
 }
 
@@ -118,7 +129,7 @@ export function compose(
   surface: MaterialSurface,
   request: GenerationRequest,
   art: HTMLCanvasElement,
-  sharedPicture = false
+  panorama?: 'inside-left' | 'middle' | 'inside-right'
 ): Sheet {
   const spec = findMaterialFormatPreset(asset.type, asset.formatId);
   if (!spec) throw new Error('Choose a supported print or ad size.');
@@ -126,190 +137,293 @@ export function compose(
     h = spec.height;
   const background = canvas(w, h);
   const c = background.getContext('2d')!;
-  const accent = pigment(request.brand.primaryColor, '#ed9745');
-  const bar = pigment(request.brand.secondaryColor, '#14272d');
-  const [red, green, blue] = [1, 3, 5].map((i) => {
-    const channel = parseInt(bar.slice(i, i + 2), 16) / 255;
-    return channel <= 0.04045
-      ? channel / 12.92
-      : ((channel + 0.055) / 1.055) ** 2.4;
-  });
-  const barText =
-    0.2126 * red + 0.7152 * green + 0.0722 * blue > 0.179
-      ? '#000000'
-      : '#ffffff';
+  const primary = pigment(request.brand.primaryColor, '#ed9745');
+  const dark = pigment(request.brand.secondaryColor, '#14272d');
+  const detail = pigment(request.brand.accentColor, '#8acbb0');
   const paper = '#fffaf0',
     ink = '#14272d';
-  c.fillStyle = paper;
-  c.fillRect(0, 0, w, h);
-  const strip = w / h > 4,
-    side = w / h > 1.25;
-  const margin = Math.round(Math.min(w, h) * 0.055);
-  const hasPhoto =
-    sharedPicture ||
-    !!(surface.imageSlots[0]?.imageBase64 || surface.imageSlots[0]?.imageUrl);
-  const picture = side
-    ? Math.round(w * (strip ? 0.22 : 0.36))
-    : Math.round(
-        h *
-          (asset.type === 'brochure'
-            ? 0.31
-            : hasPhoto && w === h
-            ? Math.min(0.58, Math.max(0.435, art.height / art.width))
-            : 0.435)
-      );
-  if (side && !strip) {
-    c.fillStyle = pigment(request.brand.primaryColor, '#ed9745');
-    c.fillRect(w - picture, 0, picture, h / 2);
-    c.fillStyle = pigment(request.brand.secondaryColor, '#14272d');
-    c.fillRect(w - picture, h / 2, picture, h / 2);
-    const framedHeight = hasPhoto
-      ? Math.min(h, (picture * art.height) / art.width)
-      : picture * 0.8;
-    cover(c, art, w - picture, (h - framedHeight) / 2, picture, framedHeight);
-  } else if (side) cover(c, art, w - picture, 0, picture, h);
-  else if (
-    asset.type === 'brochure' &&
-    !hasPhoto &&
-    !surface.artVersion &&
-    surface.type !== 'front'
-  ) {
-    // Detail panels use distinct crops of the art. Explicit user selections always take precedence.
-    const left = surface.type === 'inside-left';
-    c.drawImage(
-      art,
-      left ? 200 : 1200,
-      surface.type === 'back' ? 50 : 330,
-      1050,
-      760,
-      0,
-      0,
-      w,
-      picture
-    );
-  } else if (
-    sharedPicture &&
-    asset.type === 'brochure' &&
-    surface.type.startsWith('inside-')
-  ) {
-    // Treat the two interior photo windows as opposite ends of a panorama.
-    const windowWidth = Math.min(art.width, (art.height * w) / picture);
-    c.drawImage(
-      art,
-      surface.type === 'inside-left' ? 0 : art.width - windowWidth,
-      0,
-      windowWidth,
-      art.height,
-      0,
-      0,
-      w,
-      picture
-    );
-  } else cover(c, art, 0, 0, w, picture);
-  c.fillStyle = accent;
-  if (side)
-    c.fillRect(
-      w - picture - Math.ceil(margin * 0.2),
-      0,
-      Math.ceil(margin * 0.2),
-      h
-    );
-  else c.fillRect(0, picture, w, Math.ceil(margin * 0.15));
-  const width = (side ? w - picture : w) - 2 * margin;
-  const top = side ? margin : picture + margin * 0.75;
-  const bottom = h - margin;
+  const lines: Line[] = [];
   const blocks = surface.textBlocks
     .map((b) => ({ ...b, value: literal(b.value) }))
     .filter((b) => b.value);
   if (!blocks.length) throw new Error('Add some text to this design first.');
-  const contact = blocks.find((b) => b.role === 'contact')?.value;
-  const rows = blocks.filter((b) => b.role !== 'contact' && b.role !== 'cta');
-  const action = blocks.find((b) => b.role === 'cta');
-  if (
-    contact &&
-    !rows.some((row) => row.role === 'headline' && row.value === contact)
+  type Role = MaterialSurface['textBlocks'][number]['role'];
+  const copy = (role: Role) =>
+    blocks
+      .filter((b) => b.role === role)
+      .map((b) => b.value)
+      .join(' ');
+  const name = copy('contact');
+  const title = copy('headline');
+  const headline =
+    name && title.startsWith(name + ' — ')
+      ? title.slice(name.length + 3)
+      : title;
+  const brand = name === headline ? '' : name;
+  const supporting = copy('subheadline'),
+    body = copy('body'),
+    action = copy('cta');
+  const rect = (
+    color: string,
+    x: number,
+    y: number,
+    width: number,
+    height: number
+  ) => {
+    c.fillStyle = color;
+    c.fillRect(x, y, width, height);
+  };
+  const photo = (x: number, y: number, width: number, height: number) =>
+    cover(c, art, x, y, width, height);
+  const arc = (
+    x: number,
+    y: number,
+    r: number,
+    color: string,
+    weight: number
+  ) => {
+    c.strokeStyle = color;
+    c.lineWidth = weight;
+    c.beginPath();
+    c.arc(x, y, r, 0, 2 * Math.PI);
+    c.stroke();
+  };
+  // Coordinates are native pixels in each format preset. Fit each text area
+  // independently so a long phone number never shrinks the entire design.
+  function text(
+    value: string,
+    x: number,
+    y: number,
+    width: number,
+    height: number,
+    max: number,
+    color: string,
+    style: 'body' | 'bold' | 'display' | 'action' = 'body',
+    center = false
   ) {
-    const main = rows.find((b) => b.role === 'headline');
-    if (main?.value.startsWith(contact + ' — '))
-      main.value = main.value.slice(contact.length + 3);
-    rows.unshift({ id: 'brand', role: 'contact', label: '', value: contact });
-  }
-  if (action) rows.push(action);
-  const link = actionUrl(request.destination);
-  const lines: Line[] = [];
-  const unit = Math.min(w, h) * (asset.type === 'brochure' ? 1.54 : 1);
-  for (let factor = 1; factor >= 0.32; factor -= 0.025) {
-    lines.length = 0;
-    let y = top;
-    for (const row of rows) {
-      const headline = row.role === 'headline',
-        cta = row.role === 'cta',
-        brand = row.role === 'contact';
-      const size = Math.round(
-        unit *
-          factor *
-          (strip
-            ? headline
-              ? 0.22
-              : 0.124
-            : headline
-            ? 0.078
-            : brand
-            ? 0.027
-            : cta
-            ? 0.039
-            : 0.034)
-      );
-      const bold = headline || cta || brand;
-      c.font = font(size, bold);
-      const pad = cta ? size * 0.55 : 0;
-      y += pad;
-      const max = width - pad * 2;
-      let line = '';
-      const push = () => {
-        if (!line) return;
-        y += size;
+    if (!value) return;
+    const bold = style !== 'body',
+      serif = style === 'display';
+    for (let size = max; size >= Math.max(13, Math.round(max * 0.38)); size--) {
+      c.font = font(size, bold, serif);
+      const parts: string[] = [];
+      let current = '';
+      for (const word of value.split(' ')) {
+        const candidate = current ? current + ' ' + word : word;
+        if (c.measureText(candidate).width <= width) {
+          current = candidate;
+          continue;
+        }
+        if (current) parts.push(current);
+        current = '';
+        for (const char of word) {
+          if (current && c.measureText(current + char).width > width) {
+            parts.push(current);
+            current = '';
+          }
+          current += char;
+        }
+      }
+      if (current) parts.push(current);
+      const step = size * (bold ? 1.09 : 1.2);
+      const used = step * parts.length;
+      if (used > height) continue;
+      parts.forEach((value, i) => {
+        const measured = c.measureText(value).width;
         lines.push({
-          value: line,
-          x: margin + pad,
-          y,
+          value,
+          x: x + (center ? (width - measured) / 2 : 0),
+          y: y + (height - used) / 2 + size * 0.86 + i * step,
           size,
           bold,
-          color: cta ? barText : ink,
-          width: c.measureText(line).width,
-          action: cta,
+          serif,
+          color,
+          width: measured,
+          action: style === 'action',
         });
-        y += size * 0.19;
-        line = '';
-      };
-      for (const word of row.value.split(' ')) {
-        if (line && c.measureText(line + ' ' + word).width > max) push();
-        if (c.measureText(word).width > max) {
-          for (const char of word) {
-            if (c.measureText(line + char).width > max) push();
-            line += char;
-          }
-        } else line += (line ? ' ' : '') + word;
-      }
-      push();
-      y += pad + size * (strip ? 0.18 : 0.48);
+      });
+      return;
     }
-    const end = lines[lines.length - 1];
-    if (end.y + end.size * (end.action ? 0.75 : 0.2) <= bottom) {
-      if (end.action) {
-        const group = lines.filter((l) => l.action);
-        const delta = bottom - end.size * 0.75 - end.y;
-        group.forEach((line) => (line.y += delta));
-        c.fillStyle = bar;
-        const start = group[0].y - end.size * 1.5;
-        c.fillRect(margin, start, width, bottom - start);
-      }
-      return { background, lines, dpi: spec.dpi || 96, link };
-    }
+    throw new Error(
+      'Shorten “' +
+        value.slice(0, 35) +
+        '…” to fit this design without clipping.'
+    );
   }
-  throw new Error(
-    'This copy is too long for the selected size. Shorten the headline or body to export it without clipping.'
-  );
+  const band = (
+    color: string,
+    x: number,
+    y: number,
+    width: number,
+    height: number,
+    size: number
+  ) => {
+    if (!action) return;
+    rect(color, x, y, width, height);
+    text(
+      action,
+      x + size * 0.55,
+      y,
+      width - size * 1.1,
+      height,
+      size,
+      contrast(color),
+      'action',
+      true
+    );
+  };
+  rect(paper, 0, 0, w, h);
+  const light = contrast(dark),
+    onPrimary = contrast(primary);
+  if (panorama) {
+    // Common details live on the middle fold. Each side keeps its own pitch.
+    if (panorama === 'middle') {
+      rect(primary, 0, 0, w, 1050);
+      text(brand, 74, 86, 952, 250, 96, onPrimary, 'bold', true);
+      text(supporting, 78, 345, 944, 273, 67, onPrimary, 'body', true);
+      band(dark, 75, 676, 950, 258, 70);
+    } else {
+      const left = panorama === 'inside-left';
+      rect(left ? paper : dark, 0, 0, w, 1050);
+      rect(left ? primary : detail, 74, 96, 172, 22);
+      text(headline, 72, 163, 956, 385, 128, left ? ink : light, 'display');
+      text(body, 78, 559, 944, 381, 73, left ? ink : light);
+    }
+  } else if (asset.type === 'flyer') {
+    // Magazine cover with a masthead, editorial headline and photo spread.
+    rect(dark, 0, 0, w, 136);
+    rect(primary, 72, 48, 40, 40);
+    rect(detail, 96, 70, 24, 24);
+    text(brand, 148, 20, 1050, 96, 47, light, 'bold');
+    text(headline, 68, 156, 1140, 288, 139, ink, 'display');
+    photo(68, 474, 1139, 645);
+    rect(primary, 68, 1119, 1139, 15);
+    text(supporting, 70, 1160, 1130, 86, 43, ink, 'bold');
+    text(body, 70, 1250, 1130, 151, 44, ink);
+    band(dark, 68, 1440, 1139, 144, 53);
+  } else if (asset.type === 'web-ad' && w > h) {
+    // Billboard with a separate action zone for quick scanning.
+    rect(dark, 0, 0, w, h);
+    photo(0, 0, 315, h);
+    rect(detail, 315, 0, 9, h);
+    text(brand, 352, 8, 730, 32, 25, light, 'bold');
+    text(headline, 350, 40, 730, 60, 51, light, 'bold');
+    text(
+      [supporting, body].filter(Boolean).join(' · '),
+      352,
+      102,
+      728,
+      67,
+      25,
+      light
+    );
+    band(primary, 1100, 22, 332, 136, 32);
+  } else if (asset.type === 'web-ad') {
+    // Square poster with an inset photograph and a bold color field.
+    rect(dark, 0, 0, w, h);
+    rect(primary, 0, 0, w, 362);
+    text(brand, 48, 5, 980, 86, 40, onPrimary, 'bold', true);
+    photo(48, 94, 984, 554);
+    rect(detail, 48, 648, 984, 10);
+    text(headline, 38, 674, 1004, 125, 87, light, 'bold', true);
+    text(
+      [supporting, body].filter(Boolean).join(' · '),
+      54,
+      806,
+      972,
+      116,
+      34,
+      light,
+      'body',
+      true
+    );
+    band(primary, 100, 946, 880, 98, 41);
+  } else if (asset.type === 'business-card') {
+    if (surface.type === 'front') {
+      // A vertical color spine and a compact identity block.
+      rect(dark, 0, 0, w, h);
+      rect(primary, 660, 0, 390, h);
+      arc(855, 300, 164, detail, 22);
+      arc(855, 300, 205, dark, 12);
+      photo(608, 181, 418, 238);
+      text(brand, 48, 32, 537, 85, 40, light, 'bold');
+      text(headline, 46, 126, 541, 174, 70, light, 'display');
+      text(
+        [supporting, body].filter(Boolean).join(' · '),
+        48,
+        307,
+        535,
+        142,
+        31,
+        light
+      );
+      band(primary, 45, 473, 546, 89, 32);
+    } else {
+      rect(primary, 0, 0, w, 22);
+      photo(45, 60, 366, 210);
+      text(brand, 447, 46, 556, 62, 33, ink, 'bold');
+      text(
+        headline,
+        445,
+        brand ? 115 : 45,
+        560,
+        brand ? 154 : 225,
+        76,
+        ink,
+        'bold'
+      );
+      rect(dark, 45, 307, 960, 4);
+      text(
+        [supporting, body].filter(Boolean).join(' · '),
+        48,
+        326,
+        954,
+        105,
+        37,
+        ink,
+        'body',
+        true
+      );
+      band(dark, 45, 455, 960, 101, 41);
+    }
+  } else if (surface.type === 'front') {
+    rect(dark, 0, 0, w, h);
+    text(brand, 78, 52, 944, 165, 67, light, 'bold');
+    rect(primary, 78, 250, 224, 23);
+    text(headline, 70, 313, 960, 654, 159, light, 'display');
+    photo(0, 1010, w, 665);
+    text(supporting, 76, 1716, 948, 172, 57, light, 'bold');
+    text(body, 78, 1900, 944, 298, 57, light);
+    band(primary, 75, 2250, 950, 212, 67);
+  } else if (surface.type === 'back') {
+    rect(primary, 0, 0, w, 1000);
+    text(brand, 76, 38, 948, 100, 56, onPrimary, 'bold', true);
+    text(headline, 75, 151, 950, 465, 138, onPrimary, 'bold', true);
+    photo(76, 680, 948, 540);
+    text(supporting, 80, 1300, 940, 293, 64, ink, 'bold', true);
+    text(body, 80, 1620, 940, 362, 61, ink, 'body', true);
+    band(dark, 75, 2120, 950, 314, 75);
+  } else {
+    const left = surface.type === 'inside-left';
+    const backgroundColor = left ? paper : dark,
+      foreground = left ? ink : light;
+    rect(backgroundColor, 0, 0, w, h);
+    const imageY = left ? 0 : 1700;
+    photo(0, imageY, w, 850);
+    rect(left ? primary : detail, 0, left ? 850 : 1678, w, 22);
+    const start = left ? 920 : 50;
+    text(brand, 76, start, 948, 109, 51, foreground, 'bold');
+    text(headline, 72, start + 150, 956, 430, 129, foreground, 'display');
+    text(body, 78, start + 620, 944, 385, 78, foreground, 'bold');
+    text(supporting, 78, start + 1030, 944, 225, 53, foreground);
+    band(left ? dark : detail, 75, start + 1310, 950, 230, 64);
+  }
+  return {
+    background,
+    lines,
+    dpi: spec.dpi || 96,
+    link: actionUrl(request.destination),
+  };
 }
 
 export function paint(sheet: Sheet) {
@@ -318,7 +432,7 @@ export function paint(sheet: Sheet) {
   const c = out.getContext('2d')!;
   c.drawImage(bg, 0, 0);
   for (const l of sheet.lines) {
-    c.font = font(l.size, l.bold);
+    c.font = font(l.size, l.bold, l.serif);
     c.fillStyle = l.color;
     c.fillText(l.value, l.x, l.y);
   }
@@ -346,8 +460,7 @@ async function* spreads(
         asset,
         surface,
         request,
-        shared ?? (await artwork(request, surface)),
-        !!shared
+        shared ?? (await artwork(request, surface))
       );
     return;
   }
@@ -358,11 +471,24 @@ async function* spreads(
     const background = canvas(3300, 2550),
       c = background.getContext('2d')!;
     const lines: Line[] = [];
+    const inside = asset.surfaces.filter((s) => s.type.startsWith('inside-'));
+    // Never suppress independently edited details to make a shared spread.
+    const common = (s: MaterialSurface) =>
+      JSON.stringify(
+        s.textBlocks
+          .filter((b) => ['contact', 'cta', 'subheadline'].includes(b.role))
+          .map((b) => [b.role, b.value])
+      );
+    const panorama =
+      shared &&
+      order[0] === 'inside-left' &&
+      inside.length === 2 &&
+      common(inside[0]) === common(inside[1]);
     for (const [index, type] of order.entries()) {
       const panel = asset.surfaces.find((s) => s.type === (type || order[2]));
       if (!panel) throw new Error('The brochure is missing a panel.');
       const offset = index * 1100;
-      if (!type) {
+      if (!type && !panorama) {
         // Extend the campaign palette across the folds without repeating the hero picture.
         c.save();
         c.beginPath();
@@ -391,11 +517,32 @@ async function* spreads(
         panel,
         request,
         shared ?? (await artwork(request, panel)),
-        !!shared
+        panorama
+          ? index === 0
+            ? 'inside-left'
+            : index === 1
+            ? 'middle'
+            : 'inside-right'
+          : undefined
       );
       c.drawImage(sheet.background, offset, 0);
       lines.push(
         ...sheet.lines.map((line) => ({ ...line, x: line.x + offset }))
+      );
+    }
+    if (panorama && shared) {
+      // Keep the complete picture across the folds without cropping the subject.
+      c.fillStyle = pigment(request.brand.secondaryColor, '#14272d');
+      c.fillRect(0, 1050, 3300, 1500);
+      const scale = Math.min(3300 / shared.width, 1500 / shared.height);
+      const width = shared.width * scale,
+        height = shared.height * scale;
+      c.drawImage(
+        shared,
+        (3300 - width) / 2,
+        1050 + (1500 - height) / 2,
+        width,
+        height
       );
     }
     yield { background, lines, dpi: 300, link: actionUrl(request.destination) };
@@ -414,6 +561,7 @@ export async function printDocument(
   const pdf = await PDFDocument.create();
   pdf.setTitle(asset.label);
   pdf.setCreator('Signal Foundry');
+  const display = await pdf.embedFont(StandardFonts.TimesRomanBold);
   const regular = await pdf.embedFont(StandardFonts.Helvetica);
   const strong = await pdf.embedFont(StandardFonts.HelveticaBold);
   for await (const sheet of spreads(asset, request, shared)) {
@@ -435,7 +583,7 @@ export async function printDocument(
     ).arrayBuffer();
     page.drawImage(await pdf.embedPng(bytes), { x: 0, y: 0, width, height });
     for (const l of sheet.lines) {
-      const f = l.bold ? strong : regular;
+      const f = l.serif ? display : l.bold ? strong : regular;
       const x = l.x * scale,
         y = height - l.y * scale;
       if (supported) {
