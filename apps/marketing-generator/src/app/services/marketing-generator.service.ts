@@ -799,12 +799,29 @@ export class MarketingGeneratorService {
       surfaceType
     )}`;
 
+    const left = surfaceType === 'inside-left';
+    const right = surfaceType === 'inside-right';
+    const back = surfaceType === 'back';
+    const title = left
+      ? 'What’s included'
+      : right
+      ? 'What sets us apart'
+      : back
+      ? offering.name
+      : headline;
+    const body = left
+      ? offering.features
+      : right
+      ? offering.differentiators
+      : back
+      ? [offering.summary]
+      : [...offering.features, ...offering.differentiators];
     return [
       {
         id: `${surfaceId}-headline`,
         role: 'headline',
         label: `${rolePrefix} headline`,
-        value: headline,
+        value: title,
       },
       {
         id: `${surfaceId}-subheadline`,
@@ -816,10 +833,7 @@ export class MarketingGeneratorService {
         id: `${surfaceId}-body`,
         role: 'body',
         label: `${rolePrefix} body`,
-        value: this.sentences([
-          ...offering.features,
-          ...offering.differentiators,
-        ]),
+        value: this.sentences(body),
       },
       {
         id: `${surfaceId}-cta`,

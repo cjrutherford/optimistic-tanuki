@@ -259,12 +259,15 @@ function cloneRequest(request: GenerationRequest): GenerationRequest {
                   <option value="warm">Warm</option>
                 </select>
               </label>
-              <p>Optional extras for print and advertising</p>
+              <p>Choose your illustrated PDF and PNG designs</p>
               <div class="deliverable-grid">
                 <button
                   *ngFor="let option of deliverableOptions"
                   type="button"
                   class="deliverable-card"
+                  [attr.aria-pressed]="
+                    isDeliverableSelected(option.type, option.formatId)
+                  "
                   [class.selected]="
                     isDeliverableSelected(option.type, option.formatId)
                   "
@@ -336,7 +339,7 @@ function cloneRequest(request: GenerationRequest): GenerationRequest {
                     [(ngModel)]="request.generateImages"
                     name="generateImages"
                   />
-                  <span>Prepare image prompts for generation</span>
+                  <span>Prepare extra image descriptions for a designer</span>
                 </label>
                 <label class="checkbox full-width">
                   <input
@@ -355,7 +358,8 @@ function cloneRequest(request: GenerationRequest): GenerationRequest {
                   Templates run in this browser. AI sends your brief and draft
                   concepts to the server and its configured model. Leave it off
                   for private work. Image prompts are instructions for a
-                  designer. No artwork is generated.
+                  designer. Print materials and ads include built-in
+                  illustrations.
                 </p>
               </div>
             </section>

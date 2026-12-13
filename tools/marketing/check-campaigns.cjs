@@ -104,6 +104,30 @@ async function test(browser, base, width, row) {
   await click('Create drafts');
   await p.locator('.draft-preview').waitFor();
   await fits();
+  const preview = p.locator('.template-preview img');
+  await preview.waitFor();
+  await fits();
+  const fileBytes = async (name) => {
+    const [file] = await Promise.all([
+      p.waitForEvent('download', { timeout: 25000 }),
+      click(name),
+    ]);
+    return readFile(await file.path());
+  };
+  const poster = await fileBytes('Download PNG');
+  assert.equal(poster.readUInt32BE(16), 1275);
+  assert.equal(poster.readUInt32BE(20), 1650);
+  const { PDFDocument } = require('pdf-lib');
+  const pdf = await PDFDocument.load(await fileBytes('Download PDF'));
+  assert.deepEqual(pdf.getPage(0).getSize(), { width: 612, height: 792 });
+  assert(pdf.getPage(0).node.Annots()?.size() > 0);
+  const art = await fileBytes('Artwork only');
+  await click('New illustration');
+  await p.waitForFunction(
+    () => document.querySelector('.template-preview img')?.complete
+  );
+  await preview.waitFor();
+  assert(!(await fileBytes('Artwork only')).equals(art));
   const edit = await y(p.locator('.editor-grid [contenteditable=true]'));
   const download = await y(p.getByText('Download HTML', { exact: true }));
   await p.locator('details.advanced summary').first().click();

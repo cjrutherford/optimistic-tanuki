@@ -48,6 +48,8 @@ export const requestSchema = z.object({
 });
 const block = { id, label: text, value: text };
 const surface = z.object({
+  artSubject: text.optional(),
+  artVersion: z.number().int().nonnegative().optional(),
   id,
   label: text,
   type: z.enum(['front', 'back', 'inside-left', 'inside-right', 'single']),

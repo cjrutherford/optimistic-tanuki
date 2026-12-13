@@ -77,6 +77,19 @@ interface EditorSurface {
         Review the wording and check your links before sharing.
         {{ provenanceLabel(selectedConcept().generationProvenance) }}
       </p>
+      @if(selectedMaterialOutput(); as asset){ @if(selectedMaterialSurface(); as
+      surface){
+      <app-material-template-preview
+        id="artwork"
+        [asset]="asset"
+        [surface]="surface"
+        [request]="request"
+        [designs]="selectedConcept().materialOutputs"
+        [imagesEnabled]="imagesEnabled()"
+        (choose)="chooseDesign($event)"
+        (changeArt)="changeArt($event)"
+      />
+      } }
       <details class="advanced">
         <summary>
           Compare versions, save a copy or change campaign settings
@@ -681,15 +694,13 @@ interface EditorSurface {
             </div>
 
             <div
+              id="material-copy"
               class="surface-workbench"
               *ngIf="selectedMaterialSurface() as activeSurface"
               [style.--asset-primary]="request.brand.primaryColor"
               [style.--asset-accent]="request.brand.accentColor"
             >
-              <app-material-template-preview
-                [asset]="activeMaterial"
-                [surface]="activeSurface"
-              />
+              <a href="#artwork">See finished artwork and downloads</a>
 
               <div class="editor-grid">
                 <label
@@ -1708,9 +1719,12 @@ interface EditorSurface {
         border-color: transparent;
       }
 
+      #artwork {
+        display: block;
+      }
       .surface-workbench {
         display: grid;
-        grid-template-columns: minmax(0, 0.85fr) minmax(0, 1.15fr);
+        grid-template-columns: minmax(0, 1fr);
         gap: 1rem;
         align-items: start;
       }
@@ -1753,8 +1767,7 @@ interface EditorSurface {
         font-size: 0.72rem;
       }
 
-      .surface-canvas,
-      app-material-template-preview {
+      .surface-canvas {
         position: sticky;
         top: 6rem;
       }
@@ -2140,6 +2153,30 @@ export class ResultsPageComponent {
     this.logEvent('concept_selected', { conceptId });
   }
 
+  protected readonly imagesEnabled =
+    this.enrichmentApi.imagesEnabled ?? signal(false);
+  chooseDesign(surfaceId: string) {
+    const asset = this.selectedConcept().materialOutputs.find((a) =>
+      a.surfaces.some((s) => s.id === surfaceId)
+    );
+    if (asset) this.selectMaterialOutput(asset.id, surfaceId);
+  }
+  changeArt(surface: MaterialSurface) {
+    this.updateConcepts((concept) => ({
+      ...concept,
+      materialOutputs: concept.materialOutputs.map((a) =>
+        a.id !== this.selectedMaterialOutput()?.id
+          ? a
+          : {
+              ...a,
+              surfaces: a.surfaces.map((s) =>
+                s.id === surface.id ? surface : s
+              ),
+            }
+      ),
+    }));
+  }
+
   selectChannelOutput(outputId: string): void {
     this.selectedChannelOutputId.set(outputId);
   }
@@ -2266,7 +2303,10 @@ export class ResultsPageComponent {
     slotId: string,
     imageUrl: string
   ): void {
-    this.updateMaterialImageSlot(materialId, surfaceId, slotId, { imageUrl });
+    this.updateMaterialImageSlot(materialId, surfaceId, slotId, {
+      imageUrl,
+      imageBase64: null,
+    });
   }
 
   useModel = false;

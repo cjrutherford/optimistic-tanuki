@@ -188,6 +188,8 @@ export interface MaterialImageSlot {
 }
 
 export interface MaterialSurface {
+  artSubject?: string;
+  artVersion?: number;
   id: string;
   label: string;
   type: MaterialSurfaceType;

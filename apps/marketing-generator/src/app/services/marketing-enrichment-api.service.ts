@@ -23,16 +23,24 @@ export interface MarketingGenerationResult {
 })
 export class MarketingEnrichmentApiService {
   readonly enabled = signal(false);
+  readonly imagesEnabled = signal(false);
   constructor(private readonly http: HttpClient) {}
 
   checkAvailability(): void {
     this.http
-      .get<{ modelEnabled: boolean }>('/api/marketing-generator/capabilities')
+      .get<{ modelEnabled: boolean; imagesEnabled?: boolean }>(
+        '/api/marketing-generator/capabilities'
+      )
       .pipe(
         timeout(4000),
         catchError(() => of({ modelEnabled: false }))
       )
-      .subscribe((result) => this.enabled.set(result?.modelEnabled === true));
+      .subscribe((result) => {
+        this.enabled.set(result?.modelEnabled === true);
+        this.imagesEnabled.set(
+          !!result && 'imagesEnabled' in result && result.imagesEnabled === true
+        );
+      });
   }
 
   async enrichConcepts(

@@ -1,3 +1,4 @@
+import { renderImage } from './app/services/comfy-art.server';
 import {
   AngularNodeAppEngine,
   createNodeRequestHandler,
@@ -106,8 +107,16 @@ app.use('/api/marketing-generator', (_req, res, next) => {
   res.set('Cache-Control', 'no-store');
   next();
 });
+const imageBase = process.env['SIGNAL_FOUNDRY_COMFY_URL'];
+const checkpoint = process.env['SIGNAL_FOUNDRY_COMFY_CHECKPOINT'];
+const imagesEnabled = !!(
+  imageBase &&
+  checkpoint &&
+  URL.canParse(imageBase) &&
+  /^https?:$/.test(new URL(imageBase).protocol)
+);
 app.get('/api/marketing-generator/capabilities', (_req, res) =>
-  res.json({ modelEnabled })
+  res.json({ modelEnabled, ...(imagesEnabled ? { imagesEnabled } : {}) })
 );
 app.use(
   express.static(browserDistFolder, {
@@ -119,6 +128,37 @@ app.use(
 
 app.use(express.json({ limit: '1mb' }));
 
+const imageLimit = new ModelLimit();
+app.post('/api/marketing-generator/artwork', async (req, res) => {
+  if (!imagesEnabled || !imageBase || !checkpoint) {
+    res.sendStatus(503);
+    return;
+  }
+  const description = req.body?.description;
+  if (
+    req.body?.consent !== true ||
+    typeof description !== 'string' ||
+    !description.trim() ||
+    description.length > 600
+  ) {
+    res.sendStatus(400);
+    return;
+  }
+  const release = imageLimit.acquire();
+  if (!release) {
+    res.set('Retry-After', '60').sendStatus(429);
+    return;
+  }
+  try {
+    res
+      .type('png')
+      .send(await renderImage(imageBase, checkpoint, description.trim()));
+  } catch {
+    res.sendStatus(502);
+  } finally {
+    release();
+  }
+});
 const modelLimit = new ModelLimit();
 for (const endpoint of ['generate', 'enrich'] as const) {
   app.post('/api/marketing-generator/' + endpoint, async (req, res) => {

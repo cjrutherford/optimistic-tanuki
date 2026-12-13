@@ -29,7 +29,7 @@ The app currently supports:
 - export/download for markdown bundles, JSON bundles, manifests, and standalone HTML drafts for channel and material outputs
 - local-first telemetry for selections, exports, edits, regenerations, and workspace activity
 - concept feedback capture and per-block regeneration on channel and material copy
-- prompt preparation for image generation, without rendered-image fulfillment
+- local illustrations, uploaded photography and optional ComfyUI rendering
 
 ## Create a campaign
 
@@ -41,6 +41,20 @@ The app currently supports:
 Individual HTML files are for review outside the application. Check the actual contact details, links, images and printed layout. A missing image is omitted. JSON, backups and combined strategy documents can contain internal notes and should be kept private.
 
 Run `node tools/marketing/check-campaigns.cjs` after the production build to exercise the three sample businesses in Chrome. See the [product assessment](../../docs/audits/2026-12-13-signal-foundry-product-fit.md) for the first-use trial.
+
+## Artwork and document downloads
+
+The campaign design appears above the channel drafts. Select a material and side, choose a built-in illustration or upload a photo, then edit the material text. The local drawing engine uses a few predefined subjects and a geometric fallback. It does not contact the model. Selecting **New illustration** replaces the current picture.
+
+- **Download PDF** produces a Letter flyer, two-sided card, two landscape Letter sheets for a tri-fold, or an ad at its CSS print size. The brochure combines four editable panels with two art panels. Print at actual size and check folds and margins before a print run.
+- **Download PNG** saves the selected panel at its preset pixel dimensions. **Artwork only** exports the picture. These downloads are separate from HTML and JSON.
+- The graphic layout uses its own typography and strips rich text markup. Standard Latin PDF text is selectable. If the PDF font cannot encode a page, that page is rasterized. Remote photos need HTTPS and cross-origin access. Photos and AI pictures are compressed in browser storage, which has limited capacity.
+
+### Optional ComfyUI
+
+Set both `SIGNAL_FOUNDRY_COMFY_URL` (operator-controlled internal server origin) and `SIGNAL_FOUNDRY_COMFY_CHECKPOINT` (installed SD 1.5 filename) on the app server. Leave both unset to disable AI pictures. The browser never needs direct access to ComfyUI. Keep the renderer private. Use a trusted checkpoint and disable custom nodes. The fixed workflow requests one 640 × 384 image, using 16 Euler steps and a fresh seed. A process admits one request at a time with a three-minute deadline. A timeout does not cancel a queued renderer job.
+
+**Generate AI image** sends the description to the configured renderer. ComfyUI may retain temporary images and history. Do not include private data. Check generated images before publishing. Restrict access at the upstream proxy before enabling this on a shared host. The local text model is configured independently.
 
 ## Persistence and Insights
 
@@ -74,7 +88,7 @@ A small local model struggled to rewrite six complete campaigns within the reque
 
 The app does **not** currently provide:
 
-- rendered image generation
+- unattended image rendering or automatic publishing
 - shared multi-user collaboration
 - backend analytics aggregation
 - downstream publishing or campaign delivery integrations
