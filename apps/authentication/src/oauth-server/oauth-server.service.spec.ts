@@ -297,6 +297,110 @@ describe('OAuthServerService', () => {
     });
   });
 
+  describe('identity-only clients (wild-accord)', () => {
+    const redirect =
+      'https://wildaccord.christopherrutherford.net/api/v1/auth/optimistic-tanuki/callback';
+    const issue = (s: ReturnType<typeof setup>) =>
+      s.service.issueAuthorizationCode({
+        userId: s.user.id,
+        clientId: 'wild-accord',
+        redirectUri: redirect,
+        codeChallenge: challenge(verifier),
+      });
+    it('keeps Wild Accord and configured reTumbl callbacks and codes separate', async () => {
+      const blog = 'https://blog.example/api/auth/ot/callback';
+      const s = setup({ OT_OAUTH_RETUMBL_REDIRECTS: blog });
+      for (const [clientId, redirectUri] of [
+        ['wild-accord', blog],
+        ['wild-accord', 'com.aetheria.vpet://auth/callback'],
+        ['something-in-the-static', redirect],
+        ['retumbl', redirect],
+      ] as const) {
+        await expect(
+          s.service.issueAuthorizationCode({
+            userId: s.user.id,
+            clientId,
+            redirectUri,
+            codeChallenge: challenge(verifier),
+          })
+        ).rejects.toThrow('Invalid authorization request');
+      }
+      const { code } = await issue(s);
+      expect(
+        await exchange(s, code, { client_id: 'retumbl', redirect_uri: blog })
+      ).toMatchObject({ ok: false, error: 'invalid_grant' });
+      expect(
+        await exchange(s, code, {
+          client_id: 'wild-accord',
+          redirect_uri: redirect,
+        })
+      ).toMatchObject({ ok: true });
+    });
+
+    const claims = (token: string) =>
+      JSON.parse(Buffer.from(token.split('.')[1], 'base64url').toString());
+
+    it('only accepts its own redirect', () => {
+      const { service } = setup();
+      const check = (client_id: string, redirect_uri: string) =>
+        service.validateAuthorizeRequest({
+          response_type: 'code',
+          client_id,
+          redirect_uri,
+          code_challenge: challenge(verifier),
+          code_challenge_method: 'S256',
+        });
+      expect(check('wild-accord', redirect)).toEqual({ valid: true });
+      expect(check('wild-accord', REDIRECT)).toMatchObject({
+        clientError: true,
+      });
+      expect(check('statocyst', redirect)).toMatchObject({ clientError: true });
+    });
+
+    it('gets an identity token with no email, refresh token or Statocyst access', async () => {
+      const s = setup();
+      const { code } = await issue(s);
+      const res: any = await exchange(s, code, {
+        client_id: 'wild-accord',
+        redirect_uri: redirect,
+      });
+      expect(Object.keys(res.body).sort()).toEqual([
+        'access_token',
+        'expires_in',
+        'scope',
+        'token_type',
+      ]);
+      const token = claims(res.body.access_token);
+      expect(token).toMatchObject({
+        aud: 'wild-accord',
+        client_id: 'wild-accord',
+        sub: s.user.id,
+      });
+      expect(token).not.toHaveProperty('email');
+      expect(s.refresh.rows).toHaveLength(0);
+      expect(await s.service.statocystActor(res.body.access_token)).toBeNull();
+      expect(await s.service.sanctuaryActor(res.body.access_token)).toBeNull();
+    });
+
+    it('never swaps codes between clients or allows other grants', async () => {
+      const s = setup();
+      const mine = { client_id: 'wild-accord', redirect_uri: redirect };
+      const { code } = await issue(s);
+      expect(await exchange(s, code, { redirect_uri: redirect })).toEqual({
+        ok: false,
+        error: 'invalid_grant',
+      });
+      expect(
+        await exchange(s, await authorize(s), { client_id: 'wild-accord' })
+      ).toEqual({ ok: false, error: 'invalid_grant' });
+      expect(
+        await exchange(s, code, { ...mine, grant_type: 'refresh_token' })
+      ).toEqual({ ok: false, error: 'unsupported_grant_type' });
+      expect(await exchange(s, code, mine)).toMatchObject({ ok: true });
+      expect(await exchange(s, code, mine)).toMatchObject({ ok: false });
+    });
+  });
+
   describe('refresh_token grant', () => {
     const refresh = (s: ReturnType<typeof setup>, token: string) =>
       s.service.token({

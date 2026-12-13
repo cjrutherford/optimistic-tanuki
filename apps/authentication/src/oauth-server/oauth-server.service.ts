@@ -13,6 +13,7 @@ import {
 } from 'node:crypto';
 import { LessThan, Repository } from 'typeorm';
 import {
+  IDENTITY_OAUTH_CLIENTS,
   RETUMBL_OAUTH_CLIENT_ID,
   STATOCYST_OAUTH_CLIENT_ID,
   statocystRedirectUris,
@@ -170,7 +171,9 @@ const text = (value: unknown): string | undefined =>
 export class OAuthServerService {
   private readonly logger = new Logger(OAuthServerService.name);
   private readonly sanctuaryUris: Set<string>;
-  private readonly blogRedirects = new Set<string>();
+  private readonly identityRedirects = new Map<string, ReadonlySet<string>>(
+    Array.from(IDENTITY_OAUTH_CLIENTS, ([id, uris]) => [id, new Set(uris)])
+  );
   private readonly redirectUris: Set<string>;
 
   constructor(
@@ -190,6 +193,7 @@ export class OAuthServerService {
     this.sanctuaryUris = sanctuaryRedirects(
       this.config.get<string>('OT_OAUTH_SANCTUARY_EXTRA_REDIRECTS')
     );
+    const blogRedirects = new Set<string>();
     const redirects =
       this.config.get<string>('OT_OAUTH_RETUMBL_REDIRECTS') ?? '';
     for (const uri of redirects
@@ -204,7 +208,10 @@ export class OAuthServerService {
       ) {
         throw new Error('Invalid registered reTumbl callback');
       }
-      this.blogRedirects.add(uri);
+      blogRedirects.add(uri);
+    }
+    if (blogRedirects.size) {
+      this.identityRedirects.set(RETUMBL_OAUTH_CLIENT_ID, blogRedirects);
     }
     this.redirectUris = statocystRedirectUris(
       this.config.get<string>('OT_OAUTH_STATOCYST_EXTRA_REDIRECTS') ??
@@ -290,10 +297,8 @@ export class OAuthServerService {
         return this.redirectUris;
       case SANCTUARY_CLIENT_ID:
         return this.sanctuaryUris;
-      case RETUMBL_OAUTH_CLIENT_ID:
-        return this.blogRedirects.size ? this.blogRedirects : undefined;
       default:
-        return undefined;
+        return this.identityRedirects.get(clientId ?? '');
     }
   }
 
@@ -382,10 +387,10 @@ export class OAuthServerService {
     }
     const clientId = text(body['client_id']);
     if (!clientId) return { ok: false, error: 'invalid_request' };
-    if (clientId === RETUMBL_OAUTH_CLIENT_ID && this.blogRedirects.size) {
-      if (grantType !== 'authorization_code')
-        return { ok: false, error: 'unsupported_grant_type' };
-      return this.exchangeCode(body);
+    if (this.identityRedirects.has(clientId)) {
+      return grantType === 'authorization_code'
+        ? this.exchangeCode(body)
+        : { ok: false, error: 'unsupported_grant_type' };
     }
     if (clientId !== STATOCYST_CLIENT_ID && clientId !== SANCTUARY_CLIENT_ID) {
       return { ok: false, error: 'invalid_client' };
@@ -721,12 +726,14 @@ export class OAuthServerService {
     const row = await this.codes.findOne({
       where: { codeHash: sha256Hex(code) },
     });
+    // Reject a mismatched client or unregistered callback before spending the code.
     if (
       !row ||
       row.clientId !== body['client_id'] ||
       !this.redirectsFor(row.clientId)?.has(redirectUri)
-    )
+    ) {
       return { ok: false, error: 'invalid_grant' };
+    }
     if (row.usedAt) {
       // A replayed code: assume it leaked and kill whatever it already minted.
       await this.revokeFamily(row.familyId);
@@ -758,8 +765,7 @@ export class OAuthServerService {
     }
     const user = await this.activeUser(row.userId);
     if (!user) return { ok: false, error: 'invalid_grant' };
-    // The blog exchanges identity once and uses its own local session.
-    if (row.clientId === RETUMBL_OAUTH_CLIENT_ID) {
+    if (this.identityRedirects.has(row.clientId)) {
       return {
         ok: true,
         body: {
