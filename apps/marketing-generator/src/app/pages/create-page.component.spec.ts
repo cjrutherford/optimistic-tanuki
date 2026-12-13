@@ -7,6 +7,39 @@ import { MarketingEnrichmentApiService } from '../services/marketing-enrichment-
 import { MarketingInsightsService } from '../services/marketing-insights.service';
 
 describe('CreatePageComponent', () => {
+  it('starts fresh and carries a saved brand only when reuse is requested', async () => {
+    await TestBed.configureTestingModule({
+      imports: [CreatePageComponent],
+      providers: [
+        provideRouter([]),
+        MarketingStateService,
+        MarketingGeneratorService,
+        { provide: MarketingEnrichmentApiService, useValue: {} },
+      ],
+    }).compileComponents();
+    const state = TestBed.inject(MarketingStateService);
+    const prior = state.request();
+    state.setRequest({
+      ...prior,
+      offeringKind: 'custom-app',
+      customApp: { ...prior.customApp, name: 'Saved project' },
+      brand: {
+        ...prior.brand,
+        primaryColor: '#236459',
+        treatment: 'bold',
+        logoUrl: 'https://example.org/logo.png',
+      },
+    });
+    const component =
+      TestBed.createComponent(CreatePageComponent).componentInstance;
+    expect(component['paletteName']()).toBe('Foundry (default)');
+    expect(component['request'].brand.logoUrl).toBe('');
+    component['reuseBusiness'](component['previousBrief']()!);
+    expect(component['request'].brand).toEqual(state.request().brand);
+    component['applyPalette']('Plum');
+    expect(component['request'].brand.primaryColor).toBe('#ecc5ee');
+    expect(state.request().brand.primaryColor).toBe('#236459');
+  });
   it('shows offer brief framing and message context for the selected preset offering', async () => {
     await TestBed.configureTestingModule({
       imports: [CreatePageComponent],

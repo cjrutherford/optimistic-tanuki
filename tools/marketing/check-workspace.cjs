@@ -86,9 +86,54 @@ async function check(browser, width) {
       .locator('.channel-toggle-grid')
       .getByRole('checkbox', { name })
       .check();
+  await button(p, '4. Design').click();
+  const proof = p.locator('.proof img');
+  await proof.waitFor();
+  const before = await proof.getAttribute('src');
+  assert.equal(await p.locator('.palette-grid .palette-strip').count(), 5);
+  assert(await button(p, 'Foundry (default) selected').isVisible());
+  await button(p, 'Plum').click();
+  await button(p, 'Plum selected').waitFor();
+  assert(
+    await p
+      .locator('.palette-grid button')
+      .evaluateAll((buttons) =>
+        buttons.every((b) => b.clientHeight >= b.scrollHeight)
+      )
+  );
+  await p.getByLabel('Design style').selectOption('bold');
+  await p.waitForFunction(
+    (old) => document.querySelector('.proof img')?.src !== old,
+    before
+  );
+  assert.equal(
+    await p.locator('[name=secondaryColor]').inputValue(),
+    '#412452'
+  );
+  const field = p.locator('[name=primaryColor]');
+  await field.fill('orange');
+  assert(await button(p, '5. Review').isDisabled());
+  await p.getByLabel('Pick Primary color').fill('#f7ca66');
+  await proof.waitFor();
+  assert.equal(await field.inputValue(), '#f7ca66');
+  assert.equal(
+    await p.locator('.design-controls strong').innerText(),
+    'Custom colors'
+  );
+  await proof.waitFor();
+  assert.equal(
+    await p.getByLabel('Pick Primary color').inputValue(),
+    '#f7ca66'
+  );
+  assert(
+    await p.evaluate(
+      () => document.documentElement.scrollWidth <= innerWidth + 1
+    )
+  );
+  assert.equal(calls.length, 0);
+  await scan(p, 'Design');
   if (live) {
-    await button(p, '4. Design').click();
-    await p.locator('[name="includeAiPolish"]').check();
+    await p.getByText('Suggest headlines with AI', { exact: true }).click();
   }
   await button(p, '5. Review').click();
   await button(p, 'Create drafts').click();
@@ -194,6 +239,8 @@ async function check(browser, width) {
   const workspace = JSON.parse(backup).workspace;
   assert.equal(workspace.selectedConceptId, workspace.concepts[1].id);
   assert.equal(workspace.name, 'Field Notes');
+  assert.equal(workspace.request.brand.treatment, 'bold');
+  assert.equal(workspace.request.brand.primaryColor, '#f7ca66');
   const bundle = JSON.parse(await download(p, 'Download JSON bundle'));
   const manifest = JSON.parse(await download(p, 'Download manifest'));
   const md = await download(p, 'Download markdown');
@@ -209,6 +256,11 @@ async function check(browser, width) {
   await external.setContent(html);
   assert((await external.locator('body').innerText()).includes('Edited web'));
   for (const file of bundle.files.filter((f) => f.type === 'text/html')) {
+    assert(
+      file.content.includes('#f7ca66') &&
+        file.content.includes('#412452') &&
+        file.content.includes('#eb4779')
+    );
     await external.setContent(file.content);
     assert(await external.locator('h1').innerText());
     assert.equal(await external.locator('script').count(), 0);

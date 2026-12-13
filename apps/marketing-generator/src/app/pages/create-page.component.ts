@@ -1,6 +1,19 @@
-import { ButtonComponent } from '@optimistic-tanuki/common-ui';
+import {
+  palettes,
+  colorFields,
+  validColor,
+} from '../services/campaign-palette';
+import {
+  ButtonComponent,
+  StateMessageComponent,
+} from '@optimistic-tanuki/common-ui';
 import { actionUrl } from '../services/export-content';
-import { TextInputComponent } from '@optimistic-tanuki/form-ui';
+import {
+  TextInputComponent,
+  TextAreaComponent,
+  CheckboxComponent,
+  SelectComponent,
+} from '@optimistic-tanuki/form-ui';
 import { CommonModule } from '@angular/common';
 import { Component, DestroyRef, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
@@ -10,7 +23,10 @@ import { MATERIAL_FORMAT_PRESETS } from '../data/material-format-presets';
 import { MarketingEnrichmentApiService } from '../services/marketing-enrichment-api.service';
 import { MarketingGeneratorService } from '../services/marketing-generator.service';
 import { MarketingInsightsService } from '../services/marketing-insights.service';
-import { MarketingStateService } from '../services/marketing-state.service';
+import {
+  MarketingStateService,
+  DEFAULT_REQUEST,
+} from '../services/marketing-state.service';
 import {
   DeliveryModel,
   GenerationRequest,
@@ -27,7 +43,16 @@ function cloneRequest(request: GenerationRequest): GenerationRequest {
 
 @Component({
   selector: 'app-create-page',
-  imports: [CommonModule, FormsModule, TextInputComponent, ButtonComponent],
+  imports: [
+    CommonModule,
+    FormsModule,
+    TextInputComponent,
+    ButtonComponent,
+    StateMessageComponent,
+    SelectComponent,
+    TextAreaComponent,
+    CheckboxComponent,
+  ],
   template: `
     <section class="studio-shell">
       <article class="wizard-panel">
@@ -46,15 +71,20 @@ function cloneRequest(request: GenerationRequest): GenerationRequest {
             [disabled]="
               generating() ||
               (idx > 0 && !canAdvance()) ||
-              (idx > 1 && invalidLink())
+              (idx > 1 && invalidLink()) ||
+              (idx === 4 && invalidColors())
             "
-            (click)="step.set(idx)"
+            (click)="visit(idx)"
+            [attr.aria-current]="step() === idx ? 'step' : null"
           >
             {{ idx + 1 }}. {{ label }}
           </button>
         </div>
 
-        <form (ngSubmit)="generate()" class="wizard-form">
+        <form
+          (ngSubmit)="step() === 4 ? generate() : next()"
+          class="wizard-form"
+        >
           <ng-container [ngSwitch]="step()">
             <section *ngSwitchCase="0" class="block">
               @if(previousBrief(); as prior){
@@ -225,14 +255,6 @@ function cloneRequest(request: GenerationRequest): GenerationRequest {
                   <option value="social">Social</option>
                 </select>
               </label>
-              <label>
-                <span>Notes for image prompts (optional)</span>
-                <textarea
-                  [(ngModel)]="request.visualDirection"
-                  name="visualDirection"
-                  placeholder="For example, a bike workshop with natural light"
-                ></textarea>
-              </label>
               <div class="channel-bundle-block">
                 <span>Also create</span>
                 <div class="channel-toggle-grid">
@@ -259,7 +281,10 @@ function cloneRequest(request: GenerationRequest): GenerationRequest {
                   <option value="warm">Warm</option>
                 </select>
               </label>
-              <p>Choose your illustrated PDF and PNG designs</p>
+              <p>
+                Choose your PDF and PNG designs. If you leave them all
+                unchecked, we’ll include a letter flyer.
+              </p>
               <div class="deliverable-grid">
                 <button
                   *ngFor="let option of deliverableOptions"
@@ -280,90 +305,153 @@ function cloneRequest(request: GenerationRequest): GenerationRequest {
             </section>
 
             <section *ngSwitchCase="3" class="block brand-block">
-              <h2>Brand</h2>
-              <div class="brand-grid">
-                <label>
-                  <span>Business name</span>
-                  <input
-                    [(ngModel)]="request.brand.businessName"
-                    name="businessName"
+              <h2>Design your campaign</h2>
+              <p>
+                Choose a palette, then tap any color to adjust it. The preview
+                updates as you work.
+              </p>
+              <div
+                class="palette-grid"
+                role="group"
+                aria-label="Color palettes"
+              >
+                @for(palette of palettes;track palette.label){
+                <otui-button
+                  tone="neutral"
+                  [emphasis]="
+                    paletteName() === palette.label ? 'solid' : 'outline'
+                  "
+                  [ariaLabel]="
+                    palette.label +
+                    (paletteName() === palette.label ? ' selected' : '')
+                  "
+                  (action)="applyPalette(palette.label)"
+                >
+                  <span class="palette-choice">
+                    <span class="palette-strip" aria-hidden="true">
+                      @for(field of colorFields;track field.key){<span
+                        [style.background-color]="palette[field.key]"
+                      ></span
+                      >}
+                    </span>
+                    <span>{{ palette.label }}</span>
+                  </span>
+                </otui-button>
+                }
+              </div>
+              <div class="design-workspace">
+                <div class="design-controls">
+                  <strong aria-live="polite">{{ paletteName() }}</strong>
+                  @for(field of colorFields;track field.key){
+                  <lib-text-input
+                    [colorPicker]="true"
+                    [label]="field.label + ' color'"
+                    [name]="field.key"
+                    [ngModel]="request.brand[field.key]"
+                    (ngModelChange)="
+                      request.brand[field.key] = $event; refreshPreview()
+                    "
+                    [hasError]="!validColor(request.brand[field.key])"
+                    [errorMessage]="
+                      validColor(request.brand[field.key])
+                        ? ''
+                        : 'Enter a six-digit hex color such as #28645F.'
+                    "
                   />
-                </label>
-                <label>
-                  <span>Tagline</span>
-                  <input [(ngModel)]="request.brand.tagline" name="tagline" />
-                </label>
-                <label>
-                  <span>Primary color</span>
-                  <input
-                    [(ngModel)]="request.brand.primaryColor"
-                    name="primaryColor"
+                  }
+                  <lib-select
+                    label="Design style"
+                    name="treatment"
+                    [options]="treatments"
+                    [ngModel]="request.brand.treatment || 'studio'"
+                    (ngModelChange)="
+                      request.brand.treatment = $event; refreshPreview()
+                    "
                   />
-                </label>
-                <label>
-                  <span>Secondary color</span>
-                  <input
-                    [(ngModel)]="request.brand.secondaryColor"
-                    name="secondaryColor"
+                  <p>{{ styleDescription() }}</p>
+                </div>
+                <figure class="proof">
+                  <lib-select
+                    label="Preview format"
+                    name="previewFormat"
+                    [options]="previewOptions"
+                    [ngModel]="previewFormat"
+                    (ngModelChange)="previewFormat = $event; refreshPreview()"
                   />
-                </label>
-                <label>
-                  <span>Accent color</span>
-                  <input
-                    [(ngModel)]="request.brand.accentColor"
-                    name="accentColor"
-                  />
-                </label>
-                <label>
-                  <span>Logo URL</span>
-                  <input [(ngModel)]="request.brand.logoUrl" name="logoUrl" />
-                </label>
-                <label class="full-width">
-                  <span>Visual style</span>
-                  <input
-                    [(ngModel)]="request.brand.visualStyle"
+                  @if(previewError()){<otui-state-message
+                    tone="warning"
+                    [headline]="previewError()"
+                  />} @else if(preview()){<img
+                    [src]="preview()"
+                    [alt]="summaryOffering() + ' design preview'"
+                  />}
+                  <figcaption>
+                    Local first draft. Change the picture and copy after
+                    drafting.
+                  </figcaption>
+                </figure>
+              </div>
+              <details>
+                <summary>Artwork notes and designer handoff</summary>
+                <div class="brand-grid">
+                  <lib-text-input
+                    label="Visual style for the image"
                     name="visualStyle"
+                    [(ngModel)]="request.brand.visualStyle"
+                    placeholder="Hand-drawn, soft afternoon light"
                   />
-                </label>
-                <label class="full-width">
-                  <span>Visual direction</span>
-                  <textarea
-                    [(ngModel)]="request.visualDirection"
+                  <lib-text-area
+                    label="Image direction"
                     name="visualDirection"
-                    placeholder="Architecture, motion, imagery, and composition notes…"
-                  ></textarea>
-                </label>
-                <label class="checkbox full-width">
-                  <input
-                    type="checkbox"
-                    [(ngModel)]="request.generateImages"
+                    [(ngModel)]="request.visualDirection"
+                    [rows]="3"
+                    (ngModelChange)="refreshPreview()"
+                  />
+                  <p class="full-width">
+                    Use these notes to prepare an image description after
+                    drafting. The following brand notes stay in your brief and
+                    are not automatically placed on designs.
+                  </p>
+                  <lib-text-input
+                    label="Brand name"
+                    name="businessName"
+                    [(ngModel)]="request.brand.businessName"
+                  />
+                  <lib-text-input
+                    label="Tagline"
+                    name="tagline"
+                    [(ngModel)]="request.brand.tagline"
+                  />
+                  <lib-text-input
+                    label="Logo URL"
+                    name="logoUrl"
+                    [(ngModel)]="request.brand.logoUrl"
+                  />
+                  <lib-checkbox
+                    label="Prepare extra image descriptions for a designer"
                     name="generateImages"
+                    [(ngModel)]="request.generateImages"
                   />
-                  <span>Prepare extra image descriptions for a designer</span>
-                </label>
-                <label class="checkbox full-width">
-                  <input
-                    type="checkbox"
-                    [(ngModel)]="request.includeAiPolish"
-                    name="includeAiPolish"
-                    [disabled]="!aiEnabled()"
-                  />
-                  <span>{{
+                </div>
+              </details>
+              <div class="model-choice">
+                <lib-checkbox
+                  name="includeAiPolish"
+                  [(ngModel)]="request.includeAiPolish"
+                  [disabled]="!aiEnabled()"
+                  [label]="
                     aiEnabled()
                       ? 'Suggest headlines with AI'
                       : 'This host uses local templates only'
-                  }}</span>
-                </label>
-                <p class="full-width">
-                  Templates run in this browser. AI sends your brief and draft
-                  concepts to the server and its configured model. Leave it off
-                  for private work. Image prompts are instructions for a
-                  designer. Print materials and ads include built-in
-                  illustrations.
+                  "
+                />
+                <p>
+                  AI suggestions send the brief and drafts to the configured
+                  text model. Image generation is a separate choice after
+                  drafting.
                 </p>
               </div>
             </section>
-
             <section *ngSwitchCase="4" class="block">
               <h2>Review</h2>
               <p>
@@ -395,12 +483,42 @@ function cloneRequest(request: GenerationRequest): GenerationRequest {
                 <p>
                   <strong>Formats:</strong>
                   {{ bundledChannelSummary() }}
-                  @if(request.deliverables.length){ ·
-                  {{ selectedDeliverableSummary() }} }
+                  · {{ selectedDeliverableSummary() }}
                 </p>
                 <p>
-                  <strong>Brand:</strong>
-                  {{ request.brand.businessName || 'Default design' }}
+                  <strong>Design</strong> · {{ paletteName() }} ·
+                  {{ request.brand.treatment || 'studio' | titlecase }}
+                </p>
+                <span
+                  class="palette-strip"
+                  role="img"
+                  [attr.aria-label]="
+                    'Selected colors ' +
+                    request.brand.primaryColor +
+                    ', ' +
+                    request.brand.secondaryColor +
+                    ', ' +
+                    request.brand.accentColor
+                  "
+                >
+                  @for(field of colorFields;track field.key){<span
+                    [style.background-color]="request.brand[field.key]"
+                    [title]="field.label + ' ' + request.brand[field.key]"
+                  ></span
+                  >}
+                </span>
+                @if(previewError()){<otui-state-message
+                  tone="warning"
+                  [headline]="previewError()"
+                />} @else if(preview()){<img
+                  class="review-proof"
+                  [src]="preview()"
+                  alt="First draft preview"
+                />}
+                <p>
+                  <otui-button tone="neutral" (action)="visit(3)"
+                    >Adjust design</otui-button
+                  >
                 </p>
               </div>
             </section>
@@ -422,14 +540,20 @@ function cloneRequest(request: GenerationRequest): GenerationRequest {
               *ngIf="step() < stepLabels.length - 1"
               [disabled]="
                 (step() === 0 && !canAdvance()) ||
-                (step() === 1 && invalidLink())
+                (step() === 1 && invalidLink()) ||
+                (step() === 3 && invalidColors())
               "
             >
               Next
             </button>
             <button
               type="submit"
-              [disabled]="generating() || invalidLink() || !canAdvance()"
+              [disabled]="
+                generating() ||
+                invalidLink() ||
+                invalidColors() ||
+                !canAdvance()
+              "
               class="primary"
               *ngIf="step() === stepLabels.length - 1"
             >
@@ -848,6 +972,110 @@ function cloneRequest(request: GenerationRequest): GenerationRequest {
       }
     `,
     `
+      .palette-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(min(100%, 8rem), 1fr));
+        gap: 0.6rem;
+        margin: 1rem 0 1.5rem;
+        --personality-control-height: 4.75rem;
+        --personality-button-padding: 0.55rem 0.45rem;
+      }
+      .palette-choice {
+        display: grid;
+        gap: 0.4rem;
+        width: 100%;
+        font-size: 0.8rem;
+      }
+      .palette-strip {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        overflow: hidden;
+        border-radius: 0.4rem;
+        height: 1.65rem;
+        box-shadow: 0 0 0 1px var(--border);
+      }
+      .review-card .palette-strip {
+        max-width: 16rem;
+        margin-bottom: 1rem;
+      }
+      .design-workspace {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr);
+        gap: 1.75rem;
+        align-items: start;
+      }
+      .design-controls,
+      .proof {
+        display: grid;
+        gap: 0.85rem;
+        min-width: 0;
+        margin: 0;
+      }
+      .proof {
+        position: sticky;
+        top: 1rem;
+      }
+      .proof img,
+      .review-proof {
+        display: block;
+        max-width: 100%;
+        max-height: 26rem;
+        object-fit: contain;
+        margin: auto;
+        box-shadow: var(--shadow-lg);
+      }
+      .proof figcaption,
+      .design-controls p,
+      .model-choice p {
+        font-size: 0.92rem;
+        line-height: 1.45;
+        margin: 0;
+      }
+      .model-choice,
+      .brand-block details {
+        padding-block: 1rem;
+        border-top: 1px solid var(--border);
+        margin-top: 1rem;
+      }
+      .model-choice p {
+        margin-top: 0.45rem;
+      }
+      @media (max-width: 700px) {
+        .design-workspace {
+          grid-template-columns: minmax(0, 1fr);
+          gap: 1rem;
+        }
+        .proof {
+          grid-row: 1;
+          grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+          align-items: center;
+          top: 0;
+          z-index: 2;
+          background: var(--surface, #10151c);
+          padding: 0.6rem;
+          gap: 0.5rem;
+        }
+        .proof img {
+          max-height: 9rem;
+          grid-column: 2;
+          grid-row: 1/3;
+        }
+        .proof figcaption {
+          font-size: 0.8rem;
+          grid-column: 1;
+        }
+        .design-controls > * {
+          scroll-margin-top: 15rem;
+        }
+        .wizard-panel {
+          padding: 1rem;
+        }
+      }
+      @media (max-height: 600px) {
+        .proof {
+          position: static;
+        }
+      }
       .steps button.active,
       .actions button.primary {
         background: var(--foreground);
@@ -891,6 +1119,7 @@ export class CreatePageComponent {
   protected readonly step = signal(0);
   protected readonly request = cloneRequest({
     ...inject(MarketingStateService).request(),
+    brand: DEFAULT_REQUEST.brand,
     offeringKind: 'custom-app',
     selectedOfferingId: null,
     customers: '',
@@ -962,6 +1191,8 @@ export class CreatePageComponent {
     this.request.location = prior.location;
     this.request.destination = prior.destination;
     this.request.audienceId = prior.audienceId;
+    this.request.brand = { ...prior.brand };
+    this.request.visualDirection = prior.visualDirection;
   }
   private readonly generator = inject(MarketingGeneratorService);
   private readonly enrichmentApi = inject(MarketingEnrichmentApiService);
@@ -1023,18 +1254,124 @@ export class CreatePageComponent {
     }
   }
 
+  protected readonly colorFields = colorFields;
+  protected readonly validColor = validColor;
+  protected readonly palettes = palettes;
+  protected readonly treatments = [
+    { value: 'studio', label: 'Studio' },
+    { value: 'editorial', label: 'Editorial' },
+    { value: 'bold', label: 'Bold' },
+  ];
+  protected styleDescription() {
+    return this.request.brand.treatment === 'editorial'
+      ? 'Serif headlines and labels for a magazine feel.'
+      : this.request.brand.treatment === 'bold'
+      ? 'Primary color backgrounds, strong sans serif type and accented actions.'
+      : 'A mix of serif and sans serif type tailored to each format.';
+  }
+  protected paletteName() {
+    return (
+      palettes.find((p) =>
+        colorFields.every(
+          ({ key }) => p[key] === this.request.brand[key].toLowerCase()
+        )
+      )?.label ?? 'Custom colors'
+    );
+  }
+  protected applyPalette(label: string) {
+    const palette = palettes.find((p) => p.label === label);
+    if (!palette) return;
+    for (const { key } of colorFields) this.request.brand[key] = palette[key];
+    this.refreshPreview();
+  }
+  protected invalidColors() {
+    return colorFields.some(({ key }) => !validColor(this.request.brand[key]));
+  }
+  protected previewFormat = '';
+  protected previewOptions: { label: string; value: string }[] = [];
+  protected readonly preview = signal('');
+  protected readonly previewError = signal('');
+  private previewRevision = 0;
+  protected visit(index: number) {
+    this.preview.set('');
+    this.step.set(index);
+    if (typeof document !== 'undefined') {
+      const steps = document.querySelector('.wizard-panel .steps');
+      if (steps && steps.getBoundingClientRect().top < 0)
+        steps.scrollIntoView?.({ block: 'start' });
+    }
+    if (index === 3 || index === 4) {
+      this.previewOptions = this.deliverableOptions
+        .filter((o) => this.isDeliverableSelected(o.type, o.formatId))
+        .map((o) => ({ label: o.label, value: o.formatId }));
+      if (!this.previewOptions.length)
+        this.previewOptions = [
+          { label: 'Letter Flyer', value: 'flyer-letter' },
+        ];
+      if (!this.previewOptions.some((o) => o.value === this.previewFormat))
+        this.previewFormat = this.previewOptions[0].value;
+      this.refreshPreview();
+    }
+  }
+  protected refreshPreview() {
+    const revision = ++this.previewRevision;
+    this.previewError.set('');
+    if (this.invalidColors()) {
+      this.preview.set('');
+      this.previewError.set(
+        'Correct the highlighted colors to update the preview.'
+      );
+      return;
+    }
+    setTimeout(async () => {
+      if (
+        this.lifetime.destroyed ||
+        revision !== this.previewRevision ||
+        this.step() < 3
+      )
+        return;
+      try {
+        const request = this.normalizedRequest();
+        request.includeAiPolish = false;
+        const [{ drawArtwork, compose, paint }, concepts] = await Promise.all([
+          import('../services/campaign-document'),
+          this.generator.generateConcepts(request),
+        ]);
+        if (this.lifetime.destroyed || revision !== this.previewRevision)
+          return;
+        const asset =
+          concepts[0].materialOutputs.find(
+            (a) => a.formatId === this.previewFormat
+          ) ?? concepts[0].materialOutputs[0];
+        const surface = asset.surfaces[0];
+        const page = paint(
+          compose(asset, surface, request, drawArtwork(request, surface))
+        );
+        this.preview.set(page.toDataURL('image/jpeg', 0.88));
+      } catch (e) {
+        this.preview.set('');
+        this.previewError.set(
+          e instanceof Error
+            ? e.message
+            : 'Could not preview the selected format.'
+        );
+      }
+    }, 100);
+  }
   next(): void {
-    if (this.step() === 0 && !this.canAdvance()) {
+    if (
+      !this.canAdvance() ||
+      (this.step() === 1 && this.invalidLink()) ||
+      (this.step() === 3 && this.invalidColors())
+    ) {
       return;
     }
 
-    this.step.update((value) =>
-      Math.min(value + 1, this.stepLabels.length - 1)
-    );
+    this.visit(Math.min(this.step() + 1, this.stepLabels.length - 1));
   }
 
   back(): void {
-    this.step.update((value) => Math.max(value - 1, 0));
+    this.visit(Math.max(this.step() - 1, 0));
   }
 
   isDeliverableSelected(
@@ -1124,7 +1461,7 @@ export class CreatePageComponent {
 
   selectedDeliverableSummary(): string {
     if (!this.request.deliverables.length) {
-      return `Native ${this.request.channel} output only`;
+      return 'Letter Flyer (default)';
     }
 
     return this.request.deliverables
@@ -1139,7 +1476,12 @@ export class CreatePageComponent {
   }
 
   async generate(): Promise<void> {
-    if (this.generating() || this.invalidLink() || !this.canAdvance()) {
+    if (
+      this.generating() ||
+      this.invalidLink() ||
+      this.invalidColors() ||
+      !this.canAdvance()
+    ) {
       return;
     }
 

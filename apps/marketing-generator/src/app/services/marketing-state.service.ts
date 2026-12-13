@@ -1,3 +1,4 @@
+import { palettes } from './campaign-palette';
 import {
   conceptsSchema,
   projectFile,
@@ -24,14 +25,14 @@ import {
 const DEFAULT_BRAND: BrandProfile = {
   businessName: '',
   tagline: '',
-  primaryColor: '#f59e0b',
-  secondaryColor: '#111827',
-  accentColor: '#34d399',
+  primaryColor: palettes[0].primaryColor,
+  secondaryColor: palettes[0].secondaryColor,
+  accentColor: palettes[0].accentColor,
   visualStyle: '',
   logoUrl: '',
 };
 
-const DEFAULT_REQUEST: GenerationRequest = {
+export const DEFAULT_REQUEST: GenerationRequest = {
   offeringKind: 'preset-app',
   selectedOfferingId: 'video-client',
   customApp: {

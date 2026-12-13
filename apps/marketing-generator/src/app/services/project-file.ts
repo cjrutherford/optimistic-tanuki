@@ -35,6 +35,7 @@ export const requestSchema = z.object({
     })
   ),
   brand: z.object({
+    treatment: z.enum(['studio', 'editorial', 'bold']).optional(),
     businessName: text,
     tagline: text,
     primaryColor: color,

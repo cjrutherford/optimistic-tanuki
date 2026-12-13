@@ -1,3 +1,4 @@
+import { campaignColors, contrast } from './campaign-palette';
 import { CampaignAsset, GenerationRequest, MaterialSurface } from '../types';
 import { illustration, pigment, subjectFor } from './campaign-art';
 import { imageSource, actionUrl } from './export-content';
@@ -110,15 +111,6 @@ function cover(
   );
   c.restore();
 }
-function contrast(color: string) {
-  const [r, g, b] = [1, 3, 5].map((i) => {
-    const channel = parseInt(color.slice(i, i + 2), 16) / 255;
-    return channel <= 0.04045
-      ? channel / 12.92
-      : ((channel + 0.055) / 1.055) ** 2.4;
-  });
-  return 0.2126 * r + 0.7152 * g + 0.0722 * b > 0.179 ? '#000000' : '#ffffff';
-}
 function font(size: number, bold: boolean, serif = false) {
   if (serif) return 'bold ' + size + 'px "Times New Roman", serif';
   return (bold ? 'bold ' : '') + size + 'px Arial, sans-serif';
@@ -137,9 +129,7 @@ export function compose(
     h = spec.height;
   const background = canvas(w, h);
   const c = background.getContext('2d')!;
-  const primary = pigment(request.brand.primaryColor, '#ed9745');
-  const dark = pigment(request.brand.secondaryColor, '#14272d');
-  const detail = pigment(request.brand.accentColor, '#8acbb0');
+  const { primary, dark, detail } = campaignColors(request.brand);
   const paper = '#fffaf0',
     ink = '#14272d';
   const lines: Line[] = [];
@@ -203,7 +193,10 @@ export function compose(
   ) {
     if (!value) return;
     const bold = style !== 'body',
-      serif = style === 'display';
+      serif =
+        request.brand.treatment === 'editorial'
+          ? style !== 'action' && bold
+          : request.brand.treatment !== 'bold' && style === 'display';
     for (let size = max; size >= Math.max(13, Math.round(max * 0.38)); size--) {
       c.font = font(size, bold, serif);
       const parts: string[] = [];
@@ -260,6 +253,8 @@ export function compose(
   ) => {
     if (!action) return;
     rect(color, x, y, width, height);
+    if (request.brand.treatment === 'bold')
+      rect(detail, x, y, Math.max(4, Math.round(size * 0.18)), height);
     text(
       action,
       x + size * 0.55,
@@ -289,6 +284,18 @@ export function compose(
       text(headline, 72, 163, 956, 385, 128, left ? ink : light, 'display');
       text(body, 78, 559, 944, 381, 73, left ? ink : light);
     }
+  } else if (
+    asset.type === 'flyer' &&
+    request.brand.treatment === 'editorial'
+  ) {
+    text(brand, 70, 40, 1135, 104, 65, ink, 'display', true);
+    rect(primary, 70, 170, 1135, 8);
+    photo(70, 212, 1135, 636);
+    text(headline, 70, 875, 1135, 270, 124, ink, 'display', true);
+    text(supporting, 70, 1150, 1135, 84, 46, ink, 'bold', true);
+    text(body, 70, 1240, 1135, 156, 43, ink, 'body', true);
+    rect(detail, 70, 1430, 1135, 6);
+    text(action, 70, 1450, 1135, 136, 53, ink, 'action', true);
   } else if (asset.type === 'flyer') {
     // Magazine cover with a masthead, editorial headline and photo spread.
     rect(dark, 0, 0, w, 136);

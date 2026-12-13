@@ -38,6 +38,7 @@ export class TextInputComponent
 {
   @Input() type: 'text' | 'password' | 'obscured' | 'date' | 'datetime-local' =
     'text';
+  @Input() colorPicker = false;
   @Input() name = '';
   @Input() label = '';
   @Input() placeholder = '';
@@ -62,6 +63,9 @@ export class TextInputComponent
     super();
   }
 
+  get swatchColor() {
+    return /^#[0-9a-f]{6}$/i.test(this.value) ? this.value : '#000000';
+  }
   onInput(event: Event): void {
     const input = event.target as HTMLInputElement;
     this.value = input.value;

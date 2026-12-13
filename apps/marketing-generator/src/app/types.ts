@@ -105,6 +105,7 @@ export interface MaterialDeliverableRequest {
 }
 
 export interface BrandProfile {
+  treatment?: 'studio' | 'editorial' | 'bold';
   businessName: string;
   tagline: string;
   primaryColor: string;

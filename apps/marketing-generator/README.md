@@ -35,7 +35,7 @@ The app currently supports:
 
 1. Select **Create a campaign**. Enter the business, what you are promoting, what is included, the distinguishing detail and the exact action you want people to take. The sample catalog is optional. You can reuse details from the current custom campaign.
 2. Under **Audience**, enter the people you want to reach and their location. These details can appear in public copy. Use a customer-facing description and omit private notes. Add a destination beginning with `https://`, `tel:` or `mailto:` to make the action clickable. Without a destination, it appears as plain text.
-3. Under **Formats**, choose the main draft, any additional channels and any print materials. **Design** includes optional settings for image prompts and model suggestions where available.
+3. Under **Formats**, choose the main draft, any additional channels and any print materials. **Design** shows a local preview of the first direction. Select a format to see its first side, then choose a palette and style or adjust individual swatches. Use the optional artwork notes for image descriptions. Headline suggestions require a separate opt-in on an enabled host.
 4. Check **Review** and select **Create drafts**. Edit and download a draft on the results page. Expand the comparison section to switch concepts, manage versions or download a bundle.
 
 Individual HTML files are for review outside the application. Check the actual contact details, links, images and printed layout. A missing image is omitted. JSON, backups and combined strategy documents can contain internal notes and should be kept private.
@@ -49,6 +49,14 @@ The campaign design appears above the channel drafts. Select a material and side
 - **Download PDF** produces a Letter flyer, two-sided card, two landscape Letter sheets for a tri-fold, or an ad at its CSS print size. The brochure combines four editable panels with two art panels. Print at actual size and check folds and margins before a print run.
 - **Download PNG** saves the selected panel at its preset pixel dimensions. **Artwork only** exports the picture. These downloads are separate from HTML and JSON.
 - The graphic layout uses its own typography and strips rich text markup. Standard Latin PDF text is selectable. If the PDF font cannot encode a page, that page is rasterized. Remote photos need HTTPS and cross-origin access. Photos and AI pictures are compressed in browser storage, which has limited capacity.
+
+### Design choices
+
+A new campaign starts with Foundry (amber, navy and mint). Choosing **Reuse details** also copies the saved brand. Channel and format preferences carry over independently. The site theme is separate from campaign colors. Choose Coastal, Orchard, Plum or Monochrome, or use the color picker and six-digit hex fields. Invalid entries must be corrected before review.
+
+Studio varies the typography by format. Editorial favors serif headings and uses a centered, picture-first flyer. Bold swaps the primary and secondary color roles, with sans serif headlines and accented actions. Text on colored panels switches between black and white for contrast. Photography and generated images retain their original colors.
+
+The preview uses local template copy and an illustration. An accepted AI headline, an uploaded image or a different concept can change the final design. Brand name, logo URL and tagline in the handoff notes are reference information. The business name from the first step supplies the printed name.
 
 ### How the formats differ
 
