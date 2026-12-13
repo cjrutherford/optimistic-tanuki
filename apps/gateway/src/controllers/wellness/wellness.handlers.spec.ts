@@ -14,6 +14,7 @@ import { WellnessController } from './wellness.controller';
  * service fails.
  */
 describe('Gateway WellnessController handlers', () => {
+  const owner = { user: { userId: 'u-1', profileId: 'p-1' } };
   let controller: WellnessController;
   let wellnessClient: { send: jest.Mock; connect: jest.Mock };
   let aiClient: { send: jest.Mock; connect: jest.Mock };
@@ -171,13 +172,14 @@ describe('Gateway WellnessController handlers', () => {
       wellnessClient.send.mockReturnValue(of({ id: 'df-1' }));
 
       await expect(
-        controller.updateDailyFour('df-1', { gratitude: 'coffee' })
+        controller.updateDailyFour('df-1', { gratitude: 'coffee' }, owner)
       ).resolves.toEqual({ id: 'df-1' });
 
       expect(lastPattern(wellnessClient)).toEqual({
         cmd: WellnessCommands.UPDATE_DAILY_FOUR,
       });
       expect(lastPayload(wellnessClient)).toEqual({
+        profileId: 'p-1',
         id: 'df-1',
         dto: { gratitude: 'coffee' },
       });
@@ -189,7 +191,7 @@ describe('Gateway WellnessController handlers', () => {
       );
 
       await expect(
-        controller.updateDailyFour('df-1', {})
+        controller.updateDailyFour('df-1', {}, owner)
       ).rejects.toMatchObject({
         message: 'Failed to update DailyFour entry',
         status: HttpStatus.INTERNAL_SERVER_ERROR,
@@ -199,13 +201,16 @@ describe('Gateway WellnessController handlers', () => {
     it('deletes an entry by id', async () => {
       wellnessClient.send.mockReturnValue(of({ deleted: true }));
 
-      await expect(controller.deleteDailyFour('df-1')).resolves.toEqual({
+      await expect(controller.deleteDailyFour('df-1', owner)).resolves.toEqual({
         deleted: true,
       });
       expect(lastPattern(wellnessClient)).toEqual({
         cmd: WellnessCommands.DELETE_DAILY_FOUR,
       });
-      expect(lastPayload(wellnessClient)).toEqual({ id: 'df-1' });
+      expect(lastPayload(wellnessClient)).toEqual({
+        profileId: 'p-1',
+        id: 'df-1',
+      });
     });
 
     it('converts a delete failure into a 500', async () => {
@@ -213,7 +218,9 @@ describe('Gateway WellnessController handlers', () => {
         throwError(() => new Error('db down'))
       );
 
-      await expect(controller.deleteDailyFour('df-1')).rejects.toMatchObject({
+      await expect(
+        controller.deleteDailyFour('df-1', owner)
+      ).rejects.toMatchObject({
         message: 'Failed to delete DailyFour entry',
         status: HttpStatus.INTERNAL_SERVER_ERROR,
       });
@@ -232,8 +239,7 @@ describe('Gateway WellnessController handlers', () => {
             gratitude: 'c',
             plannedPleasurable: 'd',
           },
-          { user: { userId: 'u-1' } },
-          'wellness'
+          owner
         )
       ).rejects.toMatchObject({
         message: 'Failed to create DailyFour entry',
@@ -246,21 +252,21 @@ describe('Gateway WellnessController handlers', () => {
         throwError(() => new Error('db down'))
       );
 
-      await expect(controller.getDailyFour({})).rejects.toMatchObject({
+      await expect(controller.getDailyFour(owner)).rejects.toMatchObject({
         message: 'Failed to fetch DailyFour entries',
         status: HttpStatus.INTERNAL_SERVER_ERROR,
       });
     });
 
-    it('treats any publicOnly value other than the string "true" as a per-user read', async () => {
+    it('treats any publicOnly value other than the string "true" as a per-profile read', async () => {
       wellnessClient.send.mockReturnValue(of([]));
 
-      await controller.getDailyFour({ user: { userId: 'u-1' } }, 'false');
+      await controller.getDailyFour(owner, 'false');
 
       expect(lastPattern(wellnessClient)).toEqual({
-        cmd: WellnessCommands.GET_DAILY_FOUR_BY_USER,
+        cmd: WellnessCommands.GET_DAILY_FOUR_BY_PROFILE,
       });
-      expect(lastPayload(wellnessClient)).toBe('u-1');
+      expect(lastPayload(wellnessClient)).toEqual({ profileId: 'p-1' });
     });
   });
 
@@ -269,13 +275,14 @@ describe('Gateway WellnessController handlers', () => {
       wellnessClient.send.mockReturnValue(of({ id: 'ds-1' }));
 
       await expect(
-        controller.updateDailySix('ds-1', { judgement: 'harsh' })
+        controller.updateDailySix('ds-1', { judgement: 'harsh' }, owner)
       ).resolves.toEqual({ id: 'ds-1' });
 
       expect(lastPattern(wellnessClient)).toEqual({
         cmd: WellnessCommands.UPDATE_DAILY_SIX,
       });
       expect(lastPayload(wellnessClient)).toEqual({
+        profileId: 'p-1',
         id: 'ds-1',
         dto: { judgement: 'harsh' },
       });
@@ -286,24 +293,27 @@ describe('Gateway WellnessController handlers', () => {
         throwError(() => new Error('db down'))
       );
 
-      await expect(controller.updateDailySix('ds-1', {})).rejects.toMatchObject(
-        {
-          message: 'Failed to update DailySix entry',
-          status: HttpStatus.INTERNAL_SERVER_ERROR,
-        }
-      );
+      await expect(
+        controller.updateDailySix('ds-1', {}, owner)
+      ).rejects.toMatchObject({
+        message: 'Failed to update DailySix entry',
+        status: HttpStatus.INTERNAL_SERVER_ERROR,
+      });
     });
 
     it('deletes an entry by id', async () => {
       wellnessClient.send.mockReturnValue(of({ deleted: true }));
 
-      await expect(controller.deleteDailySix('ds-1')).resolves.toEqual({
+      await expect(controller.deleteDailySix('ds-1', owner)).resolves.toEqual({
         deleted: true,
       });
       expect(lastPattern(wellnessClient)).toEqual({
         cmd: WellnessCommands.DELETE_DAILY_SIX,
       });
-      expect(lastPayload(wellnessClient)).toEqual({ id: 'ds-1' });
+      expect(lastPayload(wellnessClient)).toEqual({
+        profileId: 'p-1',
+        id: 'ds-1',
+      });
     });
 
     it('converts a delete failure into a 500', async () => {
@@ -311,7 +321,9 @@ describe('Gateway WellnessController handlers', () => {
         throwError(() => new Error('db down'))
       );
 
-      await expect(controller.deleteDailySix('ds-1')).rejects.toMatchObject({
+      await expect(
+        controller.deleteDailySix('ds-1', owner)
+      ).rejects.toMatchObject({
         message: 'Failed to delete DailySix entry',
         status: HttpStatus.INTERNAL_SERVER_ERROR,
       });
@@ -326,13 +338,13 @@ describe('Gateway WellnessController handlers', () => {
         controller.createDailySix(
           {
             affirmation: 'a',
+            plannedPleasurable: 'f',
             judgement: 'b',
             nonJudgement: 'c',
             mindfulActivity: 'd',
             gratitude: 'e',
           },
-          { user: { userId: 'u-1' } },
-          'wellness'
+          owner
         )
       ).rejects.toMatchObject({
         message: 'Failed to create DailySix entry',

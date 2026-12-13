@@ -1,6 +1,7 @@
 import {
   Controller,
   Get,
+  Header,
   Post,
   Patch,
   Delete,
@@ -24,10 +25,21 @@ import {
   WellnessCommands,
   WellnessAiCommands,
 } from '@optimistic-tanuki/constants';
-import { AppScope } from '../../decorators/appscope.decorator';
+
 import { LongRunning } from '../../decorators/request-timeout.decorator';
 import { AuthGuard } from '../../auth/auth.guard';
 import { Public } from '../../decorators/public.decorator';
+
+type JournalRequest = { user?: { userId?: string; profileId?: string } };
+
+type DailyFour = {
+  affirmation: string;
+  mindfulActivity: string;
+  gratitude: string;
+  plannedPleasurable: string;
+  public?: boolean;
+};
+type DailySix = DailyFour & { judgement: string; nonJudgement: string };
 
 @ApiTags('wellness')
 @Controller('wellness')
@@ -65,8 +77,8 @@ export class WellnessController {
           data
         )
       );
-    } catch (error) {
-      this.logger.error('Error generating AI prompt:', error);
+    } catch {
+      this.logger.error('Error generating AI prompt:');
       throw new HttpException(
         'Failed to generate AI prompt',
         HttpStatus.INTERNAL_SERVER_ERROR
@@ -87,8 +99,8 @@ export class WellnessController {
           data
         )
       );
-    } catch (error) {
-      this.logger.error('Error getting wellness context:', error);
+    } catch {
+      this.logger.error('Error getting wellness context:');
       throw new HttpException(
         'Failed to get wellness context',
         HttpStatus.INTERNAL_SERVER_ERROR
@@ -108,8 +120,8 @@ export class WellnessController {
           data
         )
       );
-    } catch (error) {
-      this.logger.error('Error getting affirmation:', error);
+    } catch {
+      this.logger.error('Error getting affirmation:');
       throw new HttpException(
         'Failed to get affirmation suggestion',
         HttpStatus.INTERNAL_SERVER_ERROR
@@ -131,8 +143,8 @@ export class WellnessController {
           data
         )
       );
-    } catch (error) {
-      this.logger.error('Error getting mindful activity:', error);
+    } catch {
+      this.logger.error('Error getting mindful activity:');
       throw new HttpException(
         'Failed to get mindful activity suggestion',
         HttpStatus.INTERNAL_SERVER_ERROR
@@ -152,8 +164,8 @@ export class WellnessController {
           data
         )
       );
-    } catch (error) {
-      this.logger.error('Error analyzing gratitude:', error);
+    } catch {
+      this.logger.error('Error analyzing gratitude:');
       throw new HttpException(
         'Failed to analyze gratitude',
         HttpStatus.INTERNAL_SERVER_ERROR
@@ -173,8 +185,8 @@ export class WellnessController {
           data
         )
       );
-    } catch (error) {
-      this.logger.error('Error reflecting on judgment:', error);
+    } catch {
+      this.logger.error('Error reflecting on judgment:');
       throw new HttpException(
         'Failed to generate judgment reflection',
         HttpStatus.INTERNAL_SERVER_ERROR
@@ -182,252 +194,174 @@ export class WellnessController {
     }
   }
 
-  // Public so `?publicOnly=true` browsing works with no token at all, but
-  // AuthGuard now runs to OPTIONALLY attach a signature-verified
-  // `request.user` when a valid token is present. The owning userId comes
-  // from that guard-verified context — never from the `@User()` decorator,
-  // which decodes the token WITHOUT verifying its signature (and, separately,
-  // ignored the `'userId'` selector entirely, handing back the whole raw
-  // payload) and would let a forged userId attribute an entry to a victim.
-  @Public()
+  private profile(req: JournalRequest) {
+    if (!req.user?.userId) {
+      throw new HttpException(
+        'Sign in to use your journal',
+        HttpStatus.UNAUTHORIZED
+      );
+    }
+    if (!req.user.profileId?.trim()) {
+      throw new HttpException(
+        'An active profile is required',
+        HttpStatus.FORBIDDEN
+      );
+    }
+    return req.user.profileId;
+  }
+
+  private async journal(
+    cmd: WellnessCommands,
+    payload: object,
+    failure: string
+  ) {
+    try {
+      return await firstValueFrom(this.wellnessClient.send({ cmd }, payload));
+    } catch (error) {
+      const message =
+        typeof error === 'string'
+          ? error
+          : (error as { message?: string })?.message;
+      if (message === 'Invalid journal entry') {
+        throw new HttpException(message, HttpStatus.BAD_REQUEST);
+      }
+      if (
+        typeof message === 'string' &&
+        /^(Not authorized to (update|delete) this entry|Daily(Four|Six) entry not found)$/.test(
+          message
+        )
+      ) {
+        throw new HttpException(
+          'Journal entry not found',
+          HttpStatus.NOT_FOUND
+        );
+      }
+      this.logger.error(failure);
+      throw new HttpException(failure, HttpStatus.INTERNAL_SERVER_ERROR);
+    }
+  }
+
   @UseGuards(AuthGuard)
   @Post('daily-four')
   @ApiOperation({ summary: 'Create a Daily Four entry' })
-  @ApiResponse({ status: 201, description: 'Entry created successfully' })
-  async createDailyFour(
-    @Body()
-    data: {
-      affirmation: string;
-      mindfulActivity: string;
-      gratitude: string;
-      plannedPleasurable: string;
-      public?: boolean;
-    },
-    @Req() req: { user?: { userId?: string } },
-    @AppScope() appScope: string
-  ) {
-    try {
-      const userId = req.user?.userId;
-      this.logger.log(
-        `Creating DailyFour for user ${userId} in scope ${appScope}`
-      );
-      return await firstValueFrom(
-        this.wellnessClient.send(
-          { cmd: WellnessCommands.CREATE_DAILY_FOUR },
-          { userId, dto: data }
-        )
-      );
-    } catch (error) {
-      this.logger.error('Error creating DailyFour:', error);
-      throw new HttpException(
-        'Failed to create DailyFour entry',
-        HttpStatus.INTERNAL_SERVER_ERROR
-      );
-    }
+  async createDailyFour(@Body() dto: DailyFour, @Req() req: JournalRequest) {
+    return this.journal(
+      WellnessCommands.CREATE_DAILY_FOUR,
+      { profileId: this.profile(req), dto },
+      'Failed to create DailyFour entry'
+    );
   }
 
-  // Public + guard-verified-optional identity, same rationale as
-  // createDailyFour above.
   @Public()
   @UseGuards(AuthGuard)
+  @Header('Cache-Control', 'private, no-store')
   @Get('daily-four')
   @ApiOperation({ summary: 'Get Daily Four entries' })
   async getDailyFour(
-    @Req() req: { user?: { userId?: string } },
-    @Query('publicOnly') publicOnly?: string
+    @Req() req: JournalRequest,
+    @Query('publicOnly') publicOnly?: string,
+    @Query('public') legacyPublic?: string
   ) {
-    try {
-      if (publicOnly === 'true') {
-        return await firstValueFrom(
-          this.wellnessClient.send(
-            { cmd: WellnessCommands.GET_DAILY_FOUR_ALL },
-            { publicOnly: true }
-          )
-        );
-      }
-      return await firstValueFrom(
-        this.wellnessClient.send(
-          { cmd: WellnessCommands.GET_DAILY_FOUR_BY_USER },
-          req.user?.userId
-        )
-      );
-    } catch (error) {
-      this.logger.error('Error fetching DailyFour:', error);
-      throw new HttpException(
-        'Failed to fetch DailyFour entries',
-        HttpStatus.INTERNAL_SERVER_ERROR
+    const failure = 'Failed to fetch DailyFour entries';
+    if (publicOnly === 'true' || legacyPublic === 'true') {
+      return this.journal(
+        WellnessCommands.GET_DAILY_FOUR_ALL,
+        { publicOnly: true },
+        failure
       );
     }
+    return this.journal(
+      WellnessCommands.GET_DAILY_FOUR_BY_PROFILE,
+      { profileId: this.profile(req) },
+      failure
+    );
   }
 
+  @UseGuards(AuthGuard)
   @Patch('daily-four/:id')
   @ApiOperation({ summary: 'Update a Daily Four entry' })
   async updateDailyFour(
     @Param('id') id: string,
-    @Body()
-    data: {
-      affirmation?: string;
-      mindfulActivity?: string;
-      gratitude?: string;
-      plannedPleasurable?: string;
-      public?: boolean;
-    }
+    @Body() dto: Partial<DailyFour>,
+    @Req() req: JournalRequest
   ) {
-    try {
-      return await firstValueFrom(
-        this.wellnessClient.send(
-          { cmd: WellnessCommands.UPDATE_DAILY_FOUR },
-          { id, dto: data }
-        )
-      );
-    } catch (error) {
-      this.logger.error('Error updating DailyFour:', error);
-      throw new HttpException(
-        'Failed to update DailyFour entry',
-        HttpStatus.INTERNAL_SERVER_ERROR
-      );
-    }
+    return this.journal(
+      WellnessCommands.UPDATE_DAILY_FOUR,
+      { id, profileId: this.profile(req), dto },
+      'Failed to update DailyFour entry'
+    );
   }
 
+  @UseGuards(AuthGuard)
   @Delete('daily-four/:id')
   @ApiOperation({ summary: 'Delete a Daily Four entry' })
-  async deleteDailyFour(@Param('id') id: string) {
-    try {
-      return await firstValueFrom(
-        this.wellnessClient.send(
-          { cmd: WellnessCommands.DELETE_DAILY_FOUR },
-          { id }
-        )
-      );
-    } catch (error) {
-      this.logger.error('Error deleting DailyFour:', error);
-      throw new HttpException(
-        'Failed to delete DailyFour entry',
-        HttpStatus.INTERNAL_SERVER_ERROR
-      );
-    }
+  async deleteDailyFour(@Param('id') id: string, @Req() req: JournalRequest) {
+    return this.journal(
+      WellnessCommands.DELETE_DAILY_FOUR,
+      { id, profileId: this.profile(req) },
+      'Failed to delete DailyFour entry'
+    );
   }
 
-  // Public + guard-verified-optional identity, same rationale as
-  // createDailyFour above.
-  @Public()
   @UseGuards(AuthGuard)
   @Post('daily-six')
   @ApiOperation({ summary: 'Create a Daily Six entry' })
-  @ApiResponse({ status: 201, description: 'Entry created successfully' })
-  async createDailySix(
-    @Body()
-    data: {
-      affirmation: string;
-      judgement: string;
-      nonJudgement: string;
-      mindfulActivity: string;
-      gratitude: string;
-      public?: boolean;
-    },
-    @Req() req: { user?: { userId?: string } },
-    @AppScope() appScope: string
-  ) {
-    try {
-      const userId = req.user?.userId;
-      this.logger.log(
-        `Creating DailySix for user ${userId} in scope ${appScope}`
-      );
-      return await firstValueFrom(
-        this.wellnessClient.send(
-          { cmd: WellnessCommands.CREATE_DAILY_SIX },
-          { userId, dto: data }
-        )
-      );
-    } catch (error) {
-      this.logger.error('Error creating DailySix:', error);
-      throw new HttpException(
-        'Failed to create DailySix entry',
-        HttpStatus.INTERNAL_SERVER_ERROR
-      );
-    }
+  async createDailySix(@Body() dto: DailySix, @Req() req: JournalRequest) {
+    return this.journal(
+      WellnessCommands.CREATE_DAILY_SIX,
+      { profileId: this.profile(req), dto },
+      'Failed to create DailySix entry'
+    );
   }
 
-  // Public + guard-verified-optional identity, same rationale as
-  // createDailyFour above.
   @Public()
   @UseGuards(AuthGuard)
+  @Header('Cache-Control', 'private, no-store')
   @Get('daily-six')
   @ApiOperation({ summary: 'Get Daily Six entries' })
   async getDailySix(
-    @Req() req: { user?: { userId?: string } },
-    @Query('publicOnly') publicOnly?: string
+    @Req() req: JournalRequest,
+    @Query('publicOnly') publicOnly?: string,
+    @Query('public') legacyPublic?: string
   ) {
-    try {
-      if (publicOnly === 'true') {
-        return await firstValueFrom(
-          this.wellnessClient.send(
-            { cmd: WellnessCommands.GET_DAILY_SIX_ALL },
-            { publicOnly: true }
-          )
-        );
-      }
-      return await firstValueFrom(
-        this.wellnessClient.send(
-          { cmd: WellnessCommands.GET_DAILY_SIX_BY_USER },
-          req.user?.userId
-        )
-      );
-    } catch (error) {
-      this.logger.error('Error fetching DailySix:', error);
-      throw new HttpException(
-        'Failed to fetch DailySix entries',
-        HttpStatus.INTERNAL_SERVER_ERROR
+    const failure = 'Failed to fetch DailySix entries';
+    if (publicOnly === 'true' || legacyPublic === 'true') {
+      return this.journal(
+        WellnessCommands.GET_DAILY_SIX_ALL,
+        { publicOnly: true },
+        failure
       );
     }
+    return this.journal(
+      WellnessCommands.GET_DAILY_SIX_BY_PROFILE,
+      { profileId: this.profile(req) },
+      failure
+    );
   }
 
+  @UseGuards(AuthGuard)
   @Patch('daily-six/:id')
   @ApiOperation({ summary: 'Update a Daily Six entry' })
   async updateDailySix(
     @Param('id') id: string,
-    @Body()
-    data: {
-      affirmation?: string;
-      judgement?: string;
-      nonJudgement?: string;
-      mindfulActivity?: string;
-      gratitude?: string;
-      public?: boolean;
-    }
+    @Body() dto: Partial<DailySix>,
+    @Req() req: JournalRequest
   ) {
-    try {
-      return await firstValueFrom(
-        this.wellnessClient.send(
-          { cmd: WellnessCommands.UPDATE_DAILY_SIX },
-          { id, dto: data }
-        )
-      );
-    } catch (error) {
-      this.logger.error('Error updating DailySix:', error);
-      throw new HttpException(
-        'Failed to update DailySix entry',
-        HttpStatus.INTERNAL_SERVER_ERROR
-      );
-    }
+    return this.journal(
+      WellnessCommands.UPDATE_DAILY_SIX,
+      { id, profileId: this.profile(req), dto },
+      'Failed to update DailySix entry'
+    );
   }
 
+  @UseGuards(AuthGuard)
   @Delete('daily-six/:id')
   @ApiOperation({ summary: 'Delete a Daily Six entry' })
-  async deleteDailySix(@Param('id') id: string) {
-    try {
-      return await firstValueFrom(
-        this.wellnessClient.send(
-          { cmd: WellnessCommands.DELETE_DAILY_SIX },
-          { id }
-        )
-      );
-    } catch (error) {
-      this.logger.error('Error deleting DailySix:', error);
-      throw new HttpException(
-        'Failed to delete DailySix entry',
-        HttpStatus.INTERNAL_SERVER_ERROR
-      );
-    }
+  async deleteDailySix(@Param('id') id: string, @Req() req: JournalRequest) {
+    return this.journal(
+      WellnessCommands.DELETE_DAILY_SIX,
+      { id, profileId: this.profile(req) },
+      'Failed to delete DailySix entry'
+    );
   }
 }

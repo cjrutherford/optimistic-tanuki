@@ -2,7 +2,7 @@
 
 December 12, 2026 · Repository baseline `b15208277` · Release assessment
 
-**Three standalone products are live. Opportunity Compass is the strongest candidate for controlled staging. No additional product has enough evidence for public launch.** The first fix I recommend is D6 journal ownership. The client, gateway and backend disagree about how to read and change private entries. Keep the existing public sites under operational review in parallel.
+**Three standalone products are live. Opportunity Compass is the strongest candidate for controlled staging. No additional product has enough evidence for public launch.** D6 passed local journal ownership and sharing checks. Data rights, real identity and operational qualification remain open.
 
 The [acceptance plan](../plans/2026-12-10-platform-acceptance-completion.md) supplies the work IDs. This review updates priorities using the later evidence. The [original inventory](2026-12-10-remaining-application-inventory.md) explains the product boundaries. This pass combined earlier acceptance records, current source review and three focused unit suites. It did not query production or repeat browser, load or recovery trials.
 
@@ -37,23 +37,23 @@ The 34 Nx projects with names ending in `e2e` are separate test infrastructure. 
 
 A failed privacy, correctness or recovery requirement blocks launch regardless of the number of passing tests. A missing trial leaves the outcome unverified. Live means that the last recorded deployment served traffic. It does not certify every feature or a later build.
 
-| Decision                              | Applications                                                        | What determines the decision                                                                                         |
-| ------------------------------------- | ------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------- |
-| Keep live and follow up               | Forge of Will, Optimistic Tanuki, Towne Square                      | The recorded rollout passed runtime checks. Verify the journeys below and correct Towne Square locality.             |
-| Stage with synthetic data only        | Opportunity Compass                                                 | Local lifecycle, concurrency and rollback evidence is strong enough to test the intended infrastructure.             |
-| Hold public release                   | FinCommander, Signal House, Open for Business and its Builder       | Financial consistency, account rights and operational gaps remain product-specific blockers.                         |
-| Hold public release                   | D6, Let's Go, Signal Foundry                                        | The source findings below affect ownership, shared devices and recovery. Each needs a complete user trial.           |
-| Website acceptance pending            | HAI, Christopher Rutherford, Digital Grange                         | No current end-to-end evidence in this review closes delivery or publishing for these sites.                         |
-| Hold transactions                     | HAI Store, HAI Computer                                             | A working cart or quote alone cannot establish settlement, fulfillment or refunds.                                   |
-| Qualify per customer                  | Civic Core, Field Flow, Practice Vault, Project Nexus               | Each requires tenant-specific permissions, workflow and recovery evidence.                                           |
-| Qualify with the consuming deployment | Setup Console, Configurable Client, Owner Console, Developer Portal | Setup has a local core install result. Prove each enabled configuration and privileged operation before exposing it. |
+| Decision                              | Applications                                                        | What determines the decision                                                                                               |
+| ------------------------------------- | ------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
+| Keep live and follow up               | Forge of Will, Optimistic Tanuki, Towne Square                      | The recorded rollout passed runtime checks. Verify the journeys below and correct Towne Square locality.                   |
+| Stage with synthetic data only        | Opportunity Compass                                                 | Local lifecycle, concurrency and rollback evidence is strong enough to test the intended infrastructure.                   |
+| Hold public release                   | FinCommander, Signal House, Open for Business and its Builder       | Financial consistency, account rights and operational gaps remain product-specific blockers.                               |
+| Hold public release                   | D6, Let's Go, Signal Foundry                                        | D6 needs full identity and data rights trials. Shared-device isolation and storage recovery remain open for the other two. |
+| Website acceptance pending            | HAI, Christopher Rutherford, Digital Grange                         | No current end-to-end evidence in this review closes delivery or publishing for these sites.                               |
+| Hold transactions                     | HAI Store, HAI Computer                                             | A working cart or quote alone cannot establish settlement, fulfillment or refunds.                                         |
+| Qualify per customer                  | Civic Core, Field Flow, Practice Vault, Project Nexus               | Each requires tenant-specific permissions, workflow and recovery evidence.                                                 |
+| Qualify with the consuming deployment | Setup Console, Configurable Client, Owner Console, Developer Portal | Setup has a local core install result. Prove each enabled configuration and privileged operation before exposing it.       |
 
 The two development tools have no public release decision. The backend table assigns the remaining projects to shared checks. No independent service approval is implied.
 
 ## Recommended order
 
 1. **Protect current users.** Keep R01–R03 operational follow-up active, particularly Daylight locality, source health and notifications. Resolve the staging overlay failure before relying on that delivery path.
-2. **Repair the three newly assessed products.** Start with R10 ownership and sharing, then R08 learner isolation and R09 recovery. The lettered steps below describe remaining acceptance work.
+2. **Repair the three newly assessed products.** Follow the local R10 journal checks with R08 learner isolation and R09 recovery. The lettered steps below describe remaining acceptance work.
 3. **Close known blockers on the four reviewed products.** Start with FinCommander transaction integrity and the two missing account-rights integrations. Opportunity Compass can enter controlled staging with synthetic data while external approvals are pending.
 4. **Qualify the websites and shared commercial flows.** W01–W03 can ship separately. C01 precedes paid Store, paid business modules and Field Flow deposits. C02 also depends on supplier provenance and installation.
 5. **Qualify templates against a chosen tenant.** Prioritize an actual customer commitment. Pull S01–S04 and the relevant service checks into each release as needed. Do not hold a website for an unrelated runner, bank or payments decision.
@@ -99,18 +99,14 @@ This is [the marketing generator](../../apps/marketing-generator/README.md). Ope
 
 ### R10 · D6 / Daily Reflections — wellness team
 
-**Release blocker for both journal types.** The [gateway](../../apps/gateway/src/controllers/wellness/wellness.controller.ts) uses [user-based commands](../../libs/constants/src/lib/libs/wellness.ts), while [wellness](../../apps/wellness/src/app/wellness.controller.ts) listens for [profile-based commands](../../apps/wellness/src/app/wellness.commands.ts). Create sends `userId`, private reads use a different command name, and update and delete omit the required `profileId`. The [feed](../../apps/d6/src/app/services/feed.service.ts) requests `public=true` while the gateway selects public entries only for `publicOnly=true`. These are source-level mismatches. No cross-account disclosure was demonstrated.
+**Local journal checks passed. Public launch remains on hold.** The [R10 evidence](evidence/2026-12-12-d6-journals/README.md) supersedes the initial contract finding. Both journals use the [shared commands](../../libs/constants/src/lib/libs/wellness.ts) and the gateway's verified profile. Daily Six now retains all six answers.
 
-Use one shared command definition, derive the verified profile at the gateway and reject missing identity for private operations. Before accepting the fix, follow both entry types from browser through gateway to storage. Check two profiles, an anonymous visitor, an explicit share followed by withdrawal, and owner-only edits and deletion.
-
-The [Daily Four](../../apps/d6/src/app/services/daily-four.service.ts), [Daily Six](../../apps/d6/src/app/services/daily-six.service.ts) and [feed](../../apps/d6/src/app/services/feed.service.ts) clients exist. Establish dedicated browser coverage with synthetic reflections.
-
-| Step | Work                                                                                   | Acceptance evidence                                                                                                                              |
-| ---- | -------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
-| A    | Create, edit and revisit private entries across sign-out and account switching.        | Another profile cannot list, read or modify an entry through either UI or API. No stale content appears after switching accounts.                |
-| B    | Deliberately share one entry, withdraw it and delete it.                               | Verify the audience from a second account and anonymously, including direct links, cached feeds and notifications. Private entries stay private. |
-| C    | Trace optional AI context, export, deletion, retention and restore.                    | Show what is sent, obtain the required choice, exercise provider failure and verify deletion across derived records. Document backup treatment.  |
-| D    | Verify mobile entry, accessibility, moderation of shared content and product language. | A complete daily journey works without AI. State wellness limits accurately and identify the support owner before accepting sensitive entries.   |
+| Step | Local result                                                                                      | Remaining acceptance                                                                           |
+| ---- | ------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------- |
+| A    | Private create, edit, reload and account switching passed with synthetic sessions.                | Verify real registration, sign-out, revocation and multiple profiles under one account.        |
+| B    | Sharing, second-account and anonymous readback, withdrawal, no-store headers and deletion passed. | Confirm deployed cache behavior and any linked views or notifications.                         |
+| C    | Both journals completed without AI. Explicit feedback survived a simulated provider outage.       | Verify provider processing, account export and deletion, retention, backups and restore.       |
+| D    | Mobile Chrome completed both journeys. The About page explains audience and wellness limits.      | Check accessibility, moderation, incident handling, support ownership and deployment recovery. |
 
 ## Four reviewed products with work remaining
 

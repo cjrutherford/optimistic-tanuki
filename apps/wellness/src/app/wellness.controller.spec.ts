@@ -17,7 +17,7 @@ import { DailySixService } from './services/daily-six.service';
 interface ServiceMock {
   create: jest.Mock;
   findByProfileId: jest.Mock;
-  findAll: jest.Mock;
+  findPublic: jest.Mock;
   update: jest.Mock;
   delete: jest.Mock;
 }
@@ -25,7 +25,7 @@ interface ServiceMock {
 const serviceMock = (): ServiceMock => ({
   create: jest.fn(async () => ({ id: 'created' })),
   findByProfileId: jest.fn(async () => [{ id: 'by-profile' }]),
-  findAll: jest.fn(async () => [{ id: 'all' }]),
+  findPublic: jest.fn(async () => [{ id: 'all' }]),
   update: jest.fn(async () => ({ id: 'updated' })),
   delete: jest.fn(async () => undefined),
 });
@@ -79,14 +79,10 @@ describe('WellnessController', () => {
       expect(result).toEqual([{ id: 'by-profile' }]);
     });
 
-    it.each([
-      ['passes the public-only flag through', true],
-      ['passes an explicit false through', false],
-      ['passes undefined when the flag is absent', undefined],
-    ])('%s', async (_case, publicOnly) => {
-      const result = await controller.getAllDailyFour(publicOnly);
+    it('only lists shared entries', async () => {
+      const result = await controller.getAllDailyFour();
 
-      expect(dailyFour.findAll).toHaveBeenCalledWith(publicOnly);
+      expect(dailyFour.findPublic).toHaveBeenCalledWith();
       expect(result).toEqual([{ id: 'all' }]);
     });
 
@@ -104,10 +100,12 @@ describe('WellnessController', () => {
     });
 
     it('deletes with the id and profile split out', async () => {
-      await controller.deleteDailyFour({
-        id: 'entry-1',
-        profileId: 'profile-1',
-      });
+      await expect(
+        controller.deleteDailyFour({
+          id: 'entry-1',
+          profileId: 'profile-1',
+        })
+      ).resolves.toEqual({ deleted: true });
 
       expect(dailyFour.delete).toHaveBeenCalledWith('entry-1', 'profile-1');
       expect(dailySix.delete).not.toHaveBeenCalled();
@@ -118,6 +116,7 @@ describe('WellnessController', () => {
     it('creates against the daily six service', async () => {
       const dto = {
         affirmation: 'A',
+        plannedPleasurable: 'F',
         judgement: 'B',
         nonJudgement: 'C',
         mindfulActivity: 'D',
@@ -141,14 +140,10 @@ describe('WellnessController', () => {
       expect(result).toEqual([{ id: 'by-profile' }]);
     });
 
-    it.each([
-      ['passes the public-only flag through', true],
-      ['passes an explicit false through', false],
-      ['passes undefined when the flag is absent', undefined],
-    ])('%s', async (_case, publicOnly) => {
-      const result = await controller.getAllDailySix(publicOnly);
+    it('only lists shared entries', async () => {
+      const result = await controller.getAllDailySix();
 
-      expect(dailySix.findAll).toHaveBeenCalledWith(publicOnly);
+      expect(dailySix.findPublic).toHaveBeenCalledWith();
       expect(result).toEqual([{ id: 'all' }]);
     });
 
@@ -166,10 +161,12 @@ describe('WellnessController', () => {
     });
 
     it('deletes with the id and profile split out', async () => {
-      await controller.deleteDailySix({
-        id: 'entry-1',
-        profileId: 'profile-1',
-      });
+      await expect(
+        controller.deleteDailySix({
+          id: 'entry-1',
+          profileId: 'profile-1',
+        })
+      ).resolves.toEqual({ deleted: true });
 
       expect(dailySix.delete).toHaveBeenCalledWith('entry-1', 'profile-1');
       expect(dailyFour.delete).not.toHaveBeenCalled();

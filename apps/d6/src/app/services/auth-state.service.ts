@@ -59,12 +59,22 @@ export class AuthStateService {
         })
       );
       this._token.set(null);
+      const selected = this._selectedProfile();
+      if (
+        selected &&
+        (!response.data?.userId ||
+          selected.userId !== response.data.userId ||
+          (response.data.profileId && selected.id !== response.data.profileId))
+      ) {
+        this.persistSelectedProfile(null);
+      }
       this._user.set(response.data);
       this._isAuthenticated.set(true);
       return true;
     } catch {
       this._token.set(null);
       this._user.set(null);
+      if (this._selectedProfile()) this.persistSelectedProfile(null);
       this._isAuthenticated.set(false);
       return false;
     }

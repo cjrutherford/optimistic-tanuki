@@ -35,7 +35,7 @@ interface RepositoryMock {
 interface DailyService {
   create(profileId: string, dto: Record<string, unknown>): Promise<unknown>;
   findByProfileId(profileId: string): Promise<unknown[]>;
-  findAll(publicOnly?: boolean): Promise<unknown[]>;
+  findPublic(): Promise<unknown[]>;
   update(
     id: string,
     profileId: string,
@@ -64,6 +64,7 @@ const cases = [
     notFound: 'DailySix entry not found',
     dto: {
       affirmation: 'I can do hard things',
+      plannedPleasurable: 'Reading',
       judgement: 'I was harsh',
       nonJudgement: 'I was fair',
       mindfulActivity: 'A walk',
@@ -153,33 +154,46 @@ describe.each(cases)('$name', ({ Service, Entity, notFound, dto }) => {
     });
   });
 
-  describe('findAll', () => {
-    it('returns everything newest first when publicOnly is not set', async () => {
-      queryBuilder.getMany.mockResolvedValue([{ id: 'entry-1' }]);
-
-      const found = await service.findAll();
-
-      expect(queryBuilder.orderBy).toHaveBeenCalledWith(
-        'entry.createdAt',
-        'DESC'
-      );
-      expect(queryBuilder.where).not.toHaveBeenCalled();
-      expect(found).toEqual([{ id: 'entry-1' }]);
+  it('never lists unshared entries in the feed', async () => {
+    await service.findPublic();
+    expect(queryBuilder.orderBy).toHaveBeenCalledWith(
+      'entry.createdAt',
+      'DESC'
+    );
+    expect(queryBuilder.where).toHaveBeenCalledWith('entry.public = :public', {
+      public: true,
     });
+  });
 
-    it('filters to public entries when publicOnly is set', async () => {
-      await service.findAll(true);
+  it('rejects missing identity before querying and malformed sharing flags', async () => {
+    await expect(
+      service.findByProfileId(undefined as unknown as string)
+    ).rejects.toThrow();
+    expect(repository.find).not.toHaveBeenCalled();
+    await expect(
+      service.create('owner', { ...dto, public: 'false' })
+    ).rejects.toThrow();
+    expect(repository.save).not.toHaveBeenCalled();
+  });
 
-      expect(queryBuilder.where).toHaveBeenCalledWith(
-        'entry.public = :public',
-        { public: true }
-      );
+  it('keeps database identity and ownership immutable on create and update', async () => {
+    const extra = { id: 'other', profileId: 'other', createdAt: 'yesterday' };
+    await service.create('owner', { ...dto, ...extra });
+    expect(repository.create).toHaveBeenCalledWith({
+      ...dto,
+      profileId: 'owner',
+      public: false,
     });
-
-    it('does not filter when publicOnly is explicitly false', async () => {
-      await service.findAll(false);
-
-      expect(queryBuilder.where).not.toHaveBeenCalled();
+    repository.findOne.mockResolvedValue({
+      id: 'entry',
+      profileId: 'owner',
+      public: true,
+    });
+    await service.update('entry', 'owner', { ...extra, public: false });
+    expect(repository.save).toHaveBeenLastCalledWith({
+      id: 'entry',
+      profileId: 'owner',
+      public: false,
     });
   });
 

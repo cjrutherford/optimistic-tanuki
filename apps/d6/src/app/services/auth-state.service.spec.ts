@@ -76,6 +76,17 @@ describe('AuthStateService', () => {
       expect(service.getToken()).toBeNull();
     });
 
+    it('clears a previous session’s selected profile on account switch', async () => {
+      service.persistSelectedProfile({ id: 'old', userId: 'first' });
+      const restored = service.restoreSession();
+      httpMock
+        .expectOne('/api/authentication/session')
+        .flush({ data: { userId: 'second', profileId: 'new' } });
+      await restored;
+      expect(service.selectedProfile()).toBeNull();
+      expect(service.getPersistedSelectedProfile()).toBeNull();
+    });
+
     it('clears state on failure', async () => {
       service.setToken(makeToken({ sub: 'x' }));
       const restored = service.restoreSession();

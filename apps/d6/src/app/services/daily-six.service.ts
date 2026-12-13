@@ -4,11 +4,11 @@ import { Observable } from 'rxjs';
 
 export interface DailySixEntry {
   id: string;
-  userId: string;
+  profileId: string;
   affirmation: string;
   judgement: string;
   nonJudgement: string;
-  plannedPleasurable: string;
+  plannedPleasurable: string | null;
   mindfulActivity: string;
   gratitude: string;
   public: boolean;
@@ -36,17 +36,12 @@ export class DailySixService {
     return this.http.post<DailySixEntry>(this.baseUrl, dto);
   }
 
-  getByUserId(userId: string): Observable<DailySixEntry[]> {
-    const params = new HttpParams().set('userId', userId);
-    return this.http.get<DailySixEntry[]>(this.baseUrl, { params });
-  }
-
-  getAll(): Observable<DailySixEntry[]> {
+  getMine(): Observable<DailySixEntry[]> {
     return this.http.get<DailySixEntry[]>(this.baseUrl);
   }
 
   getPublic(): Observable<DailySixEntry[]> {
-    const params = new HttpParams().set('public', 'true');
+    const params = new HttpParams().set('publicOnly', 'true');
     return this.http.get<DailySixEntry[]>(this.baseUrl, { params });
   }
 
