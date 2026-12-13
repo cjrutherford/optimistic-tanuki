@@ -797,6 +797,7 @@ export function challengeFileName(languageId: string): string {
 export class ChallengePlaygroundModalComponent implements OnInit, OnDestroy {
   @Input({ required: true }) challenge!: ChallengeListItem;
   @Input() trackId = '';
+  @Input() profileId?: string;
   @Output() close = new EventEmitter<void>();
   @Output() solved = new EventEmitter<string>();
   @Output() visitLesson = new EventEmitter<ChallengeListItem>();
@@ -840,7 +841,11 @@ export class ChallengePlaygroundModalComponent implements OnInit, OnDestroy {
   ngOnInit(): void {
     this.isolateBackground();
     if (!this.challenge) return;
-    const draft = this.drafts.read(this.challenge.id);
+    const draft = this.drafts.read(
+      this.challenge.id,
+      this.profileId,
+      this.challenge.offeringId
+    );
     this.code = draft !== null ? draft : this.challenge.starterCode || '';
   }
 
@@ -934,14 +939,24 @@ export class ChallengePlaygroundModalComponent implements OnInit, OnDestroy {
   onCodeChanged(newCode: string): void {
     this.code = newCode;
     if (this.challenge) {
-      this.drafts.write(this.challenge.id, newCode);
+      this.drafts.write(
+        this.challenge.id,
+        newCode,
+        this.profileId,
+        this.challenge.offeringId
+      );
     }
   }
 
   resetStarterCode(): void {
     if (this.challenge) {
       this.code = this.challenge.starterCode || '';
-      this.drafts.write(this.challenge.id, this.code);
+      this.drafts.write(
+        this.challenge.id,
+        this.code,
+        this.profileId,
+        this.challenge.offeringId
+      );
       this.diagnostics = [];
       this.outcome = null;
     }

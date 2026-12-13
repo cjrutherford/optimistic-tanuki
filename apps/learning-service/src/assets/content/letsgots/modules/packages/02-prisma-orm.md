@@ -76,3 +76,14 @@ type UserPreview = Prisma.UserGetPayload<{
 ## Summary
 
 Prisma generates TypeScript types from your database schema, making database operations type-safe end-to-end. Schema changes automatically update your types.
+
+## Check your understanding
+
+You made a column optional. Why might an old build still call a string method on a missing value?
+
+<details>
+<summary>Compare your answer</summary>
+
+The generated client reflects the schema it was built from. Regenerate it, check the nullable type, handle null and test with a row that has no value.
+
+</details>

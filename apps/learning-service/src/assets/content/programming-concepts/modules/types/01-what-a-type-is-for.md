@@ -155,3 +155,14 @@ going forward:
 3. "Statically typed" and "strongly typed" are independent questions; this
    lesson is only about the first one, and later lessons build on it rather
    than repeat it.
+
+## Check your understanding
+
+A distance and a time are both numbers. How could a type help you spot a swapped argument?
+
+<details>
+<summary>Compare your answer</summary>
+
+Represent seconds and meters with distinct types. A function expecting a duration can then reject a distance before computing a meaningless result.
+
+</details>

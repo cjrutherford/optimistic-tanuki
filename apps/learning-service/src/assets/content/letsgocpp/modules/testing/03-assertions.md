@@ -166,3 +166,14 @@ TEST_CASE("range generator") {
 4. **Test edge cases** — empty inputs, negative values, boundaries
 5. **Test exceptions** — verify your code throws when it should
 6. **Use matchers** for readable, self-documenting assertions
+
+## Check your understanding
+
+A test checks that a list has one element and then reads its first element. Which Catch2 assertion belongs first?
+
+<details>
+<summary>Compare your answer</summary>
+
+Use REQUIRE for the size check so the test stops if the element is missing. Use CHECK for independent facts about the element.
+
+</details>

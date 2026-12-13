@@ -64,3 +64,14 @@ type CreateUserInput = z.infer<typeof createUserSchema>;
 ## Summary
 
 A type-safe API means bugs are caught at compile time, not at 3 AM in production. Share types between your server and client to eliminate an entire class of integration errors.
+
+## Check your understanding
+
+A client requests one book. How should it distinguish a missing book from an empty library?
+
+<details>
+<summary>Compare your answer</summary>
+
+Return 404 for a missing book by ID. A successful collection request can return 200 with an empty array. The client can now show the right message for each case.
+
+</details>

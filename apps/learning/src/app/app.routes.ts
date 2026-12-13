@@ -3,7 +3,6 @@ import { oauthCallbackRoutes } from '@optimistic-tanuki/auth-ui';
 import { CatalogComponent } from './catalog.component';
 import { OfferingComponent } from './offering.component';
 import { AuthorComponent } from './author.component';
-import { CourseEditorComponent } from './course-editor.component';
 import { DashboardComponent } from './dashboard.component';
 import { ModuleComponent } from './module.component';
 import { LandingComponent } from './landing.component';
@@ -46,7 +45,8 @@ export const appRoutes: Routes = [
   { path: 'author', component: AuthorComponent, title: "Authoring | Let's Go" },
   {
     path: 'author/:offeringId',
-    component: CourseEditorComponent,
+    loadComponent: () =>
+      import('./course-editor.component').then((m) => m.CourseEditorComponent),
     title: "Edit course | Let's Go",
   },
   {

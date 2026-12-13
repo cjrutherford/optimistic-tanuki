@@ -59,3 +59,14 @@ Once you accept that a timeout means "I stopped waiting" and nothing more, a few
 2. The work behind a timed-out call may have failed, may still be running, or may have already succeeded.
 3. A gateway default sized for ordinary requests will time out real work that just happens to be slower, and the user cannot tell that apart from the feature being broken.
 4. Fix the budget first; fix the ability to ask "did this happen" second, because only the second one closes the gap for good.
+
+## Check your understanding
+
+An order request times out after the server commits. What can the client safely conclude?
+
+<details>
+<summary>Compare your answer</summary>
+
+Only that it received no timely answer. Look up the original request or retry with the same idempotency key so the order is not duplicated.
+
+</details>

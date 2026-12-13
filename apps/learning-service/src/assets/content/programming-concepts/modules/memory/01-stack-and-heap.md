@@ -162,3 +162,14 @@ it because nobody asked the question.
 4. In Go, check escape decisions with `-gcflags="-m"` instead of guessing
 5. In Rust, read a compile error about ownership as a lifetime question, not
    a syntax obstacle
+
+## Check your understanding
+
+A function returns a result that must survive the call. Does that alone prove it needs a heap allocation?
+
+<details>
+<summary>Compare your answer</summary>
+
+No. The result may be moved or copied to the caller. What matters is that the caller cannot depend on storage whose lifetime ended on return.
+
+</details>

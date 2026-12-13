@@ -179,6 +179,7 @@ import { normalizeLearningReturnTo } from './route-return';
       @if (selectedChallenge(); as challenge) {
       <learning-playground-modal
         [challenge]="challenge"
+        [profileId]="person()?.profileId"
         (close)="closeModal()"
         (solved)="markSolved($event)"
         (visitLesson)="visitLesson($event)"

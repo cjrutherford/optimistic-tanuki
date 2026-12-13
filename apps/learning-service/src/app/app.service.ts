@@ -202,6 +202,17 @@ export class AppService {
     );
     if (!location) throw this.lessonNotFound(trackId, lessonId);
     const { offering, lesson } = location;
+    const sequence = offering.modules.flatMap((module) =>
+      module.lessons.map((item) => ({
+        moduleId: module.id,
+        lessonId: item.id,
+        title: item.title,
+      }))
+    );
+    const index = sequence.findIndex(
+      (item) =>
+        item.moduleId === location.module.id && item.lessonId === lesson.id
+    );
     // The track says which rendition to prefer, and the rendition says where
     // its words are. A course written inside the product carries them; the
     // four ported tracks point at a file that ships with the workspace.
@@ -216,6 +227,12 @@ export class AppService {
     return {
       lesson,
       offeringId: offering.id,
+      navigation: {
+        position: index + 1,
+        total: sequence.length,
+        previous: sequence[index - 1] ?? null,
+        next: sequence[index + 1] ?? null,
+      },
       content,
       // The work this lesson's author set. Separate from the exercises above,
       // which are code and belong to the ported tracks.

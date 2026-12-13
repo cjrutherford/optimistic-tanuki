@@ -85,3 +85,14 @@ to be weighed against each other every time a new one is proposed.
    the interface, in either direction.
 3. Degrading gracefully, like `resolveAuthor` does, is a benefit you only
    get once the failure is genuinely separate.
+
+## Check your understanding
+
+A shipping provider changes its response format. Where would you like the change to stop?
+
+<details>
+<summary>Compare your answer</summary>
+
+Translate the response in the shipping adapter. If the internal quote contract stays stable, the checkout page and pricing rules need no provider-specific edits.
+
+</details>

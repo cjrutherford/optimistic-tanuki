@@ -25,6 +25,7 @@ import {
   NOT_ENROLLED,
   OFFERING_NOT_FOUND,
   tutorialProgramTracks,
+  builtInProgramTracks,
 } from '@optimistic-tanuki/learning-domain';
 import { OfferingContentPatch } from './learning.repository';
 import { randomUUID } from 'crypto';
@@ -880,6 +881,49 @@ describe('AppService.getLesson content resolution', () => {
     if (previousRoot === undefined) delete process.env.LEARNING_CONTENT_ROOT;
     else process.env.LEARNING_CONTENT_ROOT = previousRoot;
   });
+
+  it.each(builtInProgramTracks)(
+    'gives every $id lesson practice and a path through its offering',
+    async (track) => {
+      const service = await serviceOver([track]);
+      for (const offering of track.offerings) {
+        const path = offering.modules.flatMap((module) =>
+          module.lessons.map((lesson) => ({
+            moduleId: module.id,
+            lessonId: lesson.id,
+            title: lesson.title,
+          }))
+        );
+        expect(path.length).toBeGreaterThan(0);
+        for (const [index, item] of path.entries()) {
+          const result = await service.getLesson(
+            track.id,
+            item.lessonId,
+            {},
+            offering.id,
+            item.moduleId
+          );
+          expect(result.navigation).toEqual({
+            position: index + 1,
+            total: path.length,
+            previous: path[index - 1] ?? null,
+            next: path[index + 1] ?? null,
+          });
+          expect(result.content.trim()).not.toBe('');
+          if (!result.activities.length && !result.exercises.length) {
+            expect(result.content).toMatch(
+              /## Check your understanding\s+[^<]+\?[^<]*\s+<details>\s*<summary>Compare your answer<\/summary>\s+[^<]+<\/details>/
+            );
+          }
+          for (const exercise of result.exercises) {
+            expect(exercise.description.trim()).not.toBe('');
+            expect(exercise.starterCode.trim()).not.toBe('');
+            expect(exercise.hints.length).toBeGreaterThan(0);
+          }
+        }
+      }
+    }
+  );
 
   it('reads a lesson through the track content collection', async () => {
     const service = await serviceOver([goTrack]);

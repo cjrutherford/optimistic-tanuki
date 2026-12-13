@@ -129,3 +129,14 @@ first place when the content is genuinely sensitive.
 3. Terms differ by product and change over time, so treat this as a rule about categories of information, not about specific vendors.
 4. Do not paste in client data, credentials, or anything covered by an agreement you've signed.
 5. Strip specifics out before asking, or use an employer-approved tool, when the underlying question genuinely involves sensitive information.
+
+## Check your understanding
+
+How could you ask for help with a complaint letter without sharing the customer's personal details?
+
+<details>
+<summary>Compare your answer</summary>
+
+Replace names, addresses and order numbers with labels. Ask for help with wording, then restore the details in your own copy.
+
+</details>

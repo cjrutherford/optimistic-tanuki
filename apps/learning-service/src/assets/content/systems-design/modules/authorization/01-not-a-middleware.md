@@ -62,3 +62,14 @@ When you're deciding whether a check belongs in a guard or in the handler, ask o
 2. A guard that runs before the handler cannot answer a question that depends on a record the handler hasn't loaded yet.
 3. This workspace keeps them separate on purpose: `AuthGuard` gates identity, `offeringAuthorization.authorize` loads the offering and decides, and the two are not interchangeable.
 4. Some identity-shaped questions do belong at the guard layer, like rate limiting; the test is whether the question needs a specific resource loaded to answer it.
+
+## Check your understanding
+
+A signed-in person requests a team document. What question remains after authentication?
+
+<details>
+<summary>Compare your answer</summary>
+
+May this person read this particular document in this team? Check the action and resource together before returning any content.
+
+</details>

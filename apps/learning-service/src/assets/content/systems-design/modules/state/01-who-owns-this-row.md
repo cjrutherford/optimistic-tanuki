@@ -85,3 +85,14 @@ the problem.
    decided once, not an assumption that only one will ever be populated.
 3. Single ownership is the precondition for reasoning about concurrent
    writers at all. Establish it before diagnosing a collision, not after.
+
+## Check your understanding
+
+Billing and support disagree about whether an invoice is paid. Which system should settle it?
+
+<details>
+<summary>Compare your answer</summary>
+
+Designate the billing ledger as the authority. Support can display a copy and request corrections through billing, keeping one place responsible for the payment rule.
+
+</details>

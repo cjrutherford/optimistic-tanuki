@@ -133,3 +133,14 @@ is a small enough category that checking it consistently is realistic.
 3. The reply-to address is a separate field from the from-address and can redirect responses without changing what is displayed.
 4. A link's visible text and its actual destination are two different pieces of data, checkable by hovering or a long-press before clicking.
 5. Matching addresses and destinations is strong evidence, not absolute proof — an unusual request still warrants independent verification.
+
+## Check your understanding
+
+A message uses a coworker's name but asks for an unusual favor. How can you check who asked?
+
+<details>
+<summary>Compare your answer</summary>
+
+Contact the coworker through a number or conversation you already trust. A display name can be copied, and replying only reaches the sender of this message.
+
+</details>

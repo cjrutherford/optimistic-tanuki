@@ -139,3 +139,14 @@ something to a service you intend to rely on over time.
 3. Employees, courts, and governments are each separate, distinct parties with their own access routes.
 4. Cloud storage trades a new party with routine access for backup, multi-device access, and recovery.
 5. A service's own transparency report and encryption claims are the concrete sources to check, not general reputation.
+
+## Check your understanding
+
+A synced file disappears from two devices at once. Why might that happen?
+
+<details>
+<summary>Compare your answer</summary>
+
+Both devices may be following one remote folder. Sync can propagate a deletion as readily as an edit. Look for version history or an independent backup.
+
+</details>

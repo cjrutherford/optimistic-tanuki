@@ -15,35 +15,47 @@ describe('CodeDraftStore', () => {
     });
 
     it('has no draft for an exercise nobody has touched', () => {
-      expect(store.read('go-b-01')).toBeNull();
+      expect(store.read('go-b-01', 'owner', 'course')).toBeNull();
     });
 
     it('reads back what it wrote', () => {
-      store.write('go-b-01', 'package main');
-      expect(store.read('go-b-01')).toBe('package main');
+      store.write('go-b-01', 'package main', 'owner', 'course');
+      expect(store.read('go-b-01', 'owner', 'course')).toBe('package main');
     });
 
     it('keeps drafts for different exercises apart', () => {
-      store.write('go-b-01', 'first');
-      store.write('go-b-02', 'second');
+      store.write('go-b-01', 'first', 'owner', 'course');
+      store.write('go-b-02', 'second', 'owner', 'course');
 
-      expect(store.read('go-b-01')).toBe('first');
-      expect(store.read('go-b-02')).toBe('second');
+      expect(store.read('go-b-01', 'owner', 'course')).toBe('first');
+      expect(store.read('go-b-02', 'owner', 'course')).toBe('second');
     });
 
     it('namespaces its keys so it cannot collide with other apps', () => {
-      store.write('go-b-01', 'x');
+      store.write('go-b-01', 'x', 'owner', 'course');
       const keys = Object.keys(localStorage);
 
       expect(keys).toHaveLength(1);
       expect(keys[0]).toContain('learning:');
     });
 
-    it('forgets a draft on clear', () => {
-      store.write('go-b-01', 'x');
-      store.clear('go-b-01');
+    it('never adopts unowned work or crosses profiles or courses', () => {
+      localStorage.setItem('learning:challenge-code:e', 'legacy');
+      expect(store.read('e', 'owner', 'course')).toBeNull();
+      store.write('e', 'private', 'owner', 'course');
+      expect(store.read('e', 'other', 'course')).toBeNull();
+      expect(store.read('e', 'owner', 'other')).toBeNull();
+      expect(store.read('e')).toBeNull();
+      store.clear('e', undefined, 'course');
+      expect(store.read('e', 'owner', 'course')).toBe('private');
+      expect(localStorage.getItem('learning:challenge-code:e')).toBe('legacy');
+    });
 
-      expect(store.read('go-b-01')).toBeNull();
+    it('forgets a draft on clear', () => {
+      store.write('go-b-01', 'x', 'owner', 'course');
+      store.clear('go-b-01', 'owner', 'course');
+
+      expect(store.read('go-b-01', 'owner', 'course')).toBeNull();
     });
 
     // Private browsing and blocked storage both throw on access. Losing a
@@ -56,9 +68,11 @@ describe('CodeDraftStore', () => {
       jest.spyOn(Storage.prototype, 'setItem').mockImplementation(boom);
       jest.spyOn(Storage.prototype, 'removeItem').mockImplementation(boom);
 
-      expect(() => store.write('go-b-01', 'x')).not.toThrow();
-      expect(store.read('go-b-01')).toBeNull();
-      expect(() => store.clear('go-b-01')).not.toThrow();
+      expect(() =>
+        store.write('go-b-01', 'x', 'owner', 'course')
+      ).not.toThrow();
+      expect(store.read('go-b-01', 'owner', 'course')).toBeNull();
+      expect(() => store.clear('go-b-01', 'owner', 'course')).not.toThrow();
 
       jest.restoreAllMocks();
     });
@@ -77,9 +91,9 @@ describe('CodeDraftStore', () => {
     it('reads nothing and writes nothing', () => {
       const setItem = jest.spyOn(Storage.prototype, 'setItem');
 
-      store.write('go-b-01', 'package main');
+      store.write('go-b-01', 'package main', 'owner', 'course');
 
-      expect(store.read('go-b-01')).toBeNull();
+      expect(store.read('go-b-01', 'owner', 'course')).toBeNull();
       expect(setItem).not.toHaveBeenCalled();
 
       jest.restoreAllMocks();

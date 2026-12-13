@@ -57,3 +57,14 @@ const diff: number = differenceInDays(future, new Date());
 ## Summary
 
 The TypeScript ecosystem is rich with well-typed libraries. Prioritize libraries with first-class TypeScript support for the best developer experience.
+
+## Check your understanding
+
+Two date libraries accept strings. How would you compare them before adding one to a project?
+
+<details>
+<summary>Compare your answer</summary>
+
+Try a valid date, an impossible date and a date near a time-zone boundary. Compare the returned types and how each library signals invalid input. Choose the behavior your caller can handle.
+
+</details>

@@ -81,7 +81,7 @@ daily attention. What matters more than the specific tools is two habits:
 knowing which of your storage is sync and which is genuinely backup, and
 periodically confirming the backup actually ran and actually contains
 something recoverable, rather than assuming a service is working because
-you set it up once. The next lesson in this module gives you a routine for
+you set it up once. The monthly check at the end of this module gives you a routine for
 that confirmation.
 
 ---
@@ -112,3 +112,14 @@ feeling into something you can actually rely on.
 3. Syncing keeps files available across devices; it is not a backup, because deletions and corruption usually sync too.
 4. Check whether your sync service keeps a recoverable version history — it changes how protected you actually are.
 5. Know which of your storage is which, and check periodically that backups are actually running.
+
+## Check your understanding
+
+How would you check that yesterday's backup is useful without risking the current document?
+
+<details>
+<summary>Compare your answer</summary>
+
+Restore a copy into a separate folder, open it and check a recent change. A successful backup notification alone cannot show the document opens.
+
+</details>

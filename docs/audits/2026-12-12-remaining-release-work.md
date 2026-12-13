@@ -53,7 +53,7 @@ The two development tools have no public release decision. The backend table ass
 ## Recommended order
 
 1. **Protect current users.** Keep R01–R03 operational follow-up active, particularly Daylight locality, source health and notifications. Resolve the staging overlay failure before relying on that delivery path.
-2. **Repair the three newly assessed products.** Follow the local R10 journal checks with R08 learner isolation and R09 recovery. The lettered steps below describe remaining acceptance work.
+2. **Repair the three newly assessed products.** Follow the local R10 journal and R08 tutorial checks with real-session trials and R09 recovery. The lettered steps below describe remaining acceptance work.
 3. **Close known blockers on the four reviewed products.** Start with FinCommander transaction integrity and the two missing account-rights integrations. Opportunity Compass can enter controlled staging with synthetic data while external approvals are pending.
 4. **Qualify the websites and shared commercial flows.** W01–W03 can ship separately. C01 precedes paid Store, paid business modules and Field Flow deposits. C02 also depends on supplier provenance and installation.
 5. **Qualify templates against a chosen tenant.** Prioritize an actual customer commitment. Pull S01–S04 and the relevant service checks into each release as needed. Do not hold a website for an unrelated runner, bank or payments decision.
@@ -70,7 +70,9 @@ The following Nx runs passed locally at the stated baseline with the daemon, plu
 
 ### R08 · Let's Go — learning team
 
-**Shared-device risk.** The [draft store](../../apps/learning/src/app/code-draft.store.ts) intentionally keys unfinished code by exercise alone. Both the [lesson](../../apps/learning/src/app/lesson.component.ts) and [playground](../../apps/learning/src/app/challenge-playground-modal.component.ts) restore it. A second learner using the same browser can inherit an earlier draft if it remains stored. Scope drafts to the learner and course, handle old unowned drafts without silently assigning them, and test switching accounts offline and online. This finding concerns local work, not recorded grades.
+**Local tutorial review passed.** The [R08 evidence](evidence/2026-12-12-lets-go/README.md) and [lesson index](evidence/2026-12-12-lets-go/lessons.md) cover all 223 built-in lessons. All seven courses passed phone and desktop Chrome navigation checks. The 72 lessons without an attached activity now have a question and worked answer. Practice, independent projects and end-of-course navigation are explicit.
+
+The [draft store](../../apps/learning/src/app/code-draft.store.ts) now scopes code to the profile, offering and exercise. Anonymous edits stay in memory. Older unowned drafts remain untouched. Full account switching and service-worker isolation still need a real-session trial.
 
 The [Compose configuration](../../docker-compose.yaml) sets a read-only runner, restricted networks and process limits. The [runner](../../apps/learning-runner/server.mjs) enforces time and output limits. Verify the deployed settings and simultaneous submissions before enabling public execution.
 

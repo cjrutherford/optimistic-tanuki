@@ -97,3 +97,14 @@ func max(nums ...int) int {
 1. Put variadic parameter last
 2. Use it when number of arguments is unknown
 3. Remember it's converted to a slice inside the function
+
+## Check your understanding
+
+Given func sum(nums ...int) int and a slice called scores, how would you pass every score in one call?
+
+<details>
+<summary>Compare your answer</summary>
+
+Use sum(scores...). The trailing dots expand the slice into the variadic argument. Inside sum, nums is a slice.
+
+</details>

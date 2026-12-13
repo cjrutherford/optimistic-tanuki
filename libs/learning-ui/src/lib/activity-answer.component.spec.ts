@@ -218,14 +218,16 @@ describe('ActivityAnswerComponent', () => {
     expect(element.textContent).toContain('Enrol to answer.');
   });
 
-  it('says a project is handed in elsewhere rather than offering a box', async () => {
+  it('explains how to finish an independent project', async () => {
     const { element, button } = await render({
       type: 'project.submission',
       id: 'p1',
       prompt: 'Hand in a painting.',
     });
 
-    expect(element.textContent).toContain('handed in outside the site');
+    expect(element.textContent).toContain(
+      'does not collect or grade the project'
+    );
     expect(button('Answer')).toBeUndefined();
   });
 

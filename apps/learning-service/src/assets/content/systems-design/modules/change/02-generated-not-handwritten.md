@@ -115,3 +115,14 @@ what the entity said.
 3. Reading the generated file, and running the naming and ordering checks
    on it, is still the job. Generation removes the copying error, not the
    review.
+
+## Check your understanding
+
+A migration generator interprets a renamed field as a deletion and an addition. What should happen before release?
+
+<details>
+<summary>Compare your answer</summary>
+
+Stop and review the generated SQL for data loss. Use a data-preserving transition and rehearse it on a populated copy before applying it.
+
+</details>

@@ -379,7 +379,7 @@ const activities: Activity[] = [
     type: 'project.submission',
     lessonId: `${TRACK_ID}-knowing-limits-you-can-state`,
     prompt:
-      'Write a design note for a feature that records something a user earns: a mark, a badge, a completed step. Cover where the state lives and who owns it, what happens when two requests arrive at once, what the caller sees when a dependency is slow or down, who is allowed to write it and how the server knows, and how you would change its schema later without downtime. Close with a section stating plainly what you did not check and what would change your mind. That last section is marked as seriously as the rest.',
+      'Write a design note for a feature that records something a user earns: a mark, a badge, a completed step. Cover where the state lives and who owns it, what happens when two requests arrive at once, what the caller sees when a dependency is slow or down, who is allowed to write it and how the server knows, and how you would change its schema later without downtime. Close with a section stating plainly what you did not check and what would change your mind. Check your design by tracing a retry after a lost response. Can you show why the learner receives exactly one award?',
     artifactTypes: ['note'],
   },
 ];

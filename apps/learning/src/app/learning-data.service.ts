@@ -156,7 +156,18 @@ export interface AnswerResult {
     comment: string;
   }[];
 }
+interface LessonLink {
+  moduleId: string;
+  lessonId: string;
+  title: string;
+}
 export interface LessonResponse {
+  navigation?: {
+    position: number;
+    total: number;
+    previous: LessonLink | null;
+    next: LessonLink | null;
+  };
   lesson: Lesson;
   offeringId?: string;
   content: string;

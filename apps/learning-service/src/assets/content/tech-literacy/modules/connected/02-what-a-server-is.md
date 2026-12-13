@@ -128,3 +128,14 @@ simply floats into.
 2. When a service is free, ask what is funding it before assuming there is no cost to you.
 3. Read for the phrase "end-to-end encrypted" specifically; plain "encrypted" usually still leaves the provider able to read your data.
 4. Remember that deleting something asks the server to delete it — it does not guarantee the deletion is instant or total.
+
+## Check your understanding
+
+You open a saved photo in airplane mode but cannot load a new one. Which part of that trip needed a server?
+
+<details>
+<summary>Compare your answer</summary>
+
+The saved copy was already on the device. The new photo needed a request to another computer and a response carrying the image.
+
+</details>

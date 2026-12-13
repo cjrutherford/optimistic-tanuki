@@ -106,3 +106,14 @@ information about whether it actually exercises the bug.
 3. When a fix has two directions (withhold for some, allow for others),
    pin both, and confirm removing the fix breaks only the direction it
    was supposed to cover.
+
+## Check your understanding
+
+Your regression test passes before the fix. What should you check before trusting it?
+
+<details>
+<summary>Compare your answer</summary>
+
+Verify that the fixture reaches the original failure and that the assertion observes the wrong result. See it fail for that reason, then run it against the fix.
+
+</details>

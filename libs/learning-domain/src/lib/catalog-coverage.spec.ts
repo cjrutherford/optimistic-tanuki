@@ -161,6 +161,19 @@ describe('curriculum catalog coverage', () => {
       expect(dangling).toEqual([]);
     });
 
+    it('puts each group of details immediately after its overview', () => {
+      for (const parentId of new Set(
+        withParents.map((part) => part.parentLessonId)
+      )) {
+        const start =
+          allLessons.findIndex((lesson) => lesson.id === parentId) + 1;
+        const parts = withParents.filter(
+          (part) => part.parentLessonId === parentId
+        );
+        expect(allLessons.slice(start, start + parts.length)).toEqual(parts);
+      }
+    });
+
     it('never makes a lesson its own parent', () => {
       const selfReferencing = withParents.filter(
         (lesson) => lesson.parentLessonId === lesson.id

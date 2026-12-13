@@ -86,3 +86,14 @@ or not it exists yet in deployment.
 3. Where a boundary already exists in ownership but not yet in deployment,
    that is a much stronger candidate for a cut than a large file with no
    ownership split at all.
+
+## Check your understanding
+
+Two operations must update the same balance together every time. What does that suggest about a proposed service split?
+
+<details>
+<summary>Compare your answer</summary>
+
+Keep the invariant under one owner unless there is a clear coordination strategy. A network split introduces a new way for only half of the change to succeed.
+
+</details>

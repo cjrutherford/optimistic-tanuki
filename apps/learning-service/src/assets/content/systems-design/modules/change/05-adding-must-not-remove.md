@@ -128,3 +128,14 @@ which one source silently replaces the other.
    a merge has no all-or-nothing threshold to accidentally cross.
 3. Pin the baseline in a test with enough granularity that one part
    shrinking can't hide behind another part growing.
+
+## Check your understanding
+
+A new optional setting arrives in an update request. What happens to existing settings that the request omits?
+
+<details>
+<summary>Compare your answer</summary>
+
+For a partial update, keep omitted values unchanged. Test that changing the new setting preserves every unrelated value and distinguish omission from an explicit clear.
+
+</details>

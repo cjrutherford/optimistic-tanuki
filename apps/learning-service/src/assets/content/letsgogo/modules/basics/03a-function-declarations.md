@@ -85,3 +85,14 @@ func foo(int) int { return 0 }  // ERROR
 ## Challenge
 
 Write a function that takes a first name and last name, and returns a full name with proper formatting.
+
+## Check your understanding
+
+Declare a Go function called fullName that accepts two strings and returns one. What should fullName("Ada", "Lovelace") produce?
+
+<details>
+<summary>Compare your answer</summary>
+
+func fullName(first, last string) string { return first + " " + last } produces "Ada Lovelace". The return type goes after the parameter list.
+
+</details>

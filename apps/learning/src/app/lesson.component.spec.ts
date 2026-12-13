@@ -75,7 +75,10 @@ function setup(
       // about the session.
       {
         provide: LearningAuthService,
-        useValue: { me: () => of(null), logout: () => of(null) },
+        useValue: {
+          me: () => of({ profileId: 'learner', name: 'Learner' }),
+          logout: () => of(null),
+        },
       },
       {
         provide: ActivatedRoute,
@@ -306,12 +309,21 @@ describe('LessonComponent', () => {
     });
 
     it('keeps an edit so it survives leaving the page', () => {
-      const first = setup();
+      const scoped = {
+        lesson: () =>
+          of({
+            offeringId: 'course',
+            lesson: { id: 'b-01', title: 'Hello', slug: 'hello-world' },
+            content: '# Hello',
+            exercises: [exercise],
+          }),
+      };
+      const first = setup(scoped);
       (first.component as Handlers).onCodeChange(exercise, 'edited code');
 
       // A fresh mount, as if the learner navigated away and came back.
       TestBed.resetTestingModule();
-      const second = setup();
+      const second = setup(scoped);
 
       expect((second.component as Handlers).code['go-b-01']).toBe(
         'edited code'
@@ -511,6 +523,18 @@ describe('LessonComponent', () => {
  * at all. Found by reading an authored course end to end in a browser.
  */
 describe('LessonComponent marking a lesson read', () => {
+  it('offers a way back when a lesson cannot be opened', () => {
+    const { fixture } = setup({
+      lesson: () => throwError(() => new Error('missing')),
+    });
+    expect(fixture.nativeElement.textContent).toContain(
+      'This lesson is unavailable'
+    );
+    expect(
+      fixture.nativeElement.querySelector('a[href="/courses"]')
+    ).toBeTruthy();
+  });
+
   it('records the lesson against the learner', async () => {
     const markLesson = jest.fn(() => of({} as LessonProgress));
     const { fixture } = setup({ markLesson });
@@ -604,6 +628,9 @@ describe('LessonComponent marking a lesson read', () => {
 
       expect(page.trackId()).toBe('go-foundations');
       expect(page.moduleId()).toBe('advanced');
+      expect(
+        fixture.nativeElement.querySelector('otlearn-lesson-prose')
+      ).toBeNull();
       expect(page.results['go-b-01']).toBeUndefined();
       firstRun.next({ output: 'late', errors: [] });
       expect(page.results['go-b-01']).toBeUndefined();
@@ -671,6 +698,12 @@ describe('LessonComponent marking a lesson read', () => {
       true
     );
 
+    fixture.detectChanges();
+    expect(
+      fixture.nativeElement.querySelector(
+        'a[href="/course/go-foundations-100-core"]'
+      )
+    ).toBeTruthy();
     expect(fixture.componentInstance['markError']).toContain('Enrol');
   });
 });

@@ -91,7 +91,7 @@ npx tsc hello.ts
 npx tsx hello.ts
 ```
 
-On this site, the **Run** button handles compilation automatically — you can focus on learning!
+In the Practice editor, use **Run** to see the output of your program. Use **Submit** when you want to check it against the exercise requirements.
 
 ## Turn On Strict Mode First
 
@@ -140,4 +140,4 @@ the course. This is the one setting worth turning on before you understand it.
 
 You've taken your first step into TypeScript! In the next lesson, you'll explore variables and the TypeScript type system in depth.
 
-**Quick tip:** Throughout this course, every code example is runnable. Click "Run" to see the output right in your browser.
+**Try it:** Change the greeting in the Practice editor and predict what will appear. Run the program and compare the result with your prediction. Examples in the reading are for reference. Some are fragments that need the rest of a project to run.

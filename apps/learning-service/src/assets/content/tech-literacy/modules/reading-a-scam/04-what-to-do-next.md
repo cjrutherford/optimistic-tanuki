@@ -126,3 +126,14 @@ protects more than the individual who received it.
 3. That confirmation makes the address more likely to be targeted again, including by other campaigns.
 4. Reporting contributes to broader blocking systems; deleting alone only removes the message from your own view.
 5. If you already clicked or provided information, act promptly: change any reused password directly on the real site, contact your financial institution through an independently verified number, and report identity-theft-relevant exposure to the appropriate authority.
+
+## Check your understanding
+
+You opened a suspicious message but have not replied. How could you help someone else avoid it?
+
+<details>
+<summary>Compare your answer</summary>
+
+Use the service's report option and tell the intended recipient or support team through a separate channel. Avoid forwarding an active link.
+
+</details>

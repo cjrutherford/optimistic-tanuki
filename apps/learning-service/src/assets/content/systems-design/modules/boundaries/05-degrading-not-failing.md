@@ -106,3 +106,14 @@ down does not take an entire page down with it.
    `resolveAuthor`'s `null`, rather than propagating.
 3. If no, let it fail loudly. A fabricated grade or a silently skipped
    payment is a worse outcome than an honest error page.
+
+## Check your understanding
+
+Recommendations time out on a product page. What can still be shown, and what must never be guessed?
+
+<details>
+<summary>Compare your answer</summary>
+
+Show the product details that loaded and omit recommendations. If the authoritative price is unavailable, disable purchase until it can be confirmed.
+
+</details>

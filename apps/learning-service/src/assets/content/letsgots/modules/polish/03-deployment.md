@@ -76,3 +76,14 @@ const { runAnalysis } = await import('./analysis');
 ## Summary
 
 TypeScript deployment is straightforward: compile, bundle, and ship. Use multi-stage Docker builds for efficient container images and validate environment configuration at startup.
+
+## Check your understanding
+
+The build passes but the service has no database address. When should you discover that?
+
+<details>
+<summary>Compare your answer</summary>
+
+Validate required settings at startup, before accepting traffic. Stop with a message naming the missing setting and keep its value out of the logs.
+
+</details>

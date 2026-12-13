@@ -149,3 +149,14 @@ absence and failure are two different outcomes worth two different signals.
    whether a failure got funneled into the same value
 4. Treat "not found" as a valid final answer and "failed to determine" as
    an open question, and keep your handling of each one separate
+
+## Check your understanding
+
+A search finds zero books. A different search cannot reach the catalog. Should the page show the same message?
+
+<details>
+<summary>Compare your answer</summary>
+
+No. An empty result can invite a broader search. A failed lookup leaves the result unknown and calls for retry or recovery.
+
+</details>

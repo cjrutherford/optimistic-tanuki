@@ -111,3 +111,14 @@ into a race, without a single line of the merging code changing at all.
    correctness, silently.
 3. When reviewing an upsert for correctness, read the constraint it
    targets in the schema, not just the statement itself.
+
+## Check your understanding
+
+Two requests both check that a seat is free before booking. What guarantees at most one booking?
+
+<details>
+<summary>Compare your answer</summary>
+
+A unique constraint on the performance and seat can reject the second conflicting insert even if both earlier checks succeeded.
+
+</details>

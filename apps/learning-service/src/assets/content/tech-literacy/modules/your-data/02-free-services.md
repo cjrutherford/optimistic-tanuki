@@ -62,7 +62,7 @@ Companies generally disclose what they do with data, in a privacy policy or
 terms of service, because doing so is legally required in many jurisdictions.
 "Hidden" is the wrong word for something written down and published. "Not
 read" is more accurate — the documents are long, written in general legal
-language, and rarely read by the people they describe. The next lesson in
+language, and rarely read by the people they describe. The final lesson in
 this module covers how to read a specific privacy setting rather than an
 entire policy document, which is a more practical unit to work with.
 

@@ -101,3 +101,14 @@ there. Both are necessary. Neither makes the other optional.
    answers to different questions, not the same claim said two ways.
 3. Before trusting a fix that touches what data leaves a service, build
    it, run it, and read the actual response body.
+
+## Check your understanding
+
+A repository mock accepts duplicate keys. Which small test would reveal the production behavior?
+
+<details>
+<summary>Compare your answer</summary>
+
+Apply the real migrations to a disposable database and attempt the two inserts there. Assert the expected constraint error and count the rows that remain.
+
+</details>

@@ -308,7 +308,12 @@ const tutorialCurricula: TutorialCurriculum[] = [
           // has assumed both since the course was written.
           ['structs', 'Structs'],
           ['interfaces', 'Interfaces'],
-        ]).concat(goBasicsSubLessons),
+        ]).flatMap((overview) => [
+          overview,
+          ...goBasicsSubLessons.filter(
+            (part) => part.parentSlug === overview.slug
+          ),
+        ]),
       },
       {
         id: 'typescript-to-go',

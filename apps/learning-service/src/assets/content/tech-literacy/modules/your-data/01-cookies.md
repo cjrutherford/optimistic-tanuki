@@ -141,3 +141,14 @@ content rather than a deliberate visit.
 3. Third-party cookies, set by embedded content from other companies, enable cross-site tracking.
 4. Blocking third-party cookies stops that specific mechanism; it does not stop fingerprinting or account-based linkage.
 5. Treat "block cookies" and "resist fingerprinting" as two different settings, because they address two different techniques.
+
+## Check your understanding
+
+You sign in on a laptop. Why does the same site still ask you to sign in on your phone?
+
+<details>
+<summary>Compare your answer</summary>
+
+The laptop browser stored the session cookie. The phone uses a separate browser store, so it needs its own session.
+
+</details>

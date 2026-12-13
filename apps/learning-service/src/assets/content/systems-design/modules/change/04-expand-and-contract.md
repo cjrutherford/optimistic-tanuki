@@ -139,3 +139,14 @@ step needs to be a state both versions survive.
    to make sure history stops growing before you go back and fix it.
 3. The only truly irreversible step is the drop. Every step before it is
    cheap to leave sitting, mid-sequence, for as long as you need.
+
+## Check your understanding
+
+How would you replace a column while older readers still depend on it?
+
+<details>
+<summary>Compare your answer</summary>
+
+Add the new field, keep writes compatible, copy and verify existing values, then move readers. Remove the old field only after old clients and rollback needs are accounted for.
+
+</details>

@@ -153,3 +153,14 @@ method that looks like it might change something, ask:
 Get comfortable answering these three questions, and the next lesson, on
 what "immutable" actually locks down, will make a distinction you're
 already primed to expect.
+
+## Check your understanding
+
+Two names refer to the same list. You reassign the first name to a new empty list. What does the second name see?
+
+<details>
+<summary>Compare your answer</summary>
+
+The original list. Reassignment changes which value the first name denotes. Clearing the original list in place would affect both observers.
+
+</details>

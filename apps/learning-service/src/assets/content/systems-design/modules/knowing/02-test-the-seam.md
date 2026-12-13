@@ -116,3 +116,14 @@ rather than agreeing with a component that shares its mistake.
 3. Somewhere in the suite, something has to touch the real dependency, or
    assert that the double's shape matches it, or the seam between
    assumption and reality is untested by construction.
+
+## Check your understanding
+
+A fake service returns a list but the live endpoint wraps it in a page object. What would catch this before a user does?
+
+<details>
+<summary>Compare your answer</summary>
+
+Check the same representative response against the provider and the client decoder. Make the fake follow that contract, including the empty page.
+
+</details>

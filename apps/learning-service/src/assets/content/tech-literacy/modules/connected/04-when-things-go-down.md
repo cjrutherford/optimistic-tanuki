@@ -115,3 +115,14 @@ yourself.
 2. Treat an error that names your connection directly as pointing to your end; treat a returned error message as proof the far end was reached.
 3. Look for an independently hosted status page before assuming there is no way to check.
 4. Do not repeat fixes meant for your own device when the evidence points to the server's end, and vice versa.
+
+## Check your understanding
+
+A single site stops loading. What could you check before changing your home network settings?
+
+<details>
+<summary>Compare your answer</summary>
+
+Open an unrelated site and compare the result on another device. If other sites work, the problem may be limited to that service.
+
+</details>

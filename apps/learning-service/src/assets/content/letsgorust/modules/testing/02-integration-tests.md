@@ -109,3 +109,14 @@ mod tests {
     }
 }
 ```
+
+## Check your understanding
+
+A Rust integration test needs a private helper. What can you test without changing the library's public interface?
+
+<details>
+<summary>Compare your answer</summary>
+
+Exercise the public operation from the tests directory and check its observable result. Put a direct test of the private helper in a unit test module beside the implementation.
+
+</details>

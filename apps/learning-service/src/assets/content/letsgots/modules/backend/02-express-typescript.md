@@ -81,3 +81,14 @@ app.use((err: unknown, req: Request, res: Response, _next: NextFunction) => {
 ## Summary
 
 TypeScript + Express creates a type-safe API layer. Typed request handlers prevent accessing non-existent properties and guide you toward correct API design.
+
+## Check your understanding
+
+Your handler expects a number. A client sends the string "five". What checks the value before you use it?
+
+<details>
+<summary>Compare your answer</summary>
+
+Validate the body at runtime and return a client error for an invalid quantity. A TypeScript annotation disappears when the server code is compiled.
+
+</details>

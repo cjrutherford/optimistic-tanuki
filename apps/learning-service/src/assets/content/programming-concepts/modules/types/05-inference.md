@@ -166,3 +166,14 @@ which type got attached.
    is a fact about dynamic typing, not about inference, and it does not
    carry over to a statically typed language just because the annotation
    was left off.
+
+## Check your understanding
+
+A compiler infers an integer from a variable's initial value. Can you assume that assigning text later will work?
+
+<details>
+<summary>Compare your answer</summary>
+
+No. Inference supplies a type even when the programmer leaves out its spelling. A later assignment must still fit that type.
+
+</details>
