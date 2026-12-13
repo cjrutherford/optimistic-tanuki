@@ -12,7 +12,11 @@ import {
 import { ConfigService } from '@nestjs/config';
 import { ClientProxy } from '@nestjs/microservices';
 import { Throttle } from '@nestjs/throttler';
-import { AuthCommands, ServiceTokens } from '@optimistic-tanuki/constants';
+import {
+  AuthCommands,
+  RETUMBL_OAUTH_CLIENT_ID,
+  ServiceTokens,
+} from '@optimistic-tanuki/constants';
 import {
   LoginAccountBootstrapService,
   RegisterAccountBootstrapService,
@@ -571,6 +575,24 @@ export class OAuthServerController {
 
     const userId = this.signer.verify('session', req.cookies?.[SESSION_COOKIE]);
     if (userId) {
+      // This path covers fresh logins and browsers with an existing OT session.
+      if (params.client_id === RETUMBL_OAUTH_CLIENT_ID) {
+        try {
+          await this.accountBootstrap.ensureAppProfile(
+            userId,
+            RETUMBL_OAUTH_CLIENT_ID
+          );
+        } catch {
+          return this.page(
+            res,
+            503,
+            errorPage(
+              this.themeFor(params.client_id),
+              'We could not set up your blog profile. Please try again.'
+            )
+          );
+        }
+      }
       try {
         const { code } = await this.rpc<{ code: string }>(
           AuthCommands.OAuthServerIssueCode,

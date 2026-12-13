@@ -13,6 +13,7 @@ import {
 } from 'node:crypto';
 import { LessThan, Repository } from 'typeorm';
 import {
+  RETUMBL_OAUTH_CLIENT_ID,
   STATOCYST_OAUTH_CLIENT_ID,
   statocystRedirectUris,
   SANCTUARY_CLIENT_ID,
@@ -169,6 +170,7 @@ const text = (value: unknown): string | undefined =>
 export class OAuthServerService {
   private readonly logger = new Logger(OAuthServerService.name);
   private readonly sanctuaryUris: Set<string>;
+  private readonly blogRedirects = new Set<string>();
   private readonly redirectUris: Set<string>;
 
   constructor(
@@ -188,6 +190,22 @@ export class OAuthServerService {
     this.sanctuaryUris = sanctuaryRedirects(
       this.config.get<string>('OT_OAUTH_SANCTUARY_EXTRA_REDIRECTS')
     );
+    const redirects =
+      this.config.get<string>('OT_OAUTH_RETUMBL_REDIRECTS') ?? '';
+    for (const uri of redirects
+      .split(',')
+      .map((value) => value.trim())
+      .filter(Boolean)) {
+      const url = new URL(uri);
+      const local = ['localhost', '127.0.0.1', '[::1]'].includes(url.hostname);
+      if (
+        uri !== url.origin + '/api/auth/ot/callback' ||
+        !(url.protocol === 'https:' || (local && url.protocol === 'http:'))
+      ) {
+        throw new Error('Invalid registered reTumbl callback');
+      }
+      this.blogRedirects.add(uri);
+    }
     this.redirectUris = statocystRedirectUris(
       this.config.get<string>('OT_OAUTH_STATOCYST_EXTRA_REDIRECTS') ??
         process.env['OT_OAUTH_STATOCYST_EXTRA_REDIRECTS']
@@ -266,20 +284,27 @@ export class OAuthServerService {
    * Client and redirect_uri are validated before anything else. A failure here
    * must never be answered with a redirect.
    */
+  private redirectsFor(clientId: string | undefined) {
+    switch (clientId) {
+      case STATOCYST_CLIENT_ID:
+        return this.redirectUris;
+      case SANCTUARY_CLIENT_ID:
+        return this.sanctuaryUris;
+      case RETUMBL_OAUTH_CLIENT_ID:
+        return this.blogRedirects.size ? this.blogRedirects : undefined;
+      default:
+        return undefined;
+    }
+  }
+
   validateAuthorizeRequest(params: AuthorizeParams): {
     valid: boolean;
     reason?: string;
     clientError?: boolean;
     redirectError?: string;
   } {
-    const redirects =
-      params.client_id === SANCTUARY_CLIENT_ID
-        ? this.sanctuaryUris
-        : this.redirectUris;
-    if (
-      params.client_id !== STATOCYST_CLIENT_ID &&
-      params.client_id !== SANCTUARY_CLIENT_ID
-    ) {
+    const redirects = this.redirectsFor(params.client_id);
+    if (!redirects) {
       return { valid: false, clientError: true, reason: 'Unknown client.' };
     }
     if (!params.redirect_uri || !redirects.has(params.redirect_uri)) {
@@ -357,6 +382,11 @@ export class OAuthServerService {
     }
     const clientId = text(body['client_id']);
     if (!clientId) return { ok: false, error: 'invalid_request' };
+    if (clientId === RETUMBL_OAUTH_CLIENT_ID && this.blogRedirects.size) {
+      if (grantType !== 'authorization_code')
+        return { ok: false, error: 'unsupported_grant_type' };
+      return this.exchangeCode(body);
+    }
     if (clientId !== STATOCYST_CLIENT_ID && clientId !== SANCTUARY_CLIENT_ID) {
       return { ok: false, error: 'invalid_client' };
     }
@@ -678,7 +708,10 @@ export class OAuthServerService {
 
   private async exchangeCode(
     body: Record<string, unknown>
-  ): Promise<{ ok: true; body: OAuthTokenResponse } | OAuthFailure> {
+  ): Promise<
+    | { ok: true; body: OAuthTokenResponse | OAuthDeviceTokenResponse }
+    | OAuthFailure
+  > {
     const code = text(body['code']);
     const redirectUri = text(body['redirect_uri']);
     const verifier = text(body['code_verifier']);
@@ -688,7 +721,11 @@ export class OAuthServerService {
     const row = await this.codes.findOne({
       where: { codeHash: sha256Hex(code) },
     });
-    if (!row || row.clientId !== body['client_id'])
+    if (
+      !row ||
+      row.clientId !== body['client_id'] ||
+      !this.redirectsFor(row.clientId)?.has(redirectUri)
+    )
       return { ok: false, error: 'invalid_grant' };
     if (row.usedAt) {
       // A replayed code: assume it leaked and kill whatever it already minted.
@@ -721,6 +758,18 @@ export class OAuthServerService {
     }
     const user = await this.activeUser(row.userId);
     if (!user) return { ok: false, error: 'invalid_grant' };
+    // The blog exchanges identity once and uses its own local session.
+    if (row.clientId === RETUMBL_OAUTH_CLIENT_ID) {
+      return {
+        ok: true,
+        body: {
+          access_token: this.signAccessToken(user, row.clientId),
+          token_type: 'Bearer',
+          expires_in: ACCESS_TOKEN_TTL_S,
+          scope: row.clientId,
+        },
+      };
+    }
     const refresh = await this.mintRefreshToken(
       row.userId,
       row.familyId,
