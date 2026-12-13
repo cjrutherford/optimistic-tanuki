@@ -307,6 +307,34 @@ describe('OAuthServerService', () => {
         redirectUri: redirect,
         codeChallenge: challenge(verifier),
       });
+    it('keeps Wild Accord and configured reTumbl callbacks and codes separate', async () => {
+      const blog = 'https://blog.example/api/auth/ot/callback';
+      const s = setup({ OT_OAUTH_RETUMBL_REDIRECTS: blog });
+      for (const [clientId, redirectUri] of [
+        ['wild-accord', blog],
+        ['retumbl', redirect],
+      ] as const) {
+        await expect(
+          s.service.issueAuthorizationCode({
+            userId: s.user.id,
+            clientId,
+            redirectUri,
+            codeChallenge: challenge(verifier),
+          })
+        ).rejects.toThrow('Invalid authorization request');
+      }
+      const { code } = await issue(s);
+      expect(
+        await exchange(s, code, { client_id: 'retumbl', redirect_uri: blog })
+      ).toMatchObject({ ok: false, error: 'invalid_grant' });
+      expect(
+        await exchange(s, code, {
+          client_id: 'wild-accord',
+          redirect_uri: redirect,
+        })
+      ).toMatchObject({ ok: true });
+    });
+
     const claims = (token: string) =>
       JSON.parse(Buffer.from(token.split('.')[1], 'base64url').toString());
 
@@ -1124,5 +1152,71 @@ describe('OAuthServerService without a signing key', () => {
         error: 'temporarily_unavailable',
       });
     }
+  });
+});
+
+describe('blog OAuth client', () => {
+  const redirectUri = 'https://blog.example/api/auth/ot/callback';
+  const client = 'retumbl';
+  const env = { OT_OAUTH_RETUMBL_REDIRECTS: redirectUri };
+  const params = {
+    client_id: client,
+    redirect_uri: redirectUri,
+    code_challenge: challenge(verifier),
+    code_challenge_method: 'S256',
+    response_type: 'code',
+  };
+  it('requires its own explicit redirect and disallows other grants', async () => {
+    expect(setup().service.validateAuthorizeRequest(params).valid).toBe(false);
+    const { service } = setup(env);
+    expect(
+      service.validateAuthorizeRequest({ ...params, redirect_uri: REDIRECT })
+        .valid
+    ).toBe(false);
+    expect(
+      service.validateAuthorizeRequest({ ...params, client_id: 'statocyst' })
+        .valid
+    ).toBe(false);
+    for (const grant_type of [
+      'refresh_token',
+      'urn:ietf:params:oauth:grant-type:device_code',
+    ]) {
+      expect(
+        await service.token({ client_id: client, grant_type })
+      ).toMatchObject({ ok: false });
+    }
+  });
+  it('issues a dedicated identity token, without email, refresh or Statocyst access', async () => {
+    const s = setup(env);
+    const { code } = await s.service.issueAuthorizationCode({
+      userId: s.user.id,
+      clientId: client,
+      redirectUri,
+      codeChallenge: challenge(verifier),
+    });
+    expect(
+      await exchange(s, code, { redirect_uri: redirectUri })
+    ).toMatchObject({ ok: false });
+    const result = await exchange(s, code, {
+      client_id: client,
+      redirect_uri: redirectUri,
+    });
+    if (!result.ok || !('access_token' in result.body))
+      throw new Error('Expected identity');
+    expect(result.body).not.toHaveProperty('refresh_token');
+    const jwt = result.body.access_token;
+    const claims = JSON.parse(
+      Buffer.from(jwt.split('.')[1], 'base64url').toString()
+    );
+    expect(claims).toMatchObject({
+      sub: s.user.id,
+      client_id: client,
+      aud: client,
+    });
+    expect(claims).not.toHaveProperty('email');
+    expect(await s.service.statocystActor(jwt)).toBeNull();
+    expect(
+      await exchange(s, code, { client_id: client, redirect_uri: redirectUri })
+    ).toMatchObject({ ok: false });
   });
 });

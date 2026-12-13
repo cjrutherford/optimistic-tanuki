@@ -14,6 +14,7 @@ import {
 import { LessThan, Repository } from 'typeorm';
 import {
   IDENTITY_OAUTH_CLIENTS,
+  RETUMBL_OAUTH_CLIENT_ID,
   STATOCYST_OAUTH_CLIENT_ID,
   statocystRedirectUris,
 } from '@optimistic-tanuki/constants';
@@ -167,6 +168,9 @@ const text = (value: unknown): string | undefined =>
 @Injectable()
 export class OAuthServerService {
   private readonly logger = new Logger(OAuthServerService.name);
+  private readonly identityRedirects = new Map<string, ReadonlySet<string>>(
+    Array.from(IDENTITY_OAUTH_CLIENTS, ([id, uris]) => [id, new Set(uris)])
+  );
   private readonly redirectUris: Set<string>;
 
   constructor(
@@ -183,6 +187,26 @@ export class OAuthServerService {
     @Inject(OAUTH_SIGNING_KEY)
     private readonly signingKey: OAuthSigningKey | null
   ) {
+    const blogRedirects = new Set<string>();
+    const redirects =
+      this.config.get<string>('OT_OAUTH_RETUMBL_REDIRECTS') ?? '';
+    for (const uri of redirects
+      .split(',')
+      .map((value) => value.trim())
+      .filter(Boolean)) {
+      const url = new URL(uri);
+      const local = ['localhost', '127.0.0.1', '[::1]'].includes(url.hostname);
+      if (
+        uri !== url.origin + '/api/auth/ot/callback' ||
+        !(url.protocol === 'https:' || (local && url.protocol === 'http:'))
+      ) {
+        throw new Error('Invalid registered reTumbl callback');
+      }
+      blogRedirects.add(uri);
+    }
+    if (blogRedirects.size) {
+      this.identityRedirects.set(RETUMBL_OAUTH_CLIENT_ID, blogRedirects);
+    }
     this.redirectUris = statocystRedirectUris(
       this.config.get<string>('OT_OAUTH_STATOCYST_EXTRA_REDIRECTS') ??
         process.env['OT_OAUTH_STATOCYST_EXTRA_REDIRECTS']
@@ -258,14 +282,14 @@ export class OAuthServerService {
     clientError?: boolean;
     redirectError?: string;
   } {
-    const redirectUris =
+    const redirects =
       params.client_id === STATOCYST_CLIENT_ID
-        ? [...this.redirectUris]
-        : IDENTITY_OAUTH_CLIENTS.get(params.client_id ?? '');
-    if (!redirectUris) {
+        ? this.redirectUris
+        : this.identityRedirects.get(params.client_id ?? '');
+    if (!redirects) {
       return { valid: false, clientError: true, reason: 'Unknown client.' };
     }
-    if (!params.redirect_uri || !redirectUris.includes(params.redirect_uri)) {
+    if (!params.redirect_uri || !redirects.has(params.redirect_uri)) {
       return {
         valid: false,
         clientError: true,
@@ -340,7 +364,7 @@ export class OAuthServerService {
     }
     const clientId = text(body['client_id']);
     if (!clientId) return { ok: false, error: 'invalid_request' };
-    if (IDENTITY_OAUTH_CLIENTS.has(clientId)) {
+    if (this.identityRedirects.has(clientId)) {
       return grantType === 'authorization_code'
         ? this.exchangeCode(body)
         : { ok: false, error: 'unsupported_grant_type' };
@@ -672,8 +696,13 @@ export class OAuthServerService {
     const row = await this.codes.findOne({
       where: { codeHash: sha256Hex(code) },
     });
-    // A code only works for the client it was issued to.
-    if (!row || row.clientId !== body['client_id']) {
+    // Reject a mismatched client or unregistered callback before spending the code.
+    if (
+      !row ||
+      row.clientId !== body['client_id'] ||
+      (row.clientId !== STATOCYST_CLIENT_ID &&
+        !this.identityRedirects.get(row.clientId)?.has(redirectUri))
+    ) {
       return { ok: false, error: 'invalid_grant' };
     }
     if (row.usedAt) {
@@ -707,7 +736,7 @@ export class OAuthServerService {
     }
     const user = await this.activeUser(row.userId);
     if (!user) return { ok: false, error: 'invalid_grant' };
-    if (IDENTITY_OAUTH_CLIENTS.has(row.clientId)) {
+    if (this.identityRedirects.has(row.clientId)) {
       return {
         ok: true,
         body: {
