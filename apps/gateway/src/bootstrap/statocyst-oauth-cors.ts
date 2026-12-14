@@ -1,5 +1,8 @@
 import type { NextFunction, Request, Response } from 'express';
-import { statocystWebOrigins } from '@optimistic-tanuki/constants';
+import {
+  statocystWebOrigins,
+  sanctuaryOrigins,
+} from '@optimistic-tanuki/constants';
 
 const PUBLIC_OAUTH_PATH =
   /^\/api\/oauth\/(playlists|token|revoke|jwks\.json|device\/code)\/?$/;
@@ -18,14 +21,19 @@ export const isStatocystCorsHandled = (request: Request): boolean =>
  * the registered redirect URIs. No credentials are allowed.
  */
 export const statocystOAuthCors =
-  (allowed: Set<string> = statocystWebOrigins()) =>
+  (allowed: Set<string> = statocystWebOrigins(), game = sanctuaryOrigins()) =>
   (request: Request, response: Response, next: NextFunction): void => {
     const origin = request.get('origin');
-    if (!origin || !PUBLIC_OAUTH_PATH.test(request.path)) {
-      next();
-      return;
-    }
-    if (!allowed.has(origin)) {
+    const gamePath = /^\/api\/oauth\/(token|revoke|sanctuary)\/?$/.test(
+      request.path
+    );
+    if (
+      !origin ||
+      !(
+        (gamePath && game.has(origin)) ||
+        (PUBLIC_OAUTH_PATH.test(request.path) && allowed.has(origin))
+      )
+    ) {
       next();
       return;
     }
@@ -34,14 +42,14 @@ export const statocystOAuthCors =
     response.setHeader('Access-Control-Allow-Origin', origin);
     response.vary('Origin');
     if (request.method.toUpperCase() === 'OPTIONS') {
-      const playlists = request.path.replace(/\/$/, '').endsWith('/playlists');
+      const sync = /\/(playlists|sanctuary)\/?$/.test(request.path);
       response.setHeader(
         'Access-Control-Allow-Methods',
-        playlists ? 'GET,PUT,OPTIONS' : 'GET,POST,OPTIONS'
+        sync ? 'GET,PUT,OPTIONS' : 'GET,POST,OPTIONS'
       );
       response.setHeader(
         'Access-Control-Allow-Headers',
-        playlists ? 'Authorization, Content-Type' : 'Content-Type'
+        sync ? 'Authorization, Content-Type' : 'Content-Type'
       );
       response.setHeader('Access-Control-Max-Age', '600');
       response.status(204).end();

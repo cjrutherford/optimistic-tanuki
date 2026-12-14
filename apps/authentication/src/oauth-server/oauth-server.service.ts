@@ -17,6 +17,8 @@ import {
   RETUMBL_OAUTH_CLIENT_ID,
   STATOCYST_OAUTH_CLIENT_ID,
   statocystRedirectUris,
+  SANCTUARY_CLIENT_ID,
+  sanctuaryRedirects,
 } from '@optimistic-tanuki/constants';
 import { AccountDeletionFenceService } from '../account-deletion/account-deletion-fence.service';
 import { UserEntity } from '../user/entities/user.entity';
@@ -168,6 +170,7 @@ const text = (value: unknown): string | undefined =>
 @Injectable()
 export class OAuthServerService {
   private readonly logger = new Logger(OAuthServerService.name);
+  private readonly sanctuaryUris: Set<string>;
   private readonly identityRedirects = new Map<string, ReadonlySet<string>>(
     Array.from(IDENTITY_OAUTH_CLIENTS, ([id, uris]) => [id, new Set(uris)])
   );
@@ -187,6 +190,9 @@ export class OAuthServerService {
     @Inject(OAUTH_SIGNING_KEY)
     private readonly signingKey: OAuthSigningKey | null
   ) {
+    this.sanctuaryUris = sanctuaryRedirects(
+      this.config.get<string>('OT_OAUTH_SANCTUARY_EXTRA_REDIRECTS')
+    );
     const blogRedirects = new Set<string>();
     const redirects =
       this.config.get<string>('OT_OAUTH_RETUMBL_REDIRECTS') ?? '';
@@ -228,7 +234,16 @@ export class OAuthServerService {
     return resolveOAuthIssuer(this.config.get<string>('OT_OAUTH_ISSUER'));
   }
 
+  async sanctuaryActor(token: string) {
+    const actor = await this.actor(token, SANCTUARY_CLIENT_ID);
+    return actor ? { userId: actor.userId } : null;
+  }
+
   async statocystActor(token: string) {
+    return this.actor(token, STATOCYST_CLIENT_ID);
+  }
+
+  private async actor(token: string, client: string) {
     if (!this.signingKey || typeof token !== 'string' || token.length > 8192)
       return null;
     const parts = token.split('.');
@@ -252,8 +267,8 @@ export class OAuthServerService {
         h.typ !== 'JWT' ||
         h.kid !== this.key.kid ||
         c.iss !== this.issuer ||
-        c.aud !== STATOCYST_AUDIENCE ||
-        c.client_id !== STATOCYST_CLIENT_ID ||
+        c.aud !== client ||
+        c.client_id !== client ||
         !Number.isSafeInteger(c.exp) ||
         c.exp <= Date.now() / 1000 ||
         typeof c.sub !== 'string' ||
@@ -276,16 +291,24 @@ export class OAuthServerService {
    * Client and redirect_uri are validated before anything else. A failure here
    * must never be answered with a redirect.
    */
+  private redirectsFor(clientId: string | undefined) {
+    switch (clientId) {
+      case STATOCYST_CLIENT_ID:
+        return this.redirectUris;
+      case SANCTUARY_CLIENT_ID:
+        return this.sanctuaryUris;
+      default:
+        return this.identityRedirects.get(clientId ?? '');
+    }
+  }
+
   validateAuthorizeRequest(params: AuthorizeParams): {
     valid: boolean;
     reason?: string;
     clientError?: boolean;
     redirectError?: string;
   } {
-    const redirects =
-      params.client_id === STATOCYST_CLIENT_ID
-        ? this.redirectUris
-        : this.identityRedirects.get(params.client_id ?? '');
+    const redirects = this.redirectsFor(params.client_id);
     if (!redirects) {
       return { valid: false, clientError: true, reason: 'Unknown client.' };
     }
@@ -369,8 +392,15 @@ export class OAuthServerService {
         ? this.exchangeCode(body)
         : { ok: false, error: 'unsupported_grant_type' };
     }
-    if (clientId !== STATOCYST_CLIENT_ID) {
+    if (clientId !== STATOCYST_CLIENT_ID && clientId !== SANCTUARY_CLIENT_ID) {
       return { ok: false, error: 'invalid_client' };
+    }
+    if (
+      clientId === SANCTUARY_CLIENT_ID &&
+      grantType !== 'authorization_code' &&
+      grantType !== 'refresh_token'
+    ) {
+      return { ok: false, error: 'unsupported_grant_type' };
     }
     switch (grantType) {
       case 'authorization_code':
@@ -700,8 +730,7 @@ export class OAuthServerService {
     if (
       !row ||
       row.clientId !== body['client_id'] ||
-      (row.clientId !== STATOCYST_CLIENT_ID &&
-        !this.identityRedirects.get(row.clientId)?.has(redirectUri))
+      !this.redirectsFor(row.clientId)?.has(redirectUri)
     ) {
       return { ok: false, error: 'invalid_grant' };
     }
@@ -747,10 +776,14 @@ export class OAuthServerService {
         },
       };
     }
-    const refresh = await this.mintRefreshToken(row.userId, row.familyId);
+    const refresh = await this.mintRefreshToken(
+      row.userId,
+      row.familyId,
+      row.clientId
+    );
     return {
       ok: true,
-      body: this.tokenResponse(user, refresh),
+      body: this.tokenResponse(user, refresh, row.clientId),
     };
   }
 
@@ -763,16 +796,18 @@ export class OAuthServerService {
       ok: true,
       body: this.tokenResponse(
         rotated.context.user,
-        rotated.context.refreshToken
+        rotated.context.refreshToken,
+        rotated.context.clientId
       ),
     };
   }
 
   /** Validates and rotates a refresh token, with reuse detection. */
-  private async rotateCore(
-    body: Record<string, unknown>
-  ): Promise<
-    | { ok: true; context: { user: UserEntity; refreshToken: string } }
+  private async rotateCore(body: Record<string, unknown>): Promise<
+    | {
+        ok: true;
+        context: { user: UserEntity; refreshToken: string; clientId: string };
+      }
     | OAuthFailure
   > {
     const presented = text(body['refresh_token']);
@@ -780,7 +815,7 @@ export class OAuthServerService {
     const row = await this.refreshTokens.findOne({
       where: { tokenHash: sha256Hex(presented) },
     });
-    if (!row || row.clientId !== STATOCYST_CLIENT_ID || row.revokedAt) {
+    if (!row || row.clientId !== body['client_id'] || row.revokedAt) {
       return { ok: false, error: 'invalid_grant' };
     }
     if (row.rotatedAt) {
@@ -808,18 +843,31 @@ export class OAuthServerService {
       await this.revokeFamily(row.familyId);
       return { ok: false, error: 'invalid_grant' };
     }
-    const refresh = await this.mintRefreshToken(row.userId, row.familyId);
-    return { ok: true, context: { user, refreshToken: refresh } };
+    const refresh = await this.mintRefreshToken(
+      row.userId,
+      row.familyId,
+      row.clientId
+    );
+    return {
+      ok: true,
+      context: { user, refreshToken: refresh, clientId: row.clientId },
+    };
   }
 
   /** Always succeeds from the caller's view; revoking a refresh token kills its family. */
   async revoke(input: { token?: unknown; client_id?: unknown }): Promise<void> {
     const token = text(input.token);
-    if (!token || input.client_id !== STATOCYST_CLIENT_ID) return;
+    if (
+      !token ||
+      (input.client_id !== STATOCYST_CLIENT_ID &&
+        input.client_id !== SANCTUARY_CLIENT_ID)
+    )
+      return;
     const row = await this.refreshTokens.findOne({
       where: { tokenHash: sha256Hex(token) },
     });
-    if (row) await this.revokeFamily(row.familyId);
+    if (row && row.clientId === input.client_id)
+      await this.revokeFamily(row.familyId);
   }
 
   private async revokeFamily(familyId: string): Promise<void> {
@@ -842,14 +890,15 @@ export class OAuthServerService {
 
   private async mintRefreshToken(
     userId: string,
-    familyId: string
+    familyId: string,
+    clientId: string
   ): Promise<string> {
     const token = randomBytes(48).toString('base64url');
     await this.refreshTokens.save(
       this.refreshTokens.create({
         tokenHash: sha256Hex(token),
         familyId,
-        clientId: STATOCYST_CLIENT_ID,
+        clientId,
         userId,
         expiresAt: new Date(Date.now() + REFRESH_TOKEN_TTL_MS),
         rotatedAt: null,
@@ -861,14 +910,15 @@ export class OAuthServerService {
 
   private tokenResponse(
     user: UserEntity,
-    refreshToken: string
+    refreshToken: string,
+    clientId: string
   ): OAuthTokenResponse {
     return {
-      access_token: this.signAccessToken(user),
+      access_token: this.signAccessToken(user, clientId),
       token_type: 'Bearer',
       expires_in: ACCESS_TOKEN_TTL_S,
       refresh_token: refreshToken,
-      scope: STATOCYST_SCOPE,
+      scope: clientId,
     };
   }
 

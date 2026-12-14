@@ -34,6 +34,7 @@ export const GATEWAY_SERVICE_IDS = [
   'forum',
   'finance',
   'statocyst',
+  'sanctuary-sync',
   'wellness',
   'classifieds',
   'payments',

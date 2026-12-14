@@ -74,7 +74,7 @@ export function ensureDevDefaults({
   if (!values.ADDITIONAL_DBS)
     put(
       'ADDITIONAL_DBS',
-      'ot_authentication,ot_profile,ot_social,ot_assets,ot_chat_collector,ot_permissions,ot_app_configurator,ot_forum,ot_classifieds,ot_payments,ot_videos,ot_workspace,ot_store,ot_telos_docs_service,ot_blogging'
+      'ot_authentication,ot_profile,ot_social,ot_assets,ot_chat_collector,ot_permissions,ot_app_configurator,ot_forum,ot_classifieds,ot_payments,ot_videos,ot_workspace,ot_store,ot_telos_docs_service,ot_blogging,ot_sanctuary_sync'
     );
   if (seedScope !== undefined) {
     if (seedScope !== 'ot-ts')

@@ -122,6 +122,7 @@ services:
       OT_OAUTH_RETUMBL_REDIRECTS: ${OT_OAUTH_RETUMBL_REDIRECTS:-}
       OT_OAUTH_ISSUER: ${OT_OAUTH_ISSUER:-}
       OT_OAUTH_STATOCYST_EXTRA_REDIRECTS: ${OT_OAUTH_STATOCYST_EXTRA_REDIRECTS:-}
+      OT_OAUTH_SANCTUARY_EXTRA_REDIRECTS: ${OT_OAUTH_SANCTUARY_EXTRA_REDIRECTS:-}
       OT_STATOCYST_VAULT_SECRET: ${OT_STATOCYST_VAULT_SECRET:-}
       ACCOUNT_DELETION_PROOF_KEY: ${ACCOUNT_DELETION_PROOF_KEY:-}
       # Directory account lifecycle owner; set both or neither (unset blocks deletion and export while Directory is enabled).
@@ -462,6 +463,7 @@ services:
       CIVIC_FINGERPRINT_KEY: ${CIVIC_FINGERPRINT_KEY:-}
       OAUTH_STATE_SECRET: ${OAUTH_STATE_SECRET:-}
       OT_OAUTH_STATOCYST_EXTRA_REDIRECTS: ${OT_OAUTH_STATOCYST_EXTRA_REDIRECTS:-}
+      OT_OAUTH_SANCTUARY_EXTRA_REDIRECTS: ${OT_OAUTH_SANCTUARY_EXTRA_REDIRECTS:-}
       LEMON_SQUEEZY_WEBHOOK_SECRET: ${LEMON_SQUEEZY_WEBHOOK_SECRET:-}
       APP_REGISTRY_PATH: ${APP_REGISTRY_PATH:-/usr/src/app/config/app-registry.json}
       GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
@@ -535,6 +537,8 @@ services:
       finance:
         condition: service_started
       statocyst:
+        condition: service_started
+      sanctuary-sync:
         condition: service_started
       compliance-audit:
         condition: service_started
@@ -878,6 +882,22 @@ services:
     image: cjrutherford/optimistic_tanuki_statocyst:${PRODUCTION_IMAGE_TAG:-latest}
     environment:
       <<: *service_db_env
+    depends_on:
+      postgres:
+        condition: service_healthy
+      db-setup:
+        condition: service_completed_successfully
+
+  sanctuary-sync:
+    restart: unless-stopped
+    container_name: ot_sanctuary_sync
+    build:
+      context: .
+      dockerfile: ./apps/sanctuary-sync/Dockerfile
+    image: cjrutherford/optimistic_tanuki_sanctuary_sync:${PRODUCTION_IMAGE_TAG:-latest}
+    environment:
+      <<: *service_db_env
+      DATABASE_NAME: ot_sanctuary_sync
     depends_on:
       postgres:
         condition: service_healthy

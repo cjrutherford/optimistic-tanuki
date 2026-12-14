@@ -114,6 +114,11 @@ const gatewayServiceProviderDefinitions: GatewayServiceProviderDefinition[] = [
     configKey: 'statocyst',
   },
   {
+    token: ServiceTokens.SANCTUARY_SYNC_SERVICE,
+    serviceId: 'sanctuary-sync',
+    configKey: 'sanctuary_sync',
+  },
+  {
     token: ServiceTokens.WELLNESS_SERVICE,
     serviceId: 'wellness',
     configKey: 'wellness',

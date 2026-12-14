@@ -86,6 +86,7 @@ import { AppConfigController } from '../controllers/app-config/app-config.contro
 import { ForumController } from '../controllers/forum/forum.controller';
 import { FinanceController } from '../controllers/finance/finance.controller';
 import { PlaylistController } from '../controllers/statocyst/playlist.controller';
+import { SanctuarySyncController } from '../controllers/sanctuary-sync.controller';
 import { StatocystController } from '../controllers/statocyst/statocyst.controller';
 import { StatocystAdminController } from '../controllers/statocyst/statocyst-admin.controller';
 import { BillingController } from '../controllers/billing/billing.controller';
@@ -435,6 +436,11 @@ const controllerEntries: Array<ValueComposableEntry<any>> =
         id: 'statocyst-playlists',
         requiredServices: ['authentication', 'statocyst'],
         value: PlaylistController,
+      },
+      {
+        id: 'sanctuary-sync',
+        requiredServices: ['authentication', 'sanctuary-sync'],
+        value: SanctuarySyncController,
       },
       {
         id: 'statocyst-admin',
