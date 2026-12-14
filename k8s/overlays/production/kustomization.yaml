@@ -58,7 +58,7 @@ images:
     newTag: latest
   - name: cjrutherford/optimistic_tanuki_statocyst
     newTag: latest
-  - name: cjrutherford/optimistic_tanuki_sanctuary_sync
+  - name: cjrutherford/optimistic_tanuki_sanctuary-sync
     newTag: latest
   - name: cjrutherford/optimistic_tanuki_forgeofwill
     newTag: latest
