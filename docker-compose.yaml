@@ -894,7 +894,7 @@ services:
     build:
       context: .
       dockerfile: ./apps/sanctuary-sync/Dockerfile
-    image: cjrutherford/optimistic_tanuki_sanctuary_sync:${PRODUCTION_IMAGE_TAG:-latest}
+    image: cjrutherford/optimistic_tanuki_sanctuary-sync:${PRODUCTION_IMAGE_TAG:-latest}
     environment:
       <<: *service_db_env
       DATABASE_NAME: ot_sanctuary_sync

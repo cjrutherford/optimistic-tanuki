@@ -809,7 +809,7 @@ func (c *Catalog) initServices() {
 					Readiness: ProbeConfig{Port: 3031, Initial: 10, Period: 5},
 				},
 			},
-			Image: ImageMetadata{Name: "cjrutherford/optimistic_tanuki_sanctuary_sync", Tag: "latest"},
+			Image: ImageMetadata{Name: "cjrutherford/optimistic_tanuki_sanctuary-sync", Tag: "latest"},
 			Dependencies: []Dependency{
 				{ServiceID: "postgres", Required: true, Database: domain.InfraPostgres},
 			},

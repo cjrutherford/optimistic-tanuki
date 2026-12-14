@@ -15,7 +15,7 @@ spec:
     spec:
       containers:
         - name: sanctuary-sync
-          image: cjrutherford/optimistic_tanuki_sanctuary_sync:latest
+          image: cjrutherford/optimistic_tanuki_sanctuary-sync:latest
           imagePullPolicy: Always
           ports:
             - containerPort: 3031
