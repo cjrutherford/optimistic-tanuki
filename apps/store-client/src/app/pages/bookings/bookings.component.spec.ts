@@ -1,3 +1,4 @@
+import { CheckoutService } from '../../services/checkout.service';
 import { PLATFORM_ID } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { of, throwError } from 'rxjs';
@@ -8,13 +9,8 @@ import {
   Appointment,
 } from '../../services/store.service';
 
-/**
- * The template pulls in the shared store UI, so these exercise the class
- * directly. Booking is a two-step flow -- availability is checked before the
- * appointment is created -- and each step has its own failure message, so
- * both are driven here.
- */
 describe('BookingsComponent', () => {
+  const review = jest.fn();
   interface StoreMock {
     getResources: jest.Mock;
     getUserAppointments: jest.Mock;
@@ -40,6 +36,7 @@ describe('BookingsComponent', () => {
     TestBed.resetTestingModule();
     TestBed.configureTestingModule({
       providers: [
+        { provide: CheckoutService, useValue: { enabled: () => true, review } },
         { provide: StoreService, useValue: store },
         { provide: PLATFORM_ID, useValue: platform },
       ],
@@ -73,7 +70,7 @@ describe('BookingsComponent', () => {
       component.ngOnInit();
 
       expect(store.getResources).toHaveBeenCalled();
-      expect(store.getUserAppointments).toHaveBeenCalledWith('current-user-id');
+      expect(store.getUserAppointments).toHaveBeenCalledWith('me');
       expect(component.resources).toHaveLength(1);
       expect(component.userAppointments).toHaveLength(1);
       expect(component.loading).toBe(false);
@@ -163,98 +160,27 @@ describe('BookingsComponent', () => {
     });
   });
 
-  describe('submitBooking', () => {
-    it('does nothing without a selected resource', () => {
-      const component = build();
-
-      component.submitBooking();
-
-      expect(store.checkResourceAvailability).not.toHaveBeenCalled();
+  it('reviews a priced booking without creating an unpaid appointment', () => {
+    const component = build();
+    component.openBookingModal(resource({ hourlyRate: 15 }));
+    component.submitBooking();
+    expect(review).not.toHaveBeenCalled();
+    const start = Date.now() + 86400000;
+    Object.assign(component.bookingForm, {
+      title: 'Session',
+      startTime: new Date(start),
+      endTime: new Date(start + 1800000),
     });
-
-    it('checks availability before creating the appointment', () => {
-      const component = build();
-      component.openBookingModal(resource({ id: 'res-1' }));
-
-      component.submitBooking();
-
-      expect(store.checkResourceAvailability).toHaveBeenCalledWith(
-        'res-1',
-        component.bookingForm.startTime,
-        component.bookingForm.endTime
-      );
-      expect(store.createAppointment).toHaveBeenCalledWith(
-        component.bookingForm
-      );
-      expect(component.successMessage).toContain('Booking created');
-      expect(component.loading).toBe(false);
-    });
-
-    it('refuses to book an unavailable slot', () => {
-      const component = build();
-      component.openBookingModal(resource());
-      store.checkResourceAvailability.mockReturnValue(of(false));
-
-      component.submitBooking();
-
-      expect(component.error).toContain('not available');
-      expect(store.createAppointment).not.toHaveBeenCalled();
-      expect(component.loading).toBe(false);
-    });
-
-    it('reports a failed availability check', () => {
-      const component = build();
-      component.openBookingModal(resource());
-      store.checkResourceAvailability.mockReturnValue(
-        throwError(() => new Error('down'))
-      );
-
-      component.submitBooking();
-
-      expect(component.error).toBe(
-        'Failed to check availability. Please try again.'
-      );
-      expect(store.createAppointment).not.toHaveBeenCalled();
-    });
-
-    it('reports a failed creation separately', () => {
-      const component = build();
-      component.openBookingModal(resource());
-      store.createAppointment.mockReturnValue(
-        throwError(() => new Error('down'))
-      );
-
-      component.submitBooking();
-
-      expect(component.error).toBe(
-        'Failed to create booking. Please try again.'
-      );
-      expect(component.loading).toBe(false);
-    });
-
-    it('closes the modal a couple of seconds after a successful booking', () => {
-      jest.useFakeTimers();
-      const component = build();
-      component.openBookingModal(resource());
-
-      component.submitBooking();
-      expect(component.showBookingModal).toBe(true);
-
-      jest.advanceTimersByTime(2000);
-      expect(component.showBookingModal).toBe(false);
-    });
-
-    it('refreshes the appointment list after booking', () => {
-      const component = build();
-      component.openBookingModal(resource());
-      store.getUserAppointments.mockClear();
-
-      component.submitBooking();
-
-      expect(store.getUserAppointments).toHaveBeenCalled();
-    });
+    component.submitBooking();
+    expect(review).toHaveBeenCalledWith(
+      expect.objectContaining({
+        kind: 'booking',
+        resourceId: 'res-1',
+        amountCents: 750,
+      })
+    );
+    expect(store.createAppointment).not.toHaveBeenCalled();
   });
-
   describe('cancelAppointment', () => {
     it('does nothing for an appointment with no id', () => {
       const component = build();

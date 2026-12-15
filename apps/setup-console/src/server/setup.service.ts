@@ -1175,16 +1175,8 @@ export class SetupService {
       return { success: true, message: stdout || 'Infrastructure provisioned' };
     } catch (error) {
       const msg = error instanceof Error ? error.message : String(error);
-      if (msg.includes('already in use') || msg.includes('Already exists')) {
-        this.completeDeploySubstep('infra', 'start-shared-services');
-        this.startDeployProgress(
-          'infra',
-          'wait-for-infra',
-          'Infrastructure was already running.'
-        );
-        this.completeDeploySubstep('infra', 'wait-for-infra');
-        return { success: true, message: 'Infrastructure already running' };
-      }
+      // Compose already accepts an existing healthy stack. Conflicts can
+      // belong to an unrelated project and must stop the pipeline.
       this.failDeployProgress(
         'infra',
         'start-shared-services',
@@ -1368,7 +1360,7 @@ export class SetupService {
         success: true,
         message:
           this.activeComposeMode() === 'image'
-            ? 'Services pulled, recreated, and seeded through the batched production rollout script.'
+            ? 'Selected services pulled and recreated with Docker Compose.'
             : 'Services deployed',
       };
     } catch (error) {

@@ -58,9 +58,18 @@ export class CivicApiService {
           const payload = JSON.parse(event.data) as {
             broadcasts?: EmergencyBroadcastDto[];
           };
-          subscriber.next(
-            Array.isArray(payload.broadcasts) ? payload.broadcasts : []
-          );
+          if (
+            Array.isArray(payload.broadcasts) &&
+            payload.broadcasts.every(
+              (b) =>
+                b &&
+                typeof b.id === 'string' &&
+                typeof b.headline === 'string' &&
+                typeof b.body === 'string'
+            )
+          ) {
+            subscriber.next(payload.broadcasts);
+          }
         } catch {
           // Ignore malformed events and retain the most recent public notice.
         }

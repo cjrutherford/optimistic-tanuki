@@ -56,9 +56,10 @@ describe('StatocystController', () => {
 
   it('forwards since on library list', async () => {
     client.send.mockReturnValue(of({ items: [], cursor: null }));
-    await controller.listLibraries(user, '2026-01-01T00:00:00.000Z');
+    await controller.listLibraries(user, '2026-01-01T00:00:00.000Z', 'phone');
     expect(client.send.mock.calls[0][1]).toMatchObject({
       since: '2026-01-01T00:00:00.000Z',
+      deviceKey: 'phone',
     });
   });
 

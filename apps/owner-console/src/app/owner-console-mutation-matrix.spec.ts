@@ -58,7 +58,12 @@ describe('OWNER_CONSOLE_MUTATION_MATRIX', () => {
     ).map((entry) => entry.feature);
 
     expect(new Set(crmFeatures)).toEqual(
-      new Set(['Lead update', 'Lead response'])
+      new Set([
+        'Lead update',
+        'Lead response',
+        'HAI lead update',
+        'HAI lead response',
+      ])
     );
   });
 

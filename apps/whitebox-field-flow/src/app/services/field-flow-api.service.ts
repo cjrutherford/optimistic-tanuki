@@ -267,19 +267,9 @@ export class FieldFlowApiService {
       );
     }
 
-    const queuePayload = {
-      request: payload,
-      idempotencyKey: payload['idempotencyKey'],
-    };
-
     return this.http
       .post<FlowPaymentWireResponse>(FLOW_DEPOSIT_PATH, payload)
-      .pipe(
-        map((response) => this.requirePaymentResponse(response)),
-        catchError((error: unknown) =>
-          this.enqueueAndPropagate('payment', queuePayload, error)
-        )
-      );
+      .pipe(map((response) => this.requirePaymentResponse(response)));
   }
 
   getJobStatus(

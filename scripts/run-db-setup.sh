@@ -122,7 +122,7 @@ run_migrations_docker() {
     export POSTGRES_PASSWORD=postgres
     export NODE_ENV=development
     
-    ADDITIONAL_DBS=ot_authentication,ot_profile,ot_social,ot_assets,ot_project_planning,ot_chat_collector,ot_telos_docs_service,ot_blogging,ot_permissions,ot_store,ot_app_configurator,ot_forum,ot_wellness,classifieds_db,ot_payments,ot_lead_tracker,ot_system_configurator
+    ADDITIONAL_DBS=ot_authentication,ot_profile,ot_social,ot_assets,ot_project_planning,ot_chat_collector,ot_telos_docs_service,ot_blogging,ot_permissions,ot_store,ot_app_configurator,ot_forum,ot_wellness,ot_sanctuary_sync,classifieds_db,ot_payments,ot_lead_tracker,ot_system_configurator
 
     for db_with_prefix in $(echo $ADDITIONAL_DBS | tr ',' ' '); do
         app_name=$(resolve_app_name "$db_with_prefix")

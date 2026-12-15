@@ -328,3 +328,46 @@ describe('Gateway StoreController subscription dual-write (E7)', () => {
     );
   });
 });
+
+describe('Store checkout boundary', () => {
+  const send = jest.fn(() => of({ status: 'open' }));
+  const controller = new StoreController({ send } as any, {} as any);
+  const user = { userId: 'session-user' } as any;
+  it('binds the verified session and strips browser actions and settlement fields', async () => {
+    const purchase = { kind: 'donation', amountCents: 500 };
+    await controller.startCheckout(
+      {
+        action: 'refund',
+        userId: 'someone',
+        status: 'paid',
+        requestId: 'key',
+        purchase,
+      } as any,
+      user
+    );
+    expect(send).toHaveBeenCalledWith(
+      { cmd: 'store.checkout.test' },
+      { action: 'start', requestId: 'key', purchase, userId: 'session-user' }
+    );
+    expect(() => controller.checkoutOperation('id', 'refund', user)).toThrow();
+    expect(() => controller.checkoutOperator('id', 'refund', user)).toThrow();
+    expect(
+      Reflect.getMetadata(
+        GUARDS_METADATA,
+        StoreController.prototype.checkoutOperator
+      )
+    ).toEqual([AuthGuard, PermissionsGuard]);
+  });
+  it('denies cross-account history and direct order writes', async () => {
+    await expect(controller.findUserOrders('someone', user)).rejects.toThrow();
+    await expect(
+      controller.findUserAppointments('someone', user)
+    ).rejects.toThrow();
+    await expect(controller.createOrder({} as any)).rejects.toThrow();
+    await controller.findUserAppointments('me', user);
+    expect(send).toHaveBeenCalledWith(
+      { cmd: 'findUserAppointments' },
+      { userId: 'session-user' }
+    );
+  });
+});

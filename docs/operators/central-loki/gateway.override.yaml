@@ -1,0 +1,9 @@
+services:
+  gateway:
+    networks:
+      default: {}
+      telemetry: {}
+networks:
+  telemetry:
+    external: true
+    name: ot-telemetry

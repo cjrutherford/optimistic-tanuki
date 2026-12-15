@@ -1,7 +1,7 @@
 import { Component, OnInit, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
-import { Router } from '@angular/router';
+import { Router, RouterLink } from '@angular/router';
 import {
   CardComponent,
   ButtonComponent,
@@ -24,6 +24,7 @@ import { CustomerAuthService } from '../../services/customer-auth.service';
   standalone: true,
   imports: [
     CommonModule,
+    RouterLink,
     FormsModule,
     CardComponent,
     ButtonComponent,
@@ -181,8 +182,7 @@ export class BookComponent implements OnInit {
       return;
     }
     if (!this.mobilePhone.trim()) {
-      this.formError =
-        'Please enter your mobile phone number for automated SMS dispatch alerts.';
+      this.formError = 'Please enter your mobile phone number.';
       return;
     }
     if (!this.streetAddress.trim()) {
@@ -222,12 +222,19 @@ export class BookComponent implements OnInit {
 
     this.isSubmitting = true;
     this.apiService.createBooking(bookingDetails).subscribe({
-      next: () => {
+      next: (booking) => {
         this.isSubmitting = false;
-        void this.router.navigate(['/deposit']);
+        void this.router.navigate(['/status', booking.bookingId]);
       },
       error: (error: unknown) => {
         this.isSubmitting = false;
+        if ((error as { status?: number })?.status === 409) {
+          this.selectedWindow = '';
+          this.loadAvailability();
+          this.formError =
+            'This booking conflicts with an existing reservation. Check the updated times or request a new estimate.';
+          return;
+        }
         this.formError =
           error instanceof Error && error.message
             ? `Unable to create booking: ${error.message}`

@@ -22,7 +22,7 @@ describe('ContactComponent', () => {
 
   beforeEach(async () => {
     mockContactService = {
-      postContact: jest.fn(() => of(undefined)),
+      postContact: jest.fn(() => of({ leadId: 'receipt' })),
     };
 
     await TestBed.configureTestingModule({
@@ -60,7 +60,7 @@ describe('ContactComponent', () => {
       name: 'Test',
       email: 'test@example.com',
       subject: 'general',
-      message: 'Hello',
+      message: 'Hello Digital Grange',
     };
     component.onContactFormSubmit(formData);
     expect(mockContactService.postContact).toHaveBeenCalledWith(formData);

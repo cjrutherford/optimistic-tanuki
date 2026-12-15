@@ -1,0 +1,22 @@
+services:
+  edge-ingest:
+    image: node:24-alpine@sha256:c20202e30389495313c0525dea9595a486ff2b09dda6bdf40bf95706e2498a54
+    user: '1000:1000'
+    command: ['node', '/app/ingest.mjs']
+    restart: unless-stopped
+    read_only: true
+    security_opt: ['no-new-privileges:true']
+    cap_drop: ['ALL']
+    mem_limit: 128m
+    cpus: 0.5
+    ports: ['100.110.139.111:13100:13100']
+    volumes:
+      - ./ingest.mjs:/app/ingest.mjs:ro
+      - ./edge-token:/run/edge-token:ro
+    networks: [telemetry, receiver]
+    logging:
+      options:
+        max-size: '5m'
+        max-file: '2'
+networks:
+  receiver: {}

@@ -16,6 +16,7 @@ import { ClientProxy } from '@nestjs/microservices';
 import { ApiTags } from '@nestjs/swagger';
 import {
   BlogComponentCommands,
+  BlogPostCommands,
   ServiceTokens,
 } from '@optimistic-tanuki/constants';
 import {
@@ -24,6 +25,7 @@ import {
   UpdateBlogComponentDto,
 } from '@optimistic-tanuki/models';
 import { firstValueFrom } from 'rxjs';
+import { Public } from '../../decorators/public.decorator';
 import { AuthGuard } from '../../auth/auth.guard';
 import { PermissionsGuard } from '../../guards/permissions.guard';
 import { RequirePermissions } from '../../decorators/permissions.decorator';
@@ -47,6 +49,31 @@ export class BlogComponentController {
       .catch((e) => this.l.error('Error connecting to blogService', e));
   }
 
+  private async checkPost(id: string, user?: UserDetails, write = false) {
+    if (!id || typeof id !== 'string')
+      throw new HttpException('Post required', 400);
+    const post = await firstValueFrom(
+      this.blogService.send({ cmd: BlogPostCommands.FIND }, { id })
+    );
+    if (
+      !post ||
+      ((write || post.isDraft !== false) &&
+        (!user?.profileId || user.profileId !== post.authorId))
+    )
+      throw new HttpException('Post not found', 404);
+  }
+  private async checkedComponent(
+    id: string,
+    user?: UserDetails,
+    write = false
+  ) {
+    const component = await firstValueFrom(
+      this.blogService.send({ cmd: BlogComponentCommands.FIND }, { id })
+    );
+    if (!component) throw new HttpException('Component not found', 404);
+    await this.checkPost(component.blogPostId, user, write);
+    return component;
+  }
   @UseGuards(AuthGuard, PermissionsGuard)
   @Post('')
   @RequirePermissions('blog.post.create')
@@ -55,7 +82,7 @@ export class BlogComponentController {
     @User() user: UserDetails
   ) {
     try {
-      this.l.log('Creating blog component for user:', user.userId);
+      await this.checkPost(createComponentDto.blogPostId, user, true);
       return await firstValueFrom(
         this.blogService.send(
           { cmd: BlogComponentCommands.CREATE },
@@ -72,9 +99,14 @@ export class BlogComponentController {
   }
 
   @Get('post/:postId')
-  async getBlogComponents(@Param('postId') postId: string) {
+  @Public()
+  @UseGuards(AuthGuard)
+  async getBlogComponents(
+    @Param('postId') postId: string,
+    @User() user?: UserDetails
+  ) {
     try {
-      this.l.log('Getting blog components for post:', postId);
+      await this.checkPost(postId, user);
       return await firstValueFrom(
         this.blogService.send(
           { cmd: BlogComponentCommands.FIND_BY_POST },
@@ -91,12 +123,12 @@ export class BlogComponentController {
   }
 
   @Get(':id')
-  async getBlogComponent(@Param('id') id: string) {
+  @Public()
+  @UseGuards(AuthGuard)
+  async getBlogComponent(@Param('id') id: string, @User() user?: UserDetails) {
     try {
       this.l.log('Getting blog component:', id);
-      return await firstValueFrom(
-        this.blogService.send({ cmd: BlogComponentCommands.FIND }, { id })
-      );
+      return await this.checkedComponent(id, user);
     } catch (error) {
       this.l.error('Error getting blog component:', error);
       throw new HttpException(
@@ -115,7 +147,7 @@ export class BlogComponentController {
     @User() user: UserDetails
   ) {
     try {
-      this.l.log('Updating blog component for user:', user.userId, 'id:', id);
+      await this.checkedComponent(id, user, true);
       return await firstValueFrom(
         this.blogService.send(
           { cmd: BlogComponentCommands.UPDATE },
@@ -139,7 +171,7 @@ export class BlogComponentController {
     @User() user: UserDetails
   ) {
     try {
-      this.l.log('Deleting blog component for user:', user.userId, 'id:', id);
+      await this.checkedComponent(id, user, true);
       return await firstValueFrom(
         this.blogService.send({ cmd: BlogComponentCommands.DELETE }, { id })
       );
@@ -160,6 +192,7 @@ export class BlogComponentController {
     @User() user: UserDetails
   ) {
     try {
+      await this.checkPost(postId, user, true);
       this.l.log(
         'Deleting blog components for post for user:',
         user.userId,
@@ -182,9 +215,14 @@ export class BlogComponentController {
   }
 
   @Get('')
-  async findComponentsByQuery(@Query() query: BlogComponentQueryDto) {
+  @Public()
+  @UseGuards(AuthGuard)
+  async findComponentsByQuery(
+    @Query() query: BlogComponentQueryDto,
+    @User() user?: UserDetails
+  ) {
     try {
-      this.l.log('Finding blog components by query:', query);
+      await this.checkPost(query.blogPostId, user);
       return await firstValueFrom(
         this.blogService.send(
           { cmd: BlogComponentCommands.FIND_BY_QUERY },

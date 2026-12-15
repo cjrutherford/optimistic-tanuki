@@ -1,0 +1,66 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: sanctuary-sync
+  namespace: optimistic-tanuki
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: sanctuary-sync
+  template:
+    metadata:
+      labels:
+        app: sanctuary-sync
+    spec:
+      containers:
+        - name: sanctuary-sync
+          image: cjrutherford/optimistic_tanuki_sanctuary_sync:latest
+          imagePullPolicy: Always
+          ports:
+            - containerPort: 3031
+          env:
+            - name: NODE_ENV
+              value: production
+            - name: LISTEN_PORT
+              value: '3031'
+            - name: DATABASE_HOST
+              value: postgres
+            - name: DATABASE_PORT
+              value: '5432'
+            - name: DATABASE_NAME
+              value: ot_sanctuary_sync
+          envFrom:
+            - secretRef:
+                name: optimistic-tanuki-secrets
+          resources:
+            requests:
+              memory: 128Mi
+              cpu: 100m
+            limits:
+              memory: 512Mi
+              cpu: 500m
+          livenessProbe:
+            tcpSocket:
+              port: 3031
+            initialDelaySeconds: 30
+            periodSeconds: 10
+          readinessProbe:
+            tcpSocket:
+              port: 3031
+            initialDelaySeconds: 10
+            periodSeconds: 5
+      restartPolicy: Always
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: sanctuary-sync
+  namespace: optimistic-tanuki
+spec:
+  selector:
+    app: sanctuary-sync
+  ports:
+    - port: 3031
+      targetPort: 3031
+  clusterIP: None

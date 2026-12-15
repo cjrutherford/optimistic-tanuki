@@ -31,8 +31,9 @@ export class PracticeVaultApiService {
     dto: UploadDocumentDto
   ): Observable<DocumentAuditResponseDto> {
     return this.http.post<DocumentAuditResponseDto>(
-      `${this.baseUrl}/drop/${encodeURIComponent(token)}`,
-      dto
+      `${this.baseUrl}/drop`,
+      { ...dto, token },
+      { withCredentials: true }
     );
   }
 
@@ -41,18 +42,9 @@ export class PracticeVaultApiService {
     dto: WireVerificationRequestDto
   ): Observable<WireInstructionResponseDto> {
     return this.http.post<WireInstructionResponseDto>(
-      `${this.baseUrl}/escrow-verify/${encodeURIComponent(token)}`,
-      dto
-    );
-  }
-
-  requestEscrowSmsOtp(
-    token: string,
-    phoneNumber: string
-  ): Observable<{ sent: boolean; expiresAt: string }> {
-    return this.http.post<{ sent: boolean; expiresAt: string }>(
-      `${this.baseUrl}/escrow-verify/${encodeURIComponent(token)}/sms`,
-      { token, phoneNumber }
+      `${this.baseUrl}/escrow-verify`,
+      { ...dto, token },
+      { withCredentials: true }
     );
   }
 
@@ -61,6 +53,17 @@ export class PracticeVaultApiService {
       withCredentials: true,
       headers: STAFF_SESSION_HEADERS,
     });
+  }
+
+  downloadOriginal(id: string): Observable<Blob> {
+    return this.http.get(
+      `${this.baseUrl}/documents/${encodeURIComponent(id)}/original`,
+      {
+        withCredentials: true,
+        headers: STAFF_SESSION_HEADERS,
+        responseType: 'blob',
+      }
+    );
   }
 
   exportWispAudit(format: 'csv' | 'json'): Observable<Blob> {

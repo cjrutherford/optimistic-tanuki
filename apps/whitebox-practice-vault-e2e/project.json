@@ -5,6 +5,17 @@
   "sourceRoot": "apps/whitebox-practice-vault-e2e/src",
   "implicitDependencies": ["whitebox-practice-vault"],
   "targets": {
+    "coastal-trial": {
+      "executor": "nx:run-commands",
+      "cache": false,
+      "dependsOn": ["^build"],
+      "options": {
+        "command": "node -r ts-node/register/transpile-only -r tsconfig-paths/register apps/whitebox-practice-vault-e2e/trial/run.ts",
+        "env": {
+          "TS_NODE_PROJECT": "apps/whitebox-practice-vault-e2e/trial/tsconfig.json"
+        }
+      }
+    },
     "e2e": {
       "executor": "@nx/playwright:playwright",
       "options": {

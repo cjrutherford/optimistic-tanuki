@@ -182,7 +182,7 @@ describe('AppController classified payment read handlers', () => {
     });
   });
 
-  it('delegates processFlowDeposit to FlowDepositService', async () => {
+  it('blocks Field Flow payment and SMS dispatch', async () => {
     const mockFlowDepositService = {
       processDeposit: jest.fn().mockResolvedValue({
         success: true,
@@ -196,17 +196,13 @@ describe('AppController classified payment read handlers', () => {
       mockFlowDepositService as never
     );
 
-    const result = await flowController.processFlowDeposit({
-      tenantId: 'wirepro-electrical',
-      bookingId: 'booking-1',
-      idempotencyKey: 'deposit-key-1',
-    });
-
-    expect(result).toEqual({ success: true, paymentIntentId: 'pi_test_123' });
-    expect(mockFlowDepositService.processDeposit).toHaveBeenCalledWith({
-      tenantId: 'wirepro-electrical',
-      bookingId: 'booking-1',
-      idempotencyKey: 'deposit-key-1',
-    });
+    await expect(
+      flowController.processFlowDeposit({
+        tenantId: 'wirepro-electrical',
+        bookingId: 'booking-1',
+        idempotencyKey: 'deposit-key-1',
+      })
+    ).rejects.toBeInstanceOf(RpcException);
+    expect(mockFlowDepositService.processDeposit).not.toHaveBeenCalled();
   });
 });

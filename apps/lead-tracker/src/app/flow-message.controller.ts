@@ -1,4 +1,5 @@
-import { Controller } from '@nestjs/common';
+import { throwError } from 'rxjs';
+import { Controller, Catch, HttpException, UseFilters } from '@nestjs/common';
 import { MessagePattern, Payload } from '@nestjs/microservices';
 import {
   FLOW_CALCULATE_ESTIMATE,
@@ -6,6 +7,7 @@ import {
   FLOW_GET_AVAILABILITY,
   FLOW_GET_STATUS,
   FLOW_SYNC,
+  FLOW_ADVANCE_JOB,
 } from '@optimistic-tanuki/constants';
 import {
   CreateBookingDto,
@@ -22,7 +24,17 @@ import {
 } from '@optimistic-tanuki/models';
 import { FlowService } from './flow.service';
 
+@Catch(HttpException)
+class FlowRpcErrors {
+  catch(error: HttpException) {
+    return throwError(() => ({
+      statusCode: error.getStatus(),
+      message: error.message,
+    }));
+  }
+}
 @Controller()
+@UseFilters(FlowRpcErrors)
 export class FlowMessageController {
   constructor(private readonly flowService: FlowService) {}
 
@@ -40,6 +52,11 @@ export class FlowMessageController {
     @Payload() payload: FlowTenantPayload<CreateBookingDto>
   ): Promise<FlowBookingResponse> {
     return this.flowService.createBooking(payload);
+  }
+
+  @MessagePattern(FLOW_ADVANCE_JOB)
+  advance(@Payload() payload: Parameters<FlowService['advance']>[0]) {
+    return this.flowService.advance(payload);
   }
 
   @MessagePattern(FLOW_GET_STATUS)

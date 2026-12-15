@@ -12,7 +12,11 @@
     <aside class="blog-sidebar">
       <div class="sidebar-header">
         <h2>Blog Posts</h2>
-        @if (canEdit()) {
+        @if (canEdit() && setupRequired()) {
+        <otui-button [disabled]="loading()" (action)="initializePublication()"
+          >Set up publishing</otui-button
+        >
+        } @else if (canEdit()) {
         <otui-button (action)="startCreatePost()">New Post</otui-button>
         }
       </div>
@@ -104,18 +108,18 @@
         </p>
         }
       </div>
-      } @else {
+      } @else if (!currentPostId()) {
       <div class="welcome-message">
         <h1>Welcome to the Blog</h1>
-        <p>Select a post from the sidebar to read, or</p>
+        <p>Select an article from the list to read it.</p>
         @if (!isAuthenticated()) {
-        <p><a routerLink="/login">Sign in</a> to create new posts.</p>
+        <p><a routerLink="/login">Sign in</a> for author access.</p>
         } @else if (!hasFullAccess()) {
         <p>
           You have read-only access. Contact the site owner for editing
           permissions.
         </p>
-        } @else {
+        } @else if (!setupRequired()) {
         <otui-button (action)="startCreatePost()"
           >Create a New Post</otui-button
         >
@@ -138,8 +142,9 @@
           }}
         </h1>
         <p>
-          Use the component injection system to add custom components to your
-          blog post.
+          Images are compressed and saved with your article. Text and images
+          share a limit of 100,000 characters. Saving a published article as a
+          draft takes it offline.
         </p>
         @if (mode() === 'edit' && isSelectedPostDraft()) {
         <div class="edit-draft-notice">

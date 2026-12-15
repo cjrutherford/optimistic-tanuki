@@ -10,6 +10,7 @@ import { Router, RouterModule } from '@angular/router';
 import { ButtonComponent, CardComponent } from '@optimistic-tanuki/common-ui';
 import { TextInputComponent } from '@optimistic-tanuki/form-ui';
 import { BrandConfigService } from '@optimistic-tanuki/whitebox-brand-config';
+import { FieldFlowApiService } from '../../services/field-flow-api.service';
 import { CustomerAuthService } from '../../services/customer-auth.service';
 
 @Component({
@@ -29,6 +30,7 @@ import { CustomerAuthService } from '../../services/customer-auth.service';
 export class LoginComponent {
   private readonly fb = inject(FormBuilder);
   private readonly auth = inject(CustomerAuthService);
+  private readonly api = inject(FieldFlowApiService);
   private readonly router = inject(Router);
   readonly brandConfig = inject(BrandConfigService);
 
@@ -53,7 +55,9 @@ export class LoginComponent {
     this.auth.login({ email, password }).subscribe({
       next: () => {
         this.isSubmitting = false;
-        void this.router.navigate(['/estimate']);
+        void this.router.navigate([
+          this.api.activeEstimate()?.estimateId ? '/book' : '/estimate',
+        ]);
       },
       error: (err) => {
         this.isSubmitting = false;

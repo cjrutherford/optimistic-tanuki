@@ -2,11 +2,8 @@ import { Route } from '@angular/router';
 import { LandingComponent } from './pages/landing/landing.component';
 import { ConfigureComponent } from './pages/configure/configure.component';
 import { ReviewComponent } from './pages/review/review.component';
-import { CheckoutComponent } from './pages/checkout/checkout.component';
-import { ConfirmationComponent } from './pages/confirmation/confirmation.component';
 import { AuthenticationGuard } from './auth/authentication.guard';
 import { AlreadyAuthenticatedGuard } from './auth/already-authenticated.guard';
-import { ProfileReadyGuard } from './auth/profile-ready.guard';
 import {
   emailAuthRoutes,
   OAuthCallbackComponent,
@@ -48,9 +45,8 @@ export const appRoutes: Route[] = [
   },
   {
     path: 'checkout',
-    component: CheckoutComponent,
-    canActivate: [AuthenticationGuard, ProfileReadyGuard],
-    title: 'Checkout',
+    redirectTo: 'review',
+    pathMatch: 'full',
   },
   {
     // Owner workflow moved to the Owner Console (Commerce → Hardware quotes).
@@ -63,9 +59,8 @@ export const appRoutes: Route[] = [
   },
   {
     path: 'confirmation/:orderId',
-    component: ConfirmationComponent,
-    canActivate: [AuthenticationGuard, ProfileReadyGuard],
-    title: 'Order Confirmation',
+    redirectTo: 'review',
+    pathMatch: 'full',
   },
   { path: '**', redirectTo: '' },
 ];

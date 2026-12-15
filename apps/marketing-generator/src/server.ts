@@ -1,3 +1,6 @@
+import { installQueue } from './app/services/campaign-queue.server';
+import { CampaignIntelligence } from './app/services/campaign-intelligence.server';
+import { homedir } from 'node:os';
 import {
   renderCampaignImage,
   renderers,
@@ -52,7 +55,11 @@ const localWriter =
 
 type LlmEndpoint = 'enrich' | 'generate';
 
-const recordUsage = (endpoint: LlmEndpoint, result: LlmConceptResult): void => {
+const recordUsage = (
+  endpoint: LlmEndpoint,
+  result: LlmConceptResult,
+  studioFormat?: string
+): void => {
   console.info(
     JSON.stringify({
       event: 'marketing-generator.llm-usage',
@@ -63,6 +70,9 @@ const recordUsage = (endpoint: LlmEndpoint, result: LlmConceptResult): void => {
       totalDurationMs: result.usage?.totalDurationMs ?? 0,
       applied: result.applied,
       failed: !!result.failureReason,
+      studioFormat,
+      copyIssue: result.copyIssue,
+      correctionAttempted: result.correctionAttempted,
     })
   );
 };
@@ -88,7 +98,7 @@ const applyPublicAppSecurityHeaders: express.RequestHandler = (
       "base-uri 'self'",
       "frame-ancestors 'none'",
       "form-action 'self'",
-      "img-src 'self' data: https:",
+      "img-src 'self' blob: data: https:",
       "font-src 'self' data: https:",
       "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
       "script-src 'self' 'unsafe-inline'",
@@ -123,9 +133,19 @@ const imageConfig = {
 };
 const imageProviders = renderers(imageConfig);
 const imagesEnabled = imageProviders.length > 0;
+const queueEnabled =
+  (imagesEnabled || modelEnabled) &&
+  process.env['SIGNAL_FOUNDRY_QUEUE'] !== 'false';
+const vision = process.env['SIGNAL_FOUNDRY_VISION_MODEL'] ?? 'qwen3.5:4b-q8_0';
 app.get('/api/marketing-generator/capabilities', (_req, res) =>
   res.json({
     modelEnabled,
+    ...(queueEnabled
+      ? {
+          campaignQueue: true,
+          visionReview: !!(vision && modelEnabled && imagesEnabled),
+        }
+      : {}),
     ...(localWriter ? { localWriter: true } : {}),
     ...(imagesEnabled ? { imagesEnabled, imageProviders } : {}),
   })
@@ -137,8 +157,16 @@ app.get('/api/marketing-generator/availability', async (_req, res) => {
     try {
       const response = await fetch(new URL(path, url), {
         redirect: 'error',
-        signal: AbortSignal.timeout(2500),
+        signal: AbortSignal.timeout(8000),
       });
+      if (response.ok && path === '/api/tags') {
+        const { models } = await response.json();
+        const name = process.env['OLLAMA_MODEL']?.trim();
+        return (
+          Array.isArray(models) &&
+          models.some((m) => m?.name === name || m?.name === name + ':latest')
+        );
+      }
       await response.body?.cancel();
       return response.ok;
     } catch {
@@ -161,7 +189,32 @@ app.use(
 
 app.use(express.json({ limit: '1mb' }));
 
+// The primary writer and Fooocus share GPU and host memory on Shangri-La.
+const primaryLimit = new ModelLimit();
 const imageLimit = new ModelLimit();
+if (queueEnabled)
+  installQueue(
+    app,
+    resolve(
+      process.env['SIGNAL_FOUNDRY_JOB_DIR'] ||
+        resolve(homedir(), '.signal-foundry', 'jobs')
+    ),
+    {
+      writer: enrichmentServer ?? undefined,
+      intelligence: modelEnabled
+        ? new CampaignIntelligence(
+            modelUrl!,
+            process.env['OLLAMA_MODEL']!,
+            vision
+          )
+        : undefined,
+      visionEnabled: !!vision,
+      provider: imageProviders[0],
+      render: (prompt) =>
+        renderCampaignImage(imageConfig, imageProviders[0], prompt),
+    },
+    primaryLimit
+  );
 app.post('/api/marketing-generator/artwork', async (req, res) => {
   if (!imagesEnabled) {
     res.sendStatus(503);
@@ -182,7 +235,9 @@ app.post('/api/marketing-generator/artwork', async (req, res) => {
     res.sendStatus(400);
     return;
   }
-  const release = imageLimit.acquire();
+  const release = (
+    provider === 'Fooocus' ? primaryLimit : imageLimit
+  ).acquire();
   if (!release) {
     res.set('Retry-After', '60').sendStatus(429);
     return;
@@ -224,7 +279,9 @@ for (const endpoint of ['generate', 'enrich'] as const) {
         .json({ error: 'A valid brief, draft and AI opt-in are required.' });
       return;
     }
-    const release = modelLimit.acquire();
+    const release = (
+      writer === enrichmentServer ? primaryLimit : modelLimit
+    ).acquire();
     if (!release) {
       res
         .set('Retry-After', '60')
@@ -238,9 +295,12 @@ for (const endpoint of ['generate', 'enrich'] as const) {
           ? 'writeCampaign'
           : endpoint
       ](request.data, concepts.data);
-      recordUsage(endpoint, result);
+      recordUsage(endpoint, result, request.data.studioFormat);
       res.json({
         concepts: result.concepts,
+        ...(result.failureReason === 'invalid' && result.copyIssue
+          ? { copyIssue: result.copyIssue }
+          : {}),
         [endpoint === 'generate' ? 'generationApplied' : 'enrichmentApplied']:
           result.applied,
         usage: result.usage,

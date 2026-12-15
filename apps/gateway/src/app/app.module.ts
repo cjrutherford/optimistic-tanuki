@@ -85,6 +85,8 @@ import { PermissionsProxyService } from '../auth/permissions-proxy.service';
 import { AppConfigController } from '../controllers/app-config/app-config.controller';
 import { ForumController } from '../controllers/forum/forum.controller';
 import { FinanceController } from '../controllers/finance/finance.controller';
+import { PlaylistController } from '../controllers/statocyst/playlist.controller';
+import { SanctuarySyncController } from '../controllers/sanctuary-sync.controller';
 import { StatocystController } from '../controllers/statocyst/statocyst.controller';
 import { StatocystAdminController } from '../controllers/statocyst/statocyst-admin.controller';
 import { BillingController } from '../controllers/billing/billing.controller';
@@ -146,6 +148,7 @@ import { LeadsController } from '../controllers/leads/leads.controller';
 import { HardwareController } from '../controllers/hardware/hardware.controller';
 import { TrainerController } from '../controllers/trainer/trainer.controller';
 import { FlowController } from '../controllers/flow/flow.controller';
+import { configureCivicLocalities } from '../controllers/civic/civic-localities';
 import { CivicController } from '../controllers/civic/civic.controller';
 import { EditionsController } from '../controllers/civic-briefing/editions.controller';
 import { CivicCommunityController } from '../controllers/civic-briefing/community.controller';
@@ -431,6 +434,16 @@ const controllerEntries: Array<ValueComposableEntry<any>> =
         value: StatocystController,
       },
       {
+        id: 'statocyst-playlists',
+        requiredServices: ['authentication', 'statocyst'],
+        value: PlaylistController,
+      },
+      {
+        id: 'sanctuary-sync',
+        requiredServices: ['authentication', 'sanctuary-sync'],
+        value: SanctuarySyncController,
+      },
+      {
         id: 'statocyst-admin',
         requiredServices: ['statocyst'],
         value: StatocystAdminController,
@@ -712,7 +725,15 @@ const realtimeProviderEntries: Array<ValueComposableEntry<any>> =
     },
     AuthGuard,
     SocketSessionAuthService,
-    TenantResolverService,
+    {
+      provide: TenantResolverService,
+      inject: [TENANT_HEADER_FALLBACK_CONFIG],
+      useFactory: (options: { allowHeaderFallback: boolean }) =>
+        configureCivicLocalities(
+          new TenantResolverService(undefined, undefined, options),
+          process.env.CIVIC_LOCALITIES
+        ),
+    },
     TenantContextGuard,
     {
       provide: TENANT_HEADER_FALLBACK_CONFIG,

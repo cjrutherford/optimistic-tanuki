@@ -1,3 +1,4 @@
+import { Logger } from '@nestjs/common';
 import { HttpApiEmailProvider } from './http-api-email.provider';
 
 // Mock global fetch
@@ -66,6 +67,45 @@ describe('HttpApiEmailProvider', () => {
       text: 'fixture',
     });
     expect(mockFetch.mock.calls[0][1].signal).toBeInstanceOf(AbortSignal);
+  });
+
+  it('keeps sensitive provider payloads out of logs and accepts empty 202 responses', async () => {
+    const error = jest
+      .spyOn(Logger.prototype, 'error')
+      .mockImplementation(() => undefined);
+    const debug = jest
+      .spyOn(Logger.prototype, 'debug')
+      .mockImplementation(() => undefined);
+    try {
+      const mail = {
+        to: 'visitor@example.test',
+        subject: 'Test',
+        text: 'private inquiry',
+        sensitive: true,
+      };
+      mockFetch
+        .mockResolvedValueOnce({
+          ok: false,
+          status: 500,
+          text: async () => mail.text,
+        })
+        .mockResolvedValueOnce({
+          ok: true,
+          json: async () => ({ id: 'id', body: mail.text }),
+        })
+        .mockRejectedValueOnce(new Error(mail.text))
+        .mockResolvedValueOnce({ ok: true, status: 202 });
+      expect((await provider.sendEmail(mail)).success).toBe(false);
+      expect((await provider.sendEmail(mail)).messageId).toBe('id');
+      expect((await provider.sendEmail(mail)).success).toBe(false);
+      expect((await provider.sendEmail(mail)).success).toBe(true);
+      expect(
+        JSON.stringify([error.mock.calls, debug.mock.calls])
+      ).not.toContain(mail.text);
+    } finally {
+      error.mockRestore();
+      debug.mockRestore();
+    }
   });
 
   it('should handle API errors', async () => {

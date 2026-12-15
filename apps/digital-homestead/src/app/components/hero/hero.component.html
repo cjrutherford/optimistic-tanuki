@@ -4,11 +4,12 @@
     <lib-hero
       [imageUrl]="'/assets/dh.png'"
       [title]="'Own your corner of the internet'"
-      [subtitle]="'Digital Homesteading for durable, self-directed presence.'"
+      [subtitle]="'Keep your files and your choices.'"
       [description]="
-        'Build a durable digital home with tools, guidance, and community support that reinforce autonomy instead of platform dependency. Own your publishing surface, your audience relationship, and the systems that carry your work.'
+        'Learn how to keep a personal archive, move your work between services and choose tools you can maintain.'
       "
-      [buttonText]="'Learn More'"
+      buttonText="Try a backup exercise"
+      (action)="showExercise()"
     ></lib-hero>
   </div>
 

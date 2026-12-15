@@ -22,7 +22,9 @@ export class AuthStateService {
   private tokenSubject: BehaviorSubject<string | null>;
   private isAuthenticatedSubject: BehaviorSubject<boolean>;
   private decodedTokenSubject: BehaviorSubject<UserData | null>;
+  readonly ready: Promise<boolean> = Promise.resolve(false);
   private _isAuthenticated = false;
+  private generation = 0;
 
   private http: HttpClient = inject(HttpClient);
   private platformId: object = inject(PLATFORM_ID);
@@ -38,7 +40,7 @@ export class AuthStateService {
     this.tokenSubject = new BehaviorSubject<string | null>(null);
     this.isAuthenticatedSubject = new BehaviorSubject<boolean>(false);
     this.decodedTokenSubject = new BehaviorSubject<UserData | null>(null);
-    void this.restoreSession();
+    this.ready = this.restoreSession();
   }
 
   isAuthenticated$(): Observable<boolean> {
@@ -86,16 +88,17 @@ export class AuthStateService {
   async restoreSession(): Promise<boolean> {
     if (!isPlatformBrowser(this.platformId)) return false;
     try {
+      const generation = this.generation;
       const response = await firstValueFrom(
         this.http.get<{ data: UserData }>('/api/authentication/session', {
           withCredentials: true,
         })
       );
       const user = response?.data;
-      if (!user?.userId) return false;
+      if (generation !== this.generation || !user?.userId) return false;
       this.tokenSubject.next(null);
-      this.isAuthenticatedSubject.next(true);
       this.decodedTokenSubject.next(user);
+      this.isAuthenticatedSubject.next(true);
       this._isAuthenticated = true;
       return true;
     } catch {
@@ -117,6 +120,7 @@ export class AuthStateService {
     if (!isPlatformBrowser(this.platformId)) {
       return;
     }
+    this.generation++;
     this.http
       .post('/api/authentication/logout', {}, { withCredentials: true })
       .subscribe({ error: () => undefined });

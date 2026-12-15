@@ -5,6 +5,7 @@ export const FLOW_GET_STATUS = 'flow.get_status';
 export const FLOW_GET_AVAILABILITY = 'flow.get_availability';
 export const FLOW_SYNC_PAYMENT = 'flow.sync_payment';
 export const FLOW_SYNC_PAYMENT_STATUS = 'flow.sync_payment_status';
+export const FLOW_ADVANCE_JOB = 'flow.advance_job';
 export const FLOW_SYNC = 'flow.sync';
 
 export type FlowMessage =
@@ -15,6 +16,7 @@ export type FlowMessage =
   | typeof FLOW_GET_AVAILABILITY
   | typeof FLOW_SYNC_PAYMENT
   | typeof FLOW_SYNC_PAYMENT_STATUS
+  | typeof FLOW_ADVANCE_JOB
   | typeof FLOW_SYNC;
 
 export type FlowTcpCommand = {

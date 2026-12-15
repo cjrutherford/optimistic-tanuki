@@ -77,7 +77,7 @@ describe('TitleBarComponent', () => {
       ?.action?.();
 
     expect(open).toHaveBeenCalledWith(
-      '/assets/christopher-rutherford-resume.pdf',
+      '/assets/christopher-rutherford-resume.pdf?v=9657123d',
       '_blank',
       'noopener'
     );

@@ -84,7 +84,14 @@ export class TypeOrmRegistryStore implements RegistryStore {
       if ((await manager.count(RegistryReleaseEntity)) > 0) {
         return false;
       }
-      await this.writeWorking(manager, working);
+      // An interrupted import or an operator-managed installation may have
+      // entries but no release. Never replace that data during startup.
+      if ((await manager.count(RegistryEntryEntity)) > 0) {
+        throw new Error(
+          'Existing registry entries require review before seeding.'
+        );
+      }
+      await this.insertWorking(manager, working);
       await this.writeRelease(manager, release);
       await this.writeAudit(manager, audit);
       return true;
@@ -126,7 +133,14 @@ export class TypeOrmRegistryStore implements RegistryStore {
     manager: EntityManager,
     working: WorkingRegistry
   ): Promise<void> {
-    await manager.delete(RegistryEntryEntity, {});
+    await manager.deleteAll(RegistryEntryEntity);
+    await this.insertWorking(manager, working);
+  }
+
+  private async insertWorking(
+    manager: EntityManager,
+    working: WorkingRegistry
+  ): Promise<void> {
     const rows: Partial<RegistryEntryEntity>[] = [
       {
         kind: 'meta',

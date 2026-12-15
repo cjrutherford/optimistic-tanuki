@@ -1,3 +1,4 @@
+import axios from 'axios';
 import { URL } from 'node:url';
 import { renderImage } from './comfy-art.server';
 
@@ -26,23 +27,24 @@ export async function renderCampaignImage(
     throw new Error('Renderer unavailable');
   if (provider === 'ComfyUI')
     return renderImage(config.comfy!, config.checkpoint!, description);
-  const response = await fetch(
-    new URL('/v1/images/generations', config.fooocus!),
+  // Cold SDXL loads can exceed fetch's five-minute response header deadline.
+  // Bound the whole call inside the private adapter's ten-minute deadline.
+  const { data: payload } = await axios.post(
+    new URL('/v1/images/generations', config.fooocus!).href,
     {
-      method: 'POST',
-      redirect: 'error',
-      signal: AbortSignal.timeout(175000),
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        prompt: description,
-        n: 1,
-        size: '1344x768',
-        response_format: 'b64_json',
-      }),
+      prompt: description,
+      n: 1,
+      size: '1344x768',
+      response_format: 'b64_json',
+    },
+    {
+      proxy: false,
+      maxRedirects: 0,
+      maxContentLength: 13 * 1024 * 1024,
+      timeout: 590000,
+      signal: AbortSignal.timeout(590000),
     }
   );
-  if (!response.ok) throw new Error('Fooocus unavailable');
-  const payload = await response.json();
   const encoded = payload?.data?.[0]?.b64_json;
   if (typeof encoded !== 'string' || encoded.length > 12 * 1024 * 1024)
     throw new Error('Missing or oversized image');

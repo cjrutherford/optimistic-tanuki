@@ -117,7 +117,7 @@ describe('ModerationQueueService', () => {
           useValue: {
             towns: townsStub.towns,
             status: townsStub.status,
-            selectedId: signal(null),
+            selectedId: signal('t1'),
           },
         },
       ],
@@ -139,7 +139,7 @@ describe('ModerationQueueService', () => {
       expect(s).toMatchObject({
         key: 'social:s1',
         sourceLabel: 'Social',
-        townId: null,
+        townId: 't1',
         subject: 'Post p9: Looks like an ad',
         reason: 'Spam',
         reportedAt: '2026-11-01T10:00:00.000Z',
@@ -148,7 +148,7 @@ describe('ModerationQueueService', () => {
       });
       expect(s.link).toEqual({
         commands: ['/dashboard/social-governance'],
-        queryParams: { focus: 's1' },
+        queryParams: { focus: 's1', communityId: 't1' },
       });
 
       expect(bySource('forum')[0].link).toEqual({
@@ -357,9 +357,13 @@ describe('ModerationQueueService', () => {
     it('dismisses a social report and marks it handled', () => {
       load();
       service.act(bySource('social')[0], 'dismiss').subscribe();
-      expect(socialStub.updateReport).toHaveBeenCalledWith('s1', {
-        status: 'dismissed',
-      });
+      expect(socialStub.updateReport).toHaveBeenCalledWith(
+        's1',
+        {
+          status: 'dismissed',
+        },
+        't1'
+      );
       expect(bySource('social')[0]).toMatchObject({
         open: false,
         statusLabel: 'Dismissed',

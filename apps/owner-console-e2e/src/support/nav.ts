@@ -133,9 +133,7 @@ export async function firstTownId(
 }
 
 /**
- * Open a page the way an owner does: through the sidebar. A hard load of a
- * dashboard URL is server-rendered without the browser session and would
- * bounce to /login, so the specs navigate inside the running app instead.
+ * Exercise sidebar navigation separately from protected deep-link tests.
  */
 export async function openLeaf(
   page: Page,

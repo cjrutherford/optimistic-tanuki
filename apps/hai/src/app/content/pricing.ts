@@ -41,7 +41,7 @@ export const PRICING_TERMS: PricingTerm[] = [
   {
     title: 'Leasing',
     description:
-      'Available on request through a third-party lender. The lender sets the lease terms, and you see them before you commit.',
+      'Ask about financing through a third-party lender. No lender or lease terms are confirmed.',
   },
   {
     title: 'Everything else',

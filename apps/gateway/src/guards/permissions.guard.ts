@@ -6,6 +6,7 @@ import {
   ForbiddenException,
   Logger,
 } from '@nestjs/common';
+import { OPERATOR_REVIEW_KEY } from '../decorators/appscope.decorator';
 import { Reflector } from '@nestjs/core';
 import { ClientProxy } from '@nestjs/microservices';
 import {
@@ -98,7 +99,43 @@ export class PermissionsGuard implements CanActivate {
     }
 
     // Extract app scope from header
-    const appScopeName = request.headers['x-ot-appscope'];
+    // AuthGuard has already verified the console role. Only a resolved
+    // workspace on an explicitly tagged route can change the target scope.
+    const callerScope = request.headers['x-ot-appscope'];
+    const consoleReview =
+      callerScope === 'owner-console' &&
+      this.reflector.getAllAndOverride<boolean>(OPERATOR_REVIEW_KEY, [
+        context.getHandler(),
+        context.getClass(),
+      ]) === true;
+    if (consoleReview) {
+      const target = request.query?.reviewScope;
+      if (target !== 'local-hub' && target !== 'client-interface')
+        throw new ForbiddenException('Choose a supported report queue');
+      request.reviewScope = target;
+    }
+    const ownedTarget =
+      callerScope === 'owner-console' &&
+      workspaceRequirement?.ownerConsoleOwned;
+    if (ownedTarget && !request.workspaceContext?.workspace?.appScope)
+      throw new ForbiddenException('Owned workspace is required');
+    const consoleTarget = consoleReview
+      ? request.reviewScope
+      : ownedTarget
+      ? request.workspaceContext.workspace.appScope
+      : callerScope === 'owner-console' && request.workspaceContext
+      ? workspaceRequirement?.ownerConsoleScope
+      : undefined;
+    const appScopeName = consoleTarget || callerScope;
+    if (
+      !consoleReview &&
+      consoleTarget &&
+      request.workspaceContext.workspace?.appScope !== consoleTarget
+    ) {
+      throw new ForbiddenException(
+        'Workspace does not belong to the target app scope'
+      );
+    }
 
     if (!appScopeName) {
       emitSafeDiagnostic(
@@ -145,6 +182,8 @@ export class PermissionsGuard implements CanActivate {
       (p) => !p.appScope || p.appScope === 'global'
     );
     const appScopeProfile = profiles.find((p) => p.appScope === appScopeName);
+    if (consoleReview && !appScopeProfile)
+      throw new ForbiddenException('Target app profile required');
     const currentProfile = profiles.find((p) => p.id === user.profileId);
 
     // If the JWT is missing profileId (for example, after initial
@@ -172,7 +211,11 @@ export class PermissionsGuard implements CanActivate {
         undefined,
         'debug'
       );
-    } else if (appScopeProfile && currentProfile?.appScope !== appScopeName) {
+    } else if (
+      !ownedTarget &&
+      appScopeProfile &&
+      currentProfile?.appScope !== appScopeName
+    ) {
       user.profileId = appScopeProfile.id;
       request.user = user;
       emitSafeDiagnostic(
@@ -185,10 +228,12 @@ export class PermissionsGuard implements CanActivate {
 
     // Check for global scope first - if user has permission in global scope, allow access
     const globalPermissionProfileId = globalProfile?.id || user.profileId;
-    const appScopePermissionProfileId = appScopeProfile?.id || user.profileId;
+    const appScopePermissionProfileId = ownedTarget
+      ? user.profileId
+      : appScopeProfile?.id || user.profileId;
 
     // Determine if we should check global scope permissions first
-    const checkGlobalFirst = !!globalProfile;
+    const checkGlobalFirst = !!globalProfile && !consoleTarget;
 
     // Get the global scope for permission checking
     const globalScope = checkGlobalFirst

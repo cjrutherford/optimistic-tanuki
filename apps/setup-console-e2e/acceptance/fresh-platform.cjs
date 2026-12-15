@@ -132,6 +132,7 @@ async function freePort() {
     throw new Error('Readiness timeout');
   };
   try {
+    const localBuilds = process.env.SETUP_TRIAL_LOCAL_BUILDS === 'true';
     const original = yaml.load(
       fs.readFileSync('e2e/docker-compose.e2e-stack.yaml', 'utf8')
     ).services;
@@ -257,8 +258,28 @@ async function freePort() {
           : name === 'owner-console'
           ? { gateway: { condition: 'service_started' } }
           : { 'db-setup': { condition: 'service_completed_successfully' } };
+      // Allow a local provisioning trial without retagging or replacing any
+      // release images. Bind only built output and runtime dependencies.
+      if (localBuilds) {
+        volumes.push(
+          repo + '/dist/apps/' + name + ':/app:ro',
+          repo + '/node_modules:/node_modules:ro'
+        );
+        Object.assign(env, { NODE_ENV: 'production', PORT: String(inside) });
+      }
       services[name] = {
-        image: source.image.replace('${E2E_IMAGE_TAG:-latest}', 'latest'),
+        ...(localBuilds
+          ? {
+              image: 'node:24-bookworm-slim',
+              working_dir: '/app',
+              command: [
+                'node',
+                name === 'owner-console' ? 'server/server.mjs' : 'main.js',
+              ],
+            }
+          : {
+              image: source.image.replace('${E2E_IMAGE_TAG:-latest}', 'latest'),
+            }),
         pull_policy: 'never',
         environment: env,
         depends_on: deps,
@@ -440,6 +461,7 @@ async function freePort() {
       .join('; ');
     assert.ok(cookies);
     record('fresh_operator_login_issues_session');
+    let profileId;
     for (const [label, port, hasCookie] of [
       ['gateway_authenticated', ports.gateway, true],
       ['console_proxy_authenticated', ports['owner-console'], true],
@@ -456,6 +478,7 @@ async function freePort() {
         assert.equal(res.status, 200);
         const body = await res.json();
         assert.ok(body.data.userId && body.data.profileId);
+        profileId = body.data.profileId;
       } else assert.equal(res.status, 401);
       record(label);
     }
@@ -489,6 +512,16 @@ async function freePort() {
       path.join(evidence, 'database-readback.json'),
       JSON.stringify(readback, null, 2)
     );
+    if (process.env.OWNER_CONSOLE_TRIAL === 'true') {
+      await require('./owner-console.cjs')({
+        docker,
+        record,
+        origin,
+        headers,
+        cookies,
+        profileId,
+      });
+    }
     const imageIds = {};
     for (const service of Object.keys(services))
       imageIds[service] = docker(['images', '-q', service]).trim();
@@ -500,13 +533,26 @@ async function freePort() {
     for (const file of [
       'dist/apps/setup-console/server/server.mjs',
       'dist/apps/admin-api/main.js',
+      ...(localBuilds
+        ? [
+            'gateway',
+            'authentication',
+            'permissions',
+            'profile',
+            'owner-console',
+          ].map(
+            (name) =>
+              'dist/apps/' +
+              name +
+              '/' +
+              (name === 'owner-console' ? 'server/server.mjs' : 'main.js')
+          )
+        : []),
       process.env.SETUP_CONSOLE_COMPILER_PATH ||
         '.runtime-artifacts/installer-gaps/admin-env',
     ]) {
-      hashes[path.basename(file)] = crypto
-        .createHash('sha256')
-        .update(fs.readFileSync(file))
-        .digest('hex');
+      hashes[file.startsWith('dist/apps/') ? file : path.basename(file)] =
+        crypto.createHash('sha256').update(fs.readFileSync(file)).digest('hex');
     }
     fs.writeFileSync(
       path.join(evidence, 'artifact-hashes.json'),

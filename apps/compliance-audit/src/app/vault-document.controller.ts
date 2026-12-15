@@ -2,6 +2,7 @@ import { Controller, Logger, NotFoundException } from '@nestjs/common';
 import { MessagePattern, Payload } from '@nestjs/microservices';
 import {
   VAULT_INGEST_DOCUMENT,
+  VAULT_READ_ORIGINAL,
   VAULT_PARSE_TAX_SCHEDULE,
   VAULT_PARSE_TRANSCRIPT,
   VAULT_SEARCH_DOCUMENTS,
@@ -52,6 +53,11 @@ export class VaultDocumentController {
     @Payload() payload: VaultDocumentIngestInput
   ): Promise<{ documentId: string; kind: VaultDocumentKind }> {
     return this.documents.ingest(payload);
+  }
+
+  @MessagePattern(VAULT_READ_ORIGINAL)
+  readOriginal(@Payload() data: DocumentPayload) {
+    return this.documents.original(data.tenantId, data.documentId);
   }
 
   @MessagePattern(VAULT_SEARCH_DOCUMENTS)

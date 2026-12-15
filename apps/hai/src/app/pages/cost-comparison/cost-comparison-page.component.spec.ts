@@ -106,6 +106,6 @@ describe('CostComparisonPageComponent', () => {
     expect(TestBed.inject(ContactRequestService).prefill()).toContain(
       'Please check this five-year comparison'
     );
-    expect(navigate).toHaveBeenCalledWith('/contact');
+    expect(navigate).toHaveBeenCalledWith('/contact?subject=infrastructure');
   });
 });

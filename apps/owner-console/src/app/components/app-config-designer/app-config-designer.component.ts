@@ -222,6 +222,19 @@ export class AppConfigDesignerComponent implements OnInit, OnDestroy {
     });
   }
 
+  chooseWorkspace() {
+    this.router.navigate(['/dashboard/business-sites']);
+  }
+
+  private returnToList() {
+    const path = ['/dashboard/app-config'];
+    if (this.workspaceSlug)
+      return this.router.navigate(path, {
+        queryParams: { slug: this.workspaceSlug },
+      });
+    return this.router.navigate(path);
+  }
+
   onTabChange(tabId: string): void {
     this.selectedTab = tabId;
   }
@@ -684,7 +697,7 @@ export class AppConfigDesignerComponent implements OnInit, OnDestroy {
             this.statusMessage =
               'Configuration saved. Returning to the configuration list…';
             this.saved.emit(updated);
-            this.router.navigate(['/dashboard/app-config']);
+            this.returnToList();
           },
           error: (err) => {
             this.setMutationError('save', err);
@@ -697,7 +710,7 @@ export class AppConfigDesignerComponent implements OnInit, OnDestroy {
           this.statusMessage =
             'Configuration created. Returning to the configuration list…';
           this.saved.emit(created);
-          this.router.navigate(['/dashboard/app-config']);
+          this.returnToList();
         },
         error: (err) => {
           this.errorMessage = `Failed to save configuration: ${this.describeError(
@@ -741,7 +754,7 @@ export class AppConfigDesignerComponent implements OnInit, OnDestroy {
           this.statusMessage =
             'Configuration published. Returning to the configuration list…';
           this.saved.emit(published);
-          this.router.navigate(['/dashboard/app-config']);
+          this.returnToList();
         },
         error: (err) => {
           this.setMutationError('publish', err);
@@ -788,7 +801,7 @@ export class AppConfigDesignerComponent implements OnInit, OnDestroy {
   async onCancel(): Promise<void> {
     if (await this.canDeactivate()) {
       this.cancelled.emit();
-      this.router.navigate(['/dashboard/app-config']);
+      this.returnToList();
     }
   }
 

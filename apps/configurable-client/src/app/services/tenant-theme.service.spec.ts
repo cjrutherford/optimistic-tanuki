@@ -170,6 +170,31 @@ describe('TenantThemeService', () => {
     expect(second?.textContent).toBe('.tenant-banner { color: blue; }');
   });
 
+  it('clears tenant-only CSS, restores the previous font and ignores late overrides', async () => {
+    configure();
+    const service = TestBed.inject(TenantThemeService);
+    const root = document.documentElement;
+    root.style.setProperty('--font-body', 'system-ui');
+    const first = service.apply({
+      fontFamily: 'Orchard',
+      customCss: 'h1 { color: red; }',
+    });
+    setPersonalityResolve();
+    await first;
+    const late = service.apply({
+      fontFamily: 'Stale',
+      customCss: 'h1 { color: green; }',
+    });
+    const resolveLate = setPersonalityResolve;
+    const current = service.applyDefaults();
+    setPersonalityResolve();
+    await current;
+    resolveLate();
+    await late;
+    expect(root.style.getPropertyValue('--font-body')).toBe('system-ui');
+    expect(document.getElementById('tenant-custom-theme-css')).toBeNull();
+  });
+
   describe('sanitizeCustomCss', () => {
     it.each<[string, string]>([
       ['@import "https://attacker/p.css";', '@import'],

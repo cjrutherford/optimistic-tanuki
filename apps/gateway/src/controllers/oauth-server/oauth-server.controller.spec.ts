@@ -140,6 +140,17 @@ const location = (res: any) =>
   new URL(res.headers['Location'], 'https://ot.test');
 
 describe('OAuthServerController /authorize', () => {
+  it('rejects bare hosted forms before sending an empty request to authentication', async () => {
+    const { controller, sent } = setup();
+    for (const method of ['loginForm', 'registerForm'] as const) {
+      const res = fakeRes();
+      await controller[method]({}, req(), res);
+      expect(res.statusCode).toBe(400);
+      expect(res.headers['Location']).toBeUndefined();
+      expect(res.body).toContain('Start sign-in from your app.');
+    }
+    expect(sent).toHaveLength(0);
+  });
   it('returns a 400 page and never redirects for an unknown client or unregistered redirect', async () => {
     for (const bad of [
       { ...params, client_id: 'x' },

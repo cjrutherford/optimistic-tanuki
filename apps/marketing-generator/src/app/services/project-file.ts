@@ -7,6 +7,9 @@ const channel = z.enum(['web', 'email', 'social']);
 const material = z.enum(['flyer', 'brochure', 'business-card', 'web-ad']);
 const color = text;
 export const requestSchema = z.object({
+  studioFormat: z
+    .enum(['flyer', 'poster', 'email', 'ad', 'card', 'brochure', 'social'])
+    .optional(),
   offeringKind: z.enum(['preset-app', 'service', 'library', 'custom-app']),
   selectedOfferingId: id.nullable(),
   customApp: z.object({
@@ -139,6 +142,9 @@ export const conceptsSchema = z.array(
         specificity: z.number(),
         actionability: z.number(),
       })
+      .optional(),
+    brochureCopy: z
+      .object({ insideLeft: text, insideCenter: text, insideRight: text })
       .optional(),
     headline: text,
     subheadline: text,

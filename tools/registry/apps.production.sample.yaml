@@ -157,7 +157,7 @@ apps:
     description: Self-configurable business site.
     sortOrder: 54
   - appId: video-platform
-    name: Video Platform
+    name: Signal House
     domain: experiments.christopherrutherford.net
     subdomain: video
     uiBaseUrl: https://video.experiments.christopherrutherford.net

@@ -145,9 +145,11 @@ export class BootstrapOnboardingComponent implements OnInit, OnDestroy {
   status: BootstrapStatus | null = null;
   apiOnline = true;
   private healthTimer?: ReturnType<typeof setInterval>;
+  private deployAttempt = 0;
   private deployProgressTimer?: ReturnType<typeof setInterval>;
   availableEnvironments: string[] = [];
   activeEnvironment = 'production';
+  private launchEnvironment = 'production';
   newEnvironmentName = '';
   takeoverDeploymentPath = '';
   takeoverSecretsPath = '';
@@ -185,10 +187,17 @@ export class BootstrapOnboardingComponent implements OnInit, OnDestroy {
     'store',
     'app-configurator',
     'system-configurator-api',
+    'owner-console',
     'videos',
     'video-transcoder-worker',
   ];
-  coreServiceIds = ['gateway', 'authentication'];
+  coreServiceIds = [
+    'gateway',
+    'authentication',
+    'profile',
+    'permissions',
+    'owner-console',
+  ];
 
   registryApps: AppRegistration[] = [];
   secretEntries: SecretEntry[] = [];
@@ -309,7 +318,7 @@ export class BootstrapOnboardingComponent implements OnInit, OnDestroy {
     },
   };
   oauthApps: OAuthAppsInfo['apps'] = [];
-  oauthBridgeAppId = 'client-interface';
+  oauthBridgeAppId = 'owner-console';
   oauthBridgeAppDomain = '';
   oauthBridgeAppBaseUrl = '';
   testingProvider: string | null = null;
@@ -353,14 +362,11 @@ export class BootstrapOnboardingComponent implements OnInit, OnDestroy {
 
   ngOnInit() {
     if (isPlatformBrowser(this.platformId)) {
+      this.selectedBackendIds = [...this.coreServiceIds];
       this.loadEnvironments();
       this.loadStatus();
-      this.selectedBackendIds = [...this.backendServiceIds];
       this.registryService.getAllApps().subscribe((apps) => {
         this.registryApps = apps;
-        this.selectedAppIds = apps
-          .filter((app) => app.appType === 'client')
-          .map((app) => app.appId);
       });
       this.startHealthCheck();
     }
@@ -368,7 +374,7 @@ export class BootstrapOnboardingComponent implements OnInit, OnDestroy {
 
   ngOnDestroy() {
     if (this.healthTimer) clearInterval(this.healthTimer);
-    if (this.deployProgressTimer) clearInterval(this.deployProgressTimer);
+    this.stopDeployProgressPolling();
   }
 
   private createDefaultConfig(): BootstrapConfig {
@@ -415,7 +421,7 @@ export class BootstrapOnboardingComponent implements OnInit, OnDestroy {
         },
       ],
       apps: [],
-      oauth: { enabled: true, bridgeAppId: 'client-interface', providers: {} },
+      oauth: { enabled: false, bridgeAppId: 'owner-console', providers: {} },
       databases: [
         {
           id: 'postgres-primary',
@@ -501,7 +507,8 @@ export class BootstrapOnboardingComponent implements OnInit, OnDestroy {
     this.setupService.getEnvironments().subscribe({
       next: (state) => {
         this.availableEnvironments = state.environments;
-        this.activeEnvironment = state.activeEnvironment;
+        this.launchEnvironment = this.activeEnvironment =
+          state.activeEnvironment;
         this.restoreFromConfig();
         this.loadSecrets();
         this.loadEmailSetup();
@@ -522,12 +529,6 @@ export class BootstrapOnboardingComponent implements OnInit, OnDestroy {
         this.ensureConfigState();
         this.resetDeployPhases();
         this.restoreOAuthStateFromConfig();
-        this.selectedBackendIds = res.data.services
-          .filter((service) => service.enabled)
-          .map((service) => service.serviceId);
-        this.selectedAppIds = res.data.apps
-          .filter((app) => app.appType === 'client')
-          .map((app) => app.appId);
         this.loadSettingsCatalog();
         this.loadOAuthGuidance();
         this.syncAppRoutingDrafts();
@@ -537,6 +538,10 @@ export class BootstrapOnboardingComponent implements OnInit, OnDestroy {
   }
 
   private restoreOAuthStateFromConfig() {
+    this.selectedBackendIds = this.config.services
+      .filter((service) => service.enabled)
+      .map((service) => service.serviceId);
+    this.selectedAppIds = this.config.apps.map((app) => app.appId);
     for (const provider of this.oauthProviders) {
       const configured = this.config.oauth.providers[provider.name];
       if (!configured) {
@@ -730,6 +735,12 @@ export class BootstrapOnboardingComponent implements OnInit, OnDestroy {
   }
 
   prevStep() {
+    if (this.deployPhase === 'error') {
+      this.deployPhase = 'idle';
+      this.deployStep = 'idle';
+      this.deployError = null;
+      this.resetDeployPhases();
+    }
     if (this.currentStep > 0) this.currentStep--;
   }
 
@@ -784,11 +795,11 @@ export class BootstrapOnboardingComponent implements OnInit, OnDestroy {
           eyebrow: 'Step 1',
           title: 'Define the environment you are editing',
           detail:
-            'Choose the stack definition, give it a deployment identity, and decide whether this environment launches through Compose or Kubernetes. If you already run a legacy deployment, import the deployment YAML and its env file here so the console can take over reconfiguration.',
+            'Choose the stack definition, give it a deployment identity, and review the Docker Compose launch settings. If you already run a legacy deployment, import the deployment YAML and its env file here so the console can take over reconfiguration.',
           checklist: [
             'Select an existing environment or create a parallel one.',
             'Set the deployment name that operators will recognize later.',
-            'Choose the runtime target before configuring services and images.',
+            'Confirm Docker Compose is the intended launch target.',
           ],
         };
       case 1:
@@ -796,7 +807,7 @@ export class BootstrapOnboardingComponent implements OnInit, OnDestroy {
           eyebrow: 'Step 2',
           title: 'Select the platform surface area',
           detail:
-            'Turn on the apps and services this environment actually needs so later steps only ask for relevant settings, secrets, and database bindings.',
+            'Select services to run and applications to configure. Application routes define sign-in destinations. Deploy their frontends separately.',
           checklist: [
             'Core infrastructure stays enabled.',
             'Client and admin apps affect valid OAuth return origins.',
@@ -1022,7 +1033,7 @@ export class BootstrapOnboardingComponent implements OnInit, OnDestroy {
 
     return [
       'Compose image mode should pull the selected immutable tag before recreate.',
-      'The production deploy script batches docker pulls, force-recreates services, then runs seed tasks.',
+      'The wizard runs migrations and seeds permissions before recreating the selected services.',
       'The configured default tag should match the image tag you intend to roll out.',
     ];
   }
@@ -1147,6 +1158,7 @@ export class BootstrapOnboardingComponent implements OnInit, OnDestroy {
   }
 
   private stopDeployProgressPolling() {
+    this.deployAttempt++;
     if (this.deployProgressTimer) {
       clearInterval(this.deployProgressTimer);
       this.deployProgressTimer = undefined;
@@ -1154,8 +1166,19 @@ export class BootstrapOnboardingComponent implements OnInit, OnDestroy {
   }
 
   private refreshDeployProgress() {
+    const attempt = this.deployAttempt;
     this.setupService.getDeployProgress().subscribe({
-      next: (snapshot) => this.applyDeployProgressSnapshot(snapshot),
+      next: (snapshot) => {
+        // A previous attempt or phase can still have a response in flight.
+        if (
+          snapshot.activePhase !== 'idle' &&
+          snapshot.activePhase !== 'error' &&
+          snapshot.activePhase !== 'done' &&
+          attempt === this.deployAttempt &&
+          snapshot.activePhase === this.deployPhase
+        )
+          this.applyDeployProgressSnapshot(snapshot);
+      },
     });
   }
 
@@ -1334,20 +1357,41 @@ export class BootstrapOnboardingComponent implements OnInit, OnDestroy {
         database: existing?.database ? { ...existing.database } : undefined,
       };
     });
-    this.config.apps = this.registryApps.map((app) => {
-      const existing = this.config.apps.find(
-        (entry) => entry.appId === app.appId
-      );
-      return {
-        appId: app.appId,
-        domain: existing?.domain || app.domain,
-        uiBaseUrl: existing?.uiBaseUrl || app.uiBaseUrl,
-        apiBaseUrl: existing?.apiBaseUrl || app.apiBaseUrl,
-        appType: app.appType,
-        visibility: app.visibility,
-      };
-    });
+    const customApps = this.config.apps.filter(
+      (app) => !this.registryApps.some((entry) => entry.appId === app.appId)
+    );
+    this.config.apps = this.registryApps
+      .filter(
+        (app) =>
+          this.isAppSelected(app.appId) ||
+          (this.currentStep === 0 &&
+            this.config.apps.some((existing) => existing.appId === app.appId))
+      )
+      .map((app) => {
+        const existing = this.config.apps.find(
+          (entry) => entry.appId === app.appId
+        );
+        return {
+          appId: app.appId,
+          domain: existing?.domain || app.domain,
+          uiBaseUrl: existing?.uiBaseUrl || app.uiBaseUrl,
+          apiBaseUrl: existing?.apiBaseUrl || app.apiBaseUrl,
+          appType: app.appType,
+          visibility: app.visibility,
+        };
+      });
+    this.config.apps.push(...customApps);
     this.ensureConfigState();
+    this.syncAppRoutingDrafts();
+    if (
+      this.currentStep === 1 &&
+      !this.oauthConfigurableApps.some(
+        (app) => app.appId === this.config.oauth.bridgeAppId
+      )
+    ) {
+      this.config.oauth.bridgeAppId =
+        this.oauthConfigurableApps[0]?.appId || '';
+    }
     this.resetDeployPhases();
     this.config.wizard = {
       currentStep: this.currentStep + 1,
@@ -1358,6 +1402,10 @@ export class BootstrapOnboardingComponent implements OnInit, OnDestroy {
       .subscribe({
         next: () => {
           this.loading = false;
+          if (this.currentStep === 1) {
+            this.loadSettingsCatalog();
+            this.loadOAuthGuidance();
+          }
           this.nextStep();
         },
         error: (err) => {
@@ -1483,13 +1531,14 @@ export class BootstrapOnboardingComponent implements OnInit, OnDestroy {
   }
 
   setAppSelection(appId: string, selected: boolean) {
+    if (appId === 'owner-console') return;
     const idx = this.selectedAppIds.indexOf(appId);
     if (selected && idx === -1) this.selectedAppIds.push(appId);
     else if (!selected && idx > -1) this.selectedAppIds.splice(idx, 1);
   }
 
   isAppSelected(appId: string): boolean {
-    return this.selectedAppIds.includes(appId);
+    return appId === 'owner-console' || this.selectedAppIds.includes(appId);
   }
 
   toggleAllClientApps() {
@@ -2101,6 +2150,7 @@ export class BootstrapOnboardingComponent implements OnInit, OnDestroy {
     this.error = null;
     const calls: Promise<void>[] = [];
     for (const [name, values] of Object.entries(this.oauthProviderValues)) {
+      if (values.enabled) this.config.oauth.enabled = true;
       if (values.enabled && !values.redirectUri) {
         values.redirectUri = this.oauthSuggestedRedirectUri(name);
       }
@@ -2287,9 +2337,28 @@ export class BootstrapOnboardingComponent implements OnInit, OnDestroy {
     });
   }
 
+  get launchBlocker(): string | null {
+    if (this.activeEnvironment !== this.launchEnvironment)
+      return (
+        'Restart Setup Console with this environment’s deployment file before launching. The current launcher uses ' +
+        this.launchEnvironment +
+        '.'
+      );
+    const targets = this.config.environment.targets;
+    if (targets.length !== 1 || targets[0] !== 'compose')
+      return 'This launcher only supports Docker Compose. Use the separate Kubernetes deployment workflow for this configuration.';
+    return null;
+  }
+
   runDeployPipeline() {
+    if (this.launchBlocker) {
+      this.error = this.launchBlocker;
+      return;
+    }
+    if (this.deployPhase !== 'idle' && this.deployPhase !== 'error') return;
     this.deployError = null;
     this.deployMessage = '';
+    this.deployLogs = [];
     this.resetDeployPhases();
     this.startDeployProgressPolling();
 
@@ -2343,6 +2412,7 @@ export class BootstrapOnboardingComponent implements OnInit, OnDestroy {
                     });
                     this.setupService.activateOwner().subscribe({
                       next: () => {
+                        this.stopDeployProgressPolling();
                         this.completeDeployPhase('activating', {
                           completed: ['save-owner', 'mark-setup'],
                           message: 'Operator account activation complete.',
@@ -2400,6 +2470,7 @@ export class BootstrapOnboardingComponent implements OnInit, OnDestroy {
     const names: Record<string, string> = {
       gateway: 'Gateway',
       authentication: 'Authentication',
+      'owner-console': 'Owner Console',
       profile: 'Profile',
       social: 'Social',
       permissions: 'Permissions',

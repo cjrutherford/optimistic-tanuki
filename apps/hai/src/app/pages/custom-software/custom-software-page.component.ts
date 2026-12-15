@@ -1,4 +1,5 @@
 import { Component } from '@angular/core';
+import { CtaPanelComponent } from '../../components/shared/cta-panel.component';
 import { ServicesSectionComponent } from '../../components/landing/services-section.component';
 import { SERVICE_PILLARS, SERVICE_PROOF } from '../../content/site-content';
 import { RelatedLinksComponent } from '../../components/shared/related-links.component';
@@ -10,13 +11,22 @@ import {
 @Component({
   selector: 'hai-custom-software-page',
   standalone: true,
-  imports: [ServicesSectionComponent, RelatedLinksComponent],
+  imports: [CtaPanelComponent, ServicesSectionComponent, RelatedLinksComponent],
   template: `
     <h1 class="visually-hidden">Custom software</h1>
     <hai-services-section
       [serviceProof]="serviceProof"
       [servicePillars]="servicePillars"
     ></hai-services-section>
+    <hai-cta-panel
+      title="Which task do you keep repeating?"
+      text="For example, you might copy each order from an email into a spreadsheet. Tell us where the information starts, who needs it and what should happen next. Leave out customer details."
+      [action]="{
+        label: 'Ask about automating a task',
+        route: '/contact',
+        queryParams: { subject: 'custom-portal' }
+      }"
+    ></hai-cta-panel>
     <hai-related-links
       [prompt]="relatedPrompt"
       [links]="relatedLinks"

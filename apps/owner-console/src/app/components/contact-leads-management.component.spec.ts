@@ -1,6 +1,7 @@
+import { OwnerAccessService } from '../services/owner-access.service';
 import { TestBed } from '@angular/core/testing';
 import { RouterTestingModule } from '@angular/router/testing';
-import { of, throwError } from 'rxjs';
+import { of, throwError, Subject } from 'rxjs';
 import { LeadStatus } from '@optimistic-tanuki/ui-models';
 
 import { ContactLeadsManagementComponent } from './contact-leads-management.component';
@@ -154,6 +155,7 @@ describe('ContactLeadsManagementComponent', () => {
     await TestBed.configureTestingModule({
       imports: [ContactLeadsManagementComponent, RouterTestingModule],
       providers: [
+        { provide: OwnerAccessService, useValue: { can: () => true } },
         { provide: ContactLeadsService, useValue: contactLeadsService },
         { provide: OperatorQueueService, useValue: operatorQueueService },
         { provide: OwnerConfirmService, useValue: confirmStub },
@@ -351,5 +353,31 @@ describe('ContactLeadsManagementComponent', () => {
     await component.saveLead();
 
     expect(component.saveStatus).toBe('Nope');
+  });
+  it('prevents duplicate replies and unlocks after a failed send', async () => {
+    const fixture = TestBed.createComponent(ContactLeadsManagementComponent);
+    fixture.detectChanges();
+    const component = fixture.componentInstance;
+    component.selectLead(component.leads[0]);
+    const pending = new Subject();
+    contactLeadsService.respondToLead.mockClear().mockReturnValueOnce(pending);
+    await Promise.all([component.respondToLead(), component.respondToLead()]);
+    expect(contactLeadsService.respondToLead).toHaveBeenCalledTimes(1);
+    pending.error(new Error('offline'));
+    expect(component.busy).toBe(false);
+    expect(component.responseStatus).toContain('Check the lead history');
+    await component.respondToLead();
+    expect(contactLeadsService.respondToLead).toHaveBeenCalledTimes(2);
+  });
+
+  it('blocks writes before confirmation for read-only access', async () => {
+    const fixture = TestBed.createComponent(ContactLeadsManagementComponent);
+    fixture.detectChanges();
+    const component = fixture.componentInstance;
+    component.selectLead(component.leads[0]);
+    jest.spyOn(component.access, 'can').mockReturnValue(false);
+    await component.saveLead();
+    await component.respondToLead();
+    expect(confirmStub.confirm).not.toHaveBeenCalled();
   });
 });

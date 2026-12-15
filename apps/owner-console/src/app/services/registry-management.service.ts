@@ -5,6 +5,7 @@ import {
   AppRegistryResponse,
   PublishRegistryDto,
   RegistryReleaseBundleResponse,
+  RegistryReleaseState,
   RollbackRegistryDto,
   NavigationLink,
   RegistryAuditRecord,
@@ -16,6 +17,7 @@ import { Observable } from 'rxjs';
 export interface NavigationLinksResponse {
   success: boolean;
   data: NavigationLink[];
+  release?: RegistryReleaseState;
 }
 
 /** A stored audit row: who did what, and the reason they gave. */
@@ -43,6 +45,12 @@ export class RegistryManagementService {
   private readonly apiUrl = '/api/registry';
 
   constructor(private readonly http: HttpClient) {}
+
+  getWorking(): Observable<RegistryReleaseBundleResponse> {
+    return this.http.get<RegistryReleaseBundleResponse>(
+      this.apiUrl + '/working'
+    );
+  }
 
   getRegistry(): Observable<AppRegistryResponse> {
     return this.http.get<AppRegistryResponse>(`${this.apiUrl}/apps`);

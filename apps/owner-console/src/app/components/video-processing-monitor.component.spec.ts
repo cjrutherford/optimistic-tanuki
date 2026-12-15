@@ -141,9 +141,14 @@ describe('VideoProcessingMonitorComponent', () => {
     const fixture = TestBed.createComponent(VideoProcessingMonitorComponent);
     fixture.detectChanges();
 
-    await fixture.componentInstance.retryFailed();
-
-    expect(processingService.retryFailed).toHaveBeenCalled();
+    const component = fixture.componentInstance;
+    const pending = component.retryFailed();
+    component.retry('video-1');
+    await component.retryFailed();
+    await pending;
+    expect(processingService.retry).not.toHaveBeenCalled();
+    expect(processingService.retryFailed).toHaveBeenCalledTimes(1);
+    expect(component.retryingAll).toBe(false);
   });
 
   it('shows an error with Retry, not zero counts, when the first load fails', () => {

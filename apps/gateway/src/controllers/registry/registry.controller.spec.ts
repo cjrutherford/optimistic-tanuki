@@ -120,6 +120,45 @@ describe('RegistryController', () => {
   const sentCmds = () => client.sent.map((entry) => entry.cmd);
 
   describe('public reads', () => {
+    it('keeps unpublished names, links and history out of public reads and cache', async () => {
+      await controller.getApps();
+      client.bundle = {
+        registry: { ...DEFAULT_APP_REGISTRY, apps: [] },
+        links: [],
+        release: {
+          status: 'changes-pending',
+          publishedVersion: 3,
+          history: [
+            {
+              version: 3,
+              status: 'published',
+              publishedAt: '2026-12-13',
+              releaseNotes: 'Initial',
+              snapshot: {
+                registry: DEFAULT_APP_REGISTRY,
+                links: DEFAULT_NAVIGATION_LINKS,
+              },
+            },
+          ],
+        },
+      };
+      expect((await controller.getWorking()).data.registry.apps).toEqual([]);
+      expect((await controller.getApps()).data.apps).toEqual(
+        DEFAULT_APP_REGISTRY.apps
+      );
+      expect((await controller.getApps()).release.history).toEqual([]);
+      expect((await controller.getLinks()).data).toEqual(
+        DEFAULT_NAVIGATION_LINKS
+      );
+      client.down = true;
+      expect((await controller.getApps()).data.apps).toEqual(
+        DEFAULT_APP_REGISTRY.apps
+      );
+      await expect(controller.getWorking()).rejects.toThrow(
+        ServiceUnavailableException
+      );
+    });
+
     it('keeps the response contract and cache headers', async () => {
       const headers = { setHeader: jest.fn() };
       const response = await controller.getApps(headers);
@@ -370,6 +409,7 @@ describe('RegistryController', () => {
 
   describe('guards', () => {
     const protectedRoutes: (keyof RegistryController)[] = [
+      'getWorking',
       'updateApps',
       'updateLinks',
       'publishRegistry',

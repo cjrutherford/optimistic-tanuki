@@ -1,0 +1,44 @@
+# C02 · HAI Computer
+
+**Local planning preview verified. Commercial release on hold.** The owner confirmed that HAI has no approved supplier. The public portal allows configuration, a downloadable text summary and an email draft addressed to chris@christopherrutherford.net. The customer decides whether to send it. No message was sent or delivered during testing.
+
+## Corrected release criteria
+
+[HAI decisions D018–D021](../plans/hai-private-cloud/09-DECISION-LOG.md#d018--pass-through-pricing-replaces-the-35-markup) supersede the original C02 margin, retainer floor and lease calculations. Quotes pass hardware, freight and tax through at cost. Setup and support labor use $65 per hour. Monthly service costs pass through at actual amounts. A third-party lender would set any financing terms. The catalog uses illustrative prices and an assembly allowance. A catalog estimate confers no supplier commitment.
+
+## Findings and changes
+
+| Risk                                                                                              | Result                                                                                                                                                                                                                                                                                                          | Evidence                                                                                        |
+| ------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------- |
+| Critical · An estimate could create an order and an ID alone could retrieve personal information. | **RETRACT** public ordering and ID-based lookup. Old URLs take the customer to review. The retired shipping form and payment selector are gone. Loading the configurator state removes the obsolete checkout draft from that browser while retaining build selections. Existing database records remain intact. | Gateway hardware controller and System Configurator RPC guards, route tests and storage checks. |
+| High · The catalog and fallback data claimed stock without supplier evidence.                     | **REWORD** as unconfirmed on HAI and HAI Computer. **DEFER** live search, firm issuance, acceptance, proposal commitment and package downloads at the public and operator boundaries.                                                                                                                           | HAI catalog service and component, Owner Console hardware page, Gateway and RPC tests.          |
+| High · Preview pricing could lag a selection and review could reuse an old estimate.              | **COMPLETE** local preview. Ignore superseded pricing responses, refresh on review, show errors and withhold the summary on failure. Include accessory costs and identical build details in the download and email draft.                                                                                       | Configurator page smoke tests and Chrome browser fixtures.                                      |
+| High · Mixed supplier records could appear in a live search.                                      | **COMPLETE** local filtering. File imports cannot support a firm quote. Reject incomplete distributor identifiers and zero costs, and retain source channel with the quoted snapshot.                                                                                                                           | Amazon sync and commercial quote tests. A genuine API observation remains unverified.           |
+| High · Compose split the database creation loop into separate arguments.                          | **COMPLETE** command packaging. Pass one argument to the shell and check the rendered model. Reject common floating application image tags.                                                                                                                                                                     | Generated bundle tests and the isolated database rehearsal below.                               |
+
+## Local evidence
+
+- Production builds passed for HAI, System Configurator, its API, Gateway and Owner Console. Angular reported existing style budget and deprecation warnings.
+- Focused Jest checks passed across the customer portal (33), HAI (38), Gateway (23), Owner Console (8) and API (69 including the PostgreSQL integration case). Counts exclude duplicate reruns. Guard evidence covers decorator placement and denial behavior. No live end-to-end authentication or network authorization test was performed.
+- Ten Playwright cases passed in desktop and mobile Chrome against the built portal. Browser HTTP fixtures covered catalog selection, review, download contents, the email recipient and body, both retired routes, failed pricing and viewport width. The test intentionally isolates server rendering from a real Gateway, which produced upstream 504 logs. Run `pnpm nx build system-configurator` then `C02_PREVIEW=true pnpm nx run system-configurator-e2e:e2e --workers=2`.
+- On disposable PostgreSQL 16 the three runtime migrations ran. A synthetic distributor fixture exercised the engine directly behind the commercial hold. Concurrent issue requests produced a single ID. Acceptance retries returned the same accepted record. Changing the offer left the accepted $800 hardware snapshot intact. The generated preview showed $982 up front and $80 per month. An unaccepted quote expired and an expired accepted quote could no longer generate a package.
+- Repeat with a disposable loopback database named `c02` and user `postgres`. Run `C02_TEST_PORT=<port> C02_CHECK_COMPOSE=true pnpm nx test system-configurator-api --runInBand --testFile=commercial-preview.pg.spec.ts` after replacing the port placeholder. This opt-in check writes synthetic rows, validates the Compose model and checks the syntax of the database loop and owner bootstrap script. It removes the private temporary package.
+- A separate local Docker Compose rehearsal used the generated package with fresh PostgreSQL 17. Only PostgreSQL and the database bootstrap ran. Two successive bootstrap invocations each left exactly the same five application databases (`ot_authentication`, `ot_lead_tracker`, `ot_permissions`, `ot_profile`, `ot_system_configurator`). The temporary project and volume were removed. This did not install the application images or create an owner.
+
+## Remaining acceptance gates
+
+1. Qualify a real supplier account and build a verified bill of materials. Check part compatibility, quantities, availability, source timestamps, freight, taxes, actual receipts and a named fulfillment owner. Reconcile catalog estimates to the verified commercial quote.
+2. Prove authenticated customer ownership, consent to the exact quote, one settlement or support agreement, a matching receipt and ledger, cancellation, refund and recovery with C01. The synthetic acceptance exercise does not establish customer consent.
+3. On an isolated clean customer host, verify the entire pinned image set, service health, permissions seed, operator provisioning, owner login, credential handoff and rotation, support access, backup restore, upgrade failure and rollback. Keep the bundle marked **PREVIEW — INCOMPLETE** until the P01 installation checks pass.
+4. Verify the inquiry reaches the intended inbox and receives an operational response. Perform a real-stack browser run, accessibility review and permission-denial tests before publishing. Removing the Owner Console hold alone cannot enable transactions.
+
+## Preview score
+
+Each dimension has equal weight. This is a local preview assessment. The commercial release decision above is independent of the score.
+
+| Surface             | Usefulness | Correctness | Shared UI | Accessibility and layout | Verification |     Mean |
+| ------------------- | ---------: | ----------: | --------: | -----------------------: | -----------: | -------: |
+| Public configurator |          8 |           8 |         6 |                        7 |            7 | 7.2 / 10 |
+| Owner quote preview |          5 |           8 |         6 |                        5 |            6 | 6.0 / 10 |
+
+The public flow has a usable handoff and a tested small-screen path. Existing custom selection controls and untested assistive technology limit confidence. The owner view can inspect supplier records but cannot qualify a supplier or complete a sale. Owner browser testing remains open.

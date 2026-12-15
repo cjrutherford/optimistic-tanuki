@@ -1,3 +1,4 @@
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import {
   IsString,
   IsOptional,
@@ -22,84 +23,105 @@ export enum EventPrivacy {
 }
 
 export class CreateEventDto {
+  @ApiProperty()
   @IsString()
   title: string;
 
+  @ApiPropertyOptional()
   @IsOptional()
   @IsString()
   description?: string;
 
+  @ApiProperty({ format: 'date-time' })
   @IsDateString()
   startDate: string;
 
+  @ApiPropertyOptional({ format: 'date-time' })
   @IsOptional()
   @IsDateString()
   endDate?: string;
 
+  @ApiPropertyOptional()
   @IsOptional()
   @IsString()
   location?: string;
 
+  @ApiPropertyOptional()
   @IsOptional()
   @IsString()
   locationUrl?: string;
 
+  @ApiPropertyOptional({ enum: EventPrivacy })
   @IsOptional()
   @IsEnum(EventPrivacy)
   privacy?: EventPrivacy;
 
+  @ApiPropertyOptional({ format: 'uuid' })
   @IsOptional()
   @IsUUID()
   communityId?: string;
 
+  @ApiProperty({ description: 'The gateway uses the signed-in profile.' })
   @IsString()
   profileId: string;
 
+  @ApiProperty({ description: 'The gateway uses the signed-in user.' })
   @IsString()
   userId: string;
 
+  @ApiPropertyOptional()
   @IsOptional()
   @IsString()
   coverImageUrl?: string;
 }
 
 export class UpdateEventDto {
+  @ApiPropertyOptional()
   @IsOptional()
   @IsString()
   title?: string;
 
+  @ApiPropertyOptional()
   @IsOptional()
   @IsString()
   description?: string;
 
+  @ApiPropertyOptional({ format: 'date-time' })
   @IsOptional()
   @IsDateString()
   startDate?: string;
 
+  @ApiPropertyOptional({ format: 'date-time' })
   @IsOptional()
   @IsDateString()
   endDate?: string;
 
+  @ApiPropertyOptional()
   @IsOptional()
   @IsString()
   location?: string;
 
+  @ApiPropertyOptional()
   @IsOptional()
   @IsString()
   locationUrl?: string;
 
+  @ApiPropertyOptional({ enum: EventPrivacy })
   @IsOptional()
   @IsEnum(EventPrivacy)
   privacy?: EventPrivacy;
 
+  @ApiPropertyOptional({ format: 'uuid' })
   @IsOptional()
   @IsUUID()
   communityId?: string;
 
+  @ApiPropertyOptional({ enum: EventStatus })
   @IsOptional()
   @IsEnum(EventStatus)
   status?: EventStatus;
 
+  @ApiPropertyOptional()
   @IsOptional()
   @IsString()
   coverImageUrl?: string;

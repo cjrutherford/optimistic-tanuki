@@ -212,6 +212,13 @@ export class OAuthServerController {
   }
 
   private async validate(params: AuthorizeParams) {
+    if (!params.client_id || !params.redirect_uri) {
+      return {
+        valid: false,
+        clientError: true,
+        reason: 'Start sign-in from your app.',
+      };
+    }
     return this.rpc<{
       valid: boolean;
       reason?: string;

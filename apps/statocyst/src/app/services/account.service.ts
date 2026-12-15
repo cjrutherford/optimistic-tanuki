@@ -1,7 +1,10 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { getRepositoryToken } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
-import { StatocystActor } from '@optimistic-tanuki/statocyst-contracts';
+import {
+  PlaylistSnapshot,
+  StatocystActor,
+} from '@optimistic-tanuki/statocyst-contracts';
 import { StatocystAccount } from '../../entities';
 import { badRequest, isUniqueViolation } from '../statocyst-errors';
 
@@ -11,6 +14,66 @@ export class AccountService {
     @Inject(getRepositoryToken(StatocystAccount))
     private readonly accounts: Repository<StatocystAccount>
   ) {}
+
+  async playlists(actor: StatocystActor, snapshot?: PlaylistSnapshot) {
+    const { id } = await this.ensure(actor);
+    if (snapshot === undefined) {
+      const row = await this.accounts.findOneOrFail({
+        where: { id },
+        select: { playlists: true, playlistRevision: true },
+      });
+      return { revision: row.playlistRevision, playlists: row.playlists };
+    }
+    const ids = new Set<string>();
+    const { revision, playlists } = snapshot;
+    if (
+      !Number.isSafeInteger(revision) ||
+      revision < 0 ||
+      !Array.isArray(playlists) ||
+      playlists.length > 1000 ||
+      Buffer.byteLength(JSON.stringify(playlists)) > 8 * 1024 * 1024
+    ) {
+      throw badRequest('Invalid playlist snapshot');
+    }
+    for (const p of playlists) {
+      if (
+        !p ||
+        typeof p.id !== 'string' ||
+        !/^pl_[a-z0-9_]+$/.test(p.id) ||
+        p.id.length > 128 ||
+        ids.has(p.id) ||
+        typeof p.name !== 'string' ||
+        !p.name.trim() ||
+        p.name.length > 1024 ||
+        !Number.isSafeInteger(p.createdAt) ||
+        p.createdAt < 0 ||
+        !Array.isArray(p.trackIds) ||
+        p.trackIds.some(
+          (ref) =>
+            typeof ref !== 'string' ||
+            !/^(j[a-f0-9]{16})?\.i[a-f0-9]{16}\.(m[a-f0-9]{16})?$/.test(ref)
+        )
+      ) {
+        throw badRequest('Invalid playlist');
+      }
+      ids.add(p.id);
+    }
+    const result = await this.accounts.update(
+      { id, playlistRevision: revision },
+      {
+        playlistRevision: revision + 1,
+        playlists: playlists.map(({ id, name, createdAt, trackIds }) => ({
+          id,
+          name,
+          createdAt,
+          trackIds,
+        })),
+      }
+    );
+    return result.affected === 1
+      ? { revision: revision + 1 }
+      : { conflict: true };
+  }
 
   private assertActor(actor: StatocystActor | undefined): StatocystActor {
     if (

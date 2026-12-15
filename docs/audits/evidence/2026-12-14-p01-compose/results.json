@@ -1,0 +1,54 @@
+[
+  {
+    "step": "default_local_configuration_validates",
+    "result": "PASS"
+  },
+  {
+    "step": "actual_compiler_generates_local_artifacts",
+    "result": "PASS"
+  },
+  {
+    "step": "installer_provisions_fresh_core_and_migrations",
+    "result": "PASS"
+  },
+  {
+    "step": "fresh_permissions_database_has_no_preseeded_roles",
+    "result": "PASS"
+  },
+  {
+    "step": "missing_seed_blocks_activation_before_account_creation",
+    "result": "PASS"
+  },
+  {
+    "step": "installer_runs_migrations_and_canonical_permission_seed",
+    "result": "PASS"
+  },
+  {
+    "step": "installer_deploys_selected_cached_services",
+    "result": "PASS"
+  },
+  {
+    "step": "new_operator_created_and_setup_activated_without_manual_recovery",
+    "result": "PASS"
+  },
+  {
+    "step": "fresh_operator_login_issues_session",
+    "result": "PASS"
+  },
+  {
+    "step": "gateway_authenticated",
+    "result": "PASS"
+  },
+  {
+    "step": "console_proxy_authenticated",
+    "result": "PASS"
+  },
+  {
+    "step": "anonymous_denied",
+    "result": "PASS"
+  },
+  {
+    "step": "private_stack_and_credentials_cleaned",
+    "result": "PASS"
+  }
+]

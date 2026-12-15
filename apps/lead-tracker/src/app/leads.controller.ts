@@ -104,7 +104,8 @@ export class LeadsController {
     return this.leadsService.create(
       data.dto,
       data.context,
-      data.ownerNotificationRecipients
+      data.ownerNotificationRecipients,
+      data.intakeKey
     );
   }
 

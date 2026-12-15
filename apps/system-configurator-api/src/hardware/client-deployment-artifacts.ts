@@ -262,6 +262,11 @@ const validate = (input: ClientDeploymentArtifactInput): void => {
   if (!/^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$/.test(deployment.imageTag)) {
     throw new Error('Image tag contains unsupported characters.');
   }
+  if (/^(stable|latest|main|develop)$/i.test(deployment.imageTag)) {
+    throw new Error(
+      'Choose a versioned release or commit tag for the customer package.'
+    );
+  }
   requireAbsoluteUrl(deployment.gatewayUrl, 'Gateway URL');
   requireAbsoluteUrl(deployment.gatewayWsUrl, 'Gateway WebSocket URL', [
     'http:',
@@ -575,9 +580,10 @@ export function compileClientDeploymentArtifacts(
       '      PGUSER: "${POSTGRES_USER:-postgres}"',
       '      PGPASSWORD: "${POSTGRES_PASSWORD:?POSTGRES_PASSWORD is required}"',
       '    entrypoint: ["/bin/sh", "-ec"]',
-      `    command: ${escapeYaml(
-        'for db in ot_authentication ot_profile ot_permissions ot_lead_tracker ot_system_configurator; do psql -d postgres -tAc "SELECT 1 FROM pg_database WHERE datname = \'$${db}\'" | grep -q 1 || createdb "$${db}"; done'
-      )}`,
+      // Compose splits scalar commands. Pass the entire loop as one sh -ec argument.
+      `    command: ${JSON.stringify([
+        'for db in ot_authentication ot_profile ot_permissions ot_lead_tracker ot_system_configurator; do psql -d postgres -tAc "SELECT 1 FROM pg_database WHERE datname = \'$${db}\'" | grep -q 1 || createdb "$${db}"; done',
+      ])}`,
     ].join('\n'),
     [
       '  redis:',

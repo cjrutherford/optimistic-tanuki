@@ -31,7 +31,7 @@ export default defineConfig({
   reporter: [['html', { open: 'never', outputFolder: './playwright-report' }]],
   outputDir: './test-results',
   /* Run your local dev server before starting the tests */
-  webServer: process.env.CI
+  webServer: isCI
     ? undefined
     : {
         command:

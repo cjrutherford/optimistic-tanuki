@@ -1,89 +1,89 @@
-import { Component, OnInit, Inject, PLATFORM_ID } from '@angular/core';
-import { CommonModule, isPlatformBrowser } from '@angular/common';
+import {
+  ButtonComponent,
+  CardComponent,
+  StateMessageComponent,
+  BadgeComponent,
+  DocumentDropZoneComponent,
+} from '@optimistic-tanuki/common-ui';
+import { Component, OnInit } from '@angular/core';
+import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, RouterModule } from '@angular/router';
 import { InspectionPhotoResponseDto } from '@optimistic-tanuki/models';
 import { ProjectNexusApiService } from '../../services/project-nexus-api.service';
-import { NexusFieldSyncService } from '../../services/nexus-field-sync.service';
 
 @Component({
   selector: 'nexus-photos-page',
   standalone: true,
-  imports: [CommonModule, FormsModule, RouterModule],
+  imports: [
+    ButtonComponent,
+    CardComponent,
+    StateMessageComponent,
+    BadgeComponent,
+    DocumentDropZoneComponent,
+    CommonModule,
+    FormsModule,
+    RouterModule,
+  ],
   template: `
     <div class="page-container">
       <p class="eyebrow">Jobsite evidence locker</p>
       <h1 class="page-title">Inspection photos</h1>
       <p class="page-lead">
-        Every photo is hashed with SHA-256 and its GPS is read from the file
-        itself, never from a claim. Photos queue locally when the trailer
-        network is down.
+        Photos may contain GPS coordinates visible to your project team. Upload
+        a JPEG or PNG while connected.
       </p>
-
-      <div class="upload-card">
-        <label class="input-label" for="photoFile"
-          >Upload inspection photo</label
-        >
+      <otui-card class="upload-card">
         <div class="input-row">
-          <input
-            id="photoFile"
-            type="file"
-            accept="image/jpeg,image/png"
-            (change)="onFileSelected($event)"
+          <otui-document-drop-zone
+            label="Upload inspection photo"
+            acceptedFormats=".jpg,.jpeg,.png"
+            (fileSelected)="
+              selectedFile = $event; uploadError = ''; uploadStatus = ''
+            "
+            (fileRejected)="selectedFile = null; uploadError = $event"
             [disabled]="isUploading"
           />
-          <button
+          <otui-button
             type="button"
-            class="btn-upload"
             [disabled]="!selectedFile || isUploading"
-            (click)="uploadSelected()"
+            (action)="uploadSelected()"
           >
             <span *ngIf="!isUploading">Seal photo</span>
             <span *ngIf="isUploading">Sealing...</span>
-          </button>
+          </otui-button>
         </div>
-        <div *ngIf="uploadError" class="error-banner" role="alert">
-          {{ uploadError }}
-        </div>
-        <div *ngIf="uploadStatus" class="status-note" role="status">
-          {{ uploadStatus }}
-        </div>
-      </div>
+        <otui-state-message *ngIf="uploadError" [headline]="uploadError" />
+        <otui-state-message *ngIf="uploadStatus" [headline]="uploadStatus" />
+      </otui-card>
 
-      <div *ngIf="loadError" class="error-banner" role="alert">
-        {{ loadError }}
-      </div>
+      <otui-state-message *ngIf="loadError" [headline]="loadError" />
 
       <div *ngIf="photos.length > 0" class="photo-grid">
-        <div *ngFor="let photo of photos" class="photo-card">
+        <otui-card *ngFor="let photo of photos" class="photo-card">
           <div class="photo-name">{{ photo.fileName }}</div>
           <div class="photo-hash" [title]="photo.sha256">
             SHA-256 {{ photo.sha256.substring(0, 16) }}...
           </div>
           <div class="photo-meta">
-            <span
-              class="scan-pill"
-              [class.scan-clean]="photo.antivirusStatus === 'clean'"
-            >
+            <otui-badge>
               {{ photo.antivirusStatus }}
-            </span>
-            <span *ngIf="photo.gps" class="gps-pill">
+            </otui-badge>
+            <otui-badge *ngIf="photo.gps">
               {{ photo.gps.latitude.toFixed(5) }},
               {{ photo.gps.longitude.toFixed(5) }}
-            </span>
+            </otui-badge>
             <span *ngIf="!photo.gps" class="gps-missing">
               No location on file
             </span>
           </div>
-        </div>
+        </otui-card>
       </div>
 
-      <p
+      <otui-state-message
         *ngIf="!loading && photos.length === 0 && !loadError"
-        class="empty-note"
-      >
-        No inspection photos are sealed for this project yet.
-      </p>
+        headline="No inspection photos are sealed for this project yet."
+      />
     </div>
   `,
   styles: [
@@ -113,53 +113,17 @@ import { NexusFieldSyncService } from '../../services/nexus-field-sync.service';
         max-width: 640px;
       }
       .upload-card {
-        background: var(--surface);
-        border: 1px solid var(--border);
-        border-radius: 12px;
-        padding: 20px;
+        display: block;
+        min-width: 0;
+        overflow-wrap: anywhere;
         margin-bottom: 24px;
         max-width: 640px;
-      }
-      .input-label {
-        display: block;
-        font-size: 0.8rem;
-        font-weight: 600;
-        text-transform: uppercase;
-        color: var(--foreground-muted);
-        margin-bottom: 8px;
       }
       .input-row {
         display: flex;
         gap: 10px;
         flex-wrap: wrap;
         align-items: center;
-      }
-      .btn-upload {
-        background: var(--primary);
-        color: var(--primary-foreground);
-        border: none;
-        padding: 10px 18px;
-        border-radius: 6px;
-        font-weight: 600;
-        cursor: pointer;
-      }
-      .btn-upload:disabled {
-        opacity: 0.5;
-        cursor: not-allowed;
-      }
-      .error-banner {
-        margin-top: 12px;
-        background: color-mix(in srgb, var(--danger) 15%, transparent);
-        border: 1px solid color-mix(in srgb, var(--danger) 35%, transparent);
-        color: var(--danger);
-        border-radius: 6px;
-        padding: 10px 14px;
-        font-size: 0.88rem;
-      }
-      .status-note {
-        margin-top: 12px;
-        color: var(--accent);
-        font-size: 0.88rem;
       }
       .photo-grid {
         display: grid;
@@ -173,14 +137,13 @@ import { NexusFieldSyncService } from '../../services/nexus-field-sync.service';
       }
       @media (max-width: 500px) {
         .photo-grid {
-          grid-template-columns: 1fr;
+          grid-template-columns: minmax(0, 1fr);
         }
       }
       .photo-card {
-        background: var(--surface);
-        border: 1px solid var(--border);
-        border-radius: 10px;
-        padding: 14px;
+        display: block;
+        min-width: 0;
+        overflow-wrap: anywhere;
       }
       .photo-name {
         font-weight: 600;
@@ -199,27 +162,7 @@ import { NexusFieldSyncService } from '../../services/nexus-field-sync.service';
         flex-wrap: wrap;
         font-size: 0.75rem;
       }
-      .scan-pill {
-        background: color-mix(in srgb, var(--success) 15%, transparent);
-        color: var(--success);
-        border-radius: 4px;
-        padding: 2px 8px;
-        font-weight: 600;
-      }
-      .scan-clean {
-        text-transform: uppercase;
-      }
-      .gps-pill {
-        background: color-mix(in srgb, var(--accent) 15%, transparent);
-        color: var(--accent);
-        border-radius: 4px;
-        padding: 2px 8px;
-        font-family: monospace;
-      }
       .gps-missing {
-        color: var(--foreground-muted);
-      }
-      .empty-note {
         color: var(--foreground-muted);
       }
     `,
@@ -237,9 +180,7 @@ export class PhotosPageComponent implements OnInit {
 
   constructor(
     private readonly route: ActivatedRoute,
-    private readonly api: ProjectNexusApiService,
-    private readonly sync: NexusFieldSyncService,
-    @Inject(PLATFORM_ID) private readonly platformId: object
+    private readonly api: ProjectNexusApiService
   ) {}
 
   ngOnInit(): void {
@@ -250,15 +191,6 @@ export class PhotosPageComponent implements OnInit {
       return;
     }
     void this.load();
-    void this.sync.updatePendingCount();
-  }
-
-  onFileSelected(event: Event): void {
-    const input = event.target as HTMLInputElement;
-    this.selectedFile =
-      input.files && input.files.length > 0 ? input.files[0] : null;
-    this.uploadError = '';
-    this.uploadStatus = '';
   }
 
   uploadSelected(): void {
@@ -289,7 +221,7 @@ export class PhotosPageComponent implements OnInit {
             this.isUploading = false;
             this.selectedFile = null;
             this.uploadStatus = `Sealed ${photo.fileName} with SHA-256 proof.`;
-            void this.rememberPhoto(photo);
+            this.photos = [photo, ...this.photos];
           },
           error: (error: unknown) => {
             this.isUploading = false;
@@ -314,22 +246,18 @@ export class PhotosPageComponent implements OnInit {
     reader.readAsDataURL(this.selectedFile);
   }
 
-  private async load(): Promise<void> {
-    if (isPlatformBrowser(this.platformId)) {
-      const cached = await this.sync.cachedPhotos(this.projectId);
-      if (cached) {
-        this.photos = cached;
-      }
-    }
-    this.loading = false;
-  }
-
-  private async rememberPhoto(
-    photo: InspectionPhotoResponseDto
-  ): Promise<void> {
-    this.photos = [...this.photos, photo];
-    if (isPlatformBrowser(this.platformId)) {
-      await this.sync.cacheSnapshot(this.projectId, 'photos', this.photos);
-    }
+  private load() {
+    this.api.photos(this.projectId).subscribe({
+      next: (rows) => {
+        this.photos = rows;
+        this.loading = false;
+      },
+      error: () => {
+        this.photos = [];
+        this.loading = false;
+        this.loadError =
+          'Inspection history unavailable. Check your access and connection.';
+      },
+    });
   }
 }

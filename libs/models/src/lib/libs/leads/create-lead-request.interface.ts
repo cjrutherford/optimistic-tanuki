@@ -5,5 +5,6 @@ import { LeadAuthContext } from './lead-auth-context.interface';
 export interface CreateLeadRequest {
   dto: CreateLeadDto;
   context: LeadAuthContext;
+  intakeKey?: string;
   ownerNotificationRecipients?: string[];
 }

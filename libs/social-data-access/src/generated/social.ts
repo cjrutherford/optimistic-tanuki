@@ -699,16 +699,65 @@ export interface PostShareDto {
   [key: string]: unknown;
 }
 
+export type CreateEventDtoPrivacy =
+  (typeof CreateEventDtoPrivacy)[keyof typeof CreateEventDtoPrivacy];
+
+export const CreateEventDtoPrivacy = {
+  public: 'public',
+  private: 'private',
+  community: 'community',
+} as const;
+
 export interface CreateEventDto {
-  [key: string]: unknown;
+  title: string;
+  description?: string;
+  startDate: string;
+  endDate?: string;
+  location?: string;
+  locationUrl?: string;
+  privacy?: CreateEventDtoPrivacy;
+  communityId?: string;
+  /** The gateway uses the signed-in profile. */
+  profileId: string;
+  /** The gateway uses the signed-in user. */
+  userId: string;
+  coverImageUrl?: string;
 }
 
 export interface EventDto {
   [key: string]: unknown;
 }
 
+export type UpdateEventDtoPrivacy =
+  (typeof UpdateEventDtoPrivacy)[keyof typeof UpdateEventDtoPrivacy];
+
+export const UpdateEventDtoPrivacy = {
+  public: 'public',
+  private: 'private',
+  community: 'community',
+} as const;
+
+export type UpdateEventDtoStatus =
+  (typeof UpdateEventDtoStatus)[keyof typeof UpdateEventDtoStatus];
+
+export const UpdateEventDtoStatus = {
+  draft: 'draft',
+  published: 'published',
+  cancelled: 'cancelled',
+  completed: 'completed',
+} as const;
+
 export interface UpdateEventDto {
-  [key: string]: unknown;
+  title?: string;
+  description?: string;
+  startDate?: string;
+  endDate?: string;
+  location?: string;
+  locationUrl?: string;
+  privacy?: UpdateEventDtoPrivacy;
+  communityId?: string;
+  status?: UpdateEventDtoStatus;
+  coverImageUrl?: string;
 }
 
 export type SocialControllerDeleteCommentParams = {
@@ -6232,7 +6281,7 @@ export class OptomisitcTanukiAPIService {
   }
 
   /**
-   * @summary List all reports within the authorized app scope
+   * @summary List workspace-free reports for the authorized app
    */
   privacyControllerGetOperatorReports<TData = void>(
     options?: HttpClientBodyOptions

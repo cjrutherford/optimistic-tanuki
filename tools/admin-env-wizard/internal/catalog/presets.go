@@ -781,6 +781,40 @@ func (c *Catalog) initServices() {
 			},
 		},
 		{
+			ID:       "sanctuary-sync",
+			Name:     "Sanctuary Sync Service",
+			Category: CategoryService,
+			Compose: ComposeMetadata{
+				BuildContext:  ".",
+				Dockerfile:    "./apps/sanctuary-sync/Dockerfile",
+				ContainerPort: 3031,
+				ExternalPort:  3031,
+				DependsOn:     []string{"postgres"},
+				EnvDefaults: map[string]string{
+					"NODE_ENV":      "production",
+					"LISTEN_PORT":   "3031",
+					"DATABASE_NAME": "ot_sanctuary_sync",
+				},
+			},
+			K8s: K8sMetadata{
+				Replicas:     1,
+				InternalPort: 3031,
+				ServiceType:  "ClusterIP",
+				Resources: ResourceLimits{
+					Requests: MemoryCPU{Memory: "128Mi", CPU: "100m"},
+					Limits:   MemoryCPU{Memory: "512Mi", CPU: "500m"},
+				},
+				Probes: ProbesConfig{
+					Liveness:  ProbeConfig{Port: 3031, Initial: 30, Period: 10},
+					Readiness: ProbeConfig{Port: 3031, Initial: 10, Period: 5},
+				},
+			},
+			Image: ImageMetadata{Name: "cjrutherford/optimistic_tanuki_sanctuary_sync", Tag: "latest"},
+			Dependencies: []Dependency{
+				{ServiceID: "postgres", Required: true, Database: domain.InfraPostgres},
+			},
+		},
+		{
 			ID:       "payments",
 			Name:     "Payments Service",
 			Category: CategoryService,
@@ -1101,7 +1135,7 @@ func (c *Catalog) initClients() {
 		},
 		{
 			ID:       "business-site",
-			Name:     "Business Site",
+			Name:     "Open for Business",
 			Category: CategoryClient,
 			Compose: ComposeMetadata{
 				BuildContext:  ".",
@@ -1185,7 +1219,7 @@ func (c *Catalog) initClients() {
 		},
 		{
 			ID:       "marketing-generator",
-			Name:     "Marketing Generator",
+			Name:     "Signal Foundry",
 			Category: CategoryClient,
 			Compose: ComposeMetadata{
 				BuildContext:  ".",
@@ -1371,7 +1405,7 @@ func (c *Catalog) initClients() {
 		},
 		{
 			ID:       "video-client",
-			Name:     "Video Client",
+			Name:     "Signal House",
 			Category: CategoryClient,
 			Compose: ComposeMetadata{
 				BuildContext:  ".",
@@ -1399,7 +1433,7 @@ func (c *Catalog) initClients() {
 		},
 		{
 			ID:       "leads-app",
-			Name:     "Leads App",
+			Name:     "Opportunity Compass",
 			Category: CategoryClient,
 			Compose: ComposeMetadata{
 				BuildContext:  ".",

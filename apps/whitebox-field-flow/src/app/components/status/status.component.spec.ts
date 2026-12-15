@@ -155,19 +155,11 @@ describe('StatusComponent', () => {
     expect(fixture.nativeElement.textContent).not.toContain('Advance status');
   });
 
-  it('allows saving technician notes without changing status', () => {
+  it('keeps staff actions out of customer status', () => {
     loadSuccessfulJob();
-    syncService.isOnline.set(false);
-    component.technicianInputNotes = 'Surface sealed with ceramic coat.';
-
-    component.saveTechnicianNotes();
-
-    expect(component.job?.status).toBe('in_progress');
-    expect(component.job?.technicianNotes).toBe(
-      'Surface sealed with ceramic coat.'
-    );
+    expect(fixture.nativeElement.textContent).not.toContain('Technician log');
+    expect(fixture.nativeElement.querySelector('lib-text-area')).toBeNull();
   });
-
   it('never uses slice or whitebox in client copy', () => {
     loadSuccessfulJob();
 

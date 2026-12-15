@@ -268,23 +268,21 @@ export const HOME_PATHWAYS: AudiencePath[] = [
   },
   {
     eyebrow: '',
-    title: 'Get Solutions',
+    title: 'Automate a task',
     message:
-      'Private cloud, hardware planning and custom software that fit your actual needs.',
+      'Entering orders twice? Connect a form to your order list or replace a spreadsheet with a shared tool.',
     audiences: [],
-    route: '/',
-    fragment: 'offerings',
-    linkLabel: 'Explore solutions',
+    route: '/custom-software',
+    linkLabel: 'Explore custom software',
   },
   {
     eyebrow: '',
-    title: 'Explore Apps',
+    title: 'Store files privately',
     message:
-      'Discover independent tools developed around ownership, connection and useful progress.',
+      'Keep photos, documents and backups on equipment you own, with help choosing storage and setting up access.',
     audiences: [],
-    route: '/',
-    fragment: 'ecosystem',
-    linkLabel: 'Explore apps',
+    route: '/private-cloud',
+    linkLabel: 'Compare private cloud options',
   },
 ];
 

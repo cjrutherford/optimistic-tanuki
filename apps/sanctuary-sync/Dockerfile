@@ -1,0 +1,22 @@
+FROM docker.io/node:24-alpine AS builder
+RUN apk add --no-cache libc6-compat
+WORKDIR /usr/src/app
+COPY package.json pnpm-lock.yaml pnpm-workspace.yaml tsconfig*.json nx.json ./
+COPY libs/ ./libs/
+COPY apps/sanctuary-sync/ ./apps/sanctuary-sync/
+RUN corepack enable && corepack prepare pnpm@11.0.9 --activate && pnpm install --frozen-lockfile
+RUN pnpm exec nx build sanctuary-sync --configuration=development
+
+FROM docker.io/node:24-alpine AS runner
+RUN apk add --no-cache dumb-init
+ENV NODE_ENV=production
+WORKDIR /usr/src/app
+COPY --from=builder /usr/src/app/package.json ./
+COPY --from=builder /usr/src/app/pnpm-lock.yaml ./
+COPY --from=builder /usr/src/app/pnpm-workspace.yaml ./
+RUN node -e "const fs=require('fs'); const pkg=JSON.parse(fs.readFileSync('package.json','utf8')); pkg.dependencies={...(pkg.dependencies||{}), pg:'8.20.0', tslib:'2.8.1', typeorm:'0.3.28'}; fs.writeFileSync('package.json', JSON.stringify(pkg, null, 2)+'\n');"
+RUN corepack enable && corepack prepare pnpm@11.0.9 --activate && pnpm install --prod --no-frozen-lockfile
+COPY --from=builder /usr/src/app/dist/apps/sanctuary-sync/ ./
+USER node
+EXPOSE 3031
+CMD ["dumb-init", "node", "main.js"]

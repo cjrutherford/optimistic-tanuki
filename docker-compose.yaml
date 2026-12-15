@@ -121,6 +121,7 @@ services:
       OT_OAUTH_ED25519_PRIVATE_KEY: ${OT_OAUTH_ED25519_PRIVATE_KEY:-}
       OT_OAUTH_ISSUER: ${OT_OAUTH_ISSUER:-}
       OT_OAUTH_STATOCYST_EXTRA_REDIRECTS: ${OT_OAUTH_STATOCYST_EXTRA_REDIRECTS:-}
+      OT_OAUTH_SANCTUARY_EXTRA_REDIRECTS: ${OT_OAUTH_SANCTUARY_EXTRA_REDIRECTS:-}
       OT_STATOCYST_VAULT_SECRET: ${OT_STATOCYST_VAULT_SECRET:-}
       ACCOUNT_DELETION_PROOF_KEY: ${ACCOUNT_DELETION_PROOF_KEY:-}
       # Directory account lifecycle owner; set both or neither (unset blocks deletion and export while Directory is enabled).
@@ -201,6 +202,7 @@ services:
       - '${DIGITAL_HOMESTEAD_PORT:-8082}:4000'
     environment:
       <<: *gateway_client_env
+      DIGITAL_GRANGE_PUBLIC_URL: ${DIGITAL_GRANGE_PUBLIC_URL:-}
 
   hai-client-interface:
     restart: unless-stopped
@@ -246,10 +248,15 @@ services:
       SIGNAL_FOUNDRY_COMFY_URL: ${SIGNAL_FOUNDRY_COMFY_URL:-}
       SIGNAL_FOUNDRY_COMFY_CHECKPOINT: ${SIGNAL_FOUNDRY_COMFY_CHECKPOINT:-}
       SIGNAL_FOUNDRY_AI_ENABLED: ${SIGNAL_FOUNDRY_AI_ENABLED:-false}
+      SIGNAL_FOUNDRY_QUEUE: ${SIGNAL_FOUNDRY_QUEUE:-true}
+      SIGNAL_FOUNDRY_VISION_MODEL: ${SIGNAL_FOUNDRY_VISION_MODEL-qwen3.5:4b-q8_0}
+      SIGNAL_FOUNDRY_JOB_DIR: /var/lib/signal-foundry/jobs
       OLLAMA_BASE_URL: ${SIGNAL_FOUNDRY_OLLAMA_URL:-}
       OLLAMA_MODEL: ${SIGNAL_FOUNDRY_MODEL:-}
       OLLAMA_TEMPERATURE: ${SIGNAL_FOUNDRY_TEMPERATURE:-0}
       <<: *gateway_client_env
+    volumes:
+      - signal_foundry_jobs:/var/lib/signal-foundry/jobs
     depends_on:
       - gateway
 
@@ -423,6 +430,7 @@ services:
       dockerfile: ./apps/gateway/Dockerfile
     image: cjrutherford/optimistic_tanuki_gateway:${PRODUCTION_IMAGE_TAG:-latest}
     environment:
+      CLAMAV_HOST: ${CLAMAV_HOST:-clamav}
       DIRECTORY_INTERNAL_URL: ${DIRECTORY_INTERNAL_URL:-}
       DIRECTORY_ELIGIBILITY_SECRET: ${DIRECTORY_ELIGIBILITY_SECRET:-}
       DIRECTORY_BOUNDARY_REVIEW_SECRET: ${DIRECTORY_BOUNDARY_REVIEW_SECRET:-}
@@ -468,6 +476,7 @@ services:
       CIVIC_FINGERPRINT_KEY: ${CIVIC_FINGERPRINT_KEY:-}
       OAUTH_STATE_SECRET: ${OAUTH_STATE_SECRET:-}
       OT_OAUTH_STATOCYST_EXTRA_REDIRECTS: ${OT_OAUTH_STATOCYST_EXTRA_REDIRECTS:-}
+      OT_OAUTH_SANCTUARY_EXTRA_REDIRECTS: ${OT_OAUTH_SANCTUARY_EXTRA_REDIRECTS:-}
       LEMON_SQUEEZY_WEBHOOK_SECRET: ${LEMON_SQUEEZY_WEBHOOK_SECRET:-}
       APP_REGISTRY_PATH: ${APP_REGISTRY_PATH:-/usr/src/app/config/app-registry.json}
       GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
@@ -541,6 +550,8 @@ services:
       finance:
         condition: service_started
       statocyst:
+        condition: service_started
+      sanctuary-sync:
         condition: service_started
       compliance-audit:
         condition: service_started
@@ -870,6 +881,8 @@ services:
       - '${FINANCE_PORT:-3016}:3016'
     environment:
       <<: *service_db_env
+      VAULT_TOKEN_SECRET: ${VAULT_TOKEN_SECRET:-}
+      VAULT_ENCRYPTION_SECRET: ${VAULT_ENCRYPTION_SECRET:-}
       SERVICE_COMPLIANCE_AUDIT_HOST: ${SERVICE_COMPLIANCE_AUDIT_HOST:-compliance-audit}
       SERVICE_COMPLIANCE_AUDIT_PORT: ${SERVICE_COMPLIANCE_AUDIT_PORT:-3025}
     depends_on:
@@ -893,6 +906,22 @@ services:
       db-setup:
         condition: service_completed_successfully
 
+  sanctuary-sync:
+    restart: unless-stopped
+    container_name: ot_sanctuary_sync
+    build:
+      context: .
+      dockerfile: ./apps/sanctuary-sync/Dockerfile
+    image: cjrutherford/optimistic_tanuki_sanctuary_sync:${PRODUCTION_IMAGE_TAG:-latest}
+    environment:
+      <<: *service_db_env
+      DATABASE_NAME: ot_sanctuary_sync
+    depends_on:
+      postgres:
+        condition: service_healthy
+      db-setup:
+        condition: service_completed_successfully
+
   compliance-audit:
     restart: unless-stopped
     container_name: ot_compliance_audit
@@ -905,6 +934,7 @@ services:
     environment:
       <<: *service_db_env
       POSTGRES_DB: ot_compliance_audit
+      VAULT_DOCUMENT_KEY: ${VAULT_DOCUMENT_KEY:-}
       LISTEN_PORT: 3025
     depends_on:
       postgres:
@@ -1141,6 +1171,9 @@ services:
       - '127.0.0.1:${PROJECT_PLANNING_PORT:-3006}:3006'
     environment:
       <<: *service_db_env
+      CLAMAV_HOST: ${CLAMAV_HOST:-clamav}
+      VAULT_STORAGE_KEK: ${VAULT_STORAGE_KEK:-}
+      VAULT_STORAGE_KEK_ID: ${VAULT_STORAGE_KEK_ID:-}
       NEXUS_PHOTO_STORAGE_PATH: /var/lib/optimistic-tanuki/nexus-photos
       PROJECT_PLANNING_CUSTODY_PATH: /var/lib/optimistic-tanuki/nexus-photos
     volumes:
@@ -1495,6 +1528,7 @@ services:
       - learning-service
 
 volumes:
+  signal_foundry_jobs:
   postgres_data:
   project_planning_nexus_photos:
     name: ${PROJECT_PLANNING_NEXUS_PHOTO_VOLUME:-project_planning_nexus_photos}

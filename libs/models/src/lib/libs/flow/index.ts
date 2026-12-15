@@ -462,6 +462,11 @@ export class FlowSyncItemDto {
 }
 
 export class SyncFlowDto {
+  // A stale tab may retain a queue after the shared session cookie changes.
+  @IsOptional()
+  @IsString()
+  expectedCustomerId?: string;
+
   @IsArray()
   @IsNotEmpty()
   @ValidateNested({ each: true })
@@ -582,6 +587,7 @@ export class JobStatusDto {
 export class CreatePaymentIntentDto extends CreateDepositDto {}
 
 export interface FlowTenantContext {
+  customerUserId?: string;
   tenantId: string;
   tenantContext?: unknown;
 }
@@ -589,6 +595,9 @@ export interface FlowTenantContext {
 export type FlowTenantPayload<T extends object> = T & FlowTenantContext;
 
 export class FlowSyncResultDto {
+  @IsOptional() @IsString() bookingId?: string;
+  @IsOptional() @IsBoolean() permanent?: boolean;
+
   @IsString()
   @IsNotEmpty()
   id: string;

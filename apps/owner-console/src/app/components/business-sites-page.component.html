@@ -25,7 +25,14 @@
   <section class="detail" aria-label="Selected site">
     <h2>{{ site.displayName }}</h2>
     <p>{{ kindLabel(site) }} · {{ site.slug }}</p>
-    @if (site.kind === 'business-site') {
+    @if (site.status === 'active') {
+    <a routerLink="/dashboard/app-config" [queryParams]="{ slug: site.slug }"
+      >App configurations</a
+    >
+    <a routerLink="/dashboard/theme" [queryParams]="{ slug: site.slug }"
+      >Theme</a
+    >
+    } @if (site.kind === 'business-site') {
     <ul class="actions">
       <li>
         <a
@@ -34,7 +41,13 @@
           >Open catalog</a
         >
       </li>
-      <li><a routerLink="/dashboard/store/products">Products</a></li>
+      <li>
+        <a
+          routerLink="/dashboard/store/products"
+          [queryParams]="{ slug: site.slug }"
+          >Products</a
+        >
+      </li>
       <li><a routerLink="/dashboard/store/orders">Orders</a></li>
     </ul>
     } @else {

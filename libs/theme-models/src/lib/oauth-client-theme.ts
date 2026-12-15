@@ -26,10 +26,20 @@ export interface OAuthClientTheme {
 export const STATOCYST_PRIMARY_COLOR = '#38e1ff';
 
 export const OAUTH_CLIENT_THEMES: Record<string, OAuthClientTheme> = {
+  'something-in-the-static': {
+    brand: 'Something in the Static',
+    personalityId: 'electric',
+    primaryColor: '#a7eeeb',
+  },
   statocyst: {
     brand: 'Statocyst',
     personalityId: 'electric',
     primaryColor: STATOCYST_PRIMARY_COLOR,
+  },
+  'wild-accord': {
+    brand: 'Wild Accord',
+    personalityId: 'canopy',
+    primaryColor: '#9fd7a8',
   },
 };
 

@@ -33,6 +33,7 @@ export default defineConfig({
     cwd: workspaceRoot,
     env: {
       PORT: '8099',
+      SETUP_CONSOLE_COMPILER_PATH: join(testRoot, 'missing-trial-compiler'),
       SETUP_CONSOLE_ADMIN_API_URL: 'http://127.0.0.1:1',
       SETUP_CONSOLE_ENABLED: 'true',
       SETUP_CONSOLE_ACCESS_TOKEN: accessToken,

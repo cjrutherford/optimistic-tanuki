@@ -2,6 +2,8 @@ import { Controller } from '@nestjs/common';
 import { MessagePattern, Payload } from '@nestjs/microservices';
 import { StatocystCommands } from '@optimistic-tanuki/constants';
 import {
+  PlaylistSnapshot,
+  StatocystActor,
   StatocystAdminAccountDetailDto,
   StatocystAdminAccountListDto,
   StatocystAdminAccountPayload,
@@ -33,6 +35,13 @@ export class AppController {
     private readonly libraries: LibraryService,
     private readonly admin: AdminService
   ) {}
+
+  @MessagePattern({ cmd: StatocystCommands.PLAYLISTS })
+  playlists(
+    @Payload() payload: { actor: StatocystActor; snapshot?: PlaylistSnapshot }
+  ) {
+    return this.accounts.playlists(payload.actor, payload.snapshot);
+  }
 
   @MessagePattern({ cmd: StatocystCommands.GET_OR_CREATE_ACCOUNT })
   async session(
@@ -75,6 +84,7 @@ export class AppController {
     @Payload() payload: StatocystListLibrariesPayload
   ): Promise<StatocystLibraryListDto> {
     const account = await this.accounts.ensure(payload.actor);
+    await this.devices.resolveForSync(account.id, payload.deviceKey);
     const { items, cursor } = await this.libraries.list(
       account.id,
       payload.since
@@ -87,7 +97,7 @@ export class AppController {
     @Payload() payload: StatocystUpsertLibraryPayload
   ): Promise<StatocystLibraryDto> {
     const account = await this.accounts.ensure(payload.actor);
-    const device = await this.devices.resolveForWrite(
+    const device = await this.devices.resolveForSync(
       account.id,
       payload.deviceKey
     );
@@ -106,7 +116,7 @@ export class AppController {
     @Payload() payload: StatocystDeleteLibraryPayload
   ): Promise<StatocystLibraryDto> {
     const account = await this.accounts.ensure(payload.actor);
-    const device = await this.devices.resolveForWrite(
+    const device = await this.devices.resolveForSync(
       account.id,
       payload.deviceKey
     );

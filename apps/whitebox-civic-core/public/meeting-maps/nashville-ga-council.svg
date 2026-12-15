@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 440" role="img" aria-labelledby="label">
+<title id="label">Approximate location of 405 W Washington Ave, Nashville, Georgia</title>
+<!-- U.S. Census TIGERweb Transportation, layers 6 and 8. Address range geocode -83.25335811528, 31.206703747405. North up. -->
+<rect width="640" height="440" fill="#e4efe8"/>
+<path fill="none" stroke="#fff" stroke-width="14" d="M174 576 L181 416 L191 300 L199 216 L207 121 L212 48 L224 -163 M328 311 L191 300 L42 284 L35 285 L-22 254 M311 55 L490 71 L568 79 L647 83 M22 352 L35 285 L51 203 L65 126 L70 117 L75 110 L78 109 M469 327 L476 243 M51 203 L-44 192 M164 116 L207 121 L340 134 M300 580 L318 420 L328 311 L331 228 L340 134 M528 503 L545 332 L553 249 L554 203 M476 243 L482 195 L487 148 M403 489 L398 458 L405 319 M487 148 L490 71 L517 -86 M164 116 L82 107 L78 109 L-63 90 M482 195 L554 203 L634 212 M164 116 L158 212 M318 420 L181 416 L87 414 L72 401 L22 352 L-44 297 M724 268 L630 257 L553 249 L476 243 L331 228 L199 216 L158 212 L51 203 M24 499 L87 414 M554 203 L560 156 L568 79 L568 77 L574 6 L582 -79"/>
+<path fill="none" stroke="#f9d99e" stroke-width="19" d="M716 347 L620 338 L545 332 L469 327 L405 319 L328 311 M594 589 L620 338 L630 257 L634 212 L640 163 M340 134 L326 124 L322 115 L311 57 L311 55 L297 -13 L290 -44 M716 347 L620 338 L545 332 L469 327 L405 319 L328 311 M640 163 L560 156 L487 148 L340 134 M594 589 L620 338 L630 257 L634 212 L640 163 L686 170 M594 589 L620 338 L630 257 L634 212 L640 163 L647 83 L655 6 L663 -73 M594 589 L620 338 L630 257 L634 212 L640 163 L647 83 L655 6 L663 -73 M594 589 L620 338 L630 257 L634 212 L640 163 L560 156 L487 148 L340 134 L326 124 L322 115 L311 57 L311 55 L297 -13 L290 -44"/>
+<g font-family="sans-serif" font-size="21" fill="#243d3a" font-weight="600">
+<text transform="translate(65 211) rotate(5)">W Washington Ave</text>
+<text transform="translate(355 139) rotate(5)">W Marion Ave</text>
+<text transform="translate(58 295) rotate(5)">W McPherson Ave</text>
+<text transform="translate(309 422) rotate(-85)">S Berrien St</text>
+<text transform="translate(584 157) rotate(-85)">Bartow St</text>
+<text x="26" y="56">↑ N</text>
+<rect x="180" y="22" width="280" height="50" rx="12" fill="#153d3a"/>
+<text x="320" y="55" text-anchor="middle" fill="white" font-size="26">Council Chambers</text>
+<path fill="#a33318" stroke="white" stroke-width="4" d="M320 225 Q278 179 278 156 A42 42 0 0 1 362 156 Q362 179 320 225Z"/>
+<circle cx="320" cy="156" r="14" fill="white"/>
+</g></svg>

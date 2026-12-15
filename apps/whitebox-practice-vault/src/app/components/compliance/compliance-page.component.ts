@@ -1,4 +1,5 @@
 import { Component, OnInit, Inject, PLATFORM_ID } from '@angular/core';
+import { ButtonComponent } from '@optimistic-tanuki/common-ui';
 import { CommonModule, isPlatformBrowser } from '@angular/common';
 import { RouterModule } from '@angular/router';
 import { FormsModule } from '@angular/forms';
@@ -12,23 +13,15 @@ import {
 @Component({
   selector: 'vault-compliance-page',
   standalone: true,
-  imports: [CommonModule, RouterModule, FormsModule],
+  imports: [ButtonComponent, CommonModule, RouterModule, FormsModule],
   template: `
     <div class="compliance-page-container">
       <div class="page-header">
         <h1 class="page-title">WISP compliance ledger</h1>
         <p class="page-lead">
-          Immutable written information security plan (WISP) audit log. Every
-          client document upload and escrow wire revelation is permanently
-          sealed into an immutable chained SHA-256 hash ledger satisfying FTC
-          Safeguards Rule 16 CFR Part 314, IRS Pub 4557, and ALTA Pillar 3.
+          Review document and escrow events. The chain check detects changes to
+          the recorded history. It does not certify regulatory compliance.
         </p>
-        <div class="statutory-callout">
-          <span class="shield-badge">FTC 16 CFR Part 314</span>
-          <span class="shield-badge">IRS Pub 4557 Section 3</span>
-          <span class="shield-badge">ALTA Pillar 3</span>
-          <span class="shield-badge">ABA Formal Opinion 477R</span>
-        </div>
       </div>
 
       <!-- Ledger Summary Stats -->
@@ -67,7 +60,7 @@ import {
                 : wispAudit.records.length
             }}
           </div>
-          <span class="stat-meta">Immutable ledger entries</span>
+          <span class="stat-meta">Recorded events</span>
         </div>
 
         <div class="stat-card">
@@ -110,7 +103,7 @@ import {
             </svg>
           </div>
           <div>
-            <h2 class="copilot-title">Air-gapped compliance assistant</h2>
+            <h2 class="copilot-title">Document assistant</h2>
             <p class="copilot-subtitle">
               Queries are sent only to the configured local Ollama service.
             </p>
@@ -136,7 +129,7 @@ import {
             (click)="runCopilotQuery()"
             [disabled]="!copilotQuery.trim() || isQuerying"
           >
-            <span *ngIf="!isQuerying">Query air-gapped index</span>
+            <span *ngIf="!isQuerying">Ask assistant</span>
             <span *ngIf="isQuerying">Analyzing...</span>
           </button>
         </div>
@@ -223,8 +216,7 @@ import {
         <div class="table-responsive">
           <table class="audit-table">
             <caption class="sr-only">
-              Immutable WISP audit ledger entries with chained SHA-256 integrity
-              hashes
+              WISP audit ledger entries with chained SHA-256 integrity hashes
             </caption>
             <thead>
               <tr>
@@ -243,12 +235,25 @@ import {
                 </td>
                 <td class="cell-action">
                   <span class="action-pill">{{
-                    record.action || 'UPLOAD'
+                    record.action || 'Unknown event'
                   }}</span>
                 </td>
-                <td class="cell-file">{{ record.fileName }}</td>
+                <td class="cell-file">
+                  {{ record.fileName }}
+                  <otui-button
+                    *ngIf="
+                      record.action === 'PRACTICE_VAULT_DOCUMENT_UPLOAD' &&
+                      record.documentId &&
+                      record.antivirusStatus === 'clean'
+                    "
+                    (action)="downloadOriginal(record)"
+                    [disabled]="isExporting"
+                    [ariaLabel]="'Download original ' + record.fileName"
+                    >Download original</otui-button
+                  >
+                </td>
                 <td class="cell-hash" title="{{ record.documentHash }}">
-                  {{ record.documentHash.substring(0, 10) }}...
+                  {{ (record.documentHash || '').substring(0, 10) }}...
                 </td>
                 <td class="cell-chained" title="{{ record.chainedHash }}">
                   {{ record.chainedHash.substring(0, 14) }}...
@@ -270,7 +275,7 @@ import {
                   </ng-container>
                   <ng-template #emptyLedger>
                     No records logged yet. Use the secure document-drop link
-                    provided for this session to generate an immutable entry.
+                    provided for this session to generate an audit entry.
                   </ng-template>
                 </td>
               </tr>
@@ -640,7 +645,7 @@ import {
 })
 export class CompliancePageComponent implements OnInit {
   wispAudit: WispAuditLogDto | null = null;
-  records: any[] = [];
+  records: DocumentAuditResponseDto[] = [];
   auditError = '';
   auditAuthDenied = false;
   isExporting = false;
@@ -680,6 +685,42 @@ export class CompliancePageComponent implements OnInit {
     });
   }
 
+  downloadOriginal(record: DocumentAuditResponseDto): void {
+    if (
+      this.isExporting ||
+      !this.wispAudit ||
+      !isPlatformBrowser(this.platformId)
+    )
+      return;
+    this.isExporting = true;
+    this.exportError = '';
+    this.api.downloadOriginal(record.documentId).subscribe({
+      next: (blob) => {
+        this.isExporting = false;
+        if (!blob.size) {
+          this.exportError = 'Original unavailable. Nothing was downloaded.';
+          return;
+        }
+        this.saveFile(blob, record.fileName.replace(/[^a-zA-Z0-9._-]/g, '_'));
+      },
+      error: () => {
+        this.isExporting = false;
+        this.exportError =
+          'Original unavailable. Check your staff access or contact the practice.';
+      },
+    });
+  }
+  private saveFile(blob: Blob, name: string) {
+    const url = URL.createObjectURL(blob);
+    const anchor = document.createElement('a');
+    anchor.href = url;
+    anchor.download = name;
+    document.body.appendChild(anchor);
+    anchor.click();
+    anchor.remove();
+    URL.revokeObjectURL(url);
+  }
+
   exportAudit(format: 'csv' | 'json'): void {
     if (this.wispAudit === null || this.isExporting) {
       return;
@@ -697,14 +738,7 @@ export class CompliancePageComponent implements OnInit {
             'The compliance export returned no data. Nothing was downloaded.';
           return;
         }
-        const url = URL.createObjectURL(blob);
-        const anchor = document.createElement('a');
-        anchor.href = url;
-        anchor.download = `wisp-compliance-audit-export.${format}`;
-        document.body.appendChild(anchor);
-        anchor.click();
-        anchor.remove();
-        URL.revokeObjectURL(url);
+        this.saveFile(blob, `wisp-compliance-audit-export.${format}`);
       },
       error: (error: unknown) => {
         this.isExporting = false;

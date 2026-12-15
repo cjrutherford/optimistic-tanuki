@@ -150,6 +150,7 @@ BEGIN;
 
 INSERT INTO "role" (name, description, "appScopeId")
 VALUES
+  ('digital_grange_moderator', 'Review Digital Grange reports and manage topics', (SELECT id FROM app_scope WHERE name='digital-homestead')),
   ('digital_homesteader', 'Manage own profile and blog posts from Digital Homestead', (SELECT id FROM app_scope WHERE name = 'digital-homestead')),
   ('digital_follower', 'Follower: read profiles and social content for Digital Homestead', (SELECT id FROM app_scope WHERE name = 'digital-homestead'))
 ON CONFLICT ("name") DO NOTHING;
@@ -336,6 +337,19 @@ WHERE duplicate.id = alias.duplicate_id;
 CREATE UNIQUE INDEX IF NOT EXISTS permission_name_appscope_targetless_idx
   ON "permission" (name, "appScopeId")
   WHERE "targetId" IS NULL;
+
+-- Digital Grange has its own audience and moderator assignments.
+INSERT INTO "permission" (name, description, resource, action, "targetId", "appScopeId")
+SELECT 'forum.' || resource || '.' || action, grants.description, resource, action, NULL, scope.id
+FROM app_scope scope
+CROSS JOIN (VALUES ('thread','create','Create a forum thread'),
+                   ('post','create','Post a reply'),
+                   ('topic','create','Create a forum topic')) AS grants(resource,action,description)
+WHERE scope.name='digital-homestead'
+ON CONFLICT (name, "appScopeId") WHERE "targetId" IS NULL DO NOTHING;
+INSERT INTO "permission" (name, description, resource, action, "targetId", "appScopeId")
+VALUES ('forum.moderate','Review Digital Grange reports','forum','moderate',NULL,(SELECT id FROM app_scope WHERE name='digital-homestead'))
+ON CONFLICT (name, "appScopeId") WHERE "targetId" IS NULL DO NOTHING;
 
 -- Profile permissions (insert once per relevant app scope)
 INSERT INTO "permission" (name, description, resource, action, "targetId", "appScopeId")
@@ -826,8 +840,15 @@ INSERT INTO "role_permissions" ("role_id", "permission_id")
 SELECT r.id, p.id
 FROM role r 
 CROSS JOIN permission p 
-WHERE r.name = 'digital_standard_user'
-  AND p."appScopeId" = (SELECT id FROM app_scope WHERE name='digital-homestead')
+WHERE r."appScopeId" = (SELECT id FROM app_scope WHERE name='digital-homestead')
+  AND p."appScopeId" = r."appScopeId"
+  AND p."targetId" IS NULL
+  AND (
+    (r.name = 'digital_standard_user' AND p.name IN ('profile.read','profile.update'))
+    OR (r.name IN ('digital_standard_user','digital_follower','digital_homesteader','digital_grange_moderator')
+        AND p.name IN ('forum.post.create','forum.thread.create'))
+    OR (r.name = 'digital_grange_moderator' AND p.name IN ('forum.topic.create','forum.moderate'))
+  )
 ON CONFLICT DO NOTHING;
 
 -- christopherrutherford_standard_user - basic permissions

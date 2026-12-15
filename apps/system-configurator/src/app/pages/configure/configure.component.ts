@@ -192,7 +192,8 @@ import { ConfiguratorStateService } from '../../state/configurator-state.service
               <strong>\${{ currentPrice.totalPrice }}</strong>
             </div>
             <small
-              >Includes assembly guidance and current component pricing.</small
+              >Catalog estimate with an assembly allowance. Supplier stock,
+              freight and tax are unconfirmed.</small
             >
           </div>
 
@@ -728,20 +729,24 @@ export class ConfigureComponent implements OnInit {
     });
   }
 
+  private priceRequest = 0;
   private refreshPrice(): void {
+    const request = ++this.priceRequest;
+    this.price.set(null);
+    this.configuratorState.setPriceBreakdown(null);
     if (!this.isValid()) {
-      this.price.set(null);
-      this.configuratorState.setPriceBreakdown(null);
       return;
     }
 
     this.hardwareService.calculatePrice(this.draft()).subscribe({
       next: (price) => {
+        if (request !== this.priceRequest) return;
         this.price.set(price);
         this.configuratorState.setPriceBreakdown(price);
         this.errorMessage.set('');
       },
       error: () => {
+        if (request !== this.priceRequest) return;
         this.price.set(null);
         this.configuratorState.setPriceBreakdown(null);
         this.errorMessage.set(

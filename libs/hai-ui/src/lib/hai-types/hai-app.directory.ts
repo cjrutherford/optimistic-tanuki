@@ -149,7 +149,7 @@ export const HAI_APP_DIRECTORY: HaiRegistryApp[] = [
     appId: 'video-platform',
     status: 'in-development',
     configName: 'video-platform',
-    name: 'Video Platform',
+    name: 'Signal House',
     tagline: 'Share and discover video content with communities.',
     href: '/video-platform',
     category: 'Media',

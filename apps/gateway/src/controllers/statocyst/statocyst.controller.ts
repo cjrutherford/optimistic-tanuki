@@ -212,13 +212,16 @@ export class StatocystController {
     required: false,
     description: 'Cursor from a previous sync',
   })
+  @DeviceHeaderDoc()
   async listLibraries(
     @User() user: UserDetails,
-    @Query('since') since?: string
+    @Query('since') since?: string,
+    @Headers(DEVICE_HEADER) deviceKey?: string
   ): Promise<StatocystLibraryListDto> {
     return await this.send(StatocystCommands.LIST_LIBRARIES, {
       actor: this.actor(user),
       since,
+      deviceKey,
     });
   }
 

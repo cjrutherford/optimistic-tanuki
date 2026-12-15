@@ -1,6 +1,6 @@
 import { PLATFORM_ID } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { of, throwError } from 'rxjs';
+import { of, Subject, throwError } from 'rxjs';
 import { BootstrapOnboardingComponent } from './bootstrap-onboarding.component';
 import { SetupClientService } from '../services/setup-client.service';
 import { AppRegistryService } from '@optimistic-tanuki/app-registry';
@@ -167,7 +167,7 @@ describe('BootstrapOnboardingComponent', () => {
       expect(registry.getAllApps).not.toHaveBeenCalled();
     });
 
-    it('loads everything and preselects client apps in the browser', () => {
+    it('loads the catalog but selects only Core Compose for a new installation', () => {
       registry.getAllApps.mockReturnValue(
         of([
           { appId: 'client-a', appType: 'client' },
@@ -180,9 +180,11 @@ describe('BootstrapOnboardingComponent', () => {
 
       expect(setup.getEnvironments).toHaveBeenCalled();
       expect(setup.getStatus).toHaveBeenCalled();
-      // Backends default to all-on; apps default to the client ones only.
-      expect(component.selectedBackendIds).toEqual(component.backendServiceIds);
-      expect(component.selectedAppIds).toEqual(['client-a']);
+      expect(component.selectedBackendIds).toEqual(component.coreServiceIds);
+      expect(component.isAppSelected('client-a')).toBe(false);
+      expect(component.isAppSelected('admin-a')).toBe(false);
+      expect(component.isAppSelected('owner-console')).toBe(true);
+      expect(component.config.oauth.enabled).toBe(false);
 
       component.ngOnDestroy();
     });
@@ -252,6 +254,34 @@ describe('BootstrapOnboardingComponent', () => {
       expect(component.activeEnvironment).toBe('production');
       expect(component.availableEnvironments).toEqual(['production']);
     });
+  });
+
+  it('blocks launch while editing a different environment or a non-Compose configuration', () => {
+    const component = build();
+    component.activeEnvironment = 'staging';
+    component.runDeployPipeline();
+    expect(component.error).toContain('production');
+    component.activeEnvironment = 'production';
+    component.config.environment.targets = ['k8s'];
+    component.runDeployPipeline();
+    expect(component.error).toContain('Docker Compose');
+    expect(component.deployPhase).toBe('idle');
+    expect(setup.getDeployProgress).not.toHaveBeenCalled();
+  });
+
+  it('ignores late progress after the operator goes back to correct a failed deployment', () => {
+    const component = build();
+    const late = new Subject<unknown>();
+    setup.getDeployProgress.mockReturnValue(late);
+    component.currentStep = 6;
+    component.deployPhase = 'building';
+    component['refreshDeployProgress']();
+    component['failDeployPhase']('building', 'build-or-pull', 'failed');
+    component.prevStep();
+    late.next({ activePhase: 'error', error: 'stale', phases: [] });
+    expect(component.currentStep).toBe(5);
+    expect(component.deployPhase).toBe('idle');
+    expect(component.deployError).toBeNull();
   });
 
   describe('step navigation', () => {

@@ -1,6 +1,7 @@
 import { CommonModule } from '@angular/common';
 import { Component, EventEmitter, Input, Output } from '@angular/core';
 import {
+  containsManagedLandingMedia,
   AppConfiguration,
   Section,
   SectionMediaItem,
@@ -197,9 +198,10 @@ export class ConfigurableLandingPageComponent {
       return [];
     }
 
-    return [...this.config.landingPage.sections].sort(
-      (a, b) => a.order - b.order
-    );
+    // Do not issue a credentialed asset request while previewing an untrusted draft.
+    return this.config.landingPage.sections
+      .filter((section) => !containsManagedLandingMedia(section))
+      .sort((a, b) => a.order - b.order);
   }
 
   get layout(): string {

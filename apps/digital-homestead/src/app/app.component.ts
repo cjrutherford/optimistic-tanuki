@@ -1,6 +1,8 @@
 import { Component, OnInit, Inject, PLATFORM_ID } from '@angular/core';
 import { isPlatformBrowser } from '@angular/common';
-import { RouterModule } from '@angular/router';
+import { PageMetadata } from './page-metadata';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { Router, NavigationEnd, RouterModule } from '@angular/router';
 import { TitleBarComponent } from './components/title-bar/title-bar.component';
 import { ThemeService } from '@optimistic-tanuki/theme-lib';
 import { DevInfoComponent } from '@optimistic-tanuki/common-ui';
@@ -40,8 +42,17 @@ export class AppComponent implements OnInit {
 
   constructor(
     private readonly themeService: ThemeService,
+    router: Router,
+    metadata: PageMetadata,
     @Inject(PLATFORM_ID) private platformId: object
-  ) {}
+  ) {
+    router.events.pipe(takeUntilDestroyed()).subscribe((event) => {
+      if (event instanceof NavigationEnd) {
+        const path = event.urlAfterRedirects.split(/[?#]/)[0];
+        if (!path.startsWith('/blog/')) metadata.update(path);
+      }
+    });
+  }
 
   get isBrowser(): boolean {
     return isPlatformBrowser(this.platformId);

@@ -66,7 +66,7 @@ describe('ContactFormComponent', () => {
     fixture.detectChanges();
 
     const label = fixture.nativeElement.querySelector(
-      '.contact-subject-label'
+      'lib-select label'
     ) as HTMLLabelElement;
     const select = fixture.nativeElement.querySelector(
       'select'
@@ -75,6 +75,7 @@ describe('ContactFormComponent', () => {
     expect(label.textContent.trim()).toBe('Subject');
     expect(label.htmlFor).toBe('business-contact-subject-control');
     expect(select.id).toBe('business-contact-subject-control');
+    expect(select.hasAttribute('aria-label')).toBe(false);
   });
 
   describe('initialSubject', () => {

@@ -36,7 +36,7 @@ export class AppComponent implements OnInit {
     appName: 'HAI Computer',
     appTagline: 'Pre-configured personal cloud and homelab systems.',
     appDescription:
-      'HAI Computer is the system planning and purchasing path for personal-cloud, homelab, and private-compute hardware prepared for digital homesteading.',
+      'HAI Computer is a build planning tool for personal-cloud, homelab, and private-compute hardware prepared for digital homesteading.',
     appUrl: '/hai-computer',
   };
   readonly authState = inject(AuthStateService);

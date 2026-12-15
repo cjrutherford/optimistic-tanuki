@@ -139,6 +139,7 @@ describe('Gateway AppConfigController metadata', () => {
         supportedKinds: ['business-site', 'community'],
         source: 'query',
         path: 'workspaceSlug',
+        ownerConsoleOwned: true,
         strict: true,
       });
     }

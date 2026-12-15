@@ -71,6 +71,7 @@ describe('CommercialQuoteService', () => {
       sourceOffers: [
         expect.objectContaining({
           offerId: 'offer-a',
+          sourceChannel: 'live-api',
           unitAmount: 100,
           quantity: 2,
         }),
@@ -137,6 +138,17 @@ describe('CommercialQuoteService', () => {
       );
     }
   });
+
+  it.each([{ amount: 0 }, { sourceId: ' ' }, { sourceSku: '' }])(
+    'rejects incomplete supplier evidence %p',
+    async (fields) => {
+      const { service, quoteRepository } = setup([offer(fields)]);
+      await expect(service.issueQuote(request())).rejects.toThrow(
+        'positive cost'
+      );
+      expect(quoteRepository.save).not.toHaveBeenCalled();
+    }
+  );
 
   it('does not issue firm quotes from structured file feed offers', async () => {
     const { service, quoteRepository } = setup([

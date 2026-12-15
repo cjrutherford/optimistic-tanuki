@@ -255,6 +255,17 @@
       }
     },
     {
+      "appId": "marketing-generator",
+      "name": "Signal Foundry",
+      "domain": "localhost",
+      "uiBaseUrl": "http://localhost:8092",
+      "apiBaseUrl": "http://localhost:8092/api",
+      "appType": "client",
+      "visibility": "internal",
+      "description": "Create campaign copy, artwork and coordinated marketing assets.",
+      "sortOrder": 24
+    },
+    {
       "appId": "statocyst",
       "name": "Statocyst",
       "domain": "localhost",

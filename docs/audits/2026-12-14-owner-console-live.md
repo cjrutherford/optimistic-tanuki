@@ -1,0 +1,33 @@
+# Owner Console on Tanuki Central · December 14, 2026
+
+**Production acceptance remains open.** Tested the deployed console and gateway at `sha-5a76a43` using the operator credentials in Chris’s home environment file. Sessions were closed. The initial investigation used read-only requests after login. The follow-up below changed the host configuration and recreated Admin API. No customer records were created or edited. The earlier Chrome tests were local with mocked responses.
+
+[Authenticated read results](evidence/2026-12-14-s02/live-readback.json) cover 55 requests through the console proxy. 32 initially returned 200, one more succeeded on retry. A successful HTTP status can still hide missing data. The owner had 144 distinct permissions. The live site and direct console both issued valid sessions. Public login initially returned 503, then 201. Community listing initially returned 503, then 200 with and without the city filter. The cause of these intermittent errors remains unconfirmed.
+
+## Admin API follow-up
+
+**The missing-file failures are repaired on Tanuki Central.** [Authenticated checks after repair](evidence/2026-12-14-s02/admin-api-repair.json) used the public console, followed by logout. Deployment health, public status, image inventory, providers and apps returned 200. The inventory reported 49 entries, four providers were configured and 20 apps were registered. These checks do not exercise provider sign-in, verify each service or authorize a rollout.
+
+The original status and provider reads failed because `ops/deployments/production.yaml` was absent and `.secrets` was an empty directory. On the host, the new manifest describes the running first-party Compose inventory, registered apps and gateway OAuth settings. The empty directory was preserved as `.secrets-empty-s02`. The replacement host file has mode 0400 and contains only the four existing OAuth client pairs. The bind mount remains writable in Compose. Use a read-only mount on the next managed deployment and keep both files out of Git and support bundles.
+
+Only Admin API was recreated, using the same live image ID and tag `sha-5a76a43`. The sample environment specified the older `sha-82c8e9d`. Pin the intended release explicitly before any recreation. Refresh the host inventory after service, domain, app or tag changes. Synchronize the credentials file whenever gateway client credentials rotate, then repeat the checks. This inventory is a snapshot for status reads. It lacks the setup, database and infrastructure inputs needed to rebuild production.
+
+The running legacy status handler still returns `latest` and zero apps and providers. The local change reads the manifest. Its image list represents configured inventory and rollout state. It does not query Docker or compare remote registry digests.
+
+## Remaining configuration work
+
+**Continuous collection verified on December 14 Eastern time.** [Loki and SWAG forwarding](../operators/central-loki/README.md) restored both security endpoints. The final authenticated check from 00:55:28 to 00:55:38 UTC on December 15 returned HTTP 200 for events and metrics. Seven records matched seven metric requests, including the three public site HEADs at 200, the console redirect at 302 and one anonymous session denial at 401. The denial was classified correctly. The query marker was absent. Only timestamp, host, grouped path, method, status and classification came back. Logout returned 201. A separate request reached Loki after forced rotation of the dedicated log. Gateway and public applications were not restarted.
+
+1. **Enforcement remains separate.** CrowdSec was not installed or enabled. The monitoring feed does not block traffic.
+2. **Keep Directory opt-in.** All twelve Directory reads returned 503. There is no running Directory service, no internal URL and no configured gateway Directory secrets. Hide disabled functionality until qualified. If required, provision dedicated PostGIS and Redis access, complete the Social and Directory migrations, configure matching per-purpose secrets and the internal URL, and deploy the directory profile. Some routes expressly require local evaluation. Do not enable that mode in production to silence errors. See [Directory prerequisites](../plans/town-square-directory/S3-receipt-live.md).
+3. **Preserve API error responses.** The public nginx path replaced JSON failures with an HTML error page while preserving the HTTP status. Check the effective virtual host and upstream error handler for `/api/` and `/admin-api/`. Disable custom error interception for API responses only, validate the proxy configuration and verify anonymous session status returns JSON 401. The edge proxy is outside the inspected host. This explains the misleading error body, not the original failure status.
+
+## Code and data dependencies
+
+- **App configurations and social moderation** returned 400. The deployed callers omit `workspaceSlug` and `communityId`, respectively. The gateway requires them. Supply the selected workspace or community and validate the caller's grant there. The operator-specific reports route responded successfully. A global default would obscure scope mistakes.
+- **Store products** returned 400 on the public listing without a catalog. The workspace, app configuration, catalog and product tables were all empty. Provision the intended business workspace and catalog before testing commerce. Use the private workspace listing for management. Reserve `STORE_CATALOG_ID` for an intentional public default. The local S02 product page changes are absent from the running release.
+- **Registry** public reads work via `yaml-fallback`. Drift and audit returned 503. All three registry tables have zero rows. Deployed code attempts an empty-criteria delete during first seed, which the installed TypeORM 0.3.31 rejects. This matches the [locally reproduced failure](2026-12-13-product-identity.md). Deploy the reviewed seed fix and verify database origin, a release and an audit record. Do not clear registry tables.
+- **Protected links** redirected to login with an active session on the deployed products URL. The local browser-rendering fix passed the mocked Chrome trial. Verify after release.
+- **Upgrade dependency** apply the canonical permission seed when deploying the local S02 changes. The live grants lack the new lead and resource permissions. Both lead lists worked under the older permission contract.
+
+Repeat the reads after each remediation. Require a valid scoped result, expected data, denial for an unrelated operator, durable history and safe retry before qualifying writes.

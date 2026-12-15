@@ -1,26 +1,55 @@
-import { Component, OnInit, Inject, PLATFORM_ID } from '@angular/core';
-import { CommonModule, isPlatformBrowser } from '@angular/common';
+import {
+  ButtonComponent,
+  StateMessageComponent,
+  BadgeComponent,
+  DocumentDropZoneComponent,
+} from '@optimistic-tanuki/common-ui';
+import { TextInputComponent } from '@optimistic-tanuki/form-ui';
+import { Component, OnInit } from '@angular/core';
+import { CommonModule } from '@angular/common';
 import { ActivatedRoute, RouterModule } from '@angular/router';
 import { DrawingManifestEntryDto } from '@optimistic-tanuki/models';
 import { ProjectNexusApiService } from '../../services/project-nexus-api.service';
-import { NexusFieldSyncService } from '../../services/nexus-field-sync.service';
 
 @Component({
   selector: 'nexus-drawings-page',
   standalone: true,
-  imports: [CommonModule, RouterModule],
+  imports: [
+    ButtonComponent,
+    StateMessageComponent,
+    BadgeComponent,
+    DocumentDropZoneComponent,
+    TextInputComponent,
+    CommonModule,
+    RouterModule,
+  ],
   template: `
     <div class="page-container">
       <p class="eyebrow">Blueprints and permits</p>
       <h1 class="page-title">Drawing sets</h1>
 
-      <div *ngIf="loadError" class="error-banner" role="alert">
-        {{ loadError }}
-      </div>
-      <p *ngIf="servedFromCache" class="cache-note" role="status">
-        Showing the cached manifest from the jobsite locker.
-      </p>
+      <otui-state-message *ngIf="loadError" [headline]="loadError" />
 
+      <section *ngIf="!loadError && !loading">
+        <h2>Record a PDF revision</h2>
+        <lib-text-input label="Drawing title" (valueChange)="title = $event" />
+        <lib-text-input label="Revision" (valueChange)="version = $event" />
+        <otui-document-drop-zone
+          label="Choose drawing PDF"
+          acceptedFormats=".pdf"
+          [disabled]="busy"
+          (fileSelected)="file = $event"
+          (fileRejected)="file = null; notice = $event"
+        />
+        <otui-button
+          [disabled]="
+            busy || !file || title.trim().length < 3 || !version.trim()
+          "
+          (action)="revise()"
+          >Record revision</otui-button
+        >
+        <otui-state-message *ngIf="notice" [headline]="notice" />
+      </section>
       <div *ngIf="drawings.length > 0" class="table-responsive">
         <table class="manifest-table">
           <caption class="sr-only">
@@ -42,25 +71,19 @@ import { NexusFieldSyncService } from '../../services/nexus-field-sync.service';
                 {{ drawing.sha256.substring(0, 12) }}...
               </td>
               <td>
-                <span
-                  class="coi-pill"
-                  [class.coi-valid]="drawing.coiStatus === 'valid'"
-                  [class.coi-alert]="drawing.coiStatus !== 'valid'"
-                >
+                <otui-badge>
                   {{ coiLabel(drawing) }}
-                </span>
+                </otui-badge>
               </td>
             </tr>
           </tbody>
         </table>
       </div>
 
-      <p
+      <otui-state-message
         *ngIf="!loading && drawings.length === 0 && !loadError"
-        class="empty-note"
-      >
-        No drawing sets are published for this project yet.
-      </p>
+        headline="No drawing sets are published for this project yet."
+      />
     </div>
   `,
   styles: [
@@ -82,23 +105,6 @@ import { NexusFieldSyncService } from '../../services/nexus-field-sync.service';
         font-weight: 800;
         color: var(--foreground);
         margin: 0 0 24px 0;
-      }
-      .error-banner {
-        background: color-mix(in srgb, var(--danger) 15%, transparent);
-        border: 1px solid color-mix(in srgb, var(--danger) 35%, transparent);
-        color: var(--danger);
-        border-radius: 6px;
-        padding: 12px 16px;
-        margin-bottom: 16px;
-      }
-      .cache-note {
-        background: color-mix(in srgb, var(--warning) 12%, transparent);
-        border: 1px solid color-mix(in srgb, var(--warning) 35%, transparent);
-        color: var(--warning);
-        border-radius: 6px;
-        padding: 10px 14px;
-        font-size: 0.88rem;
-        margin: 0 0 16px 0;
       }
       .sr-only {
         position: absolute;
@@ -142,24 +148,6 @@ import { NexusFieldSyncService } from '../../services/nexus-field-sync.service';
         font-family: monospace;
         color: var(--foreground-muted);
       }
-      .coi-pill {
-        padding: 2px 10px;
-        border-radius: 4px;
-        font-size: 0.78rem;
-        font-weight: 700;
-        text-transform: uppercase;
-      }
-      .coi-valid {
-        background: color-mix(in srgb, var(--success) 18%, transparent);
-        color: var(--success);
-      }
-      .coi-alert {
-        background: color-mix(in srgb, var(--danger) 18%, transparent);
-        color: var(--danger);
-      }
-      .empty-note {
-        color: var(--foreground-muted);
-      }
     `,
   ],
 })
@@ -168,13 +156,10 @@ export class DrawingsPageComponent implements OnInit {
   drawings: DrawingManifestEntryDto[] = [];
   loading = true;
   loadError = '';
-  servedFromCache = false;
 
   constructor(
     private readonly route: ActivatedRoute,
-    private readonly api: ProjectNexusApiService,
-    private readonly sync: NexusFieldSyncService,
-    @Inject(PLATFORM_ID) private readonly platformId: object
+    private readonly api: ProjectNexusApiService
   ) {}
 
   ngOnInit(): void {
@@ -200,23 +185,52 @@ export class DrawingsPageComponent implements OnInit {
     return 'Unverified';
   }
 
-  private async load(): Promise<void> {
-    if (isPlatformBrowser(this.platformId)) {
-      const cached = await this.sync.cachedDrawings(this.projectId);
-      if (cached) {
-        this.drawings = cached.drawings ?? [];
-        this.servedFromCache = true;
-      }
-    }
+  file: File | null = null;
+  busy = false;
+  title = '';
+  version = '';
+  notice = '';
+  revise() {
+    if (!this.file || this.busy) return;
+    this.busy = true;
+    this.notice = 'Reading and scanning PDF…';
+    const reader = new FileReader();
+    reader.onerror = () => {
+      this.busy = false;
+      this.notice = 'PDF could not be read.';
+    };
+    reader.onload = () =>
+      this.api
+        .revise(
+          this.projectId,
+          this.title.trim(),
+          this.version.trim(),
+          String(reader.result).split(',')[1]
+        )
+        .subscribe({
+          next: (r) => {
+            this.busy = false;
+            this.drawings = r.drawings;
+            this.file = null;
+            this.notice = 'Revision recorded.';
+          },
+          error: (e) => {
+            this.busy = false;
+            this.notice =
+              e.status === 409
+                ? 'File or revision already recorded.'
+                : 'Revision unconfirmed. Check the PDF and connection.';
+          },
+        });
+    reader.readAsDataURL(this.file);
+  }
+  private load() {
     this.api.getDrawings(this.projectId).subscribe({
       next: (manifest) => {
         this.loading = false;
         this.loadError = '';
-        this.servedFromCache = false;
+
         this.drawings = manifest.drawings ?? [];
-        if (isPlatformBrowser(this.platformId)) {
-          void this.sync.cacheSnapshot(this.projectId, 'drawings', manifest);
-        }
       },
       error: () => {
         this.loading = false;
@@ -224,7 +238,8 @@ export class DrawingsPageComponent implements OnInit {
           this.loadError =
             'The drawing manifest is unavailable. Nothing is displayed.';
         } else {
-          this.servedFromCache = true;
+          this.drawings = [];
+          this.loadError = 'Access or connection lost. Reload to continue.';
         }
       },
     });

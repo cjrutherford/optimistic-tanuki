@@ -1,5 +1,9 @@
+import { ImageUploadService } from '@optimistic-tanuki/compose-lib';
+import { PostImage } from '../../post-image';
+import { PageMetadata } from '../../page-metadata';
 import {
   Component,
+  RESPONSE_INIT,
   inject,
   signal,
   computed,
@@ -11,7 +15,7 @@ import { ActivatedRoute, Router, RouterModule } from '@angular/router';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { toSignal } from '@angular/core/rxjs-interop';
-import { Subject, Subscription, forkJoin } from 'rxjs';
+import { Subject, Subscription, forkJoin, of, catchError } from 'rxjs';
 import { debounceTime } from 'rxjs/operators';
 import { map } from 'rxjs/operators';
 
@@ -56,6 +60,7 @@ type SaveAction = 'draft' | 'publish';
 
 @Component({
   selector: 'dh-blog-page',
+  providers: [{ provide: ImageUploadService, useClass: PostImage }],
   standalone: true,
   imports: [
     CommonModule,
@@ -71,6 +76,27 @@ type SaveAction = 'draft' | 'publish';
   styleUrl: './blog-page.component.scss',
 })
 export class BlogPageComponent implements OnDestroy {
+  private response = inject(RESPONSE_INIT, { optional: true });
+  private metadata = inject(PageMetadata);
+  readonly setupRequired = signal(false);
+  private setupRequest?: Subscription;
+  initializePublication() {
+    if (!this.canEdit() || !this.setupRequired() || this.loading()) return;
+    this.loading.set(true);
+    this.setupRequest = this.http
+      .post('/api/workspaces/digital-grange/provision', {})
+      .subscribe({
+        next: () => this.loadAllPosts(),
+        error: () => {
+          this.loading.set(false);
+          this.error.set(
+            'Setup requires a verified Digital Grange publishing account. Check your access and retry.'
+          );
+        },
+      });
+  }
+  private listRequest?: Subscription;
+  private detailRequest?: Subscription;
   @ViewChild('blogCompose') blogCompose?: BlogComposeComponent;
 
   private readonly route = inject(ActivatedRoute);
@@ -123,6 +149,7 @@ export class BlogPageComponent implements OnDestroy {
   );
 
   readonly profileId = computed(() => {
+    if (!this.isAuthenticated()) return undefined;
     const profile = this.authState.getProfileId();
     return profile || undefined;
   });
@@ -162,7 +189,7 @@ export class BlogPageComponent implements OnDestroy {
   // Computed: check if current user owns the selected post
   readonly isPostOwner = computed(() => {
     const post = this.selectedPost();
-    const profileId = this.authState.getProfileId();
+    const profileId = this.profileId();
     return post && profileId && post.authorId === profileId;
   });
 
@@ -180,7 +207,15 @@ export class BlogPageComponent implements OnDestroy {
   private readonly routeEffect = effect(
     () => {
       const postId = this.currentPostId();
-
+      this.isAuthenticated();
+      this.detailRequest?.unsubscribe();
+      this.selectedPost.set(null);
+      this.editorData.set({
+        title: '',
+        content: '',
+        attachments: [],
+        links: [],
+      });
       if (postId) {
         // Load specific post
         this.loadPost(postId);
@@ -202,6 +237,9 @@ export class BlogPageComponent implements OnDestroy {
 
   ngOnDestroy(): void {
     this.autoSaveSub.unsubscribe();
+    this.setupRequest?.unsubscribe();
+    this.listRequest?.unsubscribe();
+    this.detailRequest?.unsubscribe();
   }
 
   /**
@@ -231,7 +269,6 @@ export class BlogPageComponent implements OnDestroy {
       );
 
       if (components.length > 0) {
-        console.log('Auto-saving components...', components.length);
         // Strategy: Upsert only during auto-save to avoid permission issues with DELETE
         this.componentPersistence.saveComponents(postId, components).subscribe({
           next: () => console.log('Auto-save complete'),
@@ -248,13 +285,36 @@ export class BlogPageComponent implements OnDestroy {
     this.loading.set(true);
     this.error.set(null);
 
-    this.blogService.getAllPosts().subscribe({
-      next: (posts) => {
-        this.allPosts.set(posts);
+    this.listRequest?.unsubscribe();
+    this.setupRequest?.unsubscribe();
+    this.setupRequired.set(false);
+    this.allPosts.set([]);
+    const author = this.canEdit() ? this.profileId() : undefined;
+    this.listRequest = forkJoin({
+      published: this.blogService.getAllPosts(),
+      drafts: author
+        ? this.blogService.getDraftsByAuthor(author).pipe(
+            catchError(() => {
+              this.error.set('Drafts are unavailable. Please retry.');
+              return of([]);
+            })
+          )
+        : of([]),
+    }).subscribe({
+      next: ({ published, drafts }) => {
+        this.allPosts.set([
+          ...published.filter((p) => !p.isDraft),
+          ...drafts.filter((p) => p.isDraft && p.authorId === author),
+        ]);
         this.loading.set(false);
       },
       error: (err) => {
-        this.error.set('Failed to load posts: ' + err.message);
+        this.setupRequired.set(err.status === 404 && !!author);
+        this.error.set(
+          err.status === 404 && !!author
+            ? 'Initialize the publication to start writing.'
+            : 'Articles are unavailable. Please try again.'
+        );
         this.loading.set(false);
         console.error('Error loading posts:', err);
       },
@@ -268,12 +328,18 @@ export class BlogPageComponent implements OnDestroy {
     this.loading.set(true);
     this.error.set(null);
 
-    // Load post and its components
-    forkJoin({
+    this.metadata.update('/blog/' + id);
+    this.detailRequest?.unsubscribe();
+    this.detailRequest = forkJoin({
       post: this.blogService.getPost(id),
-      components: this.componentPersistence.getComponentsForPost(id),
+      components: this.isAuthenticated()
+        ? this.componentPersistence
+            .getComponentsForPost(id)
+            .pipe(catchError(() => of([])))
+        : of([]),
     }).subscribe({
       next: ({ post, components }) => {
+        this.metadata.update('/blog/' + id, post);
         this.selectedPost.set(post);
 
         // Map stored components to InjectedComponentInstance format expected by editor
@@ -295,9 +361,12 @@ export class BlogPageComponent implements OnDestroy {
         this.loading.set(false);
       },
       error: (err) => {
-        this.error.set('Failed to load post: ' + err.message);
+        this.error.set(
+          'Article unavailable. Check the link or sign in if this is your draft.'
+        );
         this.loading.set(false);
-        console.error('Error loading post:', err);
+        if (this.response)
+          this.response.status = err.status === 404 ? 404 : 503;
       },
     });
   }
@@ -334,7 +403,7 @@ export class BlogPageComponent implements OnDestroy {
     // Create a draft post immediately
     const createData: CreateBlogPostDto = {
       title: 'Untitled Draft',
-      content: '<p>this is sample content</p>',
+      content: '<p><br></p>',
       authorId,
       isDraft: true,
     };
@@ -397,7 +466,6 @@ export class BlogPageComponent implements OnDestroy {
       const postId = selectedPost.id;
       this.blogService.publishDraft(postId).subscribe({
         next: (post) => {
-          console.log('Published post:', post);
           this.loadAllPosts();
           this.mode.set('view');
         },
@@ -417,7 +485,6 @@ export class BlogPageComponent implements OnDestroy {
       };
       this.blogService.updatePost(selectedPost.id, updateData).subscribe({
         next: (post) => {
-          console.log('Updated post:', post);
           this.loadAllPosts();
           this.mode.set('view');
         },
@@ -436,7 +503,6 @@ export class BlogPageComponent implements OnDestroy {
       };
       this.blogService.createPost(createData).subscribe({
         next: (post) => {
-          console.log('Saved post:', post);
           this.loadAllPosts();
           this.mode.set('view');
         },
@@ -491,6 +557,16 @@ export class BlogPageComponent implements OnDestroy {
       return;
     }
 
+    if (
+      post.title === 'Untitled Draft' ||
+      (!post.content.replace(/<[^>]+>/g, '').trim() &&
+        !post.content.includes('<img'))
+    ) {
+      this.error.set(
+        'Edit your draft and add a title and content before publishing.'
+      );
+      return;
+    }
     if (!this.isPostOwner()) {
       this.error.set('You can only publish your own posts.');
       return;
@@ -501,6 +577,7 @@ export class BlogPageComponent implements OnDestroy {
 
     this.blogService.publishPost(post.id).subscribe({
       next: (publishedPost) => {
+        this.metadata.update('/blog/' + publishedPost.id, publishedPost);
         this.selectedPost.set(publishedPost);
         this.updatePostInList(publishedPost);
         this.loading.set(false);
@@ -517,6 +594,12 @@ export class BlogPageComponent implements OnDestroy {
    * Handle post submission (create or update)
    */
   onPostSubmitted(postData: PostData): void {
+    if (postData.content.length > 100000) {
+      this.error.set(
+        'This article exceeds the 100,000 character limit including images. Remove an image or shorten the text and try again.'
+      );
+      return;
+    }
     if (!this.canEdit()) {
       this.error.set(
         'You do not have permission to create or edit blog posts.'
@@ -534,6 +617,14 @@ export class BlogPageComponent implements OnDestroy {
     this.error.set(null);
 
     const saveAction = this.pendingSaveAction();
+    if (
+      saveAction === 'publish' &&
+      postData.title.trim() === 'Untitled Draft'
+    ) {
+      this.loading.set(false);
+      this.error.set('Give your article a title before publishing.');
+      return;
+    }
     const postId = this.currentPostId();
     const currentMode = this.mode();
 
@@ -541,11 +632,6 @@ export class BlogPageComponent implements OnDestroy {
     const hasComponents =
       postData.injectedComponentsNew &&
       postData.injectedComponentsNew.length > 0;
-    console.log(
-      '[BlogPage] Post has components:',
-      hasComponents,
-      postData.injectedComponentsNew
-    );
 
     if (currentMode === 'edit' && postId) {
       this.updatePostWithComponentsNew(postData, postId, authorId, saveAction);
@@ -598,7 +684,6 @@ export class BlogPageComponent implements OnDestroy {
             .saveComponents(createdPost.id, components)
             .subscribe({
               next: (savedComponents) => {
-                console.log('Components saved:', savedComponents);
                 this.handlePostCreateSuccess(createdPost, finalAction);
               },
               error: (err) => {
@@ -688,7 +773,6 @@ export class BlogPageComponent implements OnDestroy {
               .saveComponents(postId, components)
               .subscribe({
                 next: (savedComponents) => {
-                  console.log('Components updated:', savedComponents);
                   this.updatePostContent(
                     postId,
                     postData,
@@ -756,6 +840,7 @@ export class BlogPageComponent implements OnDestroy {
     this.blogService.updatePost(postId, postPayload).subscribe({
       next: (updatedPost) => {
         this.loading.set(false);
+        this.metadata.update('/blog/' + updatedPost.id, updatedPost);
         this.selectedPost.set(updatedPost);
         this.updatePostInList(updatedPost);
         this.mode.set('view');
@@ -784,6 +869,7 @@ export class BlogPageComponent implements OnDestroy {
       this.blogService.publishPost(createdPost.id).subscribe({
         next: (publishedPost) => {
           this.loading.set(false);
+          this.metadata.update('/blog/' + publishedPost.id, publishedPost);
           this.selectedPost.set(publishedPost);
           this.addPostToList(publishedPost);
           this.mode.set('view');
@@ -832,7 +918,6 @@ export class BlogPageComponent implements OnDestroy {
       const createdPost = await firstValueFrom(
         this.blogService.createPost(draftPayload)
       );
-      console.log('[BlogPage] Post created:', createdPost.id);
 
       // Save components if available
       if (
@@ -843,7 +928,6 @@ export class BlogPageComponent implements OnDestroy {
           createdPost.id,
           postData.injectedComponentsNew
         );
-        console.log('[BlogPage] Components saved for post:', createdPost.id);
       }
 
       // Handle publish if needed
@@ -878,7 +962,6 @@ export class BlogPageComponent implements OnDestroy {
       const updatedPost = await firstValueFrom(
         this.blogService.updatePost(postId, updateData)
       );
-      console.log('[BlogPage] Post updated:', postId);
 
       // Update components
       if (postData.injectedComponentsNew) {
@@ -888,11 +971,11 @@ export class BlogPageComponent implements OnDestroy {
         // Save new components
         if (postData.injectedComponentsNew.length > 0) {
           await this.saveComponentsNew(postId, postData.injectedComponentsNew);
-          console.log('[BlogPage] Components updated for post:', postId);
         }
       }
 
       this.loading.set(false);
+      this.metadata.update('/blog/' + updatedPost.id, updatedPost);
       this.selectedPost.set(updatedPost);
       this.updatePostInList(updatedPost);
       this.mode.set('view');
@@ -914,8 +997,6 @@ export class BlogPageComponent implements OnDestroy {
     blogPostId: string,
     components: InjectedComponentData[]
   ): Promise<void> {
-    console.log('[BlogPage] Saving components:', components);
-
     for (const component of components) {
       const dto: CreateBlogComponentDto = {
         blogPostId,
@@ -929,7 +1010,6 @@ export class BlogPageComponent implements OnDestroy {
         await firstValueFrom(
           this.http.post(`${this.gatewayUrl}/blog-components`, dto)
         );
-        console.log('[BlogPage] Component saved:', component.instanceId);
       } catch (error) {
         console.error(
           '[BlogPage] Failed to save component:',
@@ -951,7 +1031,6 @@ export class BlogPageComponent implements OnDestroy {
           `${this.gatewayUrl}/blog-components/post/${blogPostId}`
         )
       );
-      console.log('[BlogPage] Components deleted for post:', blogPostId);
     } catch (error) {
       console.error('[BlogPage] Failed to delete components:', error);
       // Don't throw - continue with saving new components

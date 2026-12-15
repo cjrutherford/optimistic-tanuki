@@ -247,7 +247,7 @@ test.describe('Digital Homestead E2E Tests', () => {
       await expect(sidebar).toBeVisible();
 
       // Check for main content
-      const content = page.locator('.blog-content');
+      const content = page.locator('.blog-layout > otui-card.blog-content');
       await expect(content).toBeVisible();
     });
 
@@ -323,7 +323,7 @@ test.describe('Digital Homestead E2E Tests', () => {
       const aside = page.locator('aside.blog-sidebar');
       await expect(aside).toBeVisible();
 
-      const main = page.locator('.blog-content');
+      const main = page.locator('.blog-layout > otui-card.blog-content');
       await expect(main).toBeVisible();
 
       const nav = page.locator('nav.post-list');

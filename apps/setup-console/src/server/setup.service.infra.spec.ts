@@ -216,22 +216,20 @@ describe('SetupService.provisionInfra', () => {
   it.each([
     ['port is already in use'],
     ['Error response from daemon: Already exists'],
-  ])('treats "%s" as an already-running stack', async (dockerError) => {
-    writeComposeFile();
-    failWith(`Command failed: docker compose up\n${dockerError}\n`);
-    const service = new SetupService();
+  ])(
+    'stops on "%s" without claiming the stack is ready',
+    async (dockerError) => {
+      writeComposeFile();
+      failWith(`Command failed: docker compose up\n${dockerError}\n`);
+      const service = new SetupService();
 
-    await expect(service.provisionInfra()).resolves.toEqual({
-      success: true,
-      message: 'Infrastructure already running',
-    });
-
-    const progress = service.getDeployProgress();
-    expect(progress.error).toBeNull();
-    expect(progress.phases.find((phase) => phase.id === 'infra')?.status).toBe(
-      'done'
-    );
-  });
+      await expect(service.provisionInfra()).resolves.toEqual({
+        success: false,
+        message: expect.stringContaining(dockerError),
+      });
+      expect(service.getDeployProgress().activePhase).toBe('error');
+    }
+  );
 
   it('fails the infra phase on any other docker error', async () => {
     writeComposeFile();

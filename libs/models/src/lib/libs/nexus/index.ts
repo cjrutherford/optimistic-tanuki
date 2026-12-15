@@ -6,6 +6,7 @@ export {
   UpdateMilestoneDto,
   DrawingManifestEntryDto,
   RegisterDrawingDto,
+  DrawingRevisionDto,
   DrawingManifestDto,
   InspectionPhotoUploadDto,
   InspectionPhotoResponseDto,

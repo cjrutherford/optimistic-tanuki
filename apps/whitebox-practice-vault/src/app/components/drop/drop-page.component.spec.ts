@@ -63,15 +63,16 @@ describe('DropPageComponent', () => {
   it('initializes with token from activated route', () => {
     expect(component.token).toBe('test-drop-token');
     const metaVal = fixture.nativeElement.querySelector('.meta-value');
-    expect(metaVal.textContent).toContain('test-drop-token');
+    expect(metaVal.textContent).toContain('Link received');
+    expect(fixture.nativeElement.textContent).not.toContain('test-drop-token');
   });
 
-  it('renders statutory headings without slice or whitebox copy', () => {
+  it('renders intake instructions without slice or whitebox copy', () => {
     const text = fixture.nativeElement.textContent;
     expect(text).not.toContain('whitebox');
     expect(text).not.toContain('slice');
     expect(text).toContain('Client document drop');
-    expect(text).toContain('FTC 16 CFR Part 314');
+    expect(text).toContain('encrypt the original');
   });
 
   it('starts the real upload immediately after reading the file', () => {

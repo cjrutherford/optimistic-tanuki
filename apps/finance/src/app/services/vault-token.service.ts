@@ -17,6 +17,7 @@ export type VaultTokenPurpose =
   (typeof VAULT_TOKEN_PURPOSES)[keyof typeof VAULT_TOKEN_PURPOSES];
 
 export interface VaultTokenIssue {
+  recipientUserId?: string;
   tenantId: string;
   documentId: string;
   purpose: VaultTokenPurpose;
@@ -25,6 +26,7 @@ export interface VaultTokenIssue {
 }
 
 export interface VaultTokenClaims {
+  recipientUserId?: string;
   tenantId: string;
   documentId: string;
   purpose: VaultTokenPurpose;
@@ -74,6 +76,9 @@ export class VaultTokenService {
       tenantId,
       documentId,
       purpose,
+      ...(input.recipientUserId
+        ? { recipientUserId: input.recipientUserId }
+        : {}),
       jti: crypto.randomUUID(),
       iat: now,
       exp: now + (expiresInSeconds as number),
@@ -169,8 +174,13 @@ export class VaultTokenService {
     return parsed;
   }
 
-  async revoke(rawToken: string): Promise<VaultTokenClaims> {
+  async revoke(
+    rawToken: string,
+    expectedTenantId?: string
+  ): Promise<VaultTokenClaims> {
     const parsed = this.verify(rawToken, undefined, false);
+    if (expectedTenantId !== undefined && parsed.tenantId !== expectedTenantId)
+      this.fail(403, 'Token belongs to another practice.');
     await withTenantRlsTransaction(
       this.dataSource,
       parsed.tenantId,
@@ -308,6 +318,9 @@ export class VaultTokenService {
       tenantId: tenantId!,
       documentId: documentId!,
       purpose: purpose!,
+      ...(typeof claims.recipientUserId === 'string'
+        ? { recipientUserId: claims.recipientUserId }
+        : {}),
       jti: jti as string,
       iat: iat as number,
       exp: exp as number,

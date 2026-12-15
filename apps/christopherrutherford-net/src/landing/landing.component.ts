@@ -1,5 +1,8 @@
 import { AfterViewInit, Component, inject } from '@angular/core';
-import { SectionScrollService } from './section-scroll.service';
+import {
+  landingFragment,
+  SectionScrollService,
+} from './section-scroll.service';
 
 import { HeroComponent } from './hero/hero.component';
 import { TitleBarComponent } from './title-bar/title-bar.component';
@@ -33,7 +36,7 @@ export class LandingComponent implements AfterViewInit {
   /** A direct load of `/#experience` scrolls to the section once it exists. */
   ngAfterViewInit(): void {
     if (typeof window === 'undefined') return;
-    const id = decodeURIComponent(window.location.hash.slice(1));
+    const id = landingFragment(window.location.hash);
     if (id) this.sectionScroll.scrollTo(id);
   }
 }

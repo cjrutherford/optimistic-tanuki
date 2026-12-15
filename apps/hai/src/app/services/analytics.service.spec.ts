@@ -131,12 +131,28 @@ describe('AnalyticsService', () => {
     ).toHaveLength(2);
   });
 
+  it('allows only recognized, safe attribution from session storage', () => {
+    sessionStorage.setItem(
+      'hai.campaign',
+      JSON.stringify({
+        utmSource: 'print',
+        utmCampaign: 'ada@example.test',
+        path: '/other',
+      })
+    );
+    expect(service.campaign()).toEqual({ utmSource: 'print' });
+  });
+
   it('sends nothing when the visitor has Do Not Track or Global Privacy Control on', () => {
+    service.captureCampaign('?utm_source=old');
     Object.defineProperty(navigator, 'doNotTrack', {
       value: '1',
       configurable: true,
     });
     service.track('page_view');
+    service.captureCampaign('?utm_source=new');
+    expect(service.campaignQuery()).toBe('');
+    expect(sessionStorage.getItem('hai.campaign')).toBeNull();
     Object.defineProperty(navigator, 'doNotTrack', {
       value: null,
       configurable: true,
@@ -146,6 +162,9 @@ describe('AnalyticsService', () => {
       configurable: true,
     });
     service.track('page_view');
+    service.captureCampaign('?utm_source=new');
+    expect(service.campaignQuery()).toBe('');
+    expect(sessionStorage.getItem('hai.campaign')).toBeNull();
     Object.defineProperty(navigator, 'globalPrivacyControl', {
       value: undefined,
       configurable: true,

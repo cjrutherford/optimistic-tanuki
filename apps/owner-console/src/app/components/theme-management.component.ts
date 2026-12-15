@@ -315,7 +315,11 @@ type ThemeDraft = Required<ThemeConfig>;
       @if (!loading && !loadFailed && !configurations.length) {
       <ot-owner-state
         kind="empty"
-        message="No app configurations exist yet. Create one first, then come back to set its theme."
+        [message]="
+          appConfigService.workspaceSlug === null
+            ? 'Open Theme from a workspace in Business sites.'
+            : 'No app configurations exist yet. Create one first, then come back to set its theme.'
+        "
       />
       }
     </section>
@@ -549,7 +553,7 @@ type ThemeDraft = Required<ThemeConfig>;
   ],
 })
 export class ThemeManagementComponent implements OnInit, OnDestroy {
-  private readonly appConfigService = inject(AppConfigService);
+  readonly appConfigService = inject(AppConfigService);
   private readonly themeService = inject(ThemeService);
   private readonly confirm = inject(OwnerConfirmService);
   private readonly restoreConsoleTheme = holdConsoleTheme(this.themeService);

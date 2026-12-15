@@ -90,11 +90,19 @@ export class PostController {
 
   @MessagePattern({ cmd: BlogPostCommands.FIND_PUBLISHED })
   async findPublishedPosts(
-    @Payload() query: { catalogId?: string } = {}
+    @Payload()
+    query: {
+      catalogId?: string;
+      workspaceScope?: {
+        ownerId: string;
+        workspaceId: string;
+        appScope: string;
+      };
+    } = {}
   ): Promise<PublishedBlogPostDto[]> {
     const catalogId = query.catalogId?.trim();
     const posts = await this.postService.findPublished(
-      catalogId ? { catalogId } : {}
+      query.workspaceScope ?? (catalogId ? { catalogId } : {})
     );
     return posts.map(toPublishedBlogPost);
   }
@@ -192,7 +200,7 @@ export class PostController {
     @Payload() data: { postId: string; baseUrl: string; defaultImage?: string }
   ): Promise<any> {
     const post = await this.postService.findOne(data.postId);
-    if (!post) {
+    if (!post || post.isDraft) {
       throw new Error('Post not found');
     }
     return this.seoService.generatePostMetadata(

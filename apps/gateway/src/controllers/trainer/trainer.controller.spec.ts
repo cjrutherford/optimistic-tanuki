@@ -2503,6 +2503,7 @@ describe('TrainerController', () => {
       Reflect.getMetadata(WORKSPACE_CONTEXT_KEY, updateSiteConfig)
     ).toEqual({
       kind: 'business-site',
+      ownerConsoleScope: 'business-site',
       source: 'query',
       path: 'slug',
       strict: true,
@@ -2525,6 +2526,7 @@ describe('TrainerController', () => {
       Reflect.getMetadata(WORKSPACE_CONTEXT_KEY, updateCatalogSource)
     ).toEqual({
       kind: 'business-site',
+      ownerConsoleScope: 'business-site',
       source: 'query',
       path: 'slug',
       strict: true,

@@ -8,7 +8,7 @@ import {
   findForbiddenSecretKey,
   isValidLibraryUrl,
 } from '@optimistic-tanuki/statocyst-contracts';
-import { StatocystLibrary } from '../../entities';
+import { StatocystAccount, StatocystLibrary } from '../../entities';
 import {
   badRequest,
   isUniqueViolation,
@@ -99,6 +99,29 @@ export class LibraryService {
     return value;
   }
 
+  // One cursor covers every server on this account. Allocate it under
+  // the account lock so commits cannot arrive behind a cursor already read.
+  private write(
+    accountId: string,
+    apply: (service: LibraryService, now: Date) => Promise<StatocystLibrary>
+  ) {
+    return this.libraries.manager.transaction(async (manager) => {
+      await manager.findOneOrFail(StatocystAccount, {
+        where: { id: accountId },
+        lock: { mode: 'pessimistic_write' },
+      });
+      const repo = manager.getRepository(StatocystLibrary);
+      const latest = await repo.findOne({
+        where: { accountId },
+        order: { updatedAt: 'DESC' },
+      });
+      return apply(
+        new LibraryService(repo),
+        this.nextTimestamp(latest?.updatedAt)
+      );
+    });
+  }
+
   /** Strictly after `previous`, so the `updatedAt` cursor always advances. */
   private nextTimestamp(previous?: Date): Date {
     const now = new Date();
@@ -157,13 +180,26 @@ export class LibraryService {
   ): Promise<StatocystLibrary> {
     this.validate(serverId, dto);
     const base = this.assertBaseVersion(dto.baseVersion);
+    return this.write(accountId, (service, now) =>
+      service.saveLibrary(accountId, serverId, dto, deviceId, base, now)
+    );
+  }
+
+  private async saveLibrary(
+    accountId: string,
+    serverId: string,
+    dto: UpsertLibraryDto,
+    deviceId: string | null,
+    base: number,
+    now: Date
+  ) {
     const existing = await this.find(accountId, serverId);
 
     if (!existing) {
       if (base !== 0) {
         throw versionConflict(null);
       }
-      const now = this.nextTimestamp();
+
       try {
         return await this.libraries.save(
           this.libraries.create({
@@ -207,7 +243,7 @@ export class LibraryService {
         settings: dto.settings ?? {},
         version: base + 1,
         updatedByDeviceId: deviceId,
-        updatedAt: this.nextTimestamp(existing.updatedAt),
+        updatedAt: now,
         deletedAt: null,
       }
     );
@@ -229,6 +265,17 @@ export class LibraryService {
       throw badRequest('Invalid serverId');
     }
     const base = this.assertBaseVersion(baseVersion);
+    return this.write(accountId, (service, now) =>
+      service.deleteLibrary(accountId, serverId, deviceId, base, now)
+    );
+  }
+  private async deleteLibrary(
+    accountId: string,
+    serverId: string,
+    deviceId: string | null,
+    base: number,
+    now: Date
+  ) {
     const existing = await this.find(accountId, serverId);
     if (!existing) {
       throw notFound('Library not found');
@@ -239,7 +286,7 @@ export class LibraryService {
     if (existing.version !== base) {
       throw versionConflict(toLibraryDto(existing));
     }
-    const now = this.nextTimestamp(existing.updatedAt);
+
     const result = await this.libraries.update(
       { id: existing.id, accountId, version: base },
       {

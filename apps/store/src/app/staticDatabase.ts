@@ -1,3 +1,7 @@
+import {
+  CheckoutEntity,
+  CheckoutEntry,
+} from '../orders/entities/checkout.entity';
 import { DataSource } from 'typeorm';
 import * as fs from 'fs';
 import * as path from 'path';
@@ -38,6 +42,8 @@ const entities = [
   ProductEntity,
   SubscriptionEntity,
   OrderEntity,
+  CheckoutEntity,
+  CheckoutEntry,
   OrderItemEntity,
   AppointmentEntity,
   AvailabilityEntity,
@@ -53,8 +59,8 @@ const entities = [
 const staticSource = new DataSource({
   type: 'postgres',
   host: host,
-  port: Number(port),
-  username,
+  port: Number(process.env.POSTGRES_PORT || port),
+  username: process.env.POSTGRES_USER || username,
   password,
   database: database,
   entities,

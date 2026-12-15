@@ -289,8 +289,7 @@ describe('SetupService', () => {
 
     await expect(service.deployServices()).resolves.toEqual({
       success: true,
-      message:
-        'Services pulled, recreated, and seeded through the batched production rollout script.',
+      message: 'Selected services pulled and recreated with Docker Compose.',
     });
 
     expect(runStreamingCommand).toHaveBeenCalledTimes(2);

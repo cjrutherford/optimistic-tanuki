@@ -1,3 +1,4 @@
+import { openArchive, seal } from './vault-archive';
 import {
   BadRequestException,
   Inject,
@@ -84,6 +85,7 @@ export type VaultDocumentIngestInput = {
   mimeType: string;
   documentHash: string;
   contentText: string;
+  fileBase64: string;
 };
 
 /**
@@ -325,18 +327,19 @@ export class VaultDocumentService {
 
     await this.transact(tenantId, async (manager) => {
       const repository = manager.getRepository(VaultDocumentEntity);
-      return repository.upsert(
-        {
-          tenantId,
-          documentId,
-          fileName,
-          mimeType: (input?.mimeType ?? '').toString().slice(0, 64),
-          kind,
-          documentHash: (input?.documentHash ?? '').toString().slice(0, 64),
-          contentText,
-        },
-        { conflictPaths: ['tenantId', 'documentId'] }
-      );
+      const metadata = {
+        tenantId,
+        documentId,
+        fileName,
+        mimeType: (input.mimeType ?? '').slice(0, 64),
+        kind,
+        documentHash: input.documentHash,
+      };
+      // A document ID is immutable. The unique index arbitrates concurrent drops.
+      return repository.insert({
+        ...metadata,
+        contentText: seal(metadata, input.fileBase64, contentText),
+      });
     });
 
     this.logger.log(
@@ -384,7 +387,7 @@ export class VaultDocumentService {
 
     for (const document of documents) {
       const picked = selectExcerpts(
-        document.contentText,
+        openArchive(document).text,
         query,
         maxExcerpts,
         maxExcerptChars
@@ -441,7 +444,25 @@ export class VaultDocumentService {
       });
     });
 
-    return document ? document.contentText ?? '' : null;
+    return document ? openArchive(document).text : null;
+  }
+
+  async original(tenant: unknown, id: unknown) {
+    const tenantId = this.requireTenant(tenant),
+      documentId = this.requireDocumentId(id);
+    const row = await this.transact(tenantId, (manager) =>
+      manager
+        .getRepository(VaultDocumentEntity)
+        .findOne({ where: { tenantId, documentId } })
+    );
+    if (!row) return null;
+    return {
+      tenantId,
+      documentId,
+      fileName: row.fileName,
+      documentHash: row.documentHash,
+      fileBase64: openArchive(row).original,
+    };
   }
 
   private normalizeIds(documentIds: unknown): string[] {

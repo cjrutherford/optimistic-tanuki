@@ -123,11 +123,7 @@ export class PostController {
       this.l.log('Post created successfully');
       return post;
     } catch (error) {
-      this.l.error(
-        `Error creating post [${JSON.stringify(createPost)} - ${JSON.stringify(
-          error
-        )}]`
-      );
+      this.l.error('Error creating post');
       throw new HttpException(
         'Failed to create post: [' + error.message + ']',
         500
@@ -138,10 +134,29 @@ export class PostController {
   @Post('/find')
   @Public()
   // @RequirePermissions('blog.post.read')
-  async findAllPosts(@Body() query: BlogPostQueryDto) {
+  @WorkspaceContext({
+    kind: 'business-site',
+    source: 'query',
+    path: 'workspaceSlug',
+    optional: true,
+  })
+  @UseGuards(WorkspaceContextGuard)
+  async findAllPosts(
+    @Body() query: BlogPostQueryDto,
+    @Req() request: any = {}
+  ) {
     try {
       const posts = await firstValueFrom(
-        this.postService.send({ cmd: BlogPostCommands.FIND_ALL }, query)
+        this.postService.send(
+          { cmd: BlogPostCommands.FIND_ALL },
+          {
+            ...query,
+            isDraft: false,
+            workspaceScope: request.workspaceContext
+              ? this.workspaceScope(request)
+              : undefined,
+          }
+        )
       );
       this.l.log('Posts retrieved successfully');
       return posts;
@@ -160,13 +175,35 @@ export class PostController {
   @ApiQuery({ name: 'catalogId', required: false })
   @Get('/published')
   @Public()
-  async getPublishedPosts(@Query('catalogId') catalogId?: string) {
+  @WorkspaceContext({
+    kind: 'business-site',
+    source: 'query',
+    path: 'workspaceSlug',
+    optional: true,
+  })
+  @UseGuards(WorkspaceContextGuard)
+  async getPublishedPosts(
+    @Query('catalogId') catalogId?: string,
+    @Req() request: any = {}
+  ) {
     try {
+      const scope = request.workspaceContext
+        ? this.workspaceScope(request)
+        : undefined;
       const posts = await firstValueFrom(
-        this.postService.send(
-          { cmd: BlogPostCommands.FIND_PUBLISHED },
-          catalogId ? { catalogId } : {}
-        )
+        scope && catalogId
+          ? this.postService.send(
+              { cmd: BlogPostCommands.FIND_PUBLISHED_SCOPED },
+              {
+                catalogId,
+                workspaceId: scope.workspaceId,
+                appScope: scope.appScope,
+              }
+            )
+          : this.postService.send(
+              { cmd: BlogPostCommands.FIND_PUBLISHED },
+              scope ? { workspaceScope: scope } : catalogId ? { catalogId } : {}
+            )
       );
       this.l.log('Published posts retrieved successfully');
       return posts;
@@ -281,15 +318,31 @@ export class PostController {
    */
   @Get('/:id')
   @Public()
+  @WorkspaceContext({
+    kind: 'business-site',
+    source: 'query',
+    path: 'workspaceSlug',
+    optional: true,
+  })
+  @UseGuards(WorkspaceContextGuard)
   async getPost(
     @Param('id') id: string,
-    @Req() req: { user?: { profileId?: string } },
+    @Req() req: { user?: { profileId?: string }; workspaceContext?: unknown },
     @Headers('x-ot-appscope') appScope: string
   ) {
     try {
       const post = await firstValueFrom(
         this.postService.send({ cmd: BlogPostCommands.FIND }, { id })
       );
+      if (req.workspaceContext && post) {
+        const scope = this.workspaceScope(req);
+        if (
+          post.workspaceId !== scope.workspaceId ||
+          post.appScope !== scope.appScope ||
+          post.authorId !== scope.ownerId
+        )
+          throw new HttpException('Post not found', 404);
+      }
       if (!post) {
         this.l.error(`Post ${id} not found`);
         throw new HttpException('Post not found', 404);
@@ -298,7 +351,7 @@ export class PostController {
       // If it's a draft, check permissions
       if (post.isDraft) {
         const profileId = req.user?.profileId;
-        if (!profileId) {
+        if (!profileId || post.authorId !== profileId) {
           throw new HttpException('Post not found', 404);
         }
 
@@ -387,6 +440,10 @@ export class PostController {
   })
   @UseGuards(AuthGuard, WorkspaceContextGuard, PermissionsGuard)
   async deletePost(@Param('id') id: string, @Req() request: any) {
+    if (
+      this.getProfileId(request.user) !== this.workspaceScope(request).ownerId
+    )
+      throw new HttpException('Post not found', 404);
     try {
       await firstValueFrom(
         this.postService.send(

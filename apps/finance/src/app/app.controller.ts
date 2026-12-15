@@ -1057,12 +1057,15 @@ export class AppController {
 
   @MessagePattern(VAULT_REVOKE_TOKEN)
   async revokeVaultToken(
-    @Payload() payload: { token: string }
+    @Payload() payload: { token: string; expectedTenantId?: string }
   ): Promise<VaultTokenClaims> {
     if (!this.vaultTokenService) {
       throw new Error('VaultTokenService is not configured');
     }
-    return await this.vaultTokenService.revoke(payload?.token);
+    return await this.vaultTokenService.revoke(
+      payload?.token,
+      payload?.expectedTenantId
+    );
   }
 
   @MessagePattern(VAULT_REGISTER_ESCROW)
@@ -1084,18 +1087,9 @@ export class AppController {
 
   @MessagePattern(VAULT_REQUEST_WIRE_SMS_OTP)
   async requestWireSmsOtp(
-    @Payload() payload: WireSmsOtpRequest
+    @Payload() _payload: WireSmsOtpRequest
   ): Promise<WireSmsOtpResult> {
-    if (!this.vaultEscrowService) {
-      throw new Error('VaultEscrowService is not configured');
-    }
-    const issued = await this.vaultEscrowService.requestWireSmsOtp(
-      (payload ?? {}) as WireSmsOtpRequest
-    );
-    return {
-      expiresAt: issued.expiresAt.toISOString(),
-      messageId: issued.messageId,
-    };
+    throw new Error('Escrow SMS delivery is disabled.');
   }
 
   @MessagePattern(VAULT_VERIFY_TWILIO_PROVIDER)

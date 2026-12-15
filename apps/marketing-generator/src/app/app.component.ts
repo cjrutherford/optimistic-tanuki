@@ -29,6 +29,7 @@ import { ThemeToggleComponent } from '@optimistic-tanuki/theme-ui';
   ],
   template: `
     <div class="app-shell">
+      @if(!studio){
       <header class="shell-header">
         <div class="topbar">
           <a class="brand" routerLink="/">
@@ -52,13 +53,13 @@ import { ThemeToggleComponent } from '@optimistic-tanuki/theme-ui';
           <lib-theme-toggle />
         </div>
       </header>
+      }
 
-      <main class="page-shell">
-        @if(warning(); as message){<otui-state-message
+      <main [class.page-shell]="!studio">
+        @if(!studio){@if(warning(); as message){<otui-state-message
           tone="warning"
           [headline]="message"
-        />}
-        <router-outlet></router-outlet>
+        />} }<router-outlet></router-outlet> @if(!studio){
         <section class="project-files" aria-label="Project files">
           <div>
             {{ workspaceStatus().currentWorkspaceName }} ·
@@ -84,6 +85,7 @@ import { ThemeToggleComponent } from '@optimistic-tanuki/theme-ui';
             }
           </div>
         </section>
+        }
       </main>
     </div>
   `,
@@ -232,6 +234,11 @@ export class AppComponent {
   private readonly state = inject(MarketingStateService);
   private readonly router = inject(Router);
 
+  protected get studio() {
+    return (
+      this.router.routerState?.snapshot.root.firstChild?.data['studio'] === true
+    );
+  }
   protected readonly workspaceStatus = this.state.workspaceStatus;
   protected readonly warning = this.state.storageWarning ?? signal('');
   protected readonly notice = signal('');

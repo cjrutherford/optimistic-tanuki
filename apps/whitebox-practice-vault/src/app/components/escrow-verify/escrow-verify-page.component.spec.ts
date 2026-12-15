@@ -91,44 +91,18 @@ describe('EscrowVerifyPageComponent', () => {
     expect(component.wireDetails).toBeNull();
   });
 
-  it('dispatches an SMS code and reports delivery truthfully', () => {
-    component.smsPhone = '+19125550100';
-    component.requestSmsCode();
-    fixture.detectChanges();
-
-    expect(apiMock.requestEscrowSmsOtp).toHaveBeenCalledWith(
-      'escrow-closing-8821',
-      '+19125550100'
-    );
-    expect(component.smsStatus).toContain('dispatched');
-    expect(component.isRequestingSms).toBe(false);
+  it('hides SMS entry and relocks revealed details after a minute', () => {
+    jest.useFakeTimers();
+    try {
+      expect(fixture.nativeElement.querySelector('#smsPhone')).toBeNull();
+      component.submitOtp('123456');
+      expect(component.wireDetails).toBeTruthy();
+      jest.advanceTimersByTime(60000);
+      expect(component.wireDetails).toBeNull();
+    } finally {
+      jest.useRealTimers();
+    }
   });
-
-  it('requires a phone number before dispatching an SMS code', () => {
-    component.smsPhone = '   ';
-    component.requestSmsCode();
-    fixture.detectChanges();
-
-    expect(apiMock.requestEscrowSmsOtp).not.toHaveBeenCalled();
-    expect(fixture.nativeElement.textContent).toContain(
-      'destination phone number is required'
-    );
-  });
-
-  it('reports SMS dispatch failures without claiming delivery', () => {
-    apiMock.requestEscrowSmsOtp.mockReturnValue(
-      throwError(() => new Error('Twilio down'))
-    );
-    component.smsPhone = '+19125550100';
-    component.requestSmsCode();
-    fixture.detectChanges();
-
-    expect(component.smsStatus).toBe('');
-    expect(fixture.nativeElement.textContent).toContain(
-      'could not be dispatched'
-    );
-  });
-
   it('uses a neutral authenticator prompt without a visible test code', () => {
     const input = fixture.nativeElement.querySelector('#otpInput');
     const text = fixture.nativeElement.textContent;

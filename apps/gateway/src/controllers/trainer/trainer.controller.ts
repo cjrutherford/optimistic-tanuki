@@ -1404,6 +1404,7 @@ export class TrainerController {
   @RequirePermissions('app-config.update')
   @WorkspaceContext({
     kind: 'business-site',
+    ownerConsoleScope: 'business-site',
     source: 'query',
     path: 'slug',
     strict: true,
@@ -1468,6 +1469,7 @@ export class TrainerController {
   @RequirePermissions('business-site.catalog.update')
   @WorkspaceContext({
     kind: 'business-site',
+    ownerConsoleScope: 'business-site',
     source: 'query',
     path: 'slug',
     strict: true,

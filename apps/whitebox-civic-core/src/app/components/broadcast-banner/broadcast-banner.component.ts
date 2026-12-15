@@ -1,5 +1,6 @@
 import {
   Component,
+  ChangeDetectorRef,
   OnDestroy,
   OnInit,
   Inject,
@@ -32,7 +33,14 @@ import { CivicApiService } from '../../services/civic-api.service';
             >
               {{ broadcast.severity }}
             </span>
-            <span class="banner-headline">{{ broadcast.headline }}</span>
+            <span
+              ><strong class="banner-headline">{{ broadcast.headline }}</strong>
+              {{ broadcast.body }}
+              @if(broadcast.expiresAt){<time
+                [attr.datetime]="broadcast.expiresAt"
+                >Ends {{ broadcast.expiresAt | date : 'medium' }}</time
+              >}
+            </span>
           </li>
         </ul>
       </div>
@@ -99,6 +107,7 @@ export class BroadcastBannerComponent implements OnInit, OnDestroy {
 
   constructor(
     private readonly api: CivicApiService,
+    private readonly changes: ChangeDetectorRef,
     @Inject(PLATFORM_ID) private readonly platformId: object
   ) {}
 
@@ -127,6 +136,7 @@ export class BroadcastBannerComponent implements OnInit, OnDestroy {
 
   private updateBroadcasts(broadcasts: EmergencyBroadcastDto[]): void {
     this.broadcasts = this.keepActive(broadcasts);
+    this.changes.markForCheck();
     this.scheduleNextExpiry();
   }
 
@@ -161,6 +171,7 @@ export class BroadcastBannerComponent implements OnInit, OnDestroy {
     this.expiryTimer = setTimeout(() => {
       this.expiryTimer = null;
       this.broadcasts = this.keepActive(this.broadcasts);
+      this.changes.markForCheck();
       this.scheduleNextExpiry();
     }, delay);
   }

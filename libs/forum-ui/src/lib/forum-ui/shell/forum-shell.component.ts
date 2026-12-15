@@ -11,7 +11,9 @@ import { ComposeForumPostComponent } from '../compose-forum-post/compose-forum-p
 import { ForumPostComponent } from '../post/post.component';
 import { isPlainText } from '../post/is-plain-text';
 
-import { ForumService } from '../services/forum.service';
+import { FormsModule } from '@angular/forms';
+import { SelectComponent, TextAreaComponent } from '@optimistic-tanuki/form-ui';
+import { ForumService, ForumReport } from '../services/forum.service';
 import { ProfileService, ForumAuthor } from '../services/profile.service';
 import { PosterProfileComponent } from '../poster-profile/poster-profile.component';
 
@@ -36,6 +38,9 @@ type ParentDeletion =
   standalone: true,
   imports: [
     CommonModule,
+    FormsModule,
+    SelectComponent,
+    TextAreaComponent,
     CardComponent,
     ButtonComponent,
     ComposeForumPostComponent,
@@ -55,6 +60,93 @@ export class ForumShellComponent implements OnInit {
   private readonly route = inject(ActivatedRoute);
   private readonly platformId = inject(PLATFORM_ID);
 
+  reporting = false;
+  busy = signal(false);
+  notice = signal('');
+  target = signal<Pick<ForumReport, 'contentType' | 'contentId'> | null>(null);
+  queue = signal<ForumReport[] | null>(null);
+  reason = 'spam';
+  details = '';
+  reasons = [
+    'spam',
+    'harassment',
+    'hate_speech',
+    'violence',
+    'misinformation',
+    'inappropriate',
+    'other',
+  ].map((value) => ({ value, label: value.replace('_', ' ') }));
+  beginReport(contentType: 'thread' | 'post', contentId: string) {
+    this.reason = 'spam';
+    this.details = '';
+    this.notice.set('');
+    this.target.set({ contentType, contentId });
+  }
+  async submitReport() {
+    const target = this.target();
+    if (!this.isLoggedIn() || !target || this.busy()) return;
+    this.busy.set(true);
+    try {
+      await this.forumService.report({
+        ...target,
+        reason: this.reason,
+        description: this.details.trim(),
+      });
+      this.target.set(null);
+      this.details = '';
+      this.notice.set('Report sent for moderator review.');
+    } catch {
+      this.notice.set('Unable to send your report. Please retry.');
+    } finally {
+      this.busy.set(false);
+    }
+  }
+  async openQueue() {
+    if (!this.userHasPermission('forum.moderate') || this.busy()) return;
+    this.busy.set(true);
+    this.notice.set('');
+    try {
+      this.queue.set(
+        (await this.forumService.reports()).filter(
+          (row) => row.status === 'pending'
+        )
+      );
+    } catch {
+      this.notice.set('Reports are unavailable. Try again.');
+    } finally {
+      this.busy.set(false);
+    }
+  }
+  async review(report: ForumReport, status: 'reviewed' | 'dismissed') {
+    if (!this.userHasPermission('forum.moderate') || this.busy()) return;
+    this.busy.set(true);
+    try {
+      await this.forumService.review(report.id, status);
+      this.queue.update(
+        (rows) => rows?.filter((row) => row.id !== report.id) ?? null
+      );
+      this.notice.set('Report marked ' + status + '.');
+    } catch {
+      this.notice.set('Report update failed. Please retry.');
+    } finally {
+      this.busy.set(false);
+    }
+  }
+  async viewTarget(row: ForumReport) {
+    if (!this.userHasPermission('forum.moderate')) return;
+    try {
+      const thread =
+        row.contentType === 'thread'
+          ? row.contentId
+          : (await this.forumService.getPost(row.contentId)).threadId;
+      await this.router.navigate(['/forum/thread', thread], {
+        fragment:
+          row.contentType === 'post' ? 'post-' + row.contentId : undefined,
+      });
+    } catch {
+      this.notice.set('The reported content is no longer available.');
+    }
+  }
   // Route resolved data
   userValidPermissions: string[] = [];
   permissionsUnavailable = signal(false);
@@ -208,6 +300,7 @@ export class ForumShellComponent implements OnInit {
   ngOnInit() {
     // Read resolved data from route
     this.route.data.subscribe((data) => {
+      this.reporting = data['reporting'] === true;
       const resolvedPermissions = data['userValidPermissions'];
       if (Array.isArray(resolvedPermissions)) {
         this.userValidPermissions = resolvedPermissions;
@@ -248,8 +341,6 @@ export class ForumShellComponent implements OnInit {
 
   private checkAuthState() {
     this.isLoggedIn.set(this.userLoggedIn);
-    console.log('User logged in:', this.isLoggedIn());
-    console.log('User Permissions:', this.userValidPermissions);
   }
 
   private isBrowser(): boolean {

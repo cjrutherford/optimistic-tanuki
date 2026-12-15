@@ -33,6 +33,7 @@ import {
   styleUrls: ['./hardware-quotes-page.component.scss'],
 })
 export class HardwareQuotesPageComponent implements OnInit {
+  readonly previewOnly: boolean = true;
   private readonly hardware = inject(HardwareQuotesService);
   private readonly confirm = inject(OwnerConfirmService);
   readonly actionError = signal('');
@@ -65,7 +66,7 @@ export class HardwareQuotesPageComponent implements OnInit {
   shippingPostalCode = '';
   deploymentOrganization = '';
   deploymentContactName = '';
-  deploymentImageTag = 'stable';
+  deploymentImageTag = '';
   deploymentGatewayUrl = '';
   deploymentGatewayWsUrl = '';
   deploymentSocketUrl = '';
@@ -106,6 +107,7 @@ export class HardwareQuotesPageComponent implements OnInit {
   }
 
   searchAmazonOffers(): void {
+    if (this.previewOnly) return;
     const keywords = this.amazonKeywords.trim();
     const shippingPostalCode = this.shippingPostalCode.trim();
     if (keywords.length < 2) {
@@ -175,6 +177,7 @@ export class HardwareQuotesPageComponent implements OnInit {
   }
 
   issueQuote(): void {
+    if (this.previewOnly) return;
     const items = this.selectedOfferIds().map((offerId) => ({
       offerId,
       quantity: Number(this.selectedQuantities[offerId]),
@@ -213,6 +216,7 @@ export class HardwareQuotesPageComponent implements OnInit {
   }
 
   async acceptQuote(): Promise<void> {
+    if (this.previewOnly) return;
     const quote = this.quote();
     if (!quote) return;
     const { confirmed } = await this.confirm.confirm({
@@ -229,6 +233,7 @@ export class HardwareQuotesPageComponent implements OnInit {
   }
 
   async commitProposal(): Promise<void> {
+    if (this.previewOnly) return;
     const quote = this.quote();
     if (!quote || quote.state !== 'accepted') return;
     const { confirmed } = await this.confirm.confirm({
@@ -257,6 +262,7 @@ export class HardwareQuotesPageComponent implements OnInit {
     return Boolean(
       this.deploymentOrganization.trim() &&
         this.deploymentContactName.trim() &&
+        !/^(stable|latest|main|develop)$/i.test(this.deploymentImageTag) &&
         /^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$/.test(this.deploymentImageTag) &&
         isHttpUrl(this.deploymentGatewayUrl) &&
         isSocketUrl(this.deploymentGatewayWsUrl) &&
@@ -265,6 +271,7 @@ export class HardwareQuotesPageComponent implements OnInit {
   }
 
   async downloadBundle(): Promise<void> {
+    if (this.previewOnly) return;
     const quote = this.quote();
     if (!quote || quote.state !== 'accepted' || !this.deploymentFormValid())
       return;

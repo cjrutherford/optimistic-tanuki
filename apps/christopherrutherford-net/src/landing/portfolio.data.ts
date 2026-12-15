@@ -84,9 +84,16 @@ export const PORTFOLIO_ENTRIES: PortfolioEntry[] = [
     tone: 'media',
   },
   {
+    id: 'marketing-generator',
+    summary:
+      'Signal Foundry turns a campaign brief into coordinated marketing materials.',
+    proof: 'Combines copy, artwork and document export in one workflow.',
+    tone: 'business',
+  },
+  {
     id: 'business-site',
     summary:
-      'Signal Foundry brings business marketing, scheduling, client portal, and owner workflows together.',
+      'Open for Business combines service listings, scheduling and a client portal.',
     proof:
       'Connects business communication and service workflows in one product surface.',
     tone: 'business',

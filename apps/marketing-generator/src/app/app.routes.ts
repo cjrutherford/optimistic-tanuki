@@ -6,10 +6,9 @@ export const appRoutes: Route[] = [
   {
     path: '',
     loadComponent: () =>
-      import('./pages/landing-page.component').then(
-        (m) => m.LandingPageComponent
-      ),
+      import('./pages/studio.component').then((m) => m.StudioComponent),
     title: 'Signal Foundry',
+    data: { studio: true },
   },
   {
     path: 'offers',

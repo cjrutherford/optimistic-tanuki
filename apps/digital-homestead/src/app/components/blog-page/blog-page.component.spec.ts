@@ -56,6 +56,7 @@ describe('BlogPageComponent', () => {
     isAuthenticated$ = new BehaviorSubject<boolean>(true);
     blogService = {
       getAllPosts: jest.fn(() => of(mockPosts)),
+      getDraftsByAuthor: jest.fn(() => of([mockPosts[1]])),
       getPost: jest.fn((id) =>
         of(mockPosts.find((p) => p.id === id) || mockPosts[0])
       ),
@@ -119,6 +120,18 @@ describe('BlogPageComponent', () => {
     expect(component).toBeTruthy();
   });
 
+  it('keeps an oversized illustrated article in the editor without sending a request', () => {
+    component.mode.set('create');
+    component.onPostSubmitted({
+      title: 'Archive',
+      content: 'x'.repeat(100001),
+      links: [],
+      attachments: [],
+    });
+    expect(component.mode()).toBe('create');
+    expect(component.error()).toContain('100,000');
+    expect(blogService.createPost).not.toHaveBeenCalled();
+  });
   describe('Initialization', () => {
     it('should load all posts on init', () => {
       expect(blogService.getAllPosts).toHaveBeenCalled();

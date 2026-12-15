@@ -1,4 +1,4 @@
-import { copyPlan } from './campaign-copy.server';
+import { copyPlan, CopyValidationError } from './campaign-copy.server';
 import { loadConfig } from '../config';
 import {
   CampaignConcept,
@@ -37,6 +37,8 @@ export interface LlmConceptResult {
   applied: boolean;
   usage: LlmUsage | null;
   failureReason?: string;
+  copyIssue?: string;
+  correctionAttempted?: boolean;
 }
 
 interface LlmPass<S extends z.ZodType> {
@@ -98,32 +100,86 @@ export class MarketingEnrichmentServer {
 
   async writeCampaign(
     request: GenerationRequest,
-    concepts: CampaignConcept[]
+    concepts: CampaignConcept[],
+    guidance = ''
   ): Promise<LlmConceptResult> {
     const plan = copyPlan(this.sanitizeRequest(request), concepts[0]);
     let usage: LlmUsage | null = null;
-    try {
-      const result = await this.invokeModel(
-        plan.system,
-        plan.user,
-        undefined,
-        plan.format
-      );
-      usage = this.extractUsage(result);
-      const written = plan.merge(this.extractContent(result));
-      return {
-        concepts: [written, ...concepts.slice(1)],
-        applied: true,
-        usage,
-      };
-    } catch {
-      return {
-        concepts,
-        applied: false,
-        usage,
-        failureReason: usage ? 'invalid' : 'unavailable',
-      };
+    const deadline = Date.now() + 235000;
+    let copyIssue: string | undefined;
+    let correctionAttempted = false;
+    for (let attempt = 0; attempt < 2; attempt++) {
+      const remaining = deadline - Date.now();
+      if (attempt && (!request.studioFormat || remaining < 5000)) break;
+      correctionAttempted = attempt === 1;
+      let result: unknown;
+      try {
+        result = await this.invokeModel(
+          plan.system +
+            (guidance
+              ? ' Use editorialGuidance only to shape wording. It supplies no additional facts.'
+              : '') +
+            (copyIssue
+              ? ' Rewrite the complete JSON object. Correct this problem: ' +
+                copyIssue +
+                '. Keep each field short. Omit numbers if unsure.'
+              : ''),
+          guidance
+            ? JSON.stringify({
+                ...JSON.parse(plan.user),
+                editorialGuidance: guidance.slice(0, 850),
+              })
+            : plan.user,
+          undefined,
+          plan.format,
+          remaining
+        );
+      } catch {
+        return {
+          concepts,
+          applied: false,
+          usage,
+          failureReason: 'unavailable',
+          copyIssue,
+          correctionAttempted,
+        };
+      }
+      const current = this.extractUsage(result);
+      if (current)
+        usage = usage
+          ? {
+              model: current.model,
+              promptTokens: usage.promptTokens + current.promptTokens,
+              completionTokens:
+                usage.completionTokens + current.completionTokens,
+              totalDurationMs: usage.totalDurationMs + current.totalDurationMs,
+            }
+          : current;
+      try {
+        const written = plan.merge(this.extractContent(result));
+        return {
+          concepts: [written, ...concepts.slice(1)],
+          applied: true,
+          usage,
+          copyIssue,
+          correctionAttempted,
+        };
+      } catch (error) {
+        // Only static validation messages may leave this boundary. Parser errors can include model output.
+        copyIssue =
+          error instanceof CopyValidationError
+            ? error.message
+            : 'response needs valid JSON with all requested fields';
+      }
     }
+    return {
+      concepts,
+      applied: false,
+      usage,
+      failureReason: 'invalid',
+      copyIssue,
+      correctionAttempted,
+    };
   }
   private async runPass<
     S extends z.ZodType<EnrichmentPayload | GenerationPayload>
@@ -190,12 +246,13 @@ export class MarketingEnrichmentServer {
     systemContent: string,
     userContent: string,
     ids?: string[],
-    campaignFormat?: object
+    campaignFormat?: object,
+    campaignTimeout = 235000
   ): Promise<unknown> {
     const controller = new AbortController();
     const timeout = setTimeout(
       () => controller.abort(),
-      campaignFormat ? 115000 : this.timeoutMs
+      campaignFormat ? campaignTimeout : this.timeoutMs
     );
 
     try {
@@ -207,6 +264,7 @@ export class MarketingEnrichmentServer {
         signal: controller.signal,
         body: JSON.stringify({
           model: this.model,
+          keep_alive: 0,
           stream: false,
           think: false,
           format:

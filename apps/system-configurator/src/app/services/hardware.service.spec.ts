@@ -3,11 +3,7 @@ import {
   HttpClientTestingModule,
   HttpTestingController,
 } from '@angular/common/http/testing';
-import {
-  HardwareService,
-  ConfigurationDto,
-  ShippingAddress,
-} from './hardware.service';
+import { HardwareService, ConfigurationDto } from './hardware.service';
 
 describe('HardwareService', () => {
   let service: HardwareService;
@@ -75,48 +71,5 @@ describe('HardwareService', () => {
     expect(req.request.body).toEqual(config);
     req.flush({ totalPrice: 100 });
     expect(result).toEqual({ totalPrice: 100 });
-  });
-
-  it('createOrder posts configuration, shipping, email and payment method', () => {
-    const config: ConfigurationDto = {
-      chassisId: 'c1',
-      chassisType: 'M',
-      useCase: 'dev',
-      cpuId: 'cpu1',
-      ramId: 'ram1',
-      storageIds: ['s1'],
-    };
-    const shipping: ShippingAddress = {
-      name: 'Hai',
-      street: '123 Main',
-      city: 'Metropolis',
-      state: 'NY',
-      zip: '10001',
-      country: 'USA',
-    };
-
-    let result: unknown;
-    service
-      .createOrder(config, shipping, 'hai@example.com', 'card')
-      .subscribe((r) => (result = r));
-    const req = httpMock.expectOne('/api/hardware/orders');
-    expect(req.request.method).toBe('POST');
-    expect(req.request.body).toEqual({
-      configuration: config,
-      shippingAddress: shipping,
-      customerEmail: 'hai@example.com',
-      paymentMethod: 'card',
-    });
-    req.flush({ id: 'order-1' });
-    expect(result).toEqual({ id: 'order-1' });
-  });
-
-  it('getOrder fetches an order by id', () => {
-    let result: unknown;
-    service.getOrder('order-1').subscribe((r) => (result = r));
-    const req = httpMock.expectOne('/api/hardware/orders/order-1');
-    expect(req.request.method).toBe('GET');
-    req.flush({ id: 'order-1' });
-    expect(result).toEqual({ id: 'order-1' });
   });
 });

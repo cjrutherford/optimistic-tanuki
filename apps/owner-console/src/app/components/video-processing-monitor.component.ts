@@ -82,7 +82,9 @@ import {
             type="button"
             class="action-button retry-all"
             (click)="retryFailed()"
-            [disabled]="loading || retryingAll || !overview.totals.failed"
+            [disabled]="
+              loading || retryingAll || !!retryingId || !overview.totals.failed
+            "
           >
             {{ retryingAll ? 'Queueing…' : 'Retry all failed' }}
           </button>
@@ -122,7 +124,7 @@ import {
                     [disabled]="
                       loading ||
                       retryingAll ||
-                      retryingId === job.id ||
+                      !!retryingId ||
                       job.processingStatus === 'ready'
                     "
                   >
@@ -364,8 +366,14 @@ export class VideoProcessingMonitorComponent implements OnInit {
   }
 
   async retryFailed(): Promise<void> {
-    if (this.loading || this.retryingAll || !this.overview?.totals.failed)
+    if (
+      this.loading ||
+      this.retryingAll ||
+      this.retryingId ||
+      !this.overview?.totals.failed
+    )
       return;
+    this.retryingAll = true;
     const count = this.overview.totals.failed;
     const { confirmed } = await this.confirm.confirm({
       level: 'plain',
@@ -373,8 +381,10 @@ export class VideoProcessingMonitorComponent implements OnInit {
       body: `Queue ${count} failed video job(s) to be processed again?`,
       confirmLabel: 'Retry all failed',
     });
-    if (!confirmed) return;
-    this.retryingAll = true;
+    if (!confirmed) {
+      this.retryingAll = false;
+      return;
+    }
     this.processingService
       .retryFailed()
       .pipe(finalize(() => (this.retryingAll = false)))

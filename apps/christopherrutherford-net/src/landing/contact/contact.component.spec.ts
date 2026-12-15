@@ -35,7 +35,9 @@ describe('ContactComponent', () => {
   const el = () => fixture.nativeElement as HTMLElement;
 
   beforeEach(async () => {
-    service = { postContact: jest.fn((_: ContactPayload) => of({})) };
+    service = {
+      postContact: jest.fn((_: ContactPayload) => of({ leadId: 'receipt' })),
+    };
     await TestBed.configureTestingModule({
       imports: [ContactComponent, HttpClientTestingModule],
     })
@@ -73,6 +75,16 @@ describe('ContactComponent', () => {
     ).not.toBeNull();
   });
 
+  it('blocks whitespace and treats a missing receipt as unconfirmed', () => {
+    component.onContactFormSubmit({ ...submission, name: '   ' });
+    component.onContactFormSubmit({ ...submission, email: 'bad' });
+    component.onContactFormSubmit({ ...submission, message: '   ' });
+    expect(service.postContact).not.toHaveBeenCalled();
+    service.postContact.mockReturnValue(of({ leadId: null }));
+    component.onContactFormSubmit(submission);
+    expect(component.status()).toBe('error');
+  });
+
   it('shows success in a status region after a successful submission', () => {
     component.onContactFormSubmit(submission);
     fixture.detectChanges();
@@ -80,7 +92,7 @@ describe('ContactComponent', () => {
     expect(service.postContact).toHaveBeenCalledWith(submission);
     const region = el().querySelector('[role="status"]') as HTMLElement;
     expect(region.getAttribute('aria-live')).toBe('polite');
-    expect(region.textContent).toContain('your message was sent');
+    expect(region.textContent).toContain('your message was received');
   });
 
   it('shows an error with an email fallback after a failed submission', () => {
@@ -91,7 +103,7 @@ describe('ContactComponent', () => {
     fixture.detectChanges();
 
     const region = el().querySelector('[role="status"]') as HTMLElement;
-    expect(region.textContent).toContain('could not be sent');
+    expect(region.textContent).toContain('couldn’t confirm receipt');
     expect(
       region.querySelector('a[href="mailto:chris@christopherrutherford.net"]')
     ).not.toBeNull();
@@ -143,7 +155,9 @@ describe('ContactComponent', () => {
 describe('ContactComponent backend contract', () => {
   it('sends the christopherrutherford-net scope and source metadata', () => {
     const api: ApiDouble = {
-      contactControllerCreateContact: jest.fn((_: unknown) => of({})),
+      contactControllerCreateContact: jest.fn((_: unknown) =>
+        of({ leadId: 'receipt' })
+      ),
     };
     TestBed.configureTestingModule({
       imports: [ContactComponent, HttpClientTestingModule],
@@ -154,17 +168,22 @@ describe('ContactComponent backend contract', () => {
       name: 'Ada Visitor',
       email: 'ada@example.com',
       subject: 'Consulting project',
-      message: 'Hello',
+      message: 'Hello Christopher',
     });
 
-    expect(api.contactControllerCreateContact).toHaveBeenCalledWith({
-      name: 'Ada Visitor',
-      email: 'ada@example.com',
-      message: 'Hello',
-      subject: '[Christopher Rutherford net] Consulting project',
-      appScope: 'christopherrutherford-net',
-      sourcePage: '/#contact',
-      sourceLabel: 'Christopher Rutherford Net',
-    });
+    expect(api.contactControllerCreateContact).toHaveBeenCalledWith(
+      {
+        name: 'Ada Visitor',
+        email: 'ada@example.com',
+        message: 'Hello Christopher',
+        subject: '[Christopher Rutherford net] Consulting project',
+        appScope: 'christopherrutherford-net',
+        sourcePage: '/#contact',
+        sourceLabel: 'Christopher Rutherford Net',
+      },
+      {
+        headers: { 'Idempotency-Key': expect.stringMatching(/^[a-f0-9]{32}$/) },
+      }
+    );
   });
 });

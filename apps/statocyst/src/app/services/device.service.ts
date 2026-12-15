@@ -49,11 +49,20 @@ export class DeviceService {
       throw forbidden('This device has been revoked');
     }
     if (existing) {
-      existing.name = dto.name;
-      existing.platform = dto.platform;
-      existing.appVersion = dto.appVersion;
-      existing.lastSeenAt = new Date();
-      return await this.devices.save(existing);
+      // A concurrent revoke must never be overwritten by a stale entity.
+      await this.devices.update(
+        { id: existing.id, accountId },
+        {
+          name: dto.name,
+          platform: dto.platform,
+          appVersion: dto.appVersion,
+          lastSeenAt: new Date(),
+        }
+      );
+      const current = await find();
+      if (!current || current.revokedAt)
+        throw forbidden('This device has been revoked');
+      return current;
     }
     try {
       return await this.devices.save(
@@ -120,15 +129,18 @@ export class DeviceService {
     if (!device || device.revokedAt) {
       return device;
     }
-    device.lastSeenAt = new Date();
-    return await this.devices.save(device);
+    await this.devices.update(
+      { id: device.id, accountId },
+      { lastSeenAt: new Date() }
+    );
+    return this.devices.findOne({ where: { id: device.id, accountId } });
   }
 
   /**
-   * The device a library write is attributed to, or null for an unknown key.
-   * A revoked device may not write.
+   * The device a library request is attributed to, or null for an unknown key.
+   * A revoked device may not sync.
    */
-  async resolveForWrite(
+  async resolveForSync(
     accountId: string,
     deviceKey: string | undefined
   ): Promise<StatocystDevice | null> {

@@ -18,7 +18,7 @@ import {
       [contactSubjects]="contactSubjects"
       [submittingContact]="contact.submitting()"
       [contactStatus]="contact.status()"
-      [contactPrefill]="contact.prefill()"
+      [contactPrefill]="prefill"
       [initialSubject]="initialSubject()"
       (formSubmit)="submit($event)"
     ></hai-contact-section>
@@ -26,6 +26,11 @@ import {
 })
 export class ContactPageComponent {
   readonly contact = inject(ContactRequestService);
+  readonly prefill = this.contact.prefill();
+  constructor() {
+    this.contact.prefill.set(null);
+    if (!this.contact.submitting()) this.contact.status.set(null);
+  }
   readonly contactLead = CONTACT_LEAD;
   readonly contactSubjects = CONTACT_SUBJECTS;
 

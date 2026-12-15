@@ -25,10 +25,9 @@ describe('HeaderComponent', () => {
     expect(sub.textContent).toContain('Escrow Wire Shield');
   });
 
-  it('renders statutory compliance badges', () => {
+  it('avoids unsupported compliance badges', () => {
     const badges = fixture.nativeElement.querySelectorAll('.statutory-pill');
-    expect(badges.length).toBe(3);
-    expect(badges[0].textContent).toContain('FTC 16 CFR Part 314');
+    expect(badges.length).toBe(0);
   });
 
   it('uses token-required routes instead of demo session links', () => {

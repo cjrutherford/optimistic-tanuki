@@ -153,6 +153,118 @@ describe('MarketingEnrichmentServer', () => {
     },
   ];
 
+  it('corrects invalid copy once without repeating rejected text or losing usage', async () => {
+    const response = (body: string) => ({
+      ok: true,
+      json: async () => ({
+        prompt_eval_count: 10,
+        eval_count: 5,
+        total_duration: 1000000,
+        message: { content: JSON.stringify({ headline: 'First cut', body }) },
+      }),
+    });
+    const send = jest
+      .fn()
+      .mockResolvedValueOnce(response('private 934%'))
+      .mockResolvedValue(response('Edit your clips.'));
+    const server = new MarketingEnrichmentServer({ fetchImpl: send });
+    const result = await server.writeCampaign(
+      { ...request, studioFormat: 'flyer' },
+      concepts
+    );
+    expect(send).toHaveBeenCalledTimes(2);
+    expect(result.applied).toBe(true);
+    expect(result.usage?.promptTokens).toBe(20);
+    expect(send.mock.calls[1][1].body).toContain(
+      'body uses a number absent from the brief'
+    );
+    expect(send.mock.calls[1][1].body).not.toContain('private 934%');
+    expect(result.copyIssue).not.toContain('private');
+  });
+  it('keeps the draft after two malformed responses and never retries a transport failure', async () => {
+    const send = jest.fn().mockResolvedValue({
+      ok: true,
+      json: async () => ({ message: { content: 'raw private response' } }),
+    });
+    const server = new MarketingEnrichmentServer({ fetchImpl: send });
+    const result = await server.writeCampaign(
+      { ...request, studioFormat: 'ad' },
+      concepts
+    );
+    expect(send).toHaveBeenCalledTimes(2);
+    expect(result.concepts).toBe(concepts);
+    expect(result.copyIssue).toMatch(/valid JSON/);
+    send.mockClear().mockRejectedValue(new Error('offline'));
+    expect(
+      (await server.writeCampaign({ ...request, studioFormat: 'ad' }, concepts))
+        .failureReason
+    ).toBe('unavailable');
+    expect(send).toHaveBeenCalledTimes(1);
+  });
+  it('asks the writer to replace a promised outcome with a possibility', async () => {
+    const reply = (body: string) => ({
+      ok: true,
+      json: async () => ({
+        message: { content: JSON.stringify({ headline: 'Order entry', body }) },
+      }),
+    });
+    const send = jest
+      .fn()
+      .mockResolvedValueOnce(reply('We can ensure every order arrives.'))
+      .mockResolvedValue(reply('Your apps could share an order.'));
+    const result = await new MarketingEnrichmentServer({
+      fetchImpl: send,
+    }).writeCampaign({ ...request, studioFormat: 'flyer' }, concepts);
+    expect(send).toHaveBeenCalledTimes(2);
+    expect(result.copyIssue).toMatch(/promises a result/);
+    expect(result.applied).toBe(true);
+  });
+  it('does not turn a free call into a risk-free service', async () => {
+    const send = jest.fn().mockResolvedValue({
+      ok: true,
+      json: async () => ({
+        message: {
+          content: JSON.stringify({
+            headline: 'Web apps',
+            body: 'Try our service risk-free.',
+          }),
+        },
+      }),
+    });
+    const result = await new MarketingEnrichmentServer({
+      fetchImpl: send,
+    }).writeCampaign(
+      { ...request, studioFormat: 'flyer', promotion: 'Free call.' },
+      concepts
+    );
+    expect(result.applied).toBe(false);
+    expect(result.copyIssue).toContain('unsupported offer');
+  });
+  it('returns distinct brochure fields while keeping the original call to action', async () => {
+    const panels = {
+      insideLeft: 'Planning your next edit?',
+      insideCenter: 'Organize clips and create a first cut.',
+      insideRight: 'Bring your clips.',
+    };
+    const send = jest.fn().mockResolvedValue({
+      ok: true,
+      json: async () => ({
+        message: {
+          content: JSON.stringify({
+            ...panels,
+            headline: 'Your next edit',
+            body: 'Get started.',
+          }),
+        },
+      }),
+    });
+    const result = await new MarketingEnrichmentServer({
+      fetchImpl: send,
+    }).writeCampaign({ ...request, studioFormat: 'brochure' }, concepts);
+    expect(result.applied).toBe(true);
+    expect(result.concepts[0].brochureCopy).toEqual(panels);
+    expect(result.concepts[0].cta).toBe(concepts[0].cta);
+  });
   it('writes customer copy for the lead direction without changing the alternatives or its CTA', async () => {
     const copy = {
       headline: 'Make your first cut count',

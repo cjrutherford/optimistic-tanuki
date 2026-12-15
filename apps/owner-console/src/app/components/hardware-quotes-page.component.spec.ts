@@ -57,7 +57,9 @@ describe('HardwareQuotesPageComponent', () => {
     downloadClientDeploymentArtifacts: jest.Mock;
   };
 
-  async function createComponent(): Promise<void> {
+  async function createComponent(
+    simulateApprovedSupplier = false
+  ): Promise<void> {
     await TestBed.configureTestingModule({
       imports: [HardwareQuotesPageComponent],
       providers: [
@@ -66,6 +68,10 @@ describe('HardwareQuotesPageComponent', () => {
       ],
     }).compileComponents();
     fixture = TestBed.createComponent(HardwareQuotesPageComponent);
+    if (simulateApprovedSupplier)
+      Object.defineProperty(fixture.componentInstance, 'previewOnly', {
+        value: false,
+      });
     fixture.detectChanges();
   }
 
@@ -105,6 +111,32 @@ describe('HardwareQuotesPageComponent', () => {
     );
   });
 
+  it('holds all commercial actions even with previously saved live offers', async () => {
+    hardware.getSupplierOffers.mockReturnValue(of([offer()]));
+    await createComponent();
+    expect(fixture.nativeElement.textContent).toContain('Preview only');
+    expect(
+      fixture.nativeElement.querySelector('button[type=submit]')
+    ).toBeNull();
+    expect(
+      fixture.nativeElement.querySelector('input[type=checkbox]').disabled
+    ).toBe(true);
+    const page = fixture.componentInstance;
+    page.issueQuote();
+    page.searchAmazonOffers();
+    await page.acceptQuote();
+    await page.commitProposal();
+    await page.downloadBundle();
+    for (const method of [
+      hardware.issueCommercialQuote,
+      hardware.searchAmazonBusinessOffers,
+      hardware.acceptCommercialQuote,
+      hardware.commitCommercialProposal,
+      hardware.downloadClientDeploymentArtifacts,
+    ])
+      expect(method).not.toHaveBeenCalled();
+  });
+
   it('only enables live, in-stock USD offers observed within seven days', async () => {
     hardware.getSupplierOffers.mockReturnValue(
       of([
@@ -120,7 +152,7 @@ describe('HardwareQuotesPageComponent', () => {
         }),
       ])
     );
-    await createComponent();
+    await createComponent(true);
 
     const rows: HTMLElement[] = Array.from(
       fixture.nativeElement.querySelectorAll('.offer-row')
@@ -153,7 +185,7 @@ describe('HardwareQuotesPageComponent', () => {
     const accepted = quote({ state: 'accepted' });
     hardware.issueCommercialQuote.mockReturnValue(of(issued));
     hardware.acceptCommercialQuote.mockReturnValue(of(accepted));
-    await createComponent();
+    await createComponent(true);
 
     const component = fixture.componentInstance;
     component.toggleOffer(offer(), true);
@@ -205,7 +237,7 @@ describe('HardwareQuotesPageComponent', () => {
   it('starts owner-requested Amazon search and refreshes offers after success', async () => {
     hardware.getSupplierOffers.mockReturnValue(of([offer()]));
     hardware.searchAmazonBusinessOffers.mockReturnValue(of([offer()]));
-    await createComponent();
+    await createComponent(true);
     const component = fixture.componentInstance;
     component.amazonKeywords = 'rack server';
     component.shippingPostalCode = '10001';
@@ -230,7 +262,7 @@ describe('HardwareQuotesPageComponent', () => {
         },
       }))
     );
-    await createComponent();
+    await createComponent(true);
     const component = fixture.componentInstance;
     component.amazonKeywords = 'rack server';
 
@@ -245,7 +277,7 @@ describe('HardwareQuotesPageComponent', () => {
   it('does not accept the quote when the owner cancels the confirmation', async () => {
     hardware.getSupplierOffers.mockReturnValue(of([offer()]));
     confirmStub.confirm.mockResolvedValue({ confirmed: false });
-    await createComponent();
+    await createComponent(true);
     fixture.componentInstance.quote.set(quote());
 
     await fixture.componentInstance.acceptQuote();
@@ -258,7 +290,7 @@ describe('HardwareQuotesPageComponent', () => {
     hardware.downloadClientDeploymentArtifacts.mockReturnValue(
       of(new Blob(['bundle']))
     );
-    await createComponent();
+    await createComponent(true);
     const component = fixture.componentInstance;
     component.quote.set(quote({ state: 'accepted' }));
     component.deploymentOrganization = 'Example Customer';

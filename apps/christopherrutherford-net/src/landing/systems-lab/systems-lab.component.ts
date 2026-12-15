@@ -36,7 +36,7 @@ export class SystemsLabComponent {
   );
   readonly groupLabels = APP_CATALOG_GROUP_LABELS;
   readonly groupRoles: Record<AppCatalogGroup, string> = {
-    publicApps: 'Public web app',
+    publicApps: 'Visitor-facing project',
     internalTools: 'Internal web app',
   };
   readonly repositoryRoot =

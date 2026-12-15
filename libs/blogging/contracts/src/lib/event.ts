@@ -9,7 +9,7 @@ import {
   MinLength,
 } from 'class-validator';
 import { Type } from 'class-transformer';
-import { ApiProperty } from '@nestjs/swagger';
+import { ApiProperty, ApiSchema } from '@nestjs/swagger';
 
 export class EventDto {
   @ApiProperty({ description: 'Event ID' })
@@ -40,6 +40,7 @@ export class EventDto {
   updatedAt!: Date;
 }
 
+@ApiSchema({ name: 'CreateBlogEventDto' })
 export class CreateEventDto {
   @ApiProperty({ description: 'Event name', example: 'Tech Conference 2026' })
   @IsString()
@@ -84,6 +85,7 @@ export class CreateEventDto {
   organizerId!: string;
 }
 
+@ApiSchema({ name: 'UpdateBlogEventDto' })
 export class UpdateEventDto {
   @ApiProperty({ description: 'Event name', required: false })
   @IsOptional()

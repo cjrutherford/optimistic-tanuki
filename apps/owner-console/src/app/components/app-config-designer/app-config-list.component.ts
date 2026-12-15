@@ -32,7 +32,11 @@ import {
         title="App configs"
         description="Each app's pages, routes and features. Open one to change it, copy it to start a new one, or remove one you no longer use."
       >
-        <otui-button ot-actions (action)="createNew()">
+        <otui-button
+          ot-actions
+          [disabled]="needsWorkspace"
+          (action)="createNew()"
+        >
           <otui-icon name="add"></otui-icon>
           Create config
         </otui-button>
@@ -42,7 +46,14 @@ import {
       <div class="status-banner success" role="status">{{ statusMessage }}</div>
       } @if (error && !loadFailed) {
       <div class="error status-banner" role="alert">{{ error }}</div>
-      } @if (loadFailed) {
+      } @if (needsWorkspace) {
+      <ot-owner-state
+        kind="empty"
+        message="Choose a workspace to manage its app configurations."
+        actionLabel="Choose workspace"
+        (action)="chooseWorkspace()"
+      />
+      } @else if (loadFailed) {
       <ot-owner-state
         kind="error"
         [message]="error ?? 'Configurations could not be loaded.'"
@@ -319,6 +330,12 @@ export class AppConfigListComponent implements OnInit {
     private router: Router
   ) {}
 
+  get needsWorkspace() {
+    return this.appConfigService.workspaceSlug === null;
+  }
+  chooseWorkspace() {
+    this.router.navigate(['/dashboard/business-sites']);
+  }
   ngOnInit(): void {
     this.loadConfigurations();
   }
@@ -346,11 +363,15 @@ export class AppConfigListComponent implements OnInit {
   }
 
   createNew(): void {
-    this.router.navigate(['/dashboard/app-config/designer']);
+    this.router.navigate(['/dashboard/app-config/designer'], {
+      queryParamsHandling: 'preserve',
+    });
   }
 
   editConfiguration(id: string): void {
-    this.router.navigate(['/dashboard/app-config/designer', id]);
+    this.router.navigate(['/dashboard/app-config/designer', id], {
+      queryParamsHandling: 'preserve',
+    });
   }
 
   releaseStatusLabel(config: AppConfiguration): string {

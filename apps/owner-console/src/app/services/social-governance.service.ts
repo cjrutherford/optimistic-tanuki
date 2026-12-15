@@ -1,6 +1,7 @@
 import { Injectable } from '@angular/core';
-import { HttpClient, HttpHeaders } from '@angular/common/http';
-import { Observable } from 'rxjs';
+import { HttpClient } from '@angular/common/http';
+import { TownContextService } from './town-context.service';
+import { Observable, of, throwError } from 'rxjs';
 
 export interface ModerationReport {
   id: string;
@@ -15,6 +16,7 @@ export interface ModerationReport {
 }
 
 export interface ModerateSocialContentDto {
+  reportId: string;
   contentType: 'post' | 'comment';
   contentId: string;
   moderationStatus: 'visible' | 'hidden';
@@ -28,10 +30,19 @@ export class SocialGovernanceService {
   private readonly API_URL = '/api/privacy/admin/reports';
   private readonly MODERATION_URL = '/api/privacy/admin/moderation';
 
-  constructor(private http: HttpClient) {}
+  constructor(private http: HttpClient, private towns: TownContextService) {}
+  get selectedCommunity() {
+    return this.towns.selectedId();
+  }
 
-  getReports(): Observable<ModerationReport[]> {
-    return this.http.get<ModerationReport[]>(this.API_URL);
+  getReports(
+    communityId = this.selectedCommunity
+  ): Observable<ModerationReport[]> {
+    return communityId
+      ? this.http.get<ModerationReport[]>(this.API_URL, {
+          params: { communityId },
+        })
+      : of([]);
   }
 
   getLocalHubOperatorReports(): Observable<ModerationReport[]> {
@@ -44,7 +55,7 @@ export class SocialGovernanceService {
 
   private getOperatorReports(appScope: string): Observable<ModerationReport[]> {
     return this.http.get<ModerationReport[]>('/api/privacy/operator/reports', {
-      headers: new HttpHeaders({ 'x-ot-appscope': appScope }),
+      params: { reviewScope: appScope },
     });
   }
 
@@ -70,7 +81,7 @@ export class SocialGovernanceService {
     return this.http.put<ModerationReport>(
       `/api/privacy/operator/reports/${id}`,
       dto,
-      { headers: new HttpHeaders({ 'x-ot-appscope': appScope }) }
+      { params: { reviewScope: appScope } }
     );
   }
 
@@ -79,14 +90,24 @@ export class SocialGovernanceService {
     dto: {
       status: 'pending' | 'reviewed' | 'actioned' | 'dismissed';
       adminNotes?: string;
-    }
+    },
+    communityId: string | null
   ): Observable<ModerationReport> {
-    return this.http.put<ModerationReport>(`${this.API_URL}/${id}`, dto);
+    if (!communityId)
+      return throwError(() => new Error('Choose a community first.'));
+    return this.http.put<ModerationReport>(`${this.API_URL}/${id}`, dto, {
+      params: { communityId },
+    });
   }
 
   moderateContent(
-    dto: ModerateSocialContentDto
+    dto: ModerateSocialContentDto,
+    communityId: string | null
   ): Observable<{ success: boolean }> {
-    return this.http.put<{ success: boolean }>(this.MODERATION_URL, dto);
+    if (!communityId)
+      return throwError(() => new Error('Choose a community first.'));
+    return this.http.put<{ success: boolean }>(this.MODERATION_URL, dto, {
+      params: { communityId },
+    });
   }
 }

@@ -18,7 +18,11 @@ import {
 import { ClientProxy } from '@nestjs/microservices';
 import { AuthGuard } from '../../../auth/auth.guard';
 import { User, UserDetails } from '../../../decorators/user.decorator';
-import { AppScope } from '../../../decorators/appscope.decorator';
+import {
+  AppScope,
+  OperatorReview,
+  ReviewScope,
+} from '../../../decorators/appscope.decorator';
 import { firstValueFrom } from 'rxjs';
 import { ApiTags, ApiOperation, ApiResponse } from '@nestjs/swagger';
 import {
@@ -490,6 +494,7 @@ export class PrivacyController {
     kind: 'community',
     source: 'query',
     path: 'communityId',
+    ownerConsoleOwned: true,
     sourceService: 'social',
     strict: true,
   })
@@ -505,7 +510,10 @@ export class PrivacyController {
         { cmd: PrivacyCommands.GET_ALL_REPORTS },
         {
           workspaceId: request.workspaceContext.workspace.workspaceId,
-          appScope,
+          appScope:
+            appScope === 'owner-console'
+              ? request.workspaceContext.workspace.appScope
+              : appScope,
         }
       )
     );
@@ -513,26 +521,31 @@ export class PrivacyController {
 
   @Get('operator/reports')
   @UseGuards(AuthGuard, PermissionsGuard)
+  @OperatorReview()
   @RequirePermissions('content.report.review')
-  @ApiOperation({ summary: 'List all reports within the authorized app scope' })
-  async getOperatorReports(@AppScope() appScope: string): Promise<any[]> {
+  @ApiOperation({
+    summary: 'List workspace-free reports for the authorized app',
+  })
+  async getOperatorReports(@ReviewScope() appScope: string): Promise<any[]> {
     return await firstValueFrom(
       this.socialClient.send(
         { cmd: PrivacyCommands.GET_ALL_REPORTS },
-        { appScope }
+        // Undefined includes every workspace. Null selects only app-level reports.
+        { appScope, workspaceId: null }
       )
     );
   }
 
   @Put('operator/reports/:id')
   @UseGuards(AuthGuard, PermissionsGuard)
+  @OperatorReview()
   @RequirePermissions('content.report.review')
   @ApiOperation({ summary: 'Resolve a report within the authorized app scope' })
   async updateOperatorReportStatus(
     @Param('id') id: string,
     @Body() dto: UpdateReportStatusDto,
     @User() user: UserDetails,
-    @AppScope() appScope: string
+    @ReviewScope() appScope: string
   ): Promise<any> {
     if (!REPORT_STATUSES.has(dto.status)) {
       throw new BadRequestException('Unsupported report status.');
@@ -545,6 +558,7 @@ export class PrivacyController {
           status: dto.status,
           adminNotes: dto.adminNotes,
           appScope,
+          workspaceId: null,
           moderatedBy: user.profileId,
         }
       )
@@ -560,6 +574,7 @@ export class PrivacyController {
     kind: 'community',
     source: 'query',
     path: 'communityId',
+    ownerConsoleOwned: true,
     sourceService: 'social',
     strict: true,
   })
@@ -585,7 +600,10 @@ export class PrivacyController {
           status: dto.status,
           adminNotes: dto.adminNotes,
           workspaceId: request.workspaceContext.workspace.workspaceId,
-          appScope,
+          appScope:
+            appScope === 'owner-console'
+              ? request.workspaceContext.workspace.appScope
+              : appScope,
           moderatedBy: user.profileId,
         }
       )
@@ -603,6 +621,7 @@ export class PrivacyController {
     kind: 'community',
     source: 'query',
     path: 'communityId',
+    ownerConsoleOwned: true,
     sourceService: 'social',
     strict: true,
   })
@@ -633,7 +652,10 @@ export class PrivacyController {
           adminNotes: dto.adminNotes,
           moderatedBy: user.profileId,
           workspaceId: request.workspaceContext.workspace.workspaceId,
-          appScope,
+          appScope:
+            appScope === 'owner-console'
+              ? request.workspaceContext.workspace.appScope
+              : appScope,
         }
       )
     );

@@ -76,8 +76,10 @@ async function test(browser, base, width, row) {
   await p.waitForSelector('app-root[ng-version]');
   await fits();
   const header = await p.locator('header').evaluate((e) => e.offsetHeight);
-  const start = await y(p.getByText('Create a campaign', { exact: true }));
-  await click('Create a campaign');
+  const start = await y(
+    p.getByRole('link', { name: 'Advanced campaign tools' })
+  );
+  await p.getByRole('link', { name: 'Advanced campaign tools' }).click();
   const entry = await y(p.locator('[name=name]'));
   await fill({
     name,

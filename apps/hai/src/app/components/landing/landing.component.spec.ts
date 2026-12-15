@@ -166,8 +166,12 @@ describe('LandingComponent', () => {
     ).toEqual([
       ['Learn', 'Explore training', '/training'],
       ['Get Help', 'Get technical help', '/technical-support'],
-      ['Get Solutions', 'Explore solutions', '/#offerings'],
-      ['Explore Apps', 'Explore apps', '/#ecosystem'],
+      ['Automate a task', 'Explore custom software', '/custom-software'],
+      [
+        'Store files privately',
+        'Compare private cloud options',
+        '/private-cloud',
+      ],
     ]);
     expect(
       (fixture.nativeElement as HTMLElement).querySelector('#pathways h2')
@@ -175,7 +179,7 @@ describe('LandingComponent', () => {
     ).toBe('What brings you here?');
   });
 
-  it('points the solutions and apps pathways at sections that exist', () => {
+  it('keeps the full offerings and app directory on the homepage', () => {
     const element = fixture.nativeElement as HTMLElement;
 
     expect(element.querySelector('#offerings')).not.toBeNull();

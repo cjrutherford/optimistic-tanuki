@@ -11,7 +11,7 @@ import { createHash } from 'node:crypto';
 import { isIP } from 'node:net';
 import { plainToInstance } from 'class-transformer';
 import { validate } from 'class-validator';
-import { DataSource, EntityManager } from 'typeorm';
+import { DataSource, EntityManager, IsNull, MoreThan, Or } from 'typeorm';
 import {
   sanitizeTenantId,
   TenantRlsTransactionManager,
@@ -284,6 +284,13 @@ export type AgendaSourceConfig = {
   meetingBody?: CivicMeetingBody | string;
   tenantId?: string;
   approvedHosts?: string[];
+  reviewedImage?: {
+    sha256: string;
+    title: string;
+    meetingDate: string;
+    venue: string;
+    items: string[];
+  };
 };
 
 type AgendaMetadata = {
@@ -397,6 +404,8 @@ export class CivicService implements OnModuleInit, OnModuleDestroy {
   ): Promise<CivicAgendaDto> {
     const tenant = this.requireTenantId(tenantId);
     const input = await this.validateDto(IngestAgendaDto, dto ?? {});
+    if (input.fileName.trim().startsWith('source:'))
+      this.fail(400, 'Reserved source filename.');
     let bytes: Buffer;
     try {
       bytes = Buffer.from(input.fileBase64, 'base64');
@@ -445,7 +454,11 @@ export class CivicService implements OnModuleInit, OnModuleDestroy {
     const tenant = this.requireTenantId(tenantId);
     const input = await this.validateDto(ImportAgendaSourceDto, dto ?? {});
     const source = this.agendaSources.get(input.sourceId);
-    if (!source?.url) {
+    if (
+      !source?.url ||
+      source.tenantId?.trim() !== tenant ||
+      (source.meetingBody && input.meetingBody !== source.meetingBody)
+    ) {
       this.fail(400, 'Agenda source is not configured.');
     }
     this.requireAllowedUrl(source.url, this.sourceHosts(source));
@@ -453,6 +466,50 @@ export class CivicService implements OnModuleInit, OnModuleDestroy {
       source.url,
       this.sourceHosts(source)
     );
+    const review = source.reviewedImage;
+    if (review) {
+      if (
+        resource.contentType !== 'image/jpeg' ||
+        resource.bytes[0] !== 255 ||
+        resource.bytes[1] !== 216 ||
+        createHash('sha256').update(resource.bytes).digest('hex') !==
+          review.sha256
+      ) {
+        this.fail(
+          409,
+          'Official agenda image changed. Review the new document before importing.'
+        );
+      }
+      if (
+        !source.meetingBody ||
+        review.title !== input.title ||
+        new Date(review.meetingDate).getTime() !==
+          new Date(input.meetingDate).getTime() ||
+        !review.venue?.trim() ||
+        !Array.isArray(review.items) ||
+        !review.items.length ||
+        review.items.some(
+          (item) =>
+            typeof item !== 'string' || !item.trim() || item.length > 500
+        )
+      ) {
+        this.fail(400, 'The agenda must match the reviewed meeting details.');
+      }
+      const items = review.items.map((title, index) => ({
+        itemNumber: String(index + 1),
+        title,
+        body: '',
+      }));
+      return (
+        await this.persistAgendaItems(
+          tenant,
+          input,
+          items,
+          'agenda.jpg',
+          this.reviewMarker(source)
+        )
+      ).agenda;
+    }
     if (!resource.contentType.includes('application/pdf')) {
       this.fail(400, 'Configured agenda source did not return a PDF.');
     }
@@ -639,6 +696,8 @@ export class CivicService implements OnModuleInit, OnModuleDestroy {
   ): Promise<EmergencyBroadcastDto> {
     const tenant = this.requireTenantId(tenantId);
     const input = await this.validateDto(PublishBroadcastDto, dto ?? {});
+    if (input.expiresAt && Date.parse(input.expiresAt) <= Date.now())
+      this.fail(400, 'Broadcast expiry must be in the future.');
     return withTenantRlsTransaction(
       this.dataSource,
       tenant,
@@ -674,7 +733,10 @@ export class CivicService implements OnModuleInit, OnModuleDestroy {
       tenant,
       async (manager) => {
         const rows = await this.broadcasts(manager).find({
-          where: { tenantId: tenant },
+          where: {
+            tenantId: tenant,
+            expiresAt: Or(IsNull(), MoreThan(new Date())),
+          },
           order: { issuedAt: 'DESC' },
           take: limit,
         });
@@ -991,6 +1053,46 @@ export class CivicService implements OnModuleInit, OnModuleDestroy {
     );
   }
 
+  private reviewMarker(source: AgendaSourceConfig) {
+    // A reviewed meeting retains its identity across corrected summaries.
+    const identityHash = createHash('sha256')
+      .update(
+        JSON.stringify([
+          source.id,
+          source.meetingBody,
+          source.reviewedImage?.meetingDate,
+        ])
+      )
+      .digest('hex');
+    const contentHash = createHash('sha256')
+      .update(JSON.stringify([source.url, source.reviewedImage]))
+      .digest('hex');
+    return { identityHash, contentHash };
+  }
+
+  private reviewedMeeting(row: CivicAgenda) {
+    for (const source of this.agendaSources.values()) {
+      if (
+        !source.url ||
+        !source.reviewedImage ||
+        source.tenantId?.trim() !== row.tenantId
+      )
+        continue;
+      const marker = this.reviewMarker(source);
+      if (
+        row.sourceFileName ===
+        'source:' + marker.identityHash + ':' + marker.contentHash
+      ) {
+        return {
+          sourceUrl: source.url,
+          meetingVenue: source.reviewedImage.venue,
+          reviewedMeetingDate: source.reviewedImage.meetingDate,
+        };
+      }
+    }
+    return {};
+  }
+
   private async toAgendaDto(
     manager: TenantRlsTransactionManager,
     row: CivicAgenda
@@ -1001,6 +1103,7 @@ export class CivicService implements OnModuleInit, OnModuleDestroy {
     });
     return {
       id: row.id,
+      ...this.reviewedMeeting(row),
       meetingBody: row.meetingBody as CivicAgendaDto['meetingBody'],
       meetingDate: new Date(row.meetingDate).toISOString(),
       title: row.title,

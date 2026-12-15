@@ -39,6 +39,32 @@ describe('DeploymentService', () => {
     return dir;
   }
 
+  it('counts the active configuration without returning private settings', () => {
+    fs.writeFileSync(
+      path.join(workspaceRoot, 'production.yaml'),
+      `
+environment: { name: central, defaultTag: sha-test }
+apps: [{domain: example.test, visibility: public}, {domain: private.test, visibility: private}]
+services: [{serviceId: gateway}, {serviceId: disabled, enabled: false}]
+oauth: {enabled: true, providers: {google: {enabled: true}, github: {enabled: false}}}
+settings: {private: hidden}
+`
+    );
+    const service = buildService();
+    expect(service.getPublicStatus()).toEqual({
+      deploymentName: 'central',
+      namespace: 'optimistic-tanuki',
+      provider: 'local',
+      defaultTag: 'sha-test',
+      appCount: 2,
+      serviceCount: 1,
+      oauthEnabled: true,
+      oauthProviders: 1,
+      publicHosts: ['example.test'],
+    });
+    expect(service.getImages().map((i) => i.currentTag)).toEqual(['sha-test']);
+  });
+
   describe('getHealth', () => {
     it('returns current config status with no rollout state, given an existing deployment file', () => {
       fs.writeFileSync(

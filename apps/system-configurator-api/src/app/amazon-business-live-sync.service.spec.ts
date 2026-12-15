@@ -36,6 +36,7 @@ describe('AmazonBusinessLiveSyncService', () => {
       .fn()
       .mockResolvedValue({ inserted: 1, updated: 0, skipped: 0 });
     const listRecentOffers = jest.fn().mockResolvedValue([
+      { ...liveOffer, id: 'file-row', sourceChannel: 'file-import' },
       {
         id: 'uuid-1',
         vendor: 'Amazon Business',

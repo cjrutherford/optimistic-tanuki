@@ -1,4 +1,7 @@
-import { AppRegistration } from '@optimistic-tanuki/app-registry-backend';
+import {
+  distinctProductListings,
+  AppRegistration,
+} from '@optimistic-tanuki/app-registry-backend';
 
 export type AppCatalogGroup = 'publicApps' | 'internalTools';
 
@@ -107,7 +110,7 @@ export const APP_CATALOG: AppCatalogEntry[] = [
   {
     id: 'business-site',
     root: 'apps/business-site',
-    name: 'Signal Foundry',
+    name: 'Open for Business',
     registryId: 'business-site',
     group: 'publicApps',
     tagline:
@@ -126,7 +129,7 @@ export const APP_CATALOG: AppCatalogEntry[] = [
   {
     id: 'video-client',
     root: 'apps/video-client',
-    name: 'Video Platform',
+    name: 'Signal House',
     registryId: 'video-platform',
     group: 'publicApps',
     tagline: 'Upload, playback, and channel workflows for video content.',
@@ -141,6 +144,15 @@ export const APP_CATALOG: AppCatalogEntry[] = [
     tagline:
       'A learning platform for any subject, with courses anyone can write.',
     category: 'Education',
+  },
+  {
+    id: 'marketing-generator',
+    root: 'apps/marketing-generator',
+    name: 'Signal Foundry',
+    registryId: 'marketing-generator',
+    group: 'internalTools',
+    tagline: 'Create campaign copy, artwork and coordinated marketing assets.',
+    category: 'Marketing',
   },
   {
     id: 'owner-console',
@@ -197,7 +209,7 @@ export const APP_CATALOG_GROUPS: Record<AppCatalogGroup, AppCatalogEntry[]> = {
 };
 
 export const APP_CATALOG_GROUP_LABELS: Record<AppCatalogGroup, string> = {
-  publicApps: 'Public apps',
+  publicApps: 'Visitor-facing projects',
   internalTools: 'Internal tools',
 };
 
@@ -212,28 +224,32 @@ export function isRegisteredWebApp(app: AppRegistration): boolean {
 export function getRegisteredWebAppCatalog(
   apps: AppRegistration[]
 ): AppCatalogEntry[] {
-  return apps.filter(isRegisteredWebApp).map((registeredApp) => {
-    const metadata = APP_CATALOG.find(
-      (entry) => entry.registryId === registeredApp.appId
-    );
-    const group =
-      registeredApp.visibility === 'internal' ? 'internalTools' : 'publicApps';
+  return distinctProductListings(apps.filter(isRegisteredWebApp)).map(
+    (registeredApp) => {
+      const metadata = APP_CATALOG.find(
+        (entry) => entry.registryId === registeredApp.appId
+      );
+      const group =
+        registeredApp.visibility === 'internal'
+          ? 'internalTools'
+          : 'publicApps';
 
-    return {
-      id: metadata?.id ?? registeredApp.appId,
-      root: metadata?.root,
-      name: registeredApp.name,
-      group,
-      registryId: registeredApp.appId,
-      tagline:
-        registeredApp.description ??
-        metadata?.tagline ??
-        `Part of the ${
-          group === 'internalTools' ? 'internal' : 'public'
-        } app catalog.`,
-      category:
-        metadata?.category ??
-        (group === 'internalTools' ? 'Internal tool' : 'Web app'),
-    };
-  });
+      return {
+        id: metadata?.id ?? registeredApp.appId,
+        root: metadata?.root,
+        name: registeredApp.name,
+        group,
+        registryId: registeredApp.appId,
+        tagline:
+          registeredApp.description ??
+          metadata?.tagline ??
+          `Part of the ${
+            group === 'internalTools' ? 'internal' : 'public'
+          } app catalog.`,
+        category:
+          metadata?.category ??
+          (group === 'internalTools' ? 'Internal tool' : 'Web app'),
+      };
+    }
+  );
 }

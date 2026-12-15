@@ -60,7 +60,7 @@ export class ResourcesService {
       SELECT COUNT(*) as count
       FROM appointments
       WHERE "resourceId" = $1
-        AND status NOT IN ('cancelled', 'denied')
+        AND status NOT IN ('cancelled', 'denied', 'released', 'refunded')
         AND (
           ("startTime" <= $2 AND "endTime" > $2) OR
           ("startTime" < $3 AND "endTime" >= $3) OR

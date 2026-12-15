@@ -83,6 +83,7 @@ describe('FlowMessageController & FlowService', () => {
       }),
     };
     const manager = {
+      query: jest.fn(),
       queryRunner,
       getRepository: jest.fn((entity: any) => {
         if (entity === FlowEstimate) return estimateRepo;
@@ -122,7 +123,8 @@ describe('FlowMessageController & FlowService', () => {
     expect(result.serviceId).toBe('standard');
     expect(result.subtotal).toBeGreaterThan(0);
     expect(result.total).toBeCloseTo(result.subtotal + result.taxAmount, 2);
-    expect(result.depositRequired).toBeLessThanOrEqual(50);
+    expect(result.depositRequired).toBe(100);
+    expect(result.subtotal).toBe(210);
     expect(result.currency).toBe('USD');
     expect(Date.parse(result.expiresAt)).toBeGreaterThan(Date.now());
     expect(stores.estimates).toHaveLength(1);
@@ -146,6 +148,7 @@ describe('FlowMessageController & FlowService', () => {
     );
     const booking = await controller.createBooking({
       tenantId: 'wirepro-electrical',
+      customerUserId: 'owner',
       estimateId: estimate.estimateId,
       serviceId: 'standard',
       customerName: 'Marcus Bennett',
@@ -170,6 +173,7 @@ describe('FlowMessageController & FlowService', () => {
     );
     const payload = {
       tenantId: 'wirepro-electrical',
+      customerUserId: 'owner',
       estimateId: estimate.estimateId,
       serviceId: 'standard',
       customerName: 'Marcus Bennett',
@@ -194,6 +198,7 @@ describe('FlowMessageController & FlowService', () => {
     await expect(
       controller.createBooking({
         tenantId: 'apex-detailing',
+        customerUserId: 'owner',
         estimateId: estimate.estimateId,
         serviceId: 'standard',
         customerName: 'Apex Client',
@@ -215,6 +220,7 @@ describe('FlowMessageController & FlowService', () => {
     );
     const bookingPayload = (estimateId: string) => ({
       tenantId: 'wirepro-electrical',
+      customerUserId: 'owner',
       estimateId,
       serviceId: 'standard',
       customerName: 'Marcus Bennett',
@@ -241,6 +247,7 @@ describe('FlowMessageController & FlowService', () => {
     );
     const booking = await controller.createBooking({
       tenantId: 'wirepro-electrical',
+      customerUserId: 'owner',
       estimateId: estimate.estimateId,
       serviceId: 'standard',
       customerName: 'Marcus Bennett',
@@ -251,12 +258,21 @@ describe('FlowMessageController & FlowService', () => {
       arrivalWindow: '8:00 AM - 10:00 AM',
     } as never);
 
+    await expect(
+      controller.getStatus({
+        tenantId: 'wirepro-electrical',
+        customerUserId: 'other',
+        id: booking.trackingCode as string,
+      })
+    ).rejects.toBeInstanceOf(NotFoundException);
     const byId = await controller.getStatus({
       tenantId: 'wirepro-electrical',
+      customerUserId: 'owner',
       id: booking.bookingId,
     } as never);
     const byTracking = await controller.getStatus({
       tenantId: 'wirepro-electrical',
+      customerUserId: 'owner',
       id: booking.trackingCode as string,
     } as never);
 
@@ -271,6 +287,7 @@ describe('FlowMessageController & FlowService', () => {
     );
     const booking = await controller.createBooking({
       tenantId: 'wirepro-electrical',
+      customerUserId: 'owner',
       estimateId: estimate.estimateId,
       serviceId: 'standard',
       customerName: 'Marcus Bennett',
@@ -284,6 +301,7 @@ describe('FlowMessageController & FlowService', () => {
     await expect(
       controller.getStatus({
         tenantId: 'apex-detailing',
+        customerUserId: 'owner',
         id: booking.bookingId,
       } as never)
     ).rejects.toBeInstanceOf(NotFoundException);
@@ -295,6 +313,7 @@ describe('FlowMessageController & FlowService', () => {
     );
     await controller.createBooking({
       tenantId: 'wirepro-electrical',
+      customerUserId: 'owner',
       estimateId: estimate.estimateId,
       serviceId: 'standard',
       customerName: 'Marcus Bennett',
@@ -331,6 +350,7 @@ describe('FlowMessageController & FlowService', () => {
     );
     const response = await controller.syncFlow({
       tenantId: 'wirepro-electrical',
+      customerUserId: 'owner',
       items: [
         {
           id: 'sync-booking-1',
@@ -364,6 +384,7 @@ describe('FlowMessageController & FlowService', () => {
 
     expect(response.results).toHaveLength(2);
     expect(response.results[0]).toEqual({
+      bookingId: expect.any(String),
       id: 'sync-booking-1',
       acknowledged: true,
     });

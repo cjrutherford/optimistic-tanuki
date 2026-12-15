@@ -56,7 +56,9 @@ export class TitleBarComponent {
   }
 
   navigateTo(anchor: string) {
-    window.location.href = anchor;
+    this.menuOpen.set(false);
+    if (window.location.pathname === '/') window.location.href = anchor;
+    else window.location.href = '/' + anchor;
   }
 
   navigateToRoute(route: string) {

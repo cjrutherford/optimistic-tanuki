@@ -223,6 +223,7 @@ const REQUIRED_SCOPE = 'business-site';
           </div>
           <a
             routerLink="/dashboard/store/products"
+            [queryParams]="{ slug: workspaceSlug }"
             class="manage-products-link"
           >
             Manage Store Service Products

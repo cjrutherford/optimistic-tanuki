@@ -136,13 +136,32 @@ export class AnalyticsService {
     });
   }
 
+  private campaignAllowed(): boolean {
+    if (!isPlatformBrowser(this.platformId)) return false;
+    if (!this.optedOut()) return true;
+    try {
+      this.document.defaultView?.sessionStorage.removeItem(CAMPAIGN_KEY);
+    } catch {
+      // Storage may be disabled. Never attribute an opted-out inquiry.
+    }
+    return false;
+  }
+
   /** The visitor's campaign for this session, if they arrived from one. */
   campaign(): Campaign {
-    if (!isPlatformBrowser(this.platformId)) return {};
+    if (!this.campaignAllowed()) return {};
     try {
       const stored =
         this.document.defaultView?.sessionStorage.getItem(CAMPAIGN_KEY);
-      return stored ? (JSON.parse(stored) as Campaign) : {};
+      if (!stored) return {};
+      const parsed = JSON.parse(stored);
+      const campaign: Campaign = {};
+      for (const key of ['utmSource', 'utmMedium', 'utmCampaign'] as const) {
+        const value = parsed?.[key];
+        if (typeof value === 'string' && UTM_VALUE.test(value))
+          campaign[key] = value;
+      }
+      return campaign;
     } catch {
       return {};
     }
@@ -161,6 +180,7 @@ export class AnalyticsService {
 
   /** Stores UTM values from a landing URL for the rest of the session. */
   captureCampaign(search: string): void {
+    if (!this.campaignAllowed()) return;
     const params = new URLSearchParams(search);
     const clean = (key: string) => {
       const value = (params.get(key) ?? '').trim().toLowerCase();

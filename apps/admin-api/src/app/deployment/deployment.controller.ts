@@ -28,22 +28,7 @@ export class DeploymentController {
   @ApiOperation({ summary: 'Get public deployment status (legacy)' })
   @ApiResponse({ status: 200, description: 'Public status returned' })
   getPublicStatus() {
-    const health = this.deploymentService.getHealth();
-    const images = this.deploymentService.getImages();
-    const enabledServices = images.map((img) => img.serviceId);
-    const enabledProviders: string[] = [];
-
-    return {
-      deploymentName: 'production',
-      namespace: 'optimistic-tanuki',
-      provider: 'local',
-      defaultTag: 'latest',
-      serviceCount: enabledServices.length,
-      appCount: 0,
-      publicHosts: [],
-      oauthEnabled: true,
-      oauthProviders: enabledProviders.length,
-    };
+    return this.deploymentService.getPublicStatus();
   }
 
   @Get('rollouts/preview')

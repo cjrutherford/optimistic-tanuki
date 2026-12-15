@@ -554,6 +554,9 @@ describe('BootstrapOnboardingComponent flows', () => {
       expect(saved.environment.services).toEqual([
         'gateway',
         'authentication',
+        'profile',
+        'permissions',
+        'owner-console',
         'forum',
       ]);
       expect(saved.services.every((s: { enabled: boolean }) => s.enabled)).toBe(

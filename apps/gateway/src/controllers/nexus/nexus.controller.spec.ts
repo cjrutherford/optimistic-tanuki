@@ -9,7 +9,7 @@ import { NexusController } from './nexus.controller';
 describe('NexusController', () => {
   let controller: NexusController;
   let planningClient: { send: jest.Mock };
-  const tenantReq = { tenantId: 'nexus-builder' };
+  const tenantReq = { user: { profileId: 'staff' }, tenantId: 'nexus-builder' };
   const projectId = '11111111-1111-4111-8111-111111111111';
 
   beforeEach(async () => {
@@ -40,6 +40,7 @@ describe('NexusController', () => {
 
     expect(planningClient.send).toHaveBeenCalledWith('nexus.get_milestones', {
       tenantId: 'nexus-builder',
+      profileId: 'staff',
       projectId,
     });
     expect(result).toEqual([{ id: 'm-1', delayed: false }]);
@@ -82,8 +83,7 @@ describe('NexusController', () => {
       {
         title: 'Plan',
         version: 'C1',
-        storageKey: 'drawings/plan.pdf',
-        sha256: 'a'.repeat(64),
+        fileBase64: 'cGRm',
       },
       tenantReq
     );
@@ -98,6 +98,7 @@ describe('NexusController', () => {
     planningClient.send.mockReturnValue(of({ id: 'm-1', status: 'completed' }));
 
     const result = await controller.updateMilestone(
+      projectId,
       'm-1',
       { progressPercent: 100 },
       tenantReq
@@ -105,6 +106,8 @@ describe('NexusController', () => {
 
     expect(planningClient.send).toHaveBeenCalledWith('nexus.update_milestone', {
       tenantId: 'nexus-builder',
+      profileId: 'staff',
+      projectId,
       id: 'm-1',
       progressPercent: 100,
     });
@@ -157,7 +160,7 @@ describe('NexusController', () => {
 
   it('rejects a transition without a target state', async () => {
     await expect(
-      controller.transitionChangeOrder('co-1', {}, tenantReq)
+      controller.transitionChangeOrder(projectId, 'co-1', {}, tenantReq)
     ).rejects.toBeInstanceOf(BadRequestException);
     expect(planningClient.send).not.toHaveBeenCalled();
   });
@@ -176,7 +179,12 @@ describe('NexusController', () => {
       send: jest.fn(),
     } as never;
 
-    await controller.downloadChangeOrderDocument('co-1', tenantReq, response);
+    await controller.downloadChangeOrderDocument(
+      projectId,
+      'co-1',
+      tenantReq,
+      response
+    );
 
     const headers = Object.fromEntries(
       (

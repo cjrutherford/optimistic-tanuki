@@ -146,7 +146,8 @@ const TAKEDOWN_STATUS_LABELS: Record<string, string> = {
 
 export function normaliseContentReport(
   source: 'social' | 'forum',
-  report: ModerationReport | ForumModerationReport
+  report: ModerationReport | ForumModerationReport,
+  townId: string | null = null
 ): ModerationItem {
   const detail = report.description?.trim();
   const base = `${titleCase(report.contentType)} ${report.contentId}`;
@@ -155,7 +156,7 @@ export function normaliseContentReport(
     id: report.id,
     source,
     sourceLabel: SOURCE_LABELS[source],
-    townId: null,
+    townId,
     townName: '',
     subject: detail ? `${base}: ${shorten(detail)}` : base,
     reason: titleCase(report.reason ?? ''),
@@ -170,7 +171,10 @@ export function normaliseContentReport(
           ? '/dashboard/social-governance'
           : '/dashboard/forum-governance',
       ],
-      queryParams: { focus: report.id },
+      queryParams: {
+        focus: report.id,
+        ...(townId ? { communityId: townId } : {}),
+      },
     },
   };
 }
@@ -389,7 +393,11 @@ export class ModerationQueueService {
     switch (item.source) {
       case 'social':
         status = 'dismissed';
-        call = this.social.updateReport(item.id, { status: 'dismissed' });
+        call = this.social.updateReport(
+          item.id,
+          { status: 'dismissed' },
+          item.townId
+        );
         break;
       case 'forum':
         status = 'dismissed';
@@ -448,14 +456,16 @@ export class ModerationQueueService {
 
   private fetch(source: ModerationSource): Observable<SourceResult> {
     switch (source) {
-      case 'social':
-        return this.social.getReports().pipe(
+      case 'social': {
+        const townId = this.options.townId ?? this.towns.selectedId();
+        return this.social.getReports(townId).pipe(
           map((body) => ({
             items: rowsOf<ModerationReport>(body).map((report) =>
-              normaliseContentReport('social', report)
+              normaliseContentReport('social', report, townId)
             ),
           }))
         );
+      }
       case 'forum':
         return this.forum.getReports().pipe(
           map((body) => ({

@@ -74,3 +74,42 @@ describe('statocystOAuthCors', () => {
     }
   });
 });
+
+it('allows bearer playlist writes only for registered origins', () => {
+  const r = run(
+    'OPTIONS',
+    '/api/oauth/playlists',
+    'https://play.statocyst.app'
+  );
+  expect(r.headers['Access-Control-Allow-Methods']).toContain('PUT');
+  expect(r.headers['Access-Control-Allow-Headers']).toContain('Authorization');
+  expect(
+    isStatocystCorsHandled(
+      run('OPTIONS', '/api/oauth/playlists', 'https://other.test').req
+    )
+  ).toBe(false);
+});
+
+it('limits sanctuary origins to their own account and common OAuth endpoints', () => {
+  for (const origin of [
+    'https://cjrutherford.github.io',
+    'https://localhost',
+    'aetheria://bundle',
+  ]) {
+    for (const endpoint of ['token', 'revoke', 'sanctuary']) {
+      expect(
+        run('OPTIONS', '/api/oauth/' + endpoint, origin).res.statusCode
+      ).toBe(204);
+    }
+    expect(run('OPTIONS', '/api/oauth/playlists', origin).res.ended).toBe(
+      false
+    );
+  }
+  expect(
+    run('OPTIONS', '/api/oauth/sanctuary', 'https://play.statocyst.app').res
+      .ended
+  ).toBe(false);
+  expect(
+    run('OPTIONS', '/api/oauth/sanctuary', 'https://wrong.example').res.ended
+  ).toBe(false);
+});

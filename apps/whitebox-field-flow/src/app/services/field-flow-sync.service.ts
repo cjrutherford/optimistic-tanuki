@@ -26,6 +26,8 @@ type FlowSyncWireResponse = {
   results?: Array<{
     id?: string;
     acknowledged?: boolean;
+    bookingId?: string;
+    permanent?: boolean;
   }>;
 } | null;
 
@@ -77,6 +79,28 @@ export class FieldFlowSyncService {
   private readonly http = inject(HttpClient, { optional: true });
   private readonly memoryQueue: OfflineSyncItem[] = [];
   private readonly memoryAppointments = new Map<string, JobRecord>();
+  readonly syncedBooking = signal<string | null>(null);
+  private scope = '';
+  private expectedCustomerId?: string;
+  setCustomer(tenantId: string | undefined, userId: string | undefined) {
+    const next = tenantId && userId ? JSON.stringify([tenantId, userId]) : '';
+    if (next === this.scope) return;
+    this.scope = next;
+    this.expectedCustomerId = userId;
+    this.syncedBooking.set(null);
+    this.memoryQueue.length = 0;
+    this.memoryAppointments.clear();
+    void this.dbPromise?.then((db) => db?.close());
+    this.dbPromise = null;
+    this.pendingSyncCount.set(0);
+    this.failedSyncCount.set(0);
+    this.lastSyncTimestamp.set(null);
+    if (next)
+      void this.initializeStorage().then(() => {
+        if (this.scope === next && this.pendingSyncCount())
+          void this.syncPendingData();
+      });
+  }
   private dbPromise: Promise<IDBDatabase | null> | null = null;
   private memoryIdSequence = 0;
 
@@ -247,6 +271,7 @@ export class FieldFlowSyncService {
       return { syncedCount: 0 };
     }
 
+    const originalScope = this.scope;
     this.isSyncing.set(true);
     try {
       const items = (await this.getQueueItems()).filter(
@@ -262,14 +287,19 @@ export class FieldFlowSyncService {
         return { syncedCount: 0 };
       }
 
+      if (originalScope !== this.scope) return { syncedCount: 0 };
       let response: FlowSyncWireResponse;
       try {
         response = await firstValueFrom(
           this.http.post<FlowSyncWireResponse>(SYNC_PATH, {
+            ...(this.expectedCustomerId
+              ? { expectedCustomerId: this.expectedCustomerId }
+              : {}),
             items: items.map((item) => this.toWireItem(item)),
           })
         );
       } catch (error) {
+        if (originalScope !== this.scope) return { syncedCount: 0 };
         await this.markItemsFailed(
           items,
           this.errorMessage(error),
@@ -279,14 +309,20 @@ export class FieldFlowSyncService {
         return { syncedCount: 0 };
       }
 
+      if (originalScope !== this.scope) return { syncedCount: 0 };
       const acknowledgedIds = this.getAcknowledgedIds(response, items);
       for (const item of items) {
+        if (originalScope !== this.scope) return { syncedCount: 0 };
+        const result = response?.results?.find((row) => row.id === item.id);
         if (acknowledgedIds.has(item.id)) {
+          if (item.type === 'booking' && result?.bookingId)
+            this.syncedBooking.set(result.bookingId);
           await this.removeQueueItem(item.id);
         } else {
           await this.markItemFailed(
             item,
-            'Gateway did not acknowledge the item'
+            'Gateway did not acknowledge the item',
+            result?.permanent === true
           );
         }
       }
@@ -309,6 +345,7 @@ export class FieldFlowSyncService {
 
   private initDb(): Promise<IDBDatabase | null> {
     if (
+      !this.scope ||
       !isPlatformBrowser(this.platformId) ||
       typeof indexedDB === 'undefined'
     ) {
@@ -319,7 +356,7 @@ export class FieldFlowSyncService {
 
     this.dbPromise = new Promise((resolve) => {
       try {
-        const request = indexedDB.open(DB_NAME, DB_VERSION);
+        const request = indexedDB.open(DB_NAME + ':' + this.scope, DB_VERSION);
         request.onupgradeneeded = () => {
           const db = request.result;
           if (!db.objectStoreNames.contains(STORE_APPOINTMENTS)) {
@@ -544,7 +581,7 @@ export class FieldFlowSyncService {
     return {
       id: item.id,
       type: item.type,
-      payload: item.payload,
+      payload: (item.payload as { request?: unknown })?.request ?? item.payload,
       timestamp: item.timestamp,
       synced: false,
       attempts: item.attempts,

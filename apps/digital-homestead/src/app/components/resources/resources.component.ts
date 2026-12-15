@@ -1,11 +1,10 @@
 import { Component } from '@angular/core';
 
-import { HeadingComponent, TileComponent } from '@optimistic-tanuki/common-ui';
-import { BlogPostCardComponent } from '@optimistic-tanuki/blogging-ui';
+import { HeadingComponent } from '@optimistic-tanuki/common-ui';
 
 @Component({
   selector: 'dh-resources',
-  imports: [HeadingComponent, TileComponent, BlogPostCardComponent],
+  imports: [HeadingComponent],
   templateUrl: './resources.component.html',
   styleUrl: './resources.component.scss',
 })

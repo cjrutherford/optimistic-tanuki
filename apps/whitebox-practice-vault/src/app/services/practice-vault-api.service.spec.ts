@@ -35,7 +35,7 @@ describe('PracticeVaultApiService', () => {
         expect(res.chainedHash).toBe('hash-xyz');
       });
 
-    const req = httpMock.expectOne('/api/v1/vault/drop/token-123');
+    const req = httpMock.expectOne('/api/v1/vault/drop');
     expect(req.request.method).toBe('POST');
     req.flush({ chainedHash: 'hash-xyz', wispCompliant: true });
   });
@@ -50,9 +50,7 @@ describe('PracticeVaultApiService', () => {
         expect(res.accountNumber).toBe('482910482910');
       });
 
-    const req = httpMock.expectOne(
-      '/api/v1/vault/escrow-verify/escrow-token-42'
-    );
+    const req = httpMock.expectOne('/api/v1/vault/escrow-verify');
     expect(req.request.method).toBe('POST');
     expect(req.request.body).toEqual({
       token: 'escrow-token-42',
@@ -112,7 +110,7 @@ describe('PracticeVaultApiService', () => {
       })
       .subscribe({ next, error });
 
-    const req = httpMock.expectOne('/api/v1/vault/drop/token-123');
+    const req = httpMock.expectOne('/api/v1/vault/drop');
     req.flush(
       { message: 'ClamAV service is unavailable' },
       { status: 503, statusText: 'Service Unavailable' }
@@ -133,9 +131,7 @@ describe('PracticeVaultApiService', () => {
       })
       .subscribe({ next, error });
 
-    const req = httpMock.expectOne(
-      '/api/v1/vault/escrow-verify/escrow-token-42'
-    );
+    const req = httpMock.expectOne('/api/v1/vault/escrow-verify');
     req.flush(
       { message: 'Invalid or expired code' },
       { status: 401, statusText: 'Unauthorized' }
@@ -173,44 +169,6 @@ describe('PracticeVaultApiService', () => {
     expect(req.request.method).toBe('GET');
     expect(req.request.responseType).toBe('blob');
     req.flush(new Blob(['{"records":[]}'], { type: 'application/json' }));
-  });
-
-  it('requests an escrow SMS code without a staff session', () => {
-    service
-      .requestEscrowSmsOtp('escrow-token-42', '+19125550100')
-      .subscribe((res) => {
-        expect(res.sent).toBe(true);
-      });
-
-    const req = httpMock.expectOne(
-      '/api/v1/vault/escrow-verify/escrow-token-42/sms'
-    );
-    expect(req.request.method).toBe('POST');
-    expect(req.request.body).toEqual({
-      token: 'escrow-token-42',
-      phoneNumber: '+19125550100',
-    });
-    expect(req.request.withCredentials).toBeFalsy();
-    req.flush({ sent: true, expiresAt: new Date().toISOString() });
-  });
-
-  it('propagates escrow SMS failures', () => {
-    const next = jest.fn();
-    const error = jest.fn();
-    service
-      .requestEscrowSmsOtp('escrow-token-42', '+19125550100')
-      .subscribe({ next, error });
-
-    const req = httpMock.expectOne(
-      '/api/v1/vault/escrow-verify/escrow-token-42/sms'
-    );
-    req.flush(
-      { message: 'SMS dispatch failed' },
-      { status: 503, statusText: 'Service Unavailable' }
-    );
-
-    expect(next).not.toHaveBeenCalled();
-    expect(error).toHaveBeenCalledWith(expect.any(HttpErrorResponse));
   });
 
   it('propagates WISP export failures', () => {

@@ -311,3 +311,19 @@
     }
   }
 }
+
+.forum-sign-in {
+  color: inherit;
+  align-self: flex-start;
+  padding: 1rem;
+  text-decoration: underline;
+}
+.report-queue {
+  overflow: auto;
+  max-height: 50vh;
+  overflow-wrap: anywhere;
+}
+.forum-header {
+  flex-wrap: wrap;
+  gap: var(--spacing-sm);
+}

@@ -1,7 +1,10 @@
+import { ButtonComponent } from '@optimistic-tanuki/common-ui/button/button.component';
 import { CommonModule } from '@angular/common';
 import { Component, OnInit, inject } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import {
+  LabelSuggestion,
+  reviewProductLabels,
   AppRegistration,
   AppRegistry,
   AppType,
@@ -32,6 +35,7 @@ import {
   selector: 'app-registry-management',
   standalone: true,
   imports: [
+    ButtonComponent,
     CommonModule,
     FormsModule,
     OwnerDataTableComponent,
@@ -71,7 +75,10 @@ export class RegistryManagementComponent implements OnInit {
   yamlExport: RegistryYamlExport | null = null;
   exporting = false;
   /** Draft edits that have no confirmation of their own, sent as the reason. */
-  private pendingChanges: string[] = [];
+  private pendingChanges: Record<LabelSuggestion['kind'], string[]> = {
+    app: [],
+    link: [],
+  };
   /** The registry itself could not be loaded; the editor is not shown. */
   loadFailed = false;
   error = '';
@@ -101,20 +108,14 @@ export class RegistryManagementComponent implements OnInit {
     this.error = '';
 
     forkJoin({
-      registry: this.registryService.getRegistry(),
-      links: this.registryService.getLinks(),
+      working: this.registryService.getWorking(),
       audit: this.registryService.getAuditLog(),
     }).subscribe({
-      next: ({ registry, links, audit }) => {
-        this.registry = this.clone(registry.data);
-        this.release = registry.release ?? null;
-        this.links = this.clone(links.data);
+      next: ({ working, audit }) => {
+        this.applyReleaseBundle(working.data);
         this.auditLog = audit.data;
         this.loading = false;
-        this.releaseNotes = this.release?.releaseNotes ?? '';
-        this.changeSummary = this.release?.changeSummary ?? '';
-        this.pendingChanges = [];
-        this.validate();
+        this.pendingChanges = { app: [], link: [] };
         this.loadDrift();
       },
       error: (error) => {
@@ -125,6 +126,37 @@ export class RegistryManagementComponent implements OnInit {
         this.loading = false;
       },
     });
+  }
+
+  get labelSuggestions() {
+    return reviewProductLabels(this.registry.apps, this.links);
+  }
+
+  stageLabel(change: LabelSuggestion) {
+    if (
+      !this.labelSuggestions.some(
+        (item) =>
+          item.kind === change.kind &&
+          item.key === change.key &&
+          item.before === change.before &&
+          item.target === change.target &&
+          item.after === change.after
+      )
+    )
+      return;
+    if (change.kind === 'app') {
+      const app = this.registry.apps.find((a) => a.appId === change.key);
+      if (app) app.name = change.after;
+    } else {
+      const link = this.links.find((l) => l.linkId === change.key);
+      if (link) link.label = change.after;
+    }
+    this.pendingChanges[change.kind].push(
+      'Reviewed ' + change.kind + ' label for ' + change.key
+    );
+    this.message =
+      'Label staged. Save the corresponding draft before publishing.';
+    this.validate();
   }
 
   loadDrift(): void {
@@ -256,7 +288,7 @@ export class RegistryManagementComponent implements OnInit {
     });
     if (!confirmed) return;
     const appId = this.registry.apps[index]?.appId;
-    this.pendingChanges.push(`Removed app ${appId}`);
+    this.pendingChanges.app.push(`Removed app ${appId}`);
     this.registry.apps = this.registry.apps.filter(
       (_, current) => current !== index
     );
@@ -310,6 +342,7 @@ export class RegistryManagementComponent implements OnInit {
   }
 
   async saveRegistry(): Promise<void> {
+    if (this.loading || this.loadFailed) return;
     this.validate();
     if (this.validationErrors.length > 0) {
       return;
@@ -327,21 +360,17 @@ export class RegistryManagementComponent implements OnInit {
     this.registry = {
       ...this.registry,
       generatedAt: new Date().toISOString(),
-      apps: this.registry.apps.map((app) => ({
-        ...app,
-        updatedAt: new Date().toISOString(),
-      })),
     };
 
     this.registryService
-      .updateRegistry(this.registry, this.draftReason())
+      .updateRegistry(this.registry, this.draftReason('app'))
       .subscribe({
         next: (response) => {
           this.registry = this.clone(response.data);
           this.release = response.release ?? this.release;
           this.loading = false;
           this.message = 'Application registry saved.';
-          this.pendingChanges = [];
+          this.pendingChanges.app = [];
           this.error = '';
           this.loadAuditLog();
           this.loadDrift();
@@ -356,6 +385,7 @@ export class RegistryManagementComponent implements OnInit {
   }
 
   async saveLinks(): Promise<void> {
+    if (this.loading || this.loadFailed) return;
     const { confirmed } = await this.confirmService.confirm({
       level: 'plain',
       title: 'Save links draft',
@@ -366,21 +396,25 @@ export class RegistryManagementComponent implements OnInit {
     this.loading = true;
     this.message = '';
     this.error = '';
-    this.registryService.updateLinks(this.links, this.draftReason()).subscribe({
-      next: (response) => {
-        this.links = this.clone(response.data);
-        this.loading = false;
-        this.message = 'Navigation links saved.';
-        this.loadAuditLog();
-        this.loadDrift();
-      },
-      error: (error) => {
-        this.error = `Failed to save links: ${
-          error.error?.message || error.message || 'Unknown error'
-        }`;
-        this.loading = false;
-      },
-    });
+    this.registryService
+      .updateLinks(this.links, this.draftReason('link'))
+      .subscribe({
+        next: (response) => {
+          this.links = this.clone(response.data);
+          this.pendingChanges.link = [];
+          this.release = response.release ?? this.release;
+          this.loading = false;
+          this.message = 'Navigation links saved.';
+          this.loadAuditLog();
+          this.loadDrift();
+        },
+        error: (error) => {
+          this.error = `Failed to save links: ${
+            error.error?.message || error.message || 'Unknown error'
+          }`;
+          this.loading = false;
+        },
+      });
   }
 
   validate(): void {
@@ -413,6 +447,12 @@ export class RegistryManagementComponent implements OnInit {
   }
 
   async publishRegistry(): Promise<void> {
+    if (this.loading || this.loadFailed) return;
+    if (this.pendingChanges.app.length || this.pendingChanges.link.length) {
+      this.error =
+        'Save the pending apps and links drafts or reload to discard your edits first.';
+      return;
+    }
     this.validate();
     if (this.validationErrors.length > 0) {
       return;
@@ -459,6 +499,12 @@ export class RegistryManagementComponent implements OnInit {
   }
 
   async rollbackRegistry(version: number): Promise<void> {
+    if (this.loading || this.loadFailed) return;
+    if (this.pendingChanges.app.length || this.pendingChanges.link.length) {
+      this.error =
+        'Save the pending apps and links drafts or reload to discard your edits first.';
+      return;
+    }
     const { confirmed, reason } = await this.confirmService.confirm({
       level: 'reason',
       title: `Roll back to version ${version}`,
@@ -493,8 +539,8 @@ export class RegistryManagementComponent implements OnInit {
       });
   }
 
-  private draftReason(): string | undefined {
-    const reason = this.pendingChanges.join('; ');
+  private draftReason(kind: LabelSuggestion['kind']): string | undefined {
+    const reason = this.pendingChanges[kind].join('; ');
     return reason || undefined;
   }
 

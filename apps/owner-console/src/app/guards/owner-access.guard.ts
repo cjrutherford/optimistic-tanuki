@@ -16,6 +16,12 @@ export const ownerAccessGuard: CanActivateChildFn = (_route, state) => {
 
   return access.load().pipe(
     map((result) => {
+      if (result.status === 'unverified') {
+        access.reset();
+        return router.createUrlTree(['/no-access'], {
+          queryParams: { retry: '1' },
+        });
+      }
       if (result.status === 'denied') {
         return router.createUrlTree(['/no-access']);
       }

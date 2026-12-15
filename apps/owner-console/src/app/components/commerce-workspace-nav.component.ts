@@ -12,6 +12,7 @@ import { RouterLink, RouterLinkActive } from '@angular/router';
         *ngFor="let item of items"
         class="commerce-nav-link"
         [routerLink]="item.route"
+        queryParamsHandling="preserve"
         routerLinkActive="active"
         [routerLinkActiveOptions]="{ exact: item.exact ?? true }"
       >

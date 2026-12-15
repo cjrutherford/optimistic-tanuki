@@ -60,7 +60,7 @@ describe('PermissionService', () => {
       isAuthenticated$.next(true);
 
       const req = httpMock.expectOne(
-        `/api/permissions/user-roles/${mockProfileId}`
+        `/api/permissions/user-roles/${mockProfileId}?appScope=digital-homestead`
       );
       expect(req.request.method).toBe('GET');
       req.flush(mockUserRoles);
@@ -73,7 +73,7 @@ describe('PermissionService', () => {
     it('should clear permissions when logged out', fakeAsync(() => {
       isAuthenticated$.next(true);
       const req = httpMock.expectOne(
-        `/api/permissions/user-roles/${mockProfileId}`
+        `/api/permissions/user-roles/${mockProfileId}?appScope=digital-homestead`
       );
       req.flush(mockUserRoles);
       tick();
@@ -90,7 +90,7 @@ describe('PermissionService', () => {
     beforeEach(fakeAsync(() => {
       isAuthenticated$.next(true);
       const req = httpMock.expectOne(
-        `/api/permissions/user-roles/${mockProfileId}`
+        `/api/permissions/user-roles/${mockProfileId}?appScope=digital-homestead`
       );
       req.flush(mockUserRoles);
       tick();
@@ -125,7 +125,7 @@ describe('PermissionService', () => {
       ];
       isAuthenticated$.next(true);
       const req = httpMock.expectOne(
-        `/api/permissions/user-roles/${mockProfileId}`
+        `/api/permissions/user-roles/${mockProfileId}?appScope=digital-homestead`
       );
       req.flush(rolesWithWritePerm);
       tick();
@@ -138,14 +138,16 @@ describe('PermissionService', () => {
     it('should reload permissions', fakeAsync(() => {
       isAuthenticated$.next(true);
       let req = httpMock.expectOne(
-        `/api/permissions/user-roles/${mockProfileId}`
+        `/api/permissions/user-roles/${mockProfileId}?appScope=digital-homestead`
       );
       req.flush([]);
       tick();
       expect(service.hasFullAccess).toBe(false);
 
       service.refreshPermissions();
-      req = httpMock.expectOne(`/api/permissions/user-roles/${mockProfileId}`);
+      req = httpMock.expectOne(
+        `/api/permissions/user-roles/${mockProfileId}?appScope=digital-homestead`
+      );
       req.flush(mockUserRoles);
       tick();
 

@@ -20,14 +20,13 @@ export type OwnerAccessStatus =
   | 'owner'
   /** The account is signed in but holds no owner role. */
   | 'denied'
-  /** Roles could not be read; the server decides on each request. */
+  /** Roles could not be read. Retry before opening the console. */
   | 'unverified';
 
 export interface OwnerAccess {
   status: OwnerAccessStatus;
   /**
-   * Every permission is assumed. Only true when the gateway returned an owner
-   * role without its permission list; otherwise the listed permissions rule.
+   * Reserved for compatibility. Access requires explicit grants.
    */
   all: boolean;
   permissions: ReadonlySet<string>;
@@ -75,10 +74,7 @@ export class OwnerAccessService {
 
   /** Whether the loaded access grants a permission. Loads nothing itself. */
   can = (permission?: string): boolean =>
-    !permission ||
-    this.current.status === 'unverified' ||
-    this.current.all ||
-    this.current.permissions.has(permission);
+    !permission || this.current.permissions.has(permission);
 
   private fetch(): Observable<OwnerAccess> {
     const profileId = this.auth.getSessionUser()?.profileId;
@@ -97,7 +93,7 @@ export class OwnerAccessService {
             this.remember(
               error?.status === 403 || error?.status === 401
                 ? DENIED
-                : { status: 'unverified', all: true, permissions: new Set() }
+                : { status: 'unverified', all: false, permissions: new Set() }
             )
           )
         )
@@ -120,9 +116,9 @@ export class OwnerAccessService {
     if (!ownerRoles.length) {
       return DENIED;
     }
-    // An owner role whose permissions were not sent is trusted; the gateway
-    // still decides each request. A listed set narrows what the nav shows.
-    const all = ownerRoles.some((role) => !Array.isArray(role?.permissions));
+    if (ownerRoles.some((role) => !Array.isArray(role?.permissions))) {
+      return { ...DENIED, status: 'unverified' };
+    }
     const permissions = new Set(
       roles.flatMap((role) =>
         (role?.permissions ?? []).map((p) =>
@@ -130,6 +126,6 @@ export class OwnerAccessService {
         )
       )
     );
-    return { status: 'owner', all, permissions };
+    return { status: 'owner', all: false, permissions };
   }
 }

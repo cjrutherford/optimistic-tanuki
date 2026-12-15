@@ -1,3 +1,4 @@
+import { createHash, randomBytes } from 'node:crypto';
 import { BadRequestException } from '@nestjs/common';
 import { DataSource, EntityManager } from 'typeorm';
 import { VaultDocumentEntity } from '@optimistic-tanuki/business-security';
@@ -74,7 +75,7 @@ const createInMemoryStore = () => {
               row.documentId === where.documentId
           ) ?? null,
         select: undefined,
-        upsert: async (values: Partial<Row>) => {
+        insert: async (values: Partial<Row>) => {
           const existing = rows.find(
             (row) =>
               row.tenantId === values.tenantId &&
@@ -82,8 +83,7 @@ const createInMemoryStore = () => {
           );
           const next = { id: `doc-row-${rows.length + 1}`, ...values } as Row;
           if (existing) {
-            Object.assign(existing, next);
-            return existing;
+            throw new Error('duplicate');
           }
           rows.push(next);
           return next;
@@ -108,6 +108,7 @@ describe('VaultDocumentService', () => {
   let service: VaultDocumentService;
 
   beforeEach(() => {
+    process.env.VAULT_DOCUMENT_KEY = randomBytes(32).toString('hex');
     store = createInMemoryStore();
     service = new VaultDocumentService(store.asDataSource());
   });
@@ -124,7 +125,12 @@ describe('VaultDocumentService', () => {
       documentId,
       fileName,
       mimeType,
-      documentHash: 'a'.repeat(64),
+      documentHash: createHash('sha256')
+        .update(contentText || 'unreadable image')
+        .digest('hex'),
+      fileBase64: Buffer.from(contentText || 'unreadable image').toString(
+        'base64'
+      ),
       contentText,
     });
   };
@@ -156,15 +162,21 @@ describe('VaultDocumentService', () => {
       expect(row.kind).toBe('other');
     });
 
-    it('replaces the stored text when the same document is re-dropped', async () => {
-      await seed('wirepro-cpa', 'doc-1', 'deposition.txt', TRANSCRIPT_TEXT);
-      await seed('wirepro-cpa', 'doc-1', 'deposition.txt', 'A replacement.');
-
-      expect(store.rows).toHaveLength(1);
-      const result = await service.retrieve('wirepro-cpa', ['doc-1'], 'test');
-      expect(result.excerpts[0].text).toBe('A replacement.');
+    it('preserves held originals, authenticates restored content and denies other tenants', async () => {
+      await seed('wirepro-cpa', 'doc-1', 'case.txt', TRANSCRIPT_TEXT);
+      expect(store.rows[0].contentText).not.toContain(TRANSCRIPT_TEXT);
+      await expect(
+        seed('wirepro-cpa', 'doc-1', 'case.txt', 'replacement')
+      ).rejects.toThrow();
+      expect(await service.original('other', 'doc-1')).toBeNull();
+      expect((await service.original('wirepro-cpa', 'doc-1'))?.fileBase64).toBe(
+        Buffer.from(TRANSCRIPT_TEXT).toString('base64')
+      );
+      store.rows[0].documentHash = '0'.repeat(64);
+      await expect(service.original('wirepro-cpa', 'doc-1')).rejects.toThrow(
+        'authenticated'
+      );
     });
-
     it('refuses an ingest with no tenant rather than storing it unscoped', async () => {
       await expect(
         service.ingest({
@@ -173,6 +185,7 @@ describe('VaultDocumentService', () => {
           fileName: 'x.txt',
           mimeType: 'text/plain',
           documentHash: 'a'.repeat(64),
+          fileBase64: '',
           contentText: 'text',
         })
       ).rejects.toThrow(BadRequestException);

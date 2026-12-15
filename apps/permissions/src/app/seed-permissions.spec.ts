@@ -5,6 +5,30 @@ import { SeedData, validateSeedData } from './seed-permissions';
 const seedData = require('../assets/default-permissions.json') as SeedData;
 
 describe('permissions seed integrity', () => {
+  it('keeps intake and resource management grants on the two owner roles', () => {
+    for (const permission of [
+      'contact-leads.read',
+      'contact-leads.update',
+      'contact-leads.respond',
+      'store.resource.create',
+      'store.resource.update',
+      'store.resource.delete',
+    ]) {
+      expect(seedData.permissions).toContainEqual(
+        expect.objectContaining({ name: permission, appScope: 'owner-console' })
+      );
+      const roles = seedData.role_permissions
+        .filter(
+          (grant) =>
+            grant.permission === permission &&
+            grant.permissionAppScope === 'owner-console'
+        )
+        .map((grant) => grant.role)
+        .sort();
+      expect(roles).toEqual(['owner', 'owner_console_owner']);
+    }
+  });
+
   it('seeds the directory operator permissions for the owner-console owner roles', () => {
     for (const name of [
       'directory.review',

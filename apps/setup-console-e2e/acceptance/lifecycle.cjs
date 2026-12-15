@@ -27,7 +27,7 @@ async function port() {
   const compose = join(root, 'docker-compose.yaml');
   fs.writeFileSync(
     compose,
-    `name: ${composeName}\nservices:\n  probe:\n    image: alpine:latest\n    pull_policy: never\n    command: ["sleep", "300"]\n    network_mode: none\n    read_only: true\n    cap_drop: [ALL]\n`
+    `name: ${composeName}\nservices:\n  unselected:\n    image: alpine:latest\n    pull_policy: never\n    network_mode: none\n  probe:\n    image: alpine:latest\n    pull_policy: never\n    command: ["sleep", "300"]\n    stop_grace_period: 1s\n    network_mode: none\n    read_only: true\n    cap_drop: [ALL]\n`
   );
   const log = fs.openSync(join(root, 'process.log'), 'a');
   const env = {
@@ -86,7 +86,7 @@ async function port() {
         ...(body ? { 'content-type': 'application/json' } : {}),
       },
       body: body ? JSON.stringify(body) : undefined,
-      signal: AbortSignal.timeout(5000),
+      signal: AbortSignal.timeout(path === '/api/setup/deploy' ? 30000 : 5000),
     });
   const stateDir = join(root, '.runtime-artifacts/setup-console');
   const tokenFile = join(stateDir, `${setupPort}.access-token`);
@@ -184,6 +184,15 @@ async function port() {
       'initial setup exits after activation'
     );
     assert.equal(setup.exitCode, 0);
+    assert.equal(
+      execFileSync(
+        'docker',
+        ['compose', '-f', compose, 'ps', '-aq', 'unselected'],
+        { encoding: 'utf8' }
+      ).trim(),
+      ''
+    );
+
     assert.ok(fs.existsSync(join(root, '.setup-complete')));
     await wait(async () => {
       try {
@@ -204,6 +213,58 @@ async function port() {
     const status = await (await request('/api/setup/status', token)).json();
     assert.equal(status.phase, 'reconfigure');
     assert.equal(status.configured, false);
+    // A bad service selection must leave the previously running release intact.
+    const broken = structuredClone(config);
+    broken.services = [{ serviceId: 'missing-upgrade', enabled: true }];
+    broken.environment.services = ['missing-upgrade'];
+    assert.ok((await request('/api/setup/state', token, 'PUT', broken)).ok);
+    const failedUpgrade = await (
+      await request('/api/setup/deploy', token, 'POST', {})
+    ).json();
+    assert.equal(failedUpgrade.success, false);
+    assert.match(failedUpgrade.message, /missing-upgrade/);
+    const runningProbe = () =>
+      execFileSync(
+        'docker',
+        ['compose', '-f', compose, 'ps', '--status', 'running', '-q', 'probe'],
+        { encoding: 'utf8' }
+      ).trim();
+    assert.equal(runningProbe(), id);
+    assert.ok(fs.existsSync(join(root, '.setup-complete')));
+    assert.equal(
+      (await (await request('/api/setup/deploy-progress', token)).json())
+        .activePhase,
+      'error'
+    );
+    // Restore the known-good selection, and deploy an observable new revision.
+    assert.ok((await request('/api/setup/state', token, 'PUT', config)).ok);
+    fs.appendFileSync(compose, '    labels:\n      fixture.revision: "2"\n');
+    const recovery = await (
+      await request('/api/setup/deploy', token, 'POST', {})
+    ).json();
+    assert.equal(recovery.success, true, recovery.message);
+    const upgraded = runningProbe();
+    assert.ok(upgraded && upgraded !== id);
+    assert.equal(
+      execFileSync(
+        'docker',
+        [
+          'inspect',
+          '--format',
+          '{{index .Config.Labels "fixture.revision"}}',
+          upgraded,
+        ],
+        { encoding: 'utf8' }
+      ).trim(),
+      '2'
+    );
+    assert.equal(
+      (await (await request('/api/setup/deploy-progress', token)).json()).error,
+      null
+    );
+    pass(
+      'failed upgrade preserves the running service and corrected retry installs revision 2'
+    );
     config.environment.namespace = 'changed-fixture';
     await request('/api/setup/state', token, 'PUT', config);
     assert.equal(

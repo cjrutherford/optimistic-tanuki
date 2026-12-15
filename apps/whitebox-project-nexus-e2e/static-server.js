@@ -52,6 +52,11 @@ const server = http.createServer((req, res) => {
     proxyApi(req, res, urlPath);
     return;
   }
+  if (urlPath.startsWith('/api/')) {
+    res.writeHead(503);
+    res.end();
+    return;
+  }
   let filePath = path.join(root, urlPath);
   if (!filePath.startsWith(root)) {
     res.writeHead(403);
@@ -67,7 +72,7 @@ const server = http.createServer((req, res) => {
       fs.createReadStream(filePath).pipe(res);
       return;
     }
-    fs.readFile(path.join(root, 'index.html'), (indexErr, data) => {
+    fs.readFile(path.join(root, 'index.csr.html'), (indexErr, data) => {
       if (indexErr) {
         res.writeHead(500);
         res.end();

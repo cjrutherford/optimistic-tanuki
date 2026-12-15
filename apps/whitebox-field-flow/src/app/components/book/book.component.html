@@ -13,6 +13,9 @@
       {{ formError }}
     </div>
 
+    @if(!auth.currentUser()){
+    <p><a routerLink="/login">Sign in to book this estimate</a></p>
+    }
     <form (ngSubmit)="submitBooking()" class="booking-layout">
       <!-- Scheduling Fields -->
       <otui-card class="form-card">
@@ -95,7 +98,7 @@
         </div>
 
         <lib-text-input
-          label="Mobile phone (for SMS alerts)"
+          label="Mobile phone"
           placeholder="(912) 555-0184"
           [(ngModel)]="mobilePhone"
           name="mobilePhone"
@@ -193,7 +196,7 @@
               >
             </div>
             <div class="summary-line highlight-deposit">
-              <span>Required deposit</span>
+              <span>Estimated deposit</span>
               <otui-badge [tone]="'brand'" [emphasis]="'solid'">
                 {{ est.currency || 'USD' }}
                 {{ est.depositAmount | number : '1.2-2' }}
@@ -214,15 +217,17 @@
             [tone]="'brand'"
             [emphasis]="'solid'"
             [type]="'submit'"
-            [disabled]="isSubmitting || isAvailabilityLoading"
+            [disabled]="
+              isSubmitting || isAvailabilityLoading || !auth.currentUser()
+            "
           >
-            Proceed to deposit
+            Book trial appointment
           </otui-button>
         </div>
 
         <p class="secure-note">
-          Credit card deposit is processed securely. Balance is payable upon
-          satisfactory completion of service.
+          Sign in before booking. This trial collects no payment and sends no
+          crew.
         </p>
       </otui-card>
     </form>

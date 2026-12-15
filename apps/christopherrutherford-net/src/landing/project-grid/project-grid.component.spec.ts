@@ -40,7 +40,7 @@ describe('ProjectGridComponent', () => {
       card.querySelector('h3')?.textContent?.trim()
     );
 
-    expect(cards).toHaveLength(19);
+    expect(cards).toHaveLength(20);
     expect(names).toContain('Opportunity Compass');
     expect(names).toContain('UI Playground');
     expect(names.sort()).toEqual(
@@ -106,7 +106,7 @@ describe('ProjectGridComponent', () => {
       card.textContent?.includes('Towne Square')
     );
 
-    expect(cards).toHaveLength(20);
+    expect(cards).toHaveLength(21);
     expect(cards.map((card) => card.textContent).join(' ')).not.toContain(
       'HAI company site'
     );
@@ -116,6 +116,8 @@ describe('ProjectGridComponent', () => {
     expect(
       cards.some((card) => card.textContent?.includes('Client Without UI'))
     ).toBe(false);
+    expect(newPublic?.querySelector('a.primary')).toBeNull();
+    expect(reclassified?.querySelector('a.primary')).toBeNull();
     expect(newPublic?.textContent).toContain(
       'New Public App is part of the platform.'
     );
@@ -135,10 +137,10 @@ describe('ProjectGridComponent', () => {
       element.querySelectorAll<HTMLAnchorElement>('.portfolio-actions a')
     );
 
-    expect(links).toHaveLength(20);
+    expect(links).toHaveLength(23);
     expect(
       links.filter((link) => link.textContent?.includes('View source'))
-    ).toHaveLength(19);
+    ).toHaveLength(20);
     expect(
       links
         .filter((link) => link.textContent?.includes('View source'))
@@ -147,16 +149,20 @@ describe('ProjectGridComponent', () => {
     expect(
       links.some((link) => link.href.includes('christopherrutherford-net'))
     ).toBe(false);
-    expect(element.textContent).toContain('Source in workspace');
+    expect(element.textContent).toContain('Development project');
     expect(element.querySelector('a[href*="localhost"]')).toBeNull();
     expect(element.textContent).not.toContain('Open app');
     expect(element.textContent).not.toMatch(/whitebox|matrix/i);
     expect(
-      links.filter((link) => link.textContent?.includes('Visit site'))
-    ).toHaveLength(1);
-    expect(
-      links.find((link) => link.textContent?.includes('Visit site'))?.href
-    ).toBe('https://forgeofwill.com/');
+      links
+        .filter((link) => link.textContent?.includes('Visit site'))
+        .map((link) => link.href)
+        .sort()
+    ).toEqual([
+      'https://forgeofwill.com/',
+      'https://optimistic-tanuki.com/',
+      'https://towne-square.com/',
+    ]);
     expect(
       Array.from(
         element.querySelectorAll<HTMLImageElement>('.portfolio-mark img')

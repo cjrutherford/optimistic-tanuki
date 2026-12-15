@@ -1,0 +1,24 @@
+name: ot-security
+services:
+  loki:
+    image: grafana/loki:3.7.11@sha256:4c86f2ad5003304c8da84d29da2279b04eb999d716f8089c88e4fa4a44b0781e
+    restart: unless-stopped
+    command: ['-config.file=/etc/loki/central.yaml']
+    security_opt: ['no-new-privileges:true']
+    cap_drop: ['ALL']
+    mem_limit: 1536m
+    cpus: 1.5
+    volumes:
+      - ./loki.yaml:/etc/loki/central.yaml:ro
+      - data:/loki
+    networks: [telemetry]
+    logging:
+      options:
+        max-size: '10m'
+        max-file: '3'
+networks:
+  telemetry:
+    name: ot-telemetry
+    internal: true
+volumes:
+  data:

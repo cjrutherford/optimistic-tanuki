@@ -11,6 +11,7 @@
     "noImplicitReturns": true,
     "noFallthroughCasesInSwitch": true
   },
+  "exclude": ["trial"],
   "include": [
     "**/*.ts",
     "**/*.js",

@@ -19,7 +19,7 @@ export const PROFILE = {
     github: 'https://github.com/cjrutherford',
     linkedin: 'https://www.linkedin.com/in/thecjrutherford',
     /** Approved resume PDF. Renders as a link only when set. */
-    resume: '/assets/christopher-rutherford-resume.pdf',
+    resume: '/assets/christopher-rutherford-resume.pdf?v=9657123d',
     /** Public contact address. */
     email: 'chris@christopherrutherford.net',
     /** Independent engineering company. */

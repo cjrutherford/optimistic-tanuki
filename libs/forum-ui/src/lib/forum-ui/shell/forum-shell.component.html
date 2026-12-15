@@ -1,4 +1,56 @@
 <div class="forum-shell">
+  @if(reporting){ @if(!isLoggedIn()){<a
+    class="forum-sign-in"
+    href="/login?from=forum"
+    >Sign in to post or report a concern</a
+  >} @if(userHasPermission('forum.moderate')){
+  <otui-button [disabled]="busy()" (action)="openQueue()"
+    >Review reports</otui-button
+  >
+  @if(queue();as reports){
+  <otui-card class="report-queue"
+    ><h2>Pending reports</h2>
+    @for(report of reports;track report.id){
+    <p>
+      {{ report.contentType }} · {{ report.reason }} · {{ report.description }}
+    </p>
+    <otui-button (action)="viewTarget(report)">View discussion</otui-button>
+    <otui-button [disabled]="busy()" (action)="review(report, 'reviewed')"
+      >Mark reviewed</otui-button
+    >
+    <otui-button [disabled]="busy()" (action)="review(report, 'dismissed')"
+      >Dismiss report</otui-button
+    >
+    } @empty {
+    <p role="status">No reports awaiting review.</p>
+    }
+    <otui-button (action)="queue.set(null)"
+      >Close reports</otui-button
+    > </otui-card
+  >} } @if(target();as item){
+  <otui-modal
+    [visible]="true"
+    [heading]="'Report ' + item.contentType"
+    (closeModal)="!busy() && target.set(null)"
+  >
+    <lib-select
+      label="Reason"
+      [options]="reasons"
+      [(ngModel)]="reason"
+    ></lib-select>
+    <lib-text-area
+      label="Additional details (optional)"
+      [maxlength]="2000"
+      [(ngModel)]="details"
+    ></lib-text-area>
+    <p role="status">{{ notice() }}</p>
+    <otui-button [disabled]="busy()" (action)="submitReport()"
+      >Send report</otui-button
+    >
+  </otui-modal>
+  } @else {
+  <p role="status">{{ notice() }}</p>
+  } }
   <!-- Navigation and Header -->
   <div class="forum-header">
     @if(userHasPermission('forum.topic.create')) {
@@ -134,7 +186,10 @@
 
     @if (showEmptyTopics() && !loading()) {
     <otui-card class="empty-state">
-      <p>No topics found. Be the first to create one!</p>
+      <p>
+        No topics yet. @if(userHasPermission('forum.topic.create')){Create the
+        first topic.}
+      </p>
     </otui-card>
     } }
 
@@ -217,7 +272,10 @@
           [class.plain-text]="isPlainText(currentThread()!.content)"
           [innerHTML]="currentThread()!.content"
         ></div>
-        } @if (canDeleteThread(currentThread()!)) {
+        } @if(reporting && isLoggedIn()){<otui-button
+          (action)="beginReport('thread', currentThread()!.id)"
+          >Report thread</otui-button
+        >} @if (canDeleteThread(currentThread()!)) {
         <otui-button
           variant="danger"
           (click)="$event.stopPropagation()"
@@ -237,10 +295,14 @@
         <otui-card class="loading" role="status">Loading posts...</otui-card>
         } @for (post of posts(); track post.id) {
         <lib-forum-post
+          [attr.id]="'post-' + post.id"
           [post]="post"
           [author]="authors()[post.profileId]"
         ></lib-forum-post>
-        }
+        @if(reporting && isLoggedIn()){<otui-button
+          (action)="beginReport('post', post.id)"
+          >Report post</otui-button
+        >} }
       </div>
 
       @if (postsLoadError()) {
@@ -252,7 +314,10 @@
       </otui-card>
       } @if (showEmptyPosts() && !detailLoading() && !postsLoadError()) {
       <otui-card class="empty-state">
-        <p>No posts in this thread yet. Be the first to post!</p>
+        <p>
+          No posts in this thread yet.
+          @if(userHasPermission('forum.post.create')){Be the first to post!}
+        </p>
       </otui-card>
       }
     </div>

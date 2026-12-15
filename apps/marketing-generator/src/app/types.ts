@@ -116,6 +116,14 @@ export interface BrandProfile {
 }
 
 export interface GenerationRequest {
+  studioFormat?:
+    | 'flyer'
+    | 'poster'
+    | 'email'
+    | 'ad'
+    | 'card'
+    | 'brochure'
+    | 'social';
   customers?: string;
   location?: string;
   destination?: string;
@@ -214,6 +222,11 @@ export interface CampaignAsset {
 }
 
 export interface CampaignConcept {
+  brochureCopy?: {
+    insideLeft: string;
+    insideCenter: string;
+    insideRight: string;
+  };
   id: string;
   angle: string;
   generationMode: GenerationMode;

@@ -442,7 +442,9 @@ describe('AppConfigDesignerComponent', () => {
       changeSummary: 'Launch summary',
     });
     expect(component.statusMessage).toContain('published');
-    expect(navigate).toHaveBeenCalledWith(['/dashboard/app-config']);
+    expect(navigate).toHaveBeenCalledWith(['/dashboard/app-config'], {
+      queryParams: { slug: 'north-site' },
+    });
   });
 
   it('rolls back to a selected revision from release history', () => {
@@ -599,7 +601,7 @@ describe('AppConfigDesignerComponent', () => {
         density: 3,
       },
       background: {
-        sourceType: 'asset',
+        sourceType: 'url',
         src: '/assets/preview-hero.jpg',
         alt: 'Preview hero',
         fit: 'cover',

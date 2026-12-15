@@ -299,7 +299,14 @@ test.describe('Every confirmation dialog shows its content (mocked API)', () => 
       await installApiMocks(page, demoMockOptions());
       await signInAsOwner(page, 'owner@example.test', 'irrelevant');
       await selectTown(page, DEMO_TOWN.id);
-      await openLeaf(page, target(c.path), DEMO_TOWN.id);
+      if (
+        c.path === '/dashboard/store/products' ||
+        c.path === '/dashboard/theme'
+      ) {
+        await page.goto(c.path + '?slug=north-site');
+      } else {
+        await openLeaf(page, target(c.path), DEMO_TOWN.id);
+      }
       const dialog = page.locator('.modal-dialog');
       // A click that lands before the page has hydrated does nothing, so the
       // click is repeated until the dialog is there.

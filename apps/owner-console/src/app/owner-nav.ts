@@ -414,7 +414,7 @@ export const OWNER_NAV: readonly OwnerNavGroup[] = [
         path: '/dashboard/contacts',
         countSource: 'leads.new',
         icon: '✉',
-        requiredPermission: 'app-config.update',
+        requiredPermission: 'contact-leads.read',
         keywords: ['crm', 'contacts', 'inquiries'],
       },
       {

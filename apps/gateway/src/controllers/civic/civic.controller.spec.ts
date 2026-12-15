@@ -1,5 +1,10 @@
 import { Test, TestingModule } from '@nestjs/testing';
-import { BadRequestException, NotFoundException } from '@nestjs/common';
+import {
+  ExecutionContext,
+  ForbiddenException,
+  BadRequestException,
+  NotFoundException,
+} from '@nestjs/common';
 import { of, throwError } from 'rxjs';
 import { ServiceTokens } from '@optimistic-tanuki/constants';
 import {
@@ -8,8 +13,12 @@ import {
 } from '@optimistic-tanuki/models';
 import { AuthGuard } from '../../auth/auth.guard';
 import { PermissionsGuard } from '../../guards/permissions.guard';
-import { TenantContextGuard } from '../../guards/tenant-context.guard';
-import { CivicController } from './civic.controller';
+import {
+  TenantContextGuard,
+  TenantResolverService,
+} from '../../guards/tenant-context.guard';
+import { configureCivicLocalities } from './civic-localities';
+import { CivicController, CivicStaffGuard } from './civic.controller';
 
 describe('CivicController', () => {
   let controller: CivicController;
@@ -197,5 +206,48 @@ describe('CivicController', () => {
     await expect(
       controller.getAgendas(undefined, undefined, undefined, tenantReq)
     ).rejects.toThrow('civic down');
+  });
+});
+
+describe('Civic publishing localities', () => {
+  it('rejects duplicate hosts and towns instead of replacing staff assignments', () => {
+    const entry = {
+      tenantId: 'nashville-ga',
+      name: 'Nashville',
+      host: 'council.example.org',
+      staffUserIds: ['staff'],
+    };
+    for (const duplicate of [
+      { ...entry, tenantId: 'elsewhere' },
+      { ...entry, host: 'other.example.org' },
+    ]) {
+      expect(() =>
+        configureCivicLocalities(
+          new TenantResolverService([]),
+          JSON.stringify([entry, duplicate])
+        )
+      ).toThrow('conflicting');
+    }
+  });
+  it('fails closed without a matching resolved town and assigned staff ID', () => {
+    const guard = new CivicStaffGuard();
+    const tenant = {
+      tenantId: 'town',
+      metadata: { civicStaffUserIds: ['staff'] },
+    };
+    const valid = { tenant, tenantId: 'town', user: { userId: 'staff' } };
+    const check = (request: unknown) =>
+      guard.canActivate({
+        switchToHttp: () => ({ getRequest: () => request }),
+      } as ExecutionContext);
+    expect(check(valid)).toBe(true);
+    for (const request of [
+      { ...valid, user: undefined },
+      { ...valid, tenant: undefined },
+      { ...valid, tenantId: 'other' },
+      { ...valid, user: { userId: 'other' } },
+    ]) {
+      expect(() => check(request)).toThrow(ForbiddenException);
+    }
   });
 });

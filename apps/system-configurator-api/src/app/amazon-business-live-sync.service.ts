@@ -39,7 +39,9 @@ export class AmazonBusinessLiveSyncService {
     const sourceSkus = new Set(offers.map((offer) => offer.sourceSku));
     return (await this.supplierOfferImportService.listRecentOffers()).filter(
       (offer) =>
-        offer.vendor === 'Amazon Business' && sourceSkus.has(offer.sourceSku)
+        offer.vendor === 'Amazon Business' &&
+        offer.sourceChannel === 'live-api' &&
+        sourceSkus.has(offer.sourceSku)
     );
   }
 }

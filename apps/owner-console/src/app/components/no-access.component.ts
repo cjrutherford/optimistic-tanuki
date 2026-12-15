@@ -1,3 +1,4 @@
+import { StateMessageComponent } from '@optimistic-tanuki/common-ui';
 import { Component, inject } from '@angular/core';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { HOME_PATH } from '../owner-nav';
@@ -7,10 +8,18 @@ import { OwnerAccessService } from '../services/owner-access.service';
 @Component({
   selector: 'app-no-access',
   standalone: true,
-  imports: [RouterLink],
+  imports: [RouterLink, StateMessageComponent],
   template: `
     <section class="no-access" aria-labelledby="no-access-title">
-      @if (missing) {
+      @if (retry) {
+      <otui-state-message
+        kind="error"
+        tone="warning"
+        headline="We couldn't verify your access"
+        body="Try again to reload your permissions."
+      />
+      <a class="home" [routerLink]="homePath">Retry access check</a>
+      } @else if (missing) {
       <h1 id="no-access-title">
         You don't have access to {{ page || 'this page' }}
       </h1>
@@ -91,6 +100,7 @@ export class NoAccessComponent {
   private readonly access = inject(OwnerAccessService);
   private readonly params = inject(ActivatedRoute).snapshot.queryParamMap;
 
+  readonly retry = this.params.get('retry') === '1';
   readonly homePath = HOME_PATH;
   /** Permission the page needs, when the owner was sent here by a page guard. */
   readonly missing = this.params.get('missing');

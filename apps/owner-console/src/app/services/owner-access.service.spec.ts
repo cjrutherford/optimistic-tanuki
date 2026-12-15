@@ -39,14 +39,14 @@ describe('OwnerAccessService', () => {
   const request = () =>
     http.expectOne((req) => req.url === '/api/permissions/user-roles/p1');
 
-  it('treats an owner role as full access', () => {
+  it('requires a permission list even for owners', () => {
     const { result } = load();
     const req = request();
     expect(req.request.params.get('appScope')).toBe('owner-console');
     req.flush([{ role: { name: 'owner_console_owner' } }]);
 
-    expect(result()?.status).toBe('owner');
-    expect(service.can('anything.at.all')).toBe(true);
+    expect(result()?.status).toBe('unverified');
+    expect(service.can('anything.at.all')).toBe(false);
   });
 
   it('narrows an owner role to its listed permissions', () => {
@@ -80,11 +80,11 @@ describe('OwnerAccessService', () => {
     expect(result()?.status).toBe('denied');
   });
 
-  it('leaves the decision to the server when roles cannot be read', () => {
+  it('fails closed when roles cannot be read', () => {
     const { result } = load();
     request().flush({}, { status: 500, statusText: 'Server Error' });
     expect(result()?.status).toBe('unverified');
-    expect(service.can('users.manage')).toBe(true);
+    expect(service.can('users.manage')).toBe(false);
   });
 
   it('denies without a profile and does not call the gateway', () => {

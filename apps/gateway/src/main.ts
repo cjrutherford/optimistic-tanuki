@@ -1,3 +1,4 @@
+import { ownerConsoleAudit } from './bootstrap/owner-console-audit';
 import { installPayloadFreeLogging } from '@optimistic-tanuki/logger';
 /**
  * This is not a production server yet!
@@ -68,6 +69,7 @@ async function bootstrap() {
   if (trustProxy !== undefined) {
     app.getHttpAdapter().getInstance().set('trust proxy', trustProxy);
   }
+  app.use(ownerConsoleAudit);
   app.use(applyGatewaySecurityHeaders);
   app.use(applyDirectoryNoStore);
   app.use(statocystOAuthCors());
@@ -104,7 +106,7 @@ async function bootstrap() {
     methods: 'GET,HEAD,PUT,PATCH,POST,DELETE',
     credentials: true,
     allowedHeaders:
-      'Authorization,Content-Type,X-Requested-With,X-ot-appscope,X-ot-app-id,X-ot-session-mode,X-ot-deletion-receipt',
+      'Authorization,Content-Type,X-Requested-With,X-ot-appscope,X-ot-app-id,X-ot-session-mode,X-ot-deletion-receipt,X-Statocyst-Device',
     preflightContinue: false,
     optionsSuccessStatus: 204,
   };

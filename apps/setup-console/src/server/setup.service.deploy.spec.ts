@@ -455,8 +455,7 @@ describe('SetupService deployment pipeline', () => {
 
       await expect(service.deployServices()).resolves.toEqual({
         success: true,
-        message:
-          'Services pulled, recreated, and seeded through the batched production rollout script.',
+        message: 'Selected services pulled and recreated with Docker Compose.',
       });
 
       // Two pull batches (2 + 1) followed by the single recreate command.

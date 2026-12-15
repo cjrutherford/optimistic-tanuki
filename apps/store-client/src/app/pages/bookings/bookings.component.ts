@@ -1,3 +1,9 @@
+import { CheckoutService } from '../../services/checkout.service';
+import {
+  ButtonComponent,
+  StateMessageComponent,
+} from '@optimistic-tanuki/common-ui';
+import { TextInputComponent } from '@optimistic-tanuki/form-ui';
 import { Component, OnInit, PLATFORM_ID, inject } from '@angular/core';
 import { CommonModule, isPlatformBrowser } from '@angular/common';
 import { FormsModule } from '@angular/forms';
@@ -11,11 +17,18 @@ import {
 @Component({
   selector: 'app-bookings',
   standalone: true,
-  imports: [CommonModule, FormsModule],
+  imports: [
+    CommonModule,
+    FormsModule,
+    ButtonComponent,
+    StateMessageComponent,
+    TextInputComponent,
+  ],
   templateUrl: './bookings.component.html',
   styleUrls: ['./bookings.component.scss'],
 })
 export class BookingsComponent implements OnInit {
+  readonly checkout = inject(CheckoutService);
   private readonly platformId = inject(PLATFORM_ID);
   resources: Resource[] = [];
   userAppointments: Appointment[] = [];
@@ -30,7 +43,7 @@ export class BookingsComponent implements OnInit {
 
   // Booking form
   bookingForm: CreateAppointmentRequest = {
-    userId: 'current-user-id', // TODO: Get from auth service
+    userId: 'me',
     resourceId: '',
     title: '',
     description: '',
@@ -72,8 +85,7 @@ export class BookingsComponent implements OnInit {
   }
 
   loadUserAppointments(): void {
-    // TODO: Get actual user ID from auth service
-    this.storeService.getUserAppointments('current-user-id').subscribe({
+    this.storeService.getUserAppointments('me').subscribe({
       next: (appointments) => {
         this.userAppointments = appointments;
       },
@@ -93,7 +105,7 @@ export class BookingsComponent implements OnInit {
   openBookingModal(resource: Resource): void {
     this.selectedResource = resource;
     this.bookingForm = {
-      userId: 'current-user-id', // TODO: Get from auth service
+      userId: 'me',
       resourceId: resource.id,
       title: '',
       description: '',
@@ -113,52 +125,32 @@ export class BookingsComponent implements OnInit {
   }
 
   submitBooking(): void {
-    if (!this.selectedResource) return;
-
-    this.loading = true;
-    this.error = null;
-    this.successMessage = null;
-
-    // Check availability first
-    this.storeService
-      .checkResourceAvailability(
-        this.selectedResource.id,
-        this.bookingForm.startTime,
-        this.bookingForm.endTime
-      )
-      .subscribe({
-        next: (isAvailable) => {
-          if (!isAvailable) {
-            this.error =
-              'This resource is not available for the selected time slot. Please choose a different time.';
-            this.loading = false;
-            return;
-          }
-
-          // Create the appointment
-          this.storeService.createAppointment(this.bookingForm).subscribe({
-            next: (appointment) => {
-              this.successMessage =
-                'Booking created successfully! Pending approval.';
-              this.loading = false;
-              this.loadUserAppointments();
-              setTimeout(() => {
-                this.closeBookingModal();
-              }, 2000);
-            },
-            error: (err) => {
-              this.error = 'Failed to create booking. Please try again.';
-              this.loading = false;
-              console.error(err);
-            },
-          });
-        },
-        error: (err) => {
-          this.error = 'Failed to check availability. Please try again.';
-          this.loading = false;
-          console.error(err);
-        },
-      });
+    const resource = this.selectedResource;
+    if (!resource || !this.checkout.enabled()) return;
+    const start = new Date(this.bookingForm.startTime),
+      end = new Date(this.bookingForm.endTime);
+    const duration = end.getTime() - start.getTime();
+    const amountCents = Math.round(
+      (Math.round(Number(resource.hourlyRate) * 100) * duration) / 3600000
+    );
+    if (
+      !this.bookingForm.title.trim() ||
+      !(start.getTime() > Date.now() + 45 * 60000) ||
+      !(duration > 0 && duration < 86400000) ||
+      !(amountCents >= 50)
+    ) {
+      this.error =
+        'Enter a title and a valid time at least 45 minutes from now. The minimum charge is $0.50.';
+      return;
+    }
+    this.checkout.review({
+      kind: 'booking',
+      title: this.bookingForm.title,
+      resourceId: resource.id,
+      startTime: start.toISOString(),
+      endTime: end.toISOString(),
+      amountCents,
+    });
   }
 
   toggleMyBookings(): void {

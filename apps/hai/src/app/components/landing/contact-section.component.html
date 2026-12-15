@@ -10,23 +10,24 @@
   <p class="contact-intro">{{ contactLead.description }}</p>
   <p class="contact-guidance">
     {{ serviceArea }} Please don't put passwords or other access credentials in
-    your message.
+    your message. We store your inquiry and email it to HAI owners so they can
+    respond.
   </p>
   <p class="sla-notice" role="note">
-    A platform owner will personally acknowledge your message within one
-    business hour, counted Monday–Friday, 9 a.m.–5 p.m. Eastern. Service timing
-    depends on the work requested.
+    We aim to reply personally within one business hour, counted Monday–Friday,
+    9 a.m.–5 p.m. Eastern. Service timing depends on the work requested.
   </p>
   <lib-contact-form
     [bannerImage]="'assets/contact-office-shelf.webp'"
     [title]="'Send HAI a message'"
+    [disabled]="submittingContact"
     [buttonText]="submittingContact ? 'Sending…' : 'Send Message'"
     [subjects]="contactSubjects"
     [initialMessage]="contactPrefill"
     [initialSubject]="initialSubject"
     (formSubmit)="formSubmit.emit($event)"
   ></lib-contact-form>
-  @if (contactStatus) {
-  <p class="contact-status" aria-live="polite">{{ contactStatus }}</p>
-  }
+  <p class="contact-status" role="status" aria-live="polite" aria-atomic="true">
+    {{ submittingContact ? 'Sending your message…' : contactStatus }}
+  </p>
 </section>

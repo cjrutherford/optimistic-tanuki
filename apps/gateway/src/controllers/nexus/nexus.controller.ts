@@ -21,6 +21,10 @@ import { ClientProxy } from '@nestjs/microservices';
 import { firstValueFrom } from 'rxjs';
 import { Response } from 'express';
 import {
+  NEXUS_LIST_PROJECTS,
+  NEXUS_HISTORY,
+  NEXUS_TRANSITION,
+  NEXUS_GET_PHOTOS,
   NEXUS_CREATE_MILESTONE,
   NEXUS_GET_CHANGE_ORDERS,
   NEXUS_GET_CHANGE_ORDER_DOCUMENT,
@@ -40,7 +44,7 @@ import {
   InspectionPhotoResponseDto,
   InspectionPhotoUploadDto,
   ProjectMilestoneDto,
-  RegisterDrawingDto,
+  DrawingRevisionDto,
   UpdateMilestoneDto,
 } from '@optimistic-tanuki/models';
 import { AuthGuard } from '../../auth/auth.guard';
@@ -48,7 +52,7 @@ import { TenantContextGuard } from '../../guards/tenant-context.guard';
 
 type NexusRequest = {
   tenantId?: string;
-  tenantContext?: unknown;
+  user?: { profileId?: string };
 };
 
 @ApiTags('nexus')
@@ -62,6 +66,36 @@ export class NexusController {
     private readonly projectPlanningClient: ClientProxy
   ) {}
 
+  private identity(req: NexusRequest) {
+    const tenantId = this.requireTenantId(req);
+    const profileId = req.user?.profileId;
+    if (!profileId) throw new NotFoundException('Project profile required.');
+    return { tenantId, profileId };
+  }
+  @Get('projects')
+  list(@Req() req: NexusRequest) {
+    return firstValueFrom(
+      this.projectPlanningClient.send(NEXUS_LIST_PROJECTS, this.identity(req))
+    );
+  }
+  @Get('projects/:id/history')
+  history(@Param('id') projectId: string, @Req() req: NexusRequest) {
+    return firstValueFrom(
+      this.projectPlanningClient.send(NEXUS_HISTORY, {
+        ...this.identity(req),
+        projectId,
+      })
+    );
+  }
+  @Get('projects/:id/photos')
+  photos(@Param('id') projectId: string, @Req() req: NexusRequest) {
+    return firstValueFrom(
+      this.projectPlanningClient.send(NEXUS_GET_PHOTOS, {
+        ...this.identity(req),
+        projectId,
+      })
+    );
+  }
   @Get('projects/:id/milestones')
   @ApiOperation({ summary: 'Get commercial construction phase schedule' })
   @ApiResponse({
@@ -77,7 +111,7 @@ export class NexusController {
     return firstValueFrom(
       this.projectPlanningClient.send<ProjectMilestoneDto[]>(
         NEXUS_GET_MILESTONES,
-        { tenantId: this.requireTenantId(req), projectId }
+        { ...this.identity(req), projectId }
       )
     );
   }
@@ -91,6 +125,7 @@ export class NexusController {
     type: ProjectMilestoneDto,
   })
   async updateMilestone(
+    @Param('id') projectId: string,
     @Param('mId') milestoneId: string,
     @Body() dto: UpdateMilestoneDto & { predecessorIds?: string[] },
     @Req() req: NexusRequest
@@ -98,7 +133,7 @@ export class NexusController {
     return firstValueFrom(
       this.projectPlanningClient.send<ProjectMilestoneDto>(
         NEXUS_UPDATE_MILESTONE,
-        { tenantId: this.requireTenantId(req), id: milestoneId, ...(dto ?? {}) }
+        { ...dto, ...this.identity(req), projectId, id: milestoneId }
       )
     );
   }
@@ -120,9 +155,9 @@ export class NexusController {
       this.projectPlanningClient.send<ProjectMilestoneDto>(
         NEXUS_CREATE_MILESTONE,
         {
-          tenantId: this.requireTenantId(req),
+          ...dto,
+          ...this.identity(req),
           projectId,
-          ...(dto ?? {}),
         }
       )
     );
@@ -143,7 +178,7 @@ export class NexusController {
   ): Promise<DrawingManifestDto> {
     return firstValueFrom(
       this.projectPlanningClient.send<DrawingManifestDto>(NEXUS_GET_DRAWINGS, {
-        tenantId: this.requireTenantId(req),
+        ...this.identity(req),
         projectId,
       })
     );
@@ -166,8 +201,8 @@ export class NexusController {
       this.projectPlanningClient.send<InspectionPhotoResponseDto>(
         NEXUS_UPLOAD_INSPECTION_PHOTO,
         {
-          tenantId: this.requireTenantId(req),
-          ...(dto ?? {}),
+          ...dto,
+          ...this.identity(req),
           projectId,
         }
       )
@@ -184,16 +219,16 @@ export class NexusController {
   })
   async registerDrawing(
     @Param('id') projectId: string,
-    @Body() dto: RegisterDrawingDto,
+    @Body() dto: DrawingRevisionDto,
     @Req() req: NexusRequest
   ): Promise<DrawingManifestDto> {
     return firstValueFrom(
       this.projectPlanningClient.send<DrawingManifestDto>(
         NEXUS_REGISTER_DRAWING,
         {
-          tenantId: this.requireTenantId(req),
+          ...dto,
+          ...this.identity(req),
           projectId,
-          ...(dto ?? {}),
         }
       )
     );
@@ -216,8 +251,8 @@ export class NexusController {
       this.projectPlanningClient.send<ChangeOrderResponseDto>(
         NEXUS_SUBMIT_CHANGE_ORDER,
         {
-          tenantId: this.requireTenantId(req),
-          ...(dto ?? {}),
+          ...dto,
+          ...this.identity(req),
           projectId,
         }
       )
@@ -238,7 +273,7 @@ export class NexusController {
     return firstValueFrom(
       this.projectPlanningClient.send<ChangeOrderResponseDto[]>(
         NEXUS_GET_CHANGE_ORDERS,
-        { tenantId: this.requireTenantId(req), projectId }
+        { ...this.identity(req), projectId }
       )
     );
   }
@@ -254,6 +289,7 @@ export class NexusController {
     type: ChangeOrderResponseDto,
   })
   async transitionChangeOrder(
+    @Param('id') projectId: string,
     @Param('coId') changeOrderId: string,
     @Body() dto: { transition?: string },
     @Req() req: NexusRequest
@@ -263,9 +299,10 @@ export class NexusController {
     }
     return firstValueFrom(
       this.projectPlanningClient.send<ChangeOrderResponseDto>(
-        NEXUS_SUBMIT_CHANGE_ORDER,
+        NEXUS_TRANSITION,
         {
-          tenantId: this.requireTenantId(req),
+          ...this.identity(req),
+          projectId,
           id: changeOrderId,
           transition: dto.transition,
         }
@@ -279,6 +316,7 @@ export class NexusController {
   @ApiOperation({ summary: 'Download the signed change order PDF' })
   @ApiResponse({ status: 200, description: 'Signed PDF summary' })
   async downloadChangeOrderDocument(
+    @Param('id') projectId: string,
     @Param('coId') changeOrderId: string,
     @Req() req: NexusRequest,
     @Res() response: Response
@@ -289,7 +327,8 @@ export class NexusController {
         mimeType: string;
         fileBase64: string;
       }>(NEXUS_GET_CHANGE_ORDER_DOCUMENT, {
-        tenantId: this.requireTenantId(req),
+        ...this.identity(req),
+        projectId,
         id: changeOrderId,
       })
     );

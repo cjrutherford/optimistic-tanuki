@@ -293,7 +293,8 @@ export class HardwareCatalogService {
       sellingPrice: Number(entity.sellingPrice),
       specs: entity.specs as unknown as Record<string, string | number>,
       compatibleWith: entity.compatibleChassisSlugs,
-      inStock: entity.inStock,
+      // The catalog flag controls which parts can be modeled, not supplier availability.
+      inStock: false,
       isActive: entity.isActive,
     };
   }
@@ -342,8 +343,8 @@ export class HardwareCatalogService {
         powerAndProtection:
           '12W draw. CyberPower CP685AVRG (685VA / 390W) pure sine-wave UPS with USB auto-shutdown daemon.',
         targetUsers: '10 to 50 users',
-        inStock: true,
-        stockStatus: 'In stock',
+        inStock: false,
+        stockStatus: 'Supplier stock unconfirmed',
         configuratorPreset: 'tier1',
       },
       {
@@ -361,8 +362,8 @@ export class HardwareCatalogService {
         powerAndProtection:
           'APC Smart-UPS SMT1500C (1500VA / 1000W) pure sine-wave UPS with automated shutdown scripts.',
         targetUsers: '50 to 250 users',
-        inStock: true,
-        stockStatus: 'In stock',
+        inStock: false,
+        stockStatus: 'Supplier stock unconfirmed',
         configuratorPreset: 'tier2',
       },
       {
@@ -381,8 +382,8 @@ export class HardwareCatalogService {
         powerAndProtection:
           'Redundant dual 650W Platinum power supplies + CyberPower OL2200RTXL2U (2000VA online double-conversion) rackmount UPS.',
         targetUsers: '250+ users, municipalities, commercial builders',
-        inStock: true,
-        stockStatus: 'Available on build order',
+        inStock: false,
+        stockStatus: 'Supplier stock unconfirmed',
         configuratorPreset: 'tier3',
       },
     ];

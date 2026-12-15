@@ -1,8 +1,16 @@
 import {
+  StoreCheckoutCommand,
+  type CheckoutRequest,
+  type StorePurchase,
+} from '@optimistic-tanuki/store-contracts';
+import {
   Body,
   Controller,
   Delete,
   BadRequestException,
+  ForbiddenException,
+  ConflictException,
+  ServiceUnavailableException,
   Get,
   Inject,
   Param,
@@ -97,6 +105,7 @@ export class StoreController {
   @RequirePermissions('store.product.view')
   @WorkspaceContext({
     kind: 'business-site',
+    ownerConsoleScope: 'business-site',
     source: 'query',
     path: 'workspaceSlug',
     strict: true,
@@ -116,6 +125,7 @@ export class StoreController {
   @RequirePermissions('store.product.create')
   @WorkspaceContext({
     kind: 'business-site',
+    ownerConsoleScope: 'business-site',
     source: 'query',
     path: 'workspaceSlug',
     strict: true,
@@ -139,6 +149,7 @@ export class StoreController {
   @RequirePermissions('store.product.create')
   @WorkspaceContext({
     kind: 'business-site',
+    ownerConsoleScope: 'business-site',
     source: 'query',
     path: 'workspaceSlug',
     strict: true,
@@ -168,6 +179,7 @@ export class StoreController {
   @ApiOperation({ summary: 'List public products in a catalog' })
   @ApiQuery({ name: 'catalogId', required: false })
   async findAllProducts(@Query('catalogId') catalogId?: string) {
+    catalogId ??= process.env.STORE_CATALOG_ID;
     if (!catalogId?.trim()) {
       throw new BadRequestException(
         'A catalog is required for public product reads'
@@ -184,6 +196,7 @@ export class StoreController {
   @RequirePermissions('store.product.view')
   @WorkspaceContext({
     kind: 'business-site',
+    ownerConsoleScope: 'business-site',
     source: 'query',
     path: 'workspaceSlug',
     strict: true,
@@ -227,6 +240,7 @@ export class StoreController {
   @RequirePermissions('store.product.update')
   @WorkspaceContext({
     kind: 'business-site',
+    ownerConsoleScope: 'business-site',
     source: 'query',
     path: 'workspaceSlug',
     strict: true,
@@ -257,6 +271,7 @@ export class StoreController {
   @RequirePermissions('store.product.delete')
   @WorkspaceContext({
     kind: 'business-site',
+    ownerConsoleScope: 'business-site',
     source: 'query',
     path: 'workspaceSlug',
     strict: true,
@@ -274,12 +289,74 @@ export class StoreController {
   }
 
   // Order endpoints
+  private async checkoutRequest(request: CheckoutRequest) {
+    const result = await firstValueFrom(
+      this.storeService.send(StoreCheckoutCommand, request)
+    );
+    if (result?.error) throw new ConflictException(result.error);
+    return result;
+  }
+
+  @Get('checkout/available')
+  checkoutAvailability() {
+    return this.checkoutRequest({ action: 'available' });
+  }
+
+  @UseGuards(AuthGuard)
+  @Post('checkout')
+  startCheckout(
+    @Body() body: { requestId: string; purchase: StorePurchase },
+    @User() user: UserDetails
+  ) {
+    return this.checkoutRequest({
+      action: 'start',
+      userId: user.userId,
+      requestId: body?.requestId,
+      purchase: body?.purchase,
+    });
+  }
+
+  @UseGuards(AuthGuard)
+  @Get('checkout/:id')
+  receipt(@Param('id') id: string, @User() user: UserDetails) {
+    return this.checkoutRequest({ action: 'read', userId: user.userId, id });
+  }
+
+  @UseGuards(AuthGuard)
+  @Post('checkout/:id/:operation')
+  checkoutOperation(
+    @Param('id') id: string,
+    @Param('operation') action: string,
+    @User() user: UserDetails
+  ) {
+    if (action !== 'refresh' && action !== 'cancel')
+      throw new BadRequestException();
+    return this.checkoutRequest({ action, userId: user.userId, id });
+  }
+
+  @RequirePermissions('store.order.update')
+  @UseGuards(AuthGuard, PermissionsGuard)
+  @Post('checkout-operator/:id/:operation')
+  checkoutOperator(
+    @Param('id') id: string,
+    @Param('operation') action: string,
+    @User() user: UserDetails
+  ) {
+    if (
+      !process.env.STORE_CHECKOUT_OPERATOR_IDS?.split(',').includes(user.userId)
+    )
+      throw new ForbiddenException();
+    if (action !== 'fulfill' && action !== 'refund')
+      throw new BadRequestException();
+    return this.checkoutRequest({ action, id });
+  }
+
   @UseGuards(AuthGuard)
   @ApiOperation({ summary: 'Create an order' })
   @Post('orders')
   async createOrder(@Body() createOrderDto: CreateOrderDto) {
-    return await firstValueFrom(
-      this.storeService.send(OrderCommands.CREATE_ORDER, createOrderDto)
+    throw new ServiceUnavailableException(
+      'Direct changes are unavailable. Use the checkout workflow.'
     );
   }
 
@@ -306,9 +383,14 @@ export class StoreController {
   @UseGuards(AuthGuard)
   @ApiOperation({ summary: 'List orders for a user' })
   @Get('orders/user/:userId')
-  async findUserOrders(@Param('userId') userId: string) {
+  async findUserOrders(
+    @Param('userId') userId: string,
+    @User() user: UserDetails
+  ) {
+    if (userId !== 'me' && userId !== user.userId)
+      throw new ForbiddenException();
     return await firstValueFrom(
-      this.storeService.send(OrderCommands.FIND_USER_ORDERS, userId)
+      this.storeService.send(OrderCommands.FIND_USER_ORDERS, user.userId)
     );
   }
 
@@ -320,11 +402,8 @@ export class StoreController {
     @Param('id') id: string,
     @Body() updateOrderDto: UpdateOrderDto
   ) {
-    return await firstValueFrom(
-      this.storeService.send(OrderCommands.UPDATE_ORDER, {
-        id,
-        updateOrderDto,
-      })
+    throw new ServiceUnavailableException(
+      'Direct changes are unavailable. Use the checkout workflow.'
     );
   }
 
@@ -412,12 +491,20 @@ export class StoreController {
   @UseGuards(AuthGuard)
   @ApiOperation({ summary: 'Create an appointment' })
   @Post('appointments')
-  async createAppointment(@Body() createAppointmentDto: CreateAppointmentDto) {
+  async createAppointment(
+    @Body() createAppointmentDto: CreateAppointmentDto,
+    @User() user: UserDetails
+  ) {
+    if (createAppointmentDto.resourceId || createAppointmentDto.productId)
+      throw new BadRequestException('Use resource checkout.');
     return await firstValueFrom(
-      this.storeService.send(
-        AppointmentCommands.CREATE_APPOINTMENT,
-        createAppointmentDto
-      )
+      this.storeService.send(AppointmentCommands.CREATE_APPOINTMENT, {
+        userId: user.userId,
+        title: createAppointmentDto.title,
+        startTime: createAppointmentDto.startTime,
+        endTime: createAppointmentDto.endTime,
+        isFreeConsultation: true,
+      })
     );
   }
 
@@ -434,19 +521,28 @@ export class StoreController {
   @UseGuards(AuthGuard)
   @ApiOperation({ summary: 'List appointments for a user' })
   @Get('appointments/user/:userId')
-  async findUserAppointments(@Param('userId') userId: string) {
+  async findUserAppointments(
+    @Param('userId') userId: string,
+    @User() user: UserDetails
+  ) {
+    if (userId !== 'me' && userId !== user.userId)
+      throw new ForbiddenException();
     return await firstValueFrom(
-      this.storeService.send(AppointmentCommands.FIND_USER_APPOINTMENTS, userId)
+      this.storeService.send(AppointmentCommands.FIND_USER_APPOINTMENTS, {
+        userId: user.userId,
+      })
     );
   }
 
   @UseGuards(AuthGuard)
   @ApiOperation({ summary: 'Get one appointment' })
   @Get('appointments/:id')
-  async findOneAppointment(@Param('id') id: string) {
-    return await firstValueFrom(
+  async findOneAppointment(@Param('id') id: string, @User() user: UserDetails) {
+    const appointment = await firstValueFrom(
       this.storeService.send(AppointmentCommands.FIND_ONE_APPOINTMENT, id)
     );
+    if (appointment?.userId !== user.userId) throw new ForbiddenException();
+    return appointment;
   }
 
   @UseGuards(AuthGuard)
@@ -456,11 +552,8 @@ export class StoreController {
     @Param('id') id: string,
     @Body() updateAppointmentDto: UpdateAppointmentDto
   ) {
-    return await firstValueFrom(
-      this.storeService.send(AppointmentCommands.UPDATE_APPOINTMENT, {
-        id,
-        updateAppointmentDto,
-      })
+    throw new ServiceUnavailableException(
+      'Direct changes are unavailable. Use the checkout workflow.'
     );
   }
 

@@ -64,6 +64,7 @@ export class AppConfigController {
     supportedKinds: ['business-site', 'community'],
     source: 'query',
     path: 'workspaceSlug',
+    ownerConsoleOwned: true,
     strict: true,
   })
   @UseGuards(AuthGuard, WorkspaceContextGuard, PermissionsGuard)
@@ -96,6 +97,7 @@ export class AppConfigController {
     supportedKinds: ['business-site', 'community'],
     source: 'query',
     path: 'workspaceSlug',
+    ownerConsoleOwned: true,
     strict: true,
   })
   @UseGuards(AuthGuard, WorkspaceContextGuard, PermissionsGuard)
@@ -217,6 +219,7 @@ export class AppConfigController {
     supportedKinds: ['business-site', 'community'],
     source: 'query',
     path: 'workspaceSlug',
+    ownerConsoleOwned: true,
     strict: true,
   })
   @UseGuards(AuthGuard, WorkspaceContextGuard, PermissionsGuard)
@@ -242,6 +245,7 @@ export class AppConfigController {
     supportedKinds: ['business-site', 'community'],
     source: 'query',
     path: 'workspaceSlug',
+    ownerConsoleOwned: true,
     strict: true,
   })
   @UseGuards(AuthGuard, WorkspaceContextGuard, PermissionsGuard)
@@ -263,6 +267,7 @@ export class AppConfigController {
     supportedKinds: ['business-site', 'community'],
     source: 'query',
     path: 'workspaceSlug',
+    ownerConsoleOwned: true,
     strict: true,
   })
   @UseGuards(AuthGuard, WorkspaceContextGuard, PermissionsGuard)
@@ -290,6 +295,7 @@ export class AppConfigController {
     supportedKinds: ['business-site', 'community'],
     source: 'query',
     path: 'workspaceSlug',
+    ownerConsoleOwned: true,
     strict: true,
   })
   @UseGuards(AuthGuard, WorkspaceContextGuard, PermissionsGuard)
@@ -319,6 +325,7 @@ export class AppConfigController {
     supportedKinds: ['business-site', 'community'],
     source: 'query',
     path: 'workspaceSlug',
+    ownerConsoleOwned: true,
     strict: true,
   })
   @UseGuards(AuthGuard, WorkspaceContextGuard, PermissionsGuard)
@@ -350,6 +357,7 @@ export class AppConfigController {
     supportedKinds: ['business-site', 'community'],
     source: 'query',
     path: 'workspaceSlug',
+    ownerConsoleOwned: true,
     strict: true,
   })
   @UseGuards(AuthGuard, WorkspaceContextGuard, PermissionsGuard)
@@ -378,7 +386,11 @@ export class AppConfigController {
     // P7 dashboard reads and owner actions are intentionally owner-only.
     // The selector supplies navigation context; app-configurator remains the
     // authority for persisted membership and app identity.
-    const normalizedAppScope = Array.isArray(appScope) ? appScope[0] : appScope;
+    const caller = Array.isArray(appScope) ? appScope[0] : appScope;
+    const normalizedAppScope =
+      caller === 'owner-console'
+        ? request?.workspaceContext?.workspace?.appScope
+        : caller;
     const workspace = request?.workspaceContext?.workspace;
     if (!workspace?.workspaceId) {
       throw new BadRequestException('A resolved workspace is required');

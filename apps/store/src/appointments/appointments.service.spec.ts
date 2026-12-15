@@ -329,9 +329,12 @@ describe('AppointmentsService', () => {
 
       await service.complete('booking-1');
 
-      expect(appointmentRepository.update).toHaveBeenCalledWith('booking-1', {
-        status: 'completed',
-      });
+      expect(appointmentRepository.update).toHaveBeenCalledWith(
+        expect.objectContaining({ id: 'booking-1', status: expect.anything() }),
+        {
+          status: 'completed',
+        }
+      );
     });
 
     it('rejects generating an invoice for a booking owned by a different owner', async () => {

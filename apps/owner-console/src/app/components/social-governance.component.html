@@ -136,7 +136,11 @@
     </div>
     <ng-template #noReports>
       <p class="empty-state" *ngIf="reportsLoaded">
-        No content reports are currently queued.
+        {{
+          !communityId && !operatorQueueAppScope
+            ? 'Select a town and reload to review its reports.'
+            : 'No content reports are currently queued.'
+        }}
       </p>
     </ng-template>
   </section>

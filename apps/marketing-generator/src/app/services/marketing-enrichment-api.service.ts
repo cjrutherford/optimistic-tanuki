@@ -2,7 +2,7 @@ import { conceptsSchema } from './project-file';
 import { HttpClient } from '@angular/common/http';
 import { Injectable, signal } from '@angular/core';
 import { firstValueFrom, of } from 'rxjs';
-import { catchError, timeout } from 'rxjs/operators';
+import { catchError, finalize, timeout } from 'rxjs/operators';
 import { CampaignConcept, GenerationRequest } from '../types';
 import type { LlmUsage } from './marketing-enrichment.server';
 
@@ -15,6 +15,7 @@ export interface MarketingEnrichmentResult {
 export interface MarketingGenerationResult {
   concepts: CampaignConcept[];
   generationApplied: boolean;
+  copyIssue?: string;
   usage: LlmUsage | null;
 }
 
@@ -22,20 +23,26 @@ export interface MarketingGenerationResult {
   providedIn: 'root',
 })
 export class MarketingEnrichmentApiService {
+  readonly campaignQueue = signal(false);
+  readonly visionReview = signal(false);
   readonly enabled = signal(false);
   readonly imageProviders = signal<string[]>([]);
   readonly localWriter = signal(false);
   readonly availability = signal<{ writer: boolean; fooocus: boolean } | null>(
     null
   );
+  readonly checkingProviders = signal(false);
   checkProviders() {
+    if (this.checkingProviders()) return;
+    this.checkingProviders.set(true);
     this.http
       .get<{ writer: boolean; fooocus: boolean }>(
         '/api/marketing-generator/availability'
       )
       .pipe(
-        timeout(4000),
-        catchError(() => of(null))
+        timeout(11000),
+        catchError(() => of({ writer: false, fooocus: false })),
+        finalize(() => this.checkingProviders.set(false))
       )
       .subscribe((result) => this.availability.set(result));
   }
@@ -45,6 +52,8 @@ export class MarketingEnrichmentApiService {
   checkAvailability(): void {
     this.http
       .get<{
+        campaignQueue?: boolean;
+        visionReview?: boolean;
         modelEnabled: boolean;
         localWriter?: boolean;
         imagesEnabled?: boolean;
@@ -64,6 +73,12 @@ export class MarketingEnrichmentApiService {
         );
         this.localWriter.set(
           !!result && 'localWriter' in result && result.localWriter === true
+        );
+        this.campaignQueue.set(
+          !!result && 'campaignQueue' in result && result.campaignQueue === true
+        );
+        this.visionReview.set(
+          !!result && 'visionReview' in result && result.visionReview === true
         );
         this.enabled.set(result?.modelEnabled === true);
         this.imagesEnabled.set(
@@ -119,16 +134,16 @@ export class MarketingEnrichmentApiService {
           concepts,
         })
         .pipe(
-          timeout(campaign ? 120000 : 30000),
-          catchError(() =>
-            of({ concepts, generationApplied: false, usage: null })
-          )
+          timeout(campaign ? 245000 : 30000),
+          catchError(() => of<MarketingGenerationResult>(fallback))
         )
     );
 
     const parsed = conceptsSchema.safeParse(response?.concepts);
     if (!parsed.success || !parsed.data.length || !response?.generationApplied)
-      return fallback;
+      return response?.copyIssue
+        ? { ...fallback, copyIssue: response.copyIssue }
+        : fallback;
     return {
       concepts: parsed.data,
       generationApplied: !!response.generationApplied,

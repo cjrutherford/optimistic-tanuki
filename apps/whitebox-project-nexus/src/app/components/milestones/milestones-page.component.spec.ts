@@ -22,6 +22,7 @@ describe('MilestonesPageComponent', () => {
         {
           provide: ProjectNexusApiService,
           useValue: {
+            history: () => of([]),
             getMilestones: jest.fn().mockReturnValue(
               of([
                 {

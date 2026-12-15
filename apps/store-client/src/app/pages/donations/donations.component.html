@@ -1,13 +1,24 @@
-<div class="donations-page">
-  <header class="page-header">
-    <h1>Support Us</h1>
-    <p>
-      Your donations help us continue to provide great products and services
-    </p>
-  </header>
-
-  <div class="success-message" *ngIf="success">{{ success }}</div>
-  <div class="error-message" *ngIf="error">{{ error }}</div>
-
-  <store-donation (donate)="onDonate($event)"></store-donation>
-</div>
+<main class="donations-page">
+  <h1>Support HAI</h1>
+  @if(checkout.enabled()){
+  <otui-state-message
+    tone="info"
+    headline="Test donation"
+    body="Use a test account and Stripe test card. No funds will be collected."
+  />
+  <lib-text-input
+    label="Amount in USD (minimum $0.50)"
+    placeholder="10.00"
+    (valueChange)="amount = $event"
+  />
+  <otui-button [disabled]="cents < 50" (action)="review()"
+    >Review test donation</otui-button
+  >
+  }@else{
+  <otui-state-message
+    tone="info"
+    headline="Donations are unavailable"
+    body="We are not collecting funds or recording pledges."
+  />
+  }
+</main>

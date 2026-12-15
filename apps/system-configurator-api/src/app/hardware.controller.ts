@@ -1,5 +1,11 @@
-import { Controller, UsePipes, ValidationPipe } from '@nestjs/common';
-import { MessagePattern, Payload } from '@nestjs/microservices';
+import {
+  CanActivate,
+  UseGuards,
+  Controller,
+  UsePipes,
+  ValidationPipe,
+} from '@nestjs/common';
+import { RpcException, MessagePattern, Payload } from '@nestjs/microservices';
 import { HardwareCommands } from '@optimistic-tanuki/constants';
 import {
   ConfigurationDto,
@@ -17,6 +23,16 @@ import { CommercialQuoteService } from './commercial-quote.service';
 import { SupplierOfferImportService } from './supplier-offer-import.service';
 import { AmazonBusinessLiveSyncService } from './amazon-business-live-sync.service';
 import { ClientDeploymentArtifactService } from './client-deployment-artifact.service';
+
+// Enforce the same hold on internal callers that bypass the HTTP gateway.
+export class HardwarePreviewRpcGuard implements CanActivate {
+  canActivate(): boolean {
+    throw new RpcException({
+      statusCode: 503,
+      message: 'Hardware commerce is closed during preview.',
+    });
+  }
+}
 
 @Controller()
 export class HardwareController {
@@ -48,11 +64,13 @@ export class HardwareController {
     return this.hardwareService.calculatePrice(configuration);
   }
 
+  @UseGuards(HardwarePreviewRpcGuard)
   @MessagePattern({ cmd: HardwareCommands.CREATE_ORDER })
   createOrder(@Payload() payload: CreateHardwareOrderDto) {
     return this.hardwareService.createOrder(payload);
   }
 
+  @UseGuards(HardwarePreviewRpcGuard)
   @MessagePattern({ cmd: HardwareCommands.GET_ORDER })
   getOrder(@Payload() payload: { orderId: string }) {
     return this.hardwareService.getOrder(payload.orderId);
@@ -78,6 +96,7 @@ export class HardwareController {
     return this.supplierOfferImportService.listRecentOffers();
   }
 
+  @UseGuards(HardwarePreviewRpcGuard)
   @MessagePattern({ cmd: HardwareCommands.SEARCH_AMAZON_BUSINESS_OFFERS })
   @UsePipes(
     new ValidationPipe({
@@ -104,6 +123,7 @@ export class HardwareController {
     return this.supplierOfferImportService.import(payload);
   }
 
+  @UseGuards(HardwarePreviewRpcGuard)
   @MessagePattern({ cmd: HardwareCommands.ISSUE_COMMERCIAL_QUOTE })
   @UsePipes(
     new ValidationPipe({
@@ -128,6 +148,7 @@ export class HardwareController {
     return this.commercialQuoteService.getQuote(payload.quoteId);
   }
 
+  @UseGuards(HardwarePreviewRpcGuard)
   @MessagePattern({ cmd: HardwareCommands.ACCEPT_COMMERCIAL_QUOTE })
   @UsePipes(
     new ValidationPipe({
@@ -140,6 +161,7 @@ export class HardwareController {
     return this.commercialQuoteService.acceptQuote(payload.quoteId);
   }
 
+  @UseGuards(HardwarePreviewRpcGuard)
   @MessagePattern({
     cmd: HardwareCommands.GENERATE_CLIENT_DEPLOYMENT_ARTIFACTS,
   })

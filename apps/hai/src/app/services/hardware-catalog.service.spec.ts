@@ -46,14 +46,21 @@ describe('HardwareCatalogService', () => {
       expect(tiers).toHaveLength(3);
       expect(tiers[0].name).toBe('Compact Edge Appliance');
       expect(tiers[0].targetUsers).toBe('10 to 50 users');
-      expect(tiers[0].stockStatus).toBe('In stock');
+      expect(tiers[0].stockStatus).toBe('Supplier stock unconfirmed');
+      expect(tiers[0].inStock).toBe(false);
       expect(tiers[0].portalUrl).toBe('http://dev.example:8091?preset=tier1');
       done();
     });
 
     const req = httpMock.expectOne('/api/hardware/tiers');
     expect(req.request.method).toBe('GET');
-    req.flush(DEFAULT_HARDWARE_TIERS);
+    req.flush(
+      DEFAULT_HARDWARE_TIERS.map((tier) => ({
+        ...tier,
+        inStock: true,
+        stockStatus: 'In stock',
+      }))
+    );
     httpMock
       .expectOne(REGISTRY_URL)
       .flush(registryWith('http://dev.example:8091'));

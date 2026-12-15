@@ -1,0 +1,14 @@
+/opt/swag/config/log/ot-edge/events.jsonl {
+    daily
+    maxsize 100M
+    rotate 2
+    missingok
+    notifempty
+    delaycompress
+    compress
+    nocreate
+    sharedscripts
+    postrotate
+        /usr/bin/docker exec swag nginx -s reopen
+    endscript
+}

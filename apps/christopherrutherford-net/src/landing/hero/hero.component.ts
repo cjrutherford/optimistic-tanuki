@@ -17,10 +17,6 @@ import { PROFILE } from '../profile.data';
 export class HeroComponent {
   readonly profile = PROFILE;
 
-  /**
-   * The shared hero renders these as plain anchors. `external` opens the PDF
-   * in a new tab, which is how every browser handles an inline PDF anyway.
-   */
   readonly primaryAction: DiscoveryAction = {
     label: 'Download résumé (PDF)',
     href: PROFILE.links.resume,

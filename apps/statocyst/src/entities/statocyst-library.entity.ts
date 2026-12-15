@@ -20,7 +20,7 @@ export interface StatocystLibraryUrl {
  *
  * Deleting sets `deletedAt` and bumps `version` so other devices learn about it
  * from the next sync. Timestamps are set by the service, not the database, so
- * `updatedAt` is a strictly increasing per-library cursor with millisecond
+ * `updatedAt` is a strictly increasing per-account cursor with millisecond
  * precision on both sides.
  */
 @Entity('statocyst_library')

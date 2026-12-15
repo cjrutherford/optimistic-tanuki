@@ -10,6 +10,56 @@ import { of, throwError } from 'rxjs';
 import { WorkspaceResolverService } from './workspace-resolver.service';
 
 describe('WorkspaceResolverService', () => {
+  it('binds console selectors to exactly one active workspace owned by both identifiers', async () => {
+    const owner = { userId: 'u', profileId: 'p' };
+    const workspace = {
+      workspaceId: '123e4567-e89b-12d3-a456-426614174000',
+      kind: 'community',
+      slug: 'town',
+      displayName: 'Town',
+      appScope: 'local-hub',
+      ownerUserId: 'u',
+      ownerProfileId: 'p',
+      status: 'active',
+      source: {
+        service: 'social',
+        sourceId: '123e4567-e89b-42d3-a456-426614174021',
+      },
+    };
+    const send = jest.fn().mockReturnValue(of([workspace]));
+    const resolver = new WorkspaceResolverService({
+      send,
+    } as unknown as ClientProxy);
+    const lookup = () =>
+      resolver.resolveOwnedContext(owner, ['community'], 'town');
+    await expect(lookup()).resolves.toMatchObject({ workspace });
+    expect(send).toHaveBeenCalledWith(WorkspaceCommands.LIST_OWNED, {
+      ownerUserId: 'u',
+      ownerProfileId: 'p',
+    });
+    await expect(
+      resolver.resolveOwnedContext(
+        owner,
+        ['community'],
+        workspace.source.sourceId,
+        'social'
+      )
+    ).resolves.toMatchObject({ workspace });
+    await expect(
+      resolver.resolveOwnedContext(owner, ['community'], 'town', 'social')
+    ).rejects.toThrow(ForbiddenException);
+    for (const rows of [
+      [],
+      [workspace, workspace],
+      [{ ...workspace, status: 'suspended' }],
+      [{ ...workspace, ownerUserId: 'other' }],
+      [{ ...workspace, ownerProfileId: 'other' }],
+    ]) {
+      send.mockReturnValueOnce(of(rows));
+      await expect(lookup()).rejects.toThrow(ForbiddenException);
+    }
+  });
+
   it('asks the Workspace service for an active canonical identity', async () => {
     const client = {
       send: jest.fn().mockReturnValue(

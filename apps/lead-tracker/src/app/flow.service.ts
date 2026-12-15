@@ -1,5 +1,7 @@
 import {
   BadRequestException,
+  ForbiddenException,
+  HttpException,
   ConflictException,
   Inject,
   Injectable,
@@ -8,7 +10,8 @@ import {
 } from '@nestjs/common';
 import { plainToInstance } from 'class-transformer';
 import { validate } from 'class-validator';
-import { randomInt, randomUUID } from 'crypto';
+import { SHARED_WHITEBOX_PROFILES } from '@optimistic-tanuki/whitebox-brand-config/models';
+import { createHash, randomInt, randomUUID } from 'crypto';
 import { DataSource, EntityManager } from 'typeorm';
 import { withTenantRlsTransaction } from '@optimistic-tanuki/business-security';
 import {
@@ -24,10 +27,7 @@ import {
   JobStatusDto,
   SyncFlowDto,
 } from '@optimistic-tanuki/models';
-import {
-  FlowBooking,
-  FLOW_BOOKING_STATUSES,
-} from './entities/flow-booking.entity';
+import { FlowBooking } from './entities/flow-booking.entity';
 import { FlowBookingUpdate } from './entities/flow-booking-update.entity';
 import { FlowEstimate } from './entities/flow-estimate.entity';
 
@@ -39,8 +39,69 @@ const FLOW_ARRIVAL_WINDOWS = [
 ];
 
 const ESTIMATE_TTL_MS = 7 * 24 * 60 * 60 * 1000;
-const TAX_RATE = 0.07;
-const MAX_DEPOSIT = 50;
+const START_MINUTES = [480, 600, 780, 900];
+function profileFor(tenantId: string) {
+  const profile = SHARED_WHITEBOX_PROFILES.find(
+    (p) => p.id === tenantId && p.vertical === 'trade_field'
+  );
+  if (!profile) throw new NotFoundException('Field service unavailable');
+  return profile;
+}
+function serviceFor(tenantId: string, id: string) {
+  const service = profileFor(tenantId).services.find((item) => item.id === id);
+  if (!service) throw new BadRequestException('Unknown service package');
+  return service;
+}
+// A single crew per trial business. Reserve at least the full arrival window.
+function windowFree(
+  tenantId: string,
+  serviceId: string,
+  index: number,
+  bookings: FlowBooking[]
+) {
+  const start = START_MINUTES[index];
+  const end =
+    start + Math.max(120, serviceFor(tenantId, serviceId).durationHours * 60);
+  return (
+    end <= 17 * 60 &&
+    !bookings.some((b) => {
+      if (b.status === 'cancelled') return false;
+      const other =
+        START_MINUTES[
+          FLOW_ARRIVAL_WINDOWS.findIndex((w) => w.timeSlot === b.arrivalWindow)
+        ];
+      if (other === undefined) return true;
+      return (
+        other < end &&
+        start <
+          other +
+            Math.max(120, serviceFor(tenantId, b.serviceId).durationHours * 60)
+      );
+    })
+  );
+}
+function requireDate(date: string) {
+  const day = new Date(date + 'T00:00:00Z');
+  const today = new Intl.DateTimeFormat('sv-SE', {
+    timeZone: 'America/New_York',
+  }).format(new Date());
+  if (
+    !Number.isFinite(day.getTime()) ||
+    day.toISOString().slice(0, 10) !== date ||
+    date <= today
+  )
+    throw new BadRequestException('Choose a future service date');
+}
+function ownerKey(customerUserId: string | undefined, estimateId: string) {
+  if (!customerUserId?.trim())
+    throw new NotFoundException('Booking unavailable');
+  return (
+    'customer:' +
+    createHash('sha256')
+      .update(JSON.stringify([customerUserId, estimateId]))
+      .digest('hex')
+  );
+}
 
 type BookingPayload = FlowTenantPayload<CreateBookingDto> & {
   idempotencyKey?: string;
@@ -75,14 +136,26 @@ export class FlowService {
     const dto = await this.validateDto(CreateEstimateDto, body);
     return this.transact(tenantId, async (manager) => {
       if (idempotencyKey) {
+        await manager.query(
+          'SELECT pg_advisory_xact_lock(hashtextextended($1, 0))',
+          [JSON.stringify([tenantId, 'quote', idempotencyKey])]
+        );
         const existing = await manager.getRepository(FlowEstimate).findOne({
           where: { tenantId, idempotencyKey },
         });
         if (existing) {
+          if (
+            existing.serviceId !== dto.serviceId ||
+            existing.servicePackage !== dto.servicePackage ||
+            existing.condition !== dto.condition ||
+            existing.size !== dto.size ||
+            (existing.squareFootage ?? null) !== (dto.squareFootage ?? null)
+          )
+            throw new ConflictException('Estimate request changed');
           return this.toEstimateResult(existing);
         }
       }
-      const pricing = this.priceEstimate(dto);
+      const pricing = this.priceEstimate(tenantId, dto);
       const estimate = manager.getRepository(FlowEstimate).create({
         tenantId,
         estimateId: `est_${randomUUID().replace(/-/g, '').slice(0, 12)}`,
@@ -114,34 +187,71 @@ export class FlowService {
     const {
       tenantId: _tenantId,
       tenantContext: _tenantContext,
-      idempotencyKey,
+      customerUserId,
+      idempotencyKey: _key,
       ...body
     } = payload;
     const dto = await this.validateDto(CreateBookingDto, body);
     return this.transact(tenantId, async (manager) => {
+      if (!dto.estimateId) throw new BadRequestException('Estimate required');
+      const key = ownerKey(customerUserId, dto.estimateId);
+      await manager.query(
+        'SELECT pg_advisory_xact_lock(hashtextextended($1, 0))',
+        [JSON.stringify([tenantId, 'estimate', dto.estimateId])]
+      );
       const estimate = await manager.getRepository(FlowEstimate).findOne({
         where: { tenantId, estimateId: dto.estimateId },
       });
       if (!estimate) {
         throw new NotFoundException('Estimate not found for this tenant');
       }
-      if (estimate.expiresAt.getTime() <= Date.now()) {
-        throw new BadRequestException('Estimate has expired');
-      }
-      const key = idempotencyKey ?? `estimate:${estimate.estimateId}`;
-      const existing = await manager.getRepository(FlowBooking).findOne({
-        where: { tenantId, idempotencyKey: key },
-      });
+      const existing = await manager
+        .getRepository(FlowBooking)
+        .findOne({ where: { tenantId, estimateId: dto.estimateId } });
       if (existing) {
+        if (existing.idempotencyKey !== key)
+          throw new NotFoundException('Booking unavailable');
+        if (
+          dto.serviceId !== existing.serviceId ||
+          (dto.servicePackage &&
+            dto.servicePackage !== existing.servicePackage) ||
+          existing.scheduledDate !== dto.scheduledDate ||
+          existing.arrivalWindow !== dto.arrivalWindow ||
+          existing.customerName !== dto.customerName ||
+          existing.customerEmail !== dto.customerEmail ||
+          existing.customerPhone !== dto.customerPhone ||
+          existing.serviceAddress !== dto.serviceAddress ||
+          existing.gateCode !== (dto.gateCode ?? null) ||
+          existing.notes !== (dto.notes ?? null) ||
+          JSON.stringify(existing.photoUrls) !==
+            JSON.stringify(dto.photoUrls ?? [])
+        )
+          throw new ConflictException(
+            'Estimate already booked with different details'
+          );
         return this.toBookingResponse(existing);
       }
-      await this.assertWindowAvailable(
-        manager,
-        tenantId,
-        estimate.serviceId,
-        dto.scheduledDate,
-        dto.arrivalWindow
+      if (estimate.expiresAt.getTime() <= Date.now())
+        throw new BadRequestException('Estimate has expired');
+      if (
+        dto.serviceId !== estimate.serviceId ||
+        (dto.servicePackage && dto.servicePackage !== estimate.servicePackage)
+      )
+        throw new BadRequestException('Package mismatch');
+      requireDate(dto.scheduledDate);
+      const index = FLOW_ARRIVAL_WINDOWS.findIndex(
+        (w) => w.timeSlot === dto.arrivalWindow
       );
+      if (index < 0) throw new BadRequestException('Unknown arrival window');
+      await manager.query(
+        'SELECT pg_advisory_xact_lock(hashtextextended($1, 0))',
+        [JSON.stringify([tenantId, 'day', dto.scheduledDate])]
+      );
+      const day = await manager
+        .getRepository(FlowBooking)
+        .find({ where: { tenantId, scheduledDate: dto.scheduledDate } });
+      if (!windowFree(tenantId, estimate.serviceId, index, day))
+        throw new ConflictException('Arrival window is no longer available');
       const bookingRepo = manager.getRepository(FlowBooking);
       const booking = bookingRepo.create({
         tenantId,
@@ -182,6 +292,59 @@ export class FlowService {
     });
   }
 
+  async advance(
+    payload: FlowTenantPayload<{
+      id: string;
+      expectedStatus: string;
+      status: string;
+    }>
+  ) {
+    const tenantId = this.requireTenantId(payload);
+    const actor = payload.customerUserId;
+    const staff = JSON.parse(process.env.FLOW_TRIAL_STAFF || '{}')?.[tenantId];
+    if (!actor || !Array.isArray(staff) || !staff.includes(actor))
+      throw new ForbiddenException('Staff access required');
+    if (!payload.id?.trim())
+      throw new BadRequestException('Booking ID required');
+    const states = [
+      'scheduled',
+      'en_route',
+      'in_progress',
+      'completed',
+    ] as const;
+    const step = states.findIndex(
+      (status) => status === payload.expectedStatus
+    );
+    const next = states[step + 1];
+    if (step < 0 || !next || next !== payload.status)
+      throw new BadRequestException('Invalid job transition');
+    return this.transact(tenantId, async (manager) => {
+      const repo = manager.getRepository(FlowBooking);
+      const booking = await repo.findOne({
+        where: { tenantId, bookingId: payload.id },
+        lock: { mode: 'pessimistic_write' },
+      });
+      if (!booking) throw new NotFoundException('Booking unavailable');
+      if (booking.status === next) return { status: next };
+      if (booking.status !== payload.expectedStatus)
+        throw new ConflictException(
+          'Job has changed. Refresh before continuing.'
+        );
+      const previousStatus = booking.status;
+      booking.status = next;
+      await repo.save(booking);
+      await manager.getRepository(FlowBookingUpdate).save({
+        tenantId,
+        bookingId: booking.bookingId,
+        previousStatus,
+        status: next,
+        actor: 'staff',
+        note: 'Updated by ' + actor,
+      });
+      return { status: next };
+    });
+  }
+
   async getStatus(
     payload: FlowTenantPayload<GetFlowStatusDto>
   ): Promise<JobStatusDto> {
@@ -189,12 +352,16 @@ export class FlowService {
     const {
       tenantId: _tenantId,
       tenantContext: _tenantContext,
+      customerUserId,
       ...body
     } = payload;
     const dto = await this.validateDto(GetFlowStatusDto, body);
     return this.transact(tenantId, async (manager) => {
       const booking = await this.findBooking(manager, tenantId, dto.id);
-      if (!booking) {
+      if (
+        !booking ||
+        booking.idempotencyKey !== ownerKey(customerUserId, booking.estimateId)
+      ) {
         throw new NotFoundException('Booking not found for this tenant');
       }
       return this.toJobStatus(booking);
@@ -215,20 +382,15 @@ export class FlowService {
       const bookings = await manager.getRepository(FlowBooking).find({
         where: {
           tenantId,
-          serviceId: dto.serviceId,
           scheduledDate: dto.date,
         },
       });
-      const taken = new Set(
-        bookings
-          .filter((booking) => booking.status !== 'cancelled')
-          .map((booking) => this.normalizeWindow(booking.arrivalWindow))
-      );
+      requireDate(dto.date);
       return {
         date: dto.date,
-        windows: FLOW_ARRIVAL_WINDOWS.map((window) => ({
+        windows: FLOW_ARRIVAL_WINDOWS.map((window, index) => ({
           ...window,
-          available: !taken.has(this.normalizeWindow(window.timeSlot)),
+          available: windowFree(tenantId, dto.serviceId, index, bookings),
         })),
       };
     });
@@ -241,24 +403,39 @@ export class FlowService {
     const {
       tenantId: _tenantId,
       tenantContext: _tenantContext,
+      customerUserId,
       ...body
     } = payload;
     const dto = await this.validateDto(SyncFlowDto, body);
+    if (
+      !customerUserId ||
+      (dto.expectedCustomerId && customerUserId !== dto.expectedCustomerId)
+    ) {
+      throw new ForbiddenException(
+        'Sign in with the account that saved this request'
+      );
+    }
     const results = [];
     for (const item of dto.items) {
       try {
-        await this.syncItem(tenantId, {
+        const bookingId = await this.syncItem(tenantId, customerUserId, {
           id: item.id,
           type: item.type,
           payload: item.payload,
           idempotencyKey: item.idempotencyKey,
         });
-        results.push({ id: item.id, acknowledged: true });
+        results.push({
+          id: item.id,
+          acknowledged: true,
+          ...(bookingId ? { bookingId } : {}),
+        });
       } catch (error) {
         results.push({
           id: item.id,
           acknowledged: false,
-          error: error instanceof Error ? error.message : 'Sync item failed',
+          permanent: error instanceof HttpException && error.getStatus() < 500,
+          error:
+            error instanceof HttpException ? error.message : 'Sync item failed',
         });
       }
     }
@@ -267,8 +444,9 @@ export class FlowService {
 
   private async syncItem(
     tenantId: string,
+    customerUserId: string | undefined,
     item: SyncItemPayload
-  ): Promise<void> {
+  ): Promise<string | undefined> {
     switch (item.type) {
       case 'estimate':
         await this.calculateEstimate({
@@ -278,71 +456,18 @@ export class FlowService {
         });
         return;
       case 'booking':
-        await this.createBooking({
+        const result = await this.createBooking({
           ...(item.payload as unknown as CreateBookingDto),
+          customerUserId,
           tenantId,
           idempotencyKey: item.idempotencyKey,
         });
-        return;
-      case 'completion_note':
-        await this.appendNote(tenantId, item.payload);
-        return;
-      case 'photo':
-        await this.attachPhoto(tenantId, item.payload);
-        return;
+        return result.bookingId;
       default:
         throw new BadRequestException(
           `Unsupported sync item type: ${item.type}`
         );
     }
-  }
-
-  private async appendNote(
-    tenantId: string,
-    payload: Record<string, unknown>
-  ): Promise<void> {
-    const jobId = this.stringField(payload, 'jobId');
-    const notes = this.stringField(payload, 'notes');
-    if (!jobId || !notes) {
-      throw new BadRequestException('Completion note sync item is invalid');
-    }
-    await this.transact(tenantId, async (manager) => {
-      const booking = await this.findBooking(manager, tenantId, jobId);
-      if (!booking) {
-        throw new NotFoundException('Booking not found for this tenant');
-      }
-      await manager.getRepository(FlowBookingUpdate).save(
-        manager.getRepository(FlowBookingUpdate).create({
-          tenantId,
-          bookingId: booking.bookingId,
-          previousStatus: booking.status,
-          status: booking.status,
-          actor: 'technician',
-          note: notes,
-        })
-      );
-    });
-  }
-
-  private async attachPhoto(
-    tenantId: string,
-    payload: Record<string, unknown>
-  ): Promise<void> {
-    const jobId = this.stringField(payload, 'jobId');
-    const photoUrl =
-      this.stringField(payload, 'photoUrl') ??
-      this.stringField(payload, 'photoUrls');
-    if (!jobId || !photoUrl || !/^https?:\/\//.test(photoUrl)) {
-      throw new BadRequestException('Photo sync item is invalid');
-    }
-    await this.transact(tenantId, async (manager) => {
-      const booking = await this.findBooking(manager, tenantId, jobId);
-      if (!booking) {
-        throw new NotFoundException('Booking not found for this tenant');
-      }
-      booking.photoUrls = [...(booking.photoUrls ?? []), photoUrl];
-      await manager.getRepository(FlowBooking).save(booking);
-    });
   }
 
   private async findBooking(
@@ -358,34 +483,6 @@ export class FlowService {
     });
   }
 
-  private async assertWindowAvailable(
-    manager: EntityManager,
-    tenantId: string,
-    serviceId: string,
-    scheduledDate: string,
-    arrivalWindow: string
-  ): Promise<void> {
-    const existing = await manager.getRepository(FlowBooking).find({
-      where: { tenantId, serviceId, scheduledDate },
-    });
-    const requested = this.normalizeWindow(arrivalWindow);
-    const taken = existing.some(
-      (booking) =>
-        booking.status !== 'cancelled' &&
-        this.normalizeWindow(booking.arrivalWindow) === requested
-    );
-    if (taken) {
-      throw new ConflictException('Arrival window is no longer available');
-    }
-  }
-
-  private normalizeWindow(window: string): string {
-    return window
-      .replace(/^0(\d)/, '$1')
-      .replace(/\s+/g, ' ')
-      .trim();
-  }
-
   private transact<T>(
     tenantId: string,
     operation: (manager: EntityManager) => Promise<T>
@@ -395,7 +492,10 @@ export class FlowService {
     );
   }
 
-  private priceEstimate(dto: CreateEstimateDto): {
+  private priceEstimate(
+    tenantId: string,
+    dto: CreateEstimateDto
+  ): {
     serviceName: string;
     basePrice: number;
     conditionMultiplier: number;
@@ -405,12 +505,11 @@ export class FlowService {
     total: number;
     snapshot: Record<string, unknown>;
   } {
-    const serviceText = `${dto.servicePackage} ${dto.serviceId}`.toLowerCase();
-    const basePrice = serviceText.includes('restoration')
-      ? 360
-      : serviceText.includes('premium')
-      ? 220
-      : 120;
+    const profile = profileFor(tenantId);
+    if (dto.servicePackage !== dto.serviceId)
+      throw new BadRequestException('Package mismatch');
+    const service = serviceFor(tenantId, dto.serviceId);
+    const basePrice = service.basePrice;
     const sizeMultiplier =
       dto.size === 'midsize'
         ? 1.25
@@ -428,7 +527,9 @@ export class FlowService {
         ? 140
         : 0;
     const squareFootageAdder =
-      dto.squareFootage && dto.squareFootage > 500
+      tenantId !== 'apex-detailing' &&
+      dto.squareFootage &&
+      dto.squareFootage > 500
         ? Math.round((dto.squareFootage - 500) * 0.2)
         : 0;
     const conditionMultiplier =
@@ -444,14 +545,11 @@ export class FlowService {
         (basePrice * sizeMultiplier + conditionSurcharge + squareFootageAdder) *
           100
       ) / 100;
-    const taxAmount = Math.round(subtotal * TAX_RATE * 100) / 100;
+    const taxAmount = Math.round(subtotal * profile.taxRate * 100) / 100;
     const total = Math.round((subtotal + taxAmount) * 100) / 100;
-    const depositRequired = Math.min(
-      MAX_DEPOSIT,
-      Math.round(subtotal * 0.25 * 100) / 100
-    );
+    const depositRequired = Math.min(profile.fixedDeposit, total);
     return {
-      serviceName: this.humanize(dto.servicePackage || dto.serviceId),
+      serviceName: service.name,
       basePrice,
       conditionMultiplier,
       subtotal,
@@ -469,17 +567,9 @@ export class FlowService {
         sizeMultiplier,
         conditionSurcharge,
         squareFootageAdder,
-        taxRate: TAX_RATE,
+        taxRate: profile.taxRate,
       },
     };
-  }
-
-  private humanize(value: string): string {
-    return value
-      .replace(/[-_]+/g, ' ')
-      .replace(/\s+/g, ' ')
-      .trim()
-      .replace(/\b\w/g, (letter) => letter.toUpperCase());
   }
 
   private toEstimateResult(estimate: FlowEstimate): EstimateResultDto {
@@ -531,7 +621,7 @@ export class FlowService {
       depositPaid: booking.depositPaid,
       depositAmount: Number(booking.depositAmount),
       totalAmount: Number(booking.totalAmount),
-      reviewPromptEligible: booking.status === 'completed',
+      reviewPromptEligible: false,
       updatedAt: booking.updatedAt.toISOString(),
     };
   }
@@ -556,13 +646,5 @@ export class FlowService {
       throw new BadRequestException('Invalid Flow payload');
     }
     return instance;
-  }
-
-  private stringField(
-    payload: Record<string, unknown>,
-    key: string
-  ): string | null {
-    const value = payload[key];
-    return typeof value === 'string' && value.trim() ? value : null;
   }
 }

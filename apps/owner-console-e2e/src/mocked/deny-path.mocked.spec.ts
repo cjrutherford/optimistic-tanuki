@@ -21,3 +21,26 @@ test.describe('Owner console deny paths (mocked API)', () => {
     await expect(page).toHaveURL(/\/login/);
   });
 });
+
+test('missing grants block the console until a fresh lookup succeeds', async ({
+  page,
+}) => {
+  await installApiMocks(page);
+  await page.route(
+    '**/api/permissions/user-roles/**',
+    (route) =>
+      route.fulfill({
+        json: [{ role: { name: 'owner_console_owner' } }],
+      }),
+    { times: 1 }
+  );
+  await signInThroughForm(page, 'owner@example.test', 'irrelevant');
+  await expect(page).toHaveURL(/\/no-access\?retry=1/);
+  await expect(
+    page.getByRole('navigation', { name: 'Owner console' })
+  ).toHaveCount(0);
+  await page.getByRole('link', { name: 'Retry access check' }).click();
+  await expect(
+    page.getByRole('navigation', { name: 'Owner console' })
+  ).toBeVisible();
+});

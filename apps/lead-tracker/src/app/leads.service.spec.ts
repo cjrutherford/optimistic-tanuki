@@ -500,7 +500,7 @@ describe('LeadsService', () => {
         expect.objectContaining({
           status: 'pending',
           attempts: 1,
-          lastError: 'SMTP unavailable',
+          lastError: 'Email delivery failed',
         })
       );
       intakeEvent.nextAttemptAt = new Date(Date.now() - 1);

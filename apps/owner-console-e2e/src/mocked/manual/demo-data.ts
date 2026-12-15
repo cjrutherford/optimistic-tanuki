@@ -1828,6 +1828,8 @@ export function demoMockOptions(): ApiMockOptions {
       '/api/permissions/app-scope': SCOPES,
       '/api/permissions/permission': PERMISSIONS,
       '/api/store/products': DEMO_PRODUCTS,
+      '/api/store/products/owner/me': DEMO_PRODUCTS,
+      '/api/store/catalogs/mine': [],
       '/api/store/orders': DEMO_ORDERS,
       '/api/store/subscriptions': DEMO_SUBSCRIPTIONS,
       '/api/donations': DEMO_DONATIONS,
@@ -1840,6 +1842,14 @@ export function demoMockOptions(): ApiMockOptions {
       '/api/forum/topics': DEMO_TOPICS,
       '/api/forum/threads': DEMO_THREADS,
       '/api/forum/posts': DEMO_POSTS,
+      '/api/registry/working': {
+        success: true,
+        data: {
+          registry: DEMO_REGISTRY_APPS.data,
+          links: DEMO_REGISTRY_LINKS.data,
+          release: DEMO_REGISTRY_APPS.release,
+        },
+      },
       '/api/registry/apps': DEMO_REGISTRY_APPS,
       '/api/registry/links': DEMO_REGISTRY_LINKS,
       '/api/registry/drift': DEMO_REGISTRY_DRIFT,

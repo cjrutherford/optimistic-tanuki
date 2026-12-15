@@ -16,7 +16,7 @@ import {
 
 describe('ProductManagementComponent', () => {
   const storeService = {
-    getProducts: jest.fn(),
+    getWorkspaceProducts: jest.fn(),
     getMyCatalogs: jest.fn(),
     createProduct: jest.fn(),
     updateProduct: jest.fn(),
@@ -28,7 +28,7 @@ describe('ProductManagementComponent', () => {
   beforeEach(async () => {
     jest.clearAllMocks();
     confirmStub = createOwnerConfirmStub();
-    storeService.getProducts.mockReturnValue(
+    storeService.getWorkspaceProducts.mockReturnValue(
       of([
         {
           id: 'product-1',
@@ -141,7 +141,7 @@ describe('ProductManagementComponent', () => {
   });
 
   it('surfaces a load error instead of stale products', () => {
-    storeService.getProducts.mockReturnValue(
+    storeService.getWorkspaceProducts.mockReturnValue(
       throwError(() => new Error('boom'))
     );
     jest.spyOn(console, 'error').mockImplementation(() => undefined);
@@ -160,7 +160,7 @@ describe('ProductManagementComponent', () => {
   });
 
   it('retries the load from the error state', () => {
-    storeService.getProducts.mockReturnValueOnce(
+    storeService.getWorkspaceProducts.mockReturnValueOnce(
       throwError(() => new Error('boom'))
     );
     jest.spyOn(console, 'error').mockImplementation(() => undefined);
@@ -359,8 +359,11 @@ describe('ProductManagementComponent', () => {
 
     await component.deleteProduct(target);
 
-    expect(storeService.deleteProduct).toHaveBeenCalledWith('product-1');
-    expect(storeService.getProducts).toHaveBeenCalledTimes(2);
+    expect(storeService.deleteProduct).toHaveBeenCalledWith(
+      'product-1',
+      'north-site'
+    );
+    expect(storeService.getWorkspaceProducts).toHaveBeenCalledTimes(2);
   });
 
   it('reports a delete failure', async () => {

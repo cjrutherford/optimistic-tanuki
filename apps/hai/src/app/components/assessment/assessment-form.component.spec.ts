@@ -129,6 +129,18 @@ describe('AssessmentFormComponent', () => {
     expect(request.submit).not.toHaveBeenCalled();
   });
 
+  it('links overlong optional answers to their fields before submitting', () => {
+    fillValid();
+    set('assessment-organization', 'a'.repeat(121));
+    set('assessment-spend', 'b'.repeat(201));
+    submit();
+    expect(request.submit).not.toHaveBeenCalled();
+    expect(fixture.componentInstance.errors.map((e) => e.id)).toEqual([
+      'assessment-organization',
+      'assessment-spend',
+    ]);
+  });
+
   it('asks for an organization name only for organizations', () => {
     expect(element.querySelector('#assessment-organization')).toBeNull();
     click('assessment-audience-organization');

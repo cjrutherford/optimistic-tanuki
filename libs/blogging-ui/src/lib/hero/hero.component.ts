@@ -1,4 +1,4 @@
-import { Component, Input } from '@angular/core';
+import { Component, Input, output } from '@angular/core';
 
 import {
   ButtonComponent,
@@ -16,6 +16,7 @@ import {
   },
 })
 export class HeroComponent {
+  readonly action = output<void>();
   @Input() title = 'Welcome to Our Blog!';
   @Input() subtitle = '';
   @Input() description =

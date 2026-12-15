@@ -6,7 +6,8 @@ export type GeneratedPicture = {
 };
 export async function requestPicture(
   description: string,
-  selected: string
+  selected: string,
+  waitForSlot?: (seconds: number) => Promise<boolean>
 ): Promise<GeneratedPicture> {
   const response = await fetch('/api/marketing-generator/artwork', {
     method: 'POST',
@@ -16,8 +17,19 @@ export async function requestPicture(
       description,
       provider: selected,
     }),
-    signal: AbortSignal.timeout(190000),
+    signal: AbortSignal.timeout(selected === 'Fooocus' ? 610000 : 190000),
   });
+  if (response.status === 429 && waitForSlot) {
+    const seconds = Number(response.headers.get('Retry-After') || 60);
+    if (
+      Number.isInteger(seconds) &&
+      seconds > 0 &&
+      seconds <= 60 &&
+      (await waitForSlot(seconds))
+    ) {
+      return requestPicture(description, selected);
+    }
+  }
   if (!response.ok)
     throw new Error(
       response.status === 429

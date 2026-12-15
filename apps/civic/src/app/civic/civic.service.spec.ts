@@ -56,8 +56,14 @@ class TestRepository {
     take?: number;
   }): Promise<Stored[]> {
     const matches = this.records.filter((record) =>
-      Object.entries(options.where).every(
-        ([key, value]) => record[key] === value
+      Object.entries(options.where).every(([key, value]) =>
+        key === 'expiresAt' &&
+        typeof value === 'object' &&
+        value &&
+        'type' in value &&
+        value.type === 'or'
+          ? !record[key] || Number(record[key]) > Date.now()
+          : record[key] === value
       )
     );
     const [orderKey, direction] = Object.entries(options.order ?? {})[0] ?? [];
@@ -329,8 +335,8 @@ describe('CivicService', () => {
       severity: 'advisory',
       headline: 'Old advisory',
       body: 'An advisory that has already expired.',
-      issuedAt: new Date(Date.now() - 7200000),
-      expiresAt: new Date(Date.now() - 3600000),
+      issuedAt: new Date(Date.now() - 1000),
+      expiresAt: new Date(Date.now() - 500),
       audience: null,
     });
 
@@ -439,6 +445,7 @@ describe('CivicService', () => {
       agendaSources: [
         {
           id: 'savannah-council',
+          tenantId,
           url: 'https://city.example/agendas/current.pdf',
         },
       ],
@@ -469,7 +476,9 @@ describe('CivicService', () => {
       arrayBuffer: async () => Buffer.from('%PDF-1.7 council agenda'),
     });
     const configured = new CivicService(createDataSource(), {
-      agendaSources: [{ id: 'planning', url: 'https://city.example/plan.pdf' }],
+      agendaSources: [
+        { id: 'planning', tenantId, url: 'https://city.example/plan.pdf' },
+      ],
       fetcher,
     });
     const source = {
@@ -480,10 +489,13 @@ describe('CivicService', () => {
     } as never;
 
     const first = await configured.importAgendaSource(tenantId, source);
-    const second = await configured.importAgendaSource('other-county', source);
-
-    expect(second.id).not.toBe(first.id);
-    expect(repositoryFor(CivicAgenda).records).toHaveLength(2);
+    const error = await rpcError(
+      configured.importAgendaSource('other-county', source)
+    );
+    expect(error.statusCode).toBe(400);
+    expect(fetcher).toHaveBeenCalledTimes(1);
+    expect(repositoryFor(CivicAgenda).records).toHaveLength(1);
+    expect(first.id).toBeDefined();
   });
 
   it('rejects source URLs that are not registered as trusted agenda sources', async () => {
@@ -674,6 +686,7 @@ describe('CivicService', () => {
       agendaSources: [
         {
           id: 'tiny-pdf',
+          tenantId,
           url: 'https://agenda.savannahga.gov/current.pdf',
         },
       ],

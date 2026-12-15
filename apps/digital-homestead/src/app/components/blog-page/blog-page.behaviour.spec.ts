@@ -28,6 +28,7 @@ describe('BlogPageComponent behaviour', () => {
 
   interface BlogMock {
     getAllPosts: jest.Mock;
+    getDraftsByAuthor: jest.Mock;
     getPost: jest.Mock;
     createPost: jest.Mock;
     updatePost: jest.Mock;
@@ -115,6 +116,7 @@ describe('BlogPageComponent behaviour', () => {
     profileId = 'author-1';
 
     blog = {
+      getDraftsByAuthor: jest.fn(() => of([])),
       getAllPosts: jest.fn().mockReturnValue(of([post()])),
       getPost: jest.fn().mockReturnValue(of(post())),
       createPost: jest.fn().mockReturnValue(of(post({ id: 'new-id' }))),
@@ -148,7 +150,9 @@ describe('BlogPageComponent behaviour', () => {
 
       component.loadAllPosts();
 
-      expect(component.error()).toBe('Failed to load posts: offline');
+      expect(component.error()).toBe(
+        'Articles are unavailable. Please try again.'
+      );
       expect(component.loading()).toBe(false);
     });
   });
@@ -177,13 +181,15 @@ describe('BlogPageComponent behaviour', () => {
       });
     }));
 
-    it('reports a failure from either request', fakeAsync(() => {
+    it('reports a failed article request', fakeAsync(() => {
       blog.getPost.mockReturnValue(throwError(() => new Error('gone')));
 
       component.loadPost('1');
       tick();
 
-      expect(component.error()).toBe('Failed to load post: gone');
+      expect(component.error()).toBe(
+        'Article unavailable. Check the link or sign in if this is your draft.'
+      );
       expect(component.loading()).toBe(false);
     }));
   });

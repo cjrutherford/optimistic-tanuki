@@ -1,3 +1,4 @@
+import { ApiExcludeEndpoint } from '@nestjs/swagger';
 import {
   BadRequestException,
   Body,
@@ -6,6 +7,8 @@ import {
   Controller,
   ExecutionContext,
   ForbiddenException,
+  ServiceUnavailableException,
+  GoneException,
   Get,
   Inject,
   Param,
@@ -24,7 +27,6 @@ import {
 } from '@optimistic-tanuki/constants';
 import {
   ConfigurationDto,
-  CreateHardwareOrderDto,
   AcceptCommercialQuoteDto,
   GetCommercialQuoteDto,
   ImportSupplierOffersDto,
@@ -51,6 +53,15 @@ export class OwnerConsoleScopeGuard implements CanActivate {
       );
     }
     return true;
+  }
+}
+
+// Do not allow cached offers or old accepted quotes to bypass the sourcing hold.
+export class HardwarePreviewGuard implements CanActivate {
+  canActivate(): boolean {
+    throw new ServiceUnavailableException(
+      'Hardware quotes are in preview pending supplier approval.'
+    );
   }
 }
 
@@ -124,24 +135,19 @@ export class HardwareController {
     );
   }
 
+  // Legacy records lack a verified owner and an accepted quote reference.
+  @ApiExcludeEndpoint()
   @Post('orders')
-  async createOrder(@Body() payload: CreateHardwareOrderDto) {
-    return await firstValueFrom(
-      this.systemConfiguratorService.send(
-        { cmd: HardwareCommands.CREATE_ORDER },
-        payload
-      )
+  async createOrder() {
+    throw new ServiceUnavailableException(
+      'Hardware ordering is closed. Save a build preview instead.'
     );
   }
 
+  @ApiExcludeEndpoint()
   @Get('orders/:id')
-  async getOrder(@Param('id') id: string) {
-    return await firstValueFrom(
-      this.systemConfiguratorService.send(
-        { cmd: HardwareCommands.GET_ORDER },
-        { orderId: id }
-      )
-    );
+  async getOrder() {
+    throw new GoneException('Online hardware order lookup is unavailable.');
   }
 
   @Get('tiers')
@@ -181,7 +187,12 @@ export class HardwareController {
   }
 
   @Post('operator/supplier-offers/amazon/search')
-  @UseGuards(AuthGuard, OwnerConsoleScopeGuard, PermissionsGuard)
+  @UseGuards(
+    AuthGuard,
+    OwnerConsoleScopeGuard,
+    PermissionsGuard,
+    HardwarePreviewGuard
+  )
   @RequirePermissions('hardware.operate')
   async searchAmazonBusinessOffers(
     @Body() payload: SearchAmazonBusinessOffersDto
@@ -195,7 +206,12 @@ export class HardwareController {
   }
 
   @Post('operator/quotes')
-  @UseGuards(AuthGuard, OwnerConsoleScopeGuard, PermissionsGuard)
+  @UseGuards(
+    AuthGuard,
+    OwnerConsoleScopeGuard,
+    PermissionsGuard,
+    HardwarePreviewGuard
+  )
   @RequirePermissions('hardware.operate')
   async issueCommercialQuote(@Body() payload: IssueCommercialQuoteDto) {
     return await firstValueFrom(
@@ -219,7 +235,12 @@ export class HardwareController {
   }
 
   @Post('operator/quotes/:id/accept')
-  @UseGuards(AuthGuard, OwnerConsoleScopeGuard, PermissionsGuard)
+  @UseGuards(
+    AuthGuard,
+    OwnerConsoleScopeGuard,
+    PermissionsGuard,
+    HardwarePreviewGuard
+  )
   @RequirePermissions('hardware.operate')
   async acceptCommercialQuote(@Param('id') id: string) {
     return await firstValueFrom(
@@ -231,7 +252,12 @@ export class HardwareController {
   }
 
   @Post('operator/quotes/:id/deployment-artifacts')
-  @UseGuards(AuthGuard, OwnerConsoleScopeGuard, PermissionsGuard)
+  @UseGuards(
+    AuthGuard,
+    OwnerConsoleScopeGuard,
+    PermissionsGuard,
+    HardwarePreviewGuard
+  )
   @RequirePermissions('hardware.operate')
   async generateClientDeploymentArtifacts(
     @Param('id') quoteId: string,
@@ -268,7 +294,12 @@ export class HardwareController {
   }
 
   @Post('operator/quotes/:id/commit')
-  @UseGuards(AuthGuard, OwnerConsoleScopeGuard, PermissionsGuard)
+  @UseGuards(
+    AuthGuard,
+    OwnerConsoleScopeGuard,
+    PermissionsGuard,
+    HardwarePreviewGuard
+  )
   @RequirePermissions('hardware.operate')
   async commitHardwareProposal(
     @Param('id') id: string,

@@ -100,8 +100,19 @@ function cloneRequest(request: GenerationRequest): GenerationRequest {
               @if(aiEnabled()&&availability()?.writer===false&&!useLocalWriter){
               <otui-state-message
                 tone="warning"
-                headline="The primary Ollama server did not respond. Check the connection or use templates."
+                headline="The primary Ollama model is unavailable. Check the connection or use templates."
               />
+              <otui-button
+                tone="neutral"
+                [disabled]="checkingProviders()"
+                (action)="enrichmentApi.checkProviders()"
+              >
+                {{
+                  checkingProviders()
+                    ? 'Checking…'
+                    : 'Recheck Ollama connection'
+                }}
+              </otui-button>
               } @if(hasLocalWriter()){
               <lib-checkbox
                 name="localWriter"
@@ -136,6 +147,17 @@ function cloneRequest(request: GenerationRequest): GenerationRequest {
                 tone="warning"
                 headline="Fooocus did not respond. Choose another generator or use a local illustration."
               />
+              <otui-button
+                tone="neutral"
+                [disabled]="checkingProviders()"
+                (action)="enrichmentApi.checkProviders()"
+              >
+                {{
+                  checkingProviders()
+                    ? 'Checking…'
+                    : 'Recheck Fooocus connection'
+                }}
+              </otui-button>
               } @if(imageProviders().length){
               <lib-select
                 label="Image generator"
@@ -1312,8 +1334,10 @@ export class CreatePageComponent {
     this.request.visualDirection = prior.visualDirection;
   }
   private readonly generator = inject(MarketingGeneratorService);
-  private readonly enrichmentApi = inject(MarketingEnrichmentApiService);
+  protected readonly enrichmentApi = inject(MarketingEnrichmentApiService);
   protected readonly aiEnabled = this.enrichmentApi.enabled ?? signal(false);
+  protected readonly checkingProviders =
+    this.enrichmentApi.checkingProviders ?? signal(false);
   protected readonly availability =
     this.enrichmentApi.availability ?? signal(null);
   protected readonly hasLocalWriter =
@@ -1367,6 +1391,7 @@ export class CreatePageComponent {
       this.picture.set(picture);
       this.refreshPreview();
     } catch (error) {
+      this.enrichmentApi.checkProviders?.();
       this.pictureError.set(
         error instanceof Error
           ? error.message
@@ -1706,6 +1731,7 @@ export class CreatePageComponent {
         : this.applyProvenance(baseConcepts, false, false);
       if (this.lifetime.destroyed) return;
       if (generationResult && !generationResult.generationApplied) {
+        this.enrichmentApi.checkProviders?.();
         this.copyError.set(
           'Ollama did not return usable campaign copy. Your brief and picture are still here. Retry or turn off AI copy to use templates.'
         );

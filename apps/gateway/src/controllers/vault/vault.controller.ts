@@ -13,6 +13,7 @@ import {
   UnauthorizedException,
   HttpStatus,
   HttpCode,
+  Header,
   Req,
   Res,
   UseGuards,
@@ -31,7 +32,7 @@ import * as crypto from 'crypto';
 import {
   VAULT_VERIFY_ESCROW_OTP,
   VAULT_REGISTER_ESCROW,
-  VAULT_REQUEST_WIRE_SMS_OTP,
+  VAULT_READ_ORIGINAL,
   VAULT_VERIFY_TWILIO_PROVIDER,
   VAULT_GET_WISP_AUDIT,
   VAULT_APPEND_AUDIT_EVENT,
@@ -60,9 +61,8 @@ import {
 import {
   TimeLockedOtpService,
   AntivirusScanInterceptor,
-  OptionalTenant,
 } from '@optimistic-tanuki/business-security';
-import { Public } from '../../decorators/public.decorator';
+
 import { AuthGuard } from '../../auth/auth.guard';
 import { PermissionsGuard } from '../../guards/permissions.guard';
 import { RequirePermissions } from '../../decorators/permissions.decorator';
@@ -120,9 +120,7 @@ export class VaultController {
     private readonly vaultTenantResolver: VaultTenantResolver
   ) {}
 
-  @Public()
-  @UseGuards(TenantContextGuard)
-  @OptionalTenant()
+  @UseGuards(TenantContextGuard, AuthGuard)
   @Post('drop/:token')
   @HttpCode(HttpStatus.OK)
   @UseInterceptors(AntivirusScanInterceptor)
@@ -155,9 +153,13 @@ export class VaultController {
       VAULT_TOKEN_PURPOSES.DOCUMENT_DROP
     );
     const requestTenantId = req?.tenantId || req?.tenant?.tenantId;
-    if (requestTenantId && requestTenantId !== claims.tenantId) {
+    if (
+      !claims.recipientUserId ||
+      claims.recipientUserId !== req?.user?.userId ||
+      requestTenantId !== claims.tenantId
+    ) {
       throw new ForbiddenException(
-        'Vault token does not match the resolved tenant context.'
+        'Vault token does not match the resolved tenant context or signed-in recipient.'
       );
     }
 
@@ -193,6 +195,25 @@ export class VaultController {
       effectiveToken,
       VAULT_TOKEN_PURPOSES.DOCUMENT_DROP
     );
+    const extraction = await extractVaultText(fileBuffer, fileName);
+    const stored = await firstValueFrom(
+      this.complianceAuditClient.send<{ documentId: string }>(
+        VAULT_INGEST_DOCUMENT,
+        {
+          tenantId,
+          documentId: consumedClaims.documentId,
+          fileName,
+          mimeType: dto.mimeType,
+          documentHash,
+          contentText: extraction.text,
+          fileBase64: fileBuffer.toString('base64'),
+        }
+      )
+    );
+    if (stored?.documentId !== consumedClaims.documentId)
+      throw new ServiceUnavailableException(
+        'Document storage was not confirmed.'
+      );
     const auditRecord = await firstValueFrom(
       this.complianceAuditClient.send<ComplianceAuditLogRecord>(
         VAULT_APPEND_AUDIT_EVENT,
@@ -203,50 +224,17 @@ export class VaultController {
           fileName,
           documentHash,
           antivirusStatus,
-          complianceStandard:
-            'FTC Safeguards Rule 16 CFR Part 314, IRS Pub 4557',
+          complianceStandard: 'Document intake record',
           metadata: {
+            actor: req.user?.userId,
             tokenId: consumedClaims.jti,
-            fileSizeBytes: dto.fileSizeBytes || fileBuffer.length,
-            retentionPolicy:
-              dto.retentionPolicy || '7-year statutory retention',
+            fileSizeBytes: fileBuffer.length,
+            retentionPolicy: 'preserve-original',
             ip: req?.ip,
           },
         }
       )
     );
-
-    // The bytes are kept so the copilot has something to read. The upload used
-    // to be hashed, sealed, and discarded, which left the vault unable to
-    // answer a question about a document it already held.
-    //
-    // A format with no readable text stores an empty string rather than failing
-    // the drop: the chain is already sealed and the bytes are not lost, so
-    // refusing here would take away an audit record over a parsing problem.
-    // Retrieval reports such a document as having no readable text, which is
-    // the truth, and the copilot refuses to answer from it.
-    const extraction = await extractVaultText(fileBuffer, fileName);
-    try {
-      await firstValueFrom(
-        this.complianceAuditClient.send(VAULT_INGEST_DOCUMENT, {
-          tenantId,
-          documentId: consumedClaims.documentId,
-          fileName,
-          mimeType: dto.mimeType,
-          documentHash,
-          contentText: extraction.text,
-        })
-      );
-    } catch (error) {
-      this.logger.error(
-        `Stored text for document ${consumedClaims.documentId} could not be persisted: ${error}`
-      );
-    }
-    if (!extraction.extracted) {
-      this.logger.warn(
-        `Document ${consumedClaims.documentId} (${fileName}) was sealed with no readable text: ${extraction.reason}`
-      );
-    }
 
     this.logger.log(
       `Audited upload for document ${
@@ -264,7 +252,7 @@ export class VaultController {
       chainedHash: auditRecord.chainedHash,
       antivirusStatus,
       complianceStandard: auditRecord.complianceStandard,
-      wispCompliant: antivirusStatus === 'clean',
+      wispCompliant: false,
       timestamp: auditRecord.timestamp,
       scannedAt: auditRecord.timestamp,
     };
@@ -272,9 +260,7 @@ export class VaultController {
 
   /** Body-token variant, kept separate so OpenAPI does not declare a token
    * path parameter on `/drop`. */
-  @Public()
-  @UseGuards(TenantContextGuard)
-  @OptionalTenant()
+  @UseGuards(TenantContextGuard, AuthGuard)
   @Post('drop')
   @HttpCode(HttpStatus.OK)
   @UseInterceptors(AntivirusScanInterceptor)
@@ -299,14 +285,12 @@ export class VaultController {
     return this.dropDocument('', dto, req);
   }
 
-  @Public()
-  @UseGuards(TenantContextGuard)
-  @OptionalTenant()
+  @UseGuards(TenantContextGuard, AuthGuard)
   @Post('escrow-verify/:token')
+  @Header('Cache-Control', 'private, no-store')
   @HttpCode(HttpStatus.OK)
   @ApiOperation({
-    summary:
-      'Verify 6-digit rolling TOTP and decrypt escrow wire instructions under ALTA Pillar 3',
+    summary: 'Verify 6-digit rolling TOTP and decrypt escrow wire instructions',
   })
   @ApiResponse({
     status: 200,
@@ -330,9 +314,13 @@ export class VaultController {
       VAULT_TOKEN_PURPOSES.ESCROW_WIRE
     );
     const requestTenantId = req?.tenantId || req?.tenant?.tenantId;
-    if (requestTenantId && requestTenantId !== claims.tenantId) {
+    if (
+      !claims.recipientUserId ||
+      claims.recipientUserId !== req?.user?.userId ||
+      requestTenantId !== claims.tenantId
+    ) {
       throw new ForbiddenException(
-        'Vault token does not match the resolved tenant context.'
+        'Vault token does not match the resolved tenant context or signed-in recipient.'
       );
     }
 
@@ -371,14 +359,12 @@ export class VaultController {
 
   /** Body-token variant, kept separate so OpenAPI does not declare a token
    * path parameter on `/escrow-verify`. */
-  @Public()
-  @UseGuards(TenantContextGuard)
-  @OptionalTenant()
+  @UseGuards(TenantContextGuard, AuthGuard)
   @Post('escrow-verify')
+  @Header('Cache-Control', 'private, no-store')
   @HttpCode(HttpStatus.OK)
   @ApiOperation({
-    summary:
-      'Verify 6-digit rolling TOTP and decrypt escrow wire instructions under ALTA Pillar 3',
+    summary: 'Verify 6-digit rolling TOTP and decrypt escrow wire instructions',
   })
   @ApiResponse({
     status: 200,
@@ -395,6 +381,7 @@ export class VaultController {
   @UseGuards(AuthGuard, PermissionsGuard)
   @RequirePermissions(VAULT_STAFF_PERMISSION)
   @Post('escrow/register')
+  @Header('Cache-Control', 'private, no-store')
   @HttpCode(HttpStatus.OK)
   @ApiOperation({
     summary:
@@ -408,7 +395,12 @@ export class VaultController {
     this.logger.log(`Registering escrow wire record for tenant ${tenantId}.`);
     const enrolled = await firstValueFrom(
       this.financeClient.send<EscrowEnrollmentResult>(VAULT_REGISTER_ESCROW, {
-        ...(dto ?? {}),
+        token: dto.token,
+        beneficiary: dto.beneficiary,
+        bankName: dto.bankName,
+        routingNumber: dto.routingNumber,
+        accountNumber: dto.accountNumber,
+        reference: dto.reference,
         tenantId,
       })
     );
@@ -420,48 +412,105 @@ export class VaultController {
     return enrolled;
   }
 
-  @Public()
   @Post('escrow-verify/:token/sms')
-  @HttpCode(HttpStatus.OK)
-  @ApiOperation({
-    summary:
-      'Request a one-time SMS code for a valid escrow verification token',
-  })
+  @Header('Cache-Control', 'private, no-store')
   async requestEscrowSmsOtp(
-    @Param('token') token: string,
-    @Body() dto: { token?: string; phoneNumber?: string }
-  ): Promise<{ sent: true; expiresAt: string }> {
-    const effectiveToken = (token || dto?.token)?.trim();
-    if (!effectiveToken) {
-      throw new BadRequestException(
-        'An escrow verification token is required.'
-      );
-    }
-    const claims = await this.vaultTokenService.validate(
-      effectiveToken,
-      VAULT_TOKEN_PURPOSES.ESCROW_WIRE
+    @Param('token') _token: string,
+    @Body() _dto: unknown
+  ): Promise<never> {
+    throw new ForbiddenException(
+      'Use the enrolled authenticator. SMS delivery is disabled.'
     );
-    const phoneNumber = dto?.phoneNumber?.trim();
-    if (!phoneNumber) {
-      throw new BadRequestException('A destination phone number is required.');
-    }
-    const issued = await firstValueFrom(
-      this.financeClient.send<{ expiresAt: string; messageId: string }>(
-        VAULT_REQUEST_WIRE_SMS_OTP,
+  }
+
+  @UseGuards(AuthGuard, PermissionsGuard)
+  @RequirePermissions(VAULT_STAFF_PERMISSION)
+  @Get('documents/:id/original')
+  async downloadOriginal(
+    @Param('id') id: string,
+    @Req() req: VaultRequest,
+    @Res() response: Response
+  ) {
+    const { bytes, file } = await this.recordDocumentAccess(
+      id,
+      req,
+      'PRACTICE_VAULT_DOCUMENT_DOWNLOAD'
+    );
+    response.setHeader('Cache-Control', 'private, no-store');
+    response.setHeader('X-Content-Type-Options', 'nosniff');
+    response.setHeader('Content-Type', 'application/octet-stream');
+    response.setHeader(
+      'Content-Disposition',
+      'attachment; filename="' +
+        file.fileName.replace(/[^a-zA-Z0-9._-]/g, '_') +
+        '"'
+    );
+    response.send(bytes);
+  }
+
+  // Every archive is already insert-only. This records a staff preservation
+  // instruction against the authenticated original, without exposing its bytes.
+  @UseGuards(AuthGuard, PermissionsGuard)
+  @RequirePermissions(VAULT_STAFF_PERMISSION)
+  @Post('documents/:id/holds')
+  @Header('Cache-Control', 'private, no-store')
+  async recordHold(@Param('id') id: string, @Req() req: VaultRequest) {
+    const { event } = await this.recordDocumentAccess(
+      id,
+      req,
+      'PRACTICE_VAULT_HOLD_RECORDED'
+    );
+    return { documentId: id, recordId: event.id };
+  }
+
+  private async recordDocumentAccess(
+    id: string,
+    req: VaultRequest,
+    action: 'PRACTICE_VAULT_HOLD_RECORDED' | 'PRACTICE_VAULT_DOCUMENT_DOWNLOAD'
+  ) {
+    const tenantId = await this.vaultTenantResolver.resolve(req.user);
+    const file = await firstValueFrom(
+      this.complianceAuditClient.send<{
+        tenantId: string;
+        documentId: string;
+        fileBase64: string;
+        fileName: string;
+        documentHash: string;
+      }>(VAULT_READ_ORIGINAL, { tenantId, documentId: id })
+    );
+    if (!file || file.tenantId !== tenantId || file.documentId !== id)
+      throw new ForbiddenException('Document unavailable.');
+    const bytes = Buffer.from(file.fileBase64, 'base64');
+    if (
+      !bytes.length ||
+      crypto.createHash('sha256').update(bytes).digest('hex') !==
+        file.documentHash
+    )
+      throw new ServiceUnavailableException('Document check failed.');
+    const event = await firstValueFrom(
+      this.complianceAuditClient.send<ComplianceAuditLogRecord>(
+        VAULT_APPEND_AUDIT_EVENT,
         {
-          token: claims.documentId,
-          tenantId: claims.tenantId,
-          phoneNumber,
-          validitySeconds: 90,
+          tenantId,
+          documentId: id,
+          action,
+          fileName: file.fileName,
+          documentHash: file.documentHash,
+          metadata: { actor: req.user?.userId },
         }
       )
     );
-    if (!issued || typeof issued.messageId !== 'string') {
+    if (
+      !event?.id ||
+      event.tenantId !== tenantId ||
+      event.documentId !== id ||
+      event.action !== action ||
+      event.documentHash !== file.documentHash
+    )
       throw new ServiceUnavailableException(
-        'The SMS code could not be dispatched.'
+        'Document audit was not confirmed.'
       );
-    }
-    return { sent: true, expiresAt: issued.expiresAt };
+    return { file, bytes, event };
   }
 
   @UseGuards(AuthGuard, PermissionsGuard)
@@ -483,9 +532,10 @@ export class VaultController {
   @UseGuards(AuthGuard, PermissionsGuard)
   @RequirePermissions(VAULT_STAFF_PERMISSION)
   @Get('compliance/wisp')
+  @Header('Cache-Control', 'private, no-store')
   @ApiOperation({
     summary:
-      'Retrieve immutable WISP compliance audit ledger with chained SHA-256 verification',
+      'Retrieve the staff audit ledger with chained SHA-256 verification',
   })
   @ApiResponse({
     status: 200,
@@ -613,6 +663,7 @@ export class VaultController {
   @UseGuards(AuthGuard, PermissionsGuard)
   @RequirePermissions(VAULT_STAFF_PERMISSION)
   @Post('tokens/issue')
+  @Header('Cache-Control', 'private, no-store')
   @HttpCode(HttpStatus.OK)
   @ApiOperation({
     summary: 'Issue a single-use vault magic-link token for a tenant document',
@@ -633,7 +684,12 @@ export class VaultController {
     if (!documentId) {
       throw new BadRequestException('A vault document id is required.');
     }
+    const recipientUserId =
+      typeof dto.recipientUserId === 'string' ? dto.recipientUserId.trim() : '';
+    if (!recipientUserId || recipientUserId.length > 128)
+      throw new BadRequestException('A recipient account is required.');
     const token = await this.vaultTokenService.issue({
+      recipientUserId,
       tenantId,
       documentId,
       purpose,
@@ -652,13 +708,17 @@ export class VaultController {
     summary: 'Revoke a vault magic-link token before it is consumed',
   })
   async revokeVaultToken(
-    @Body() dto: { token?: string }
+    @Body() dto: { token?: string },
+    @Req() req?: VaultRequest
   ): Promise<{ revoked: true }> {
     const rawToken = dto?.token?.trim();
     if (!rawToken) {
       throw new BadRequestException('A vault token is required.');
     }
-    await this.vaultTokenService.revoke(rawToken);
+    await this.vaultTokenService.revoke(
+      rawToken,
+      await this.vaultTenantResolver.resolve(req?.user)
+    );
     return { revoked: true };
   }
 

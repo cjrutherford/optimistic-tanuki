@@ -100,8 +100,19 @@ export interface UpdateBlogPostDto {
   isDraft?: boolean;
 }
 
-export interface CreateEventDto {
-  [key: string]: unknown;
+export interface CreateBlogEventDto {
+  /** Event name */
+  name: string;
+  /** Event description */
+  description: string;
+  /** Event location */
+  location: string;
+  /** Event start time */
+  startTime: string;
+  /** Event end time */
+  endTime: string;
+  /** Organizer ID */
+  organizerId: string;
 }
 
 export interface EventQueryDto {
@@ -125,8 +136,19 @@ export interface EventQueryDto {
   updatedAt?: string[];
 }
 
-export interface UpdateEventDto {
-  [key: string]: unknown;
+export interface UpdateBlogEventDto {
+  /** Event name */
+  name?: string;
+  /** Event description */
+  description?: string;
+  /** Event location */
+  location?: string;
+  /** Event start time */
+  startTime?: string;
+  /** Event end time */
+  endTime?: string;
+  /** Organizer ID */
+  organizerId?: string;
 }
 
 export interface CreateBlogCatalogDto {
@@ -1342,36 +1364,36 @@ export class OptomisitcTanukiAPIService {
   }
 
   eventControllerCreateEvent<TData = void>(
-    createEventDto: CreateEventDto,
+    createBlogEventDto: CreateBlogEventDto,
     options?: HttpClientBodyOptions
   ): Observable<TData>;
   eventControllerCreateEvent<TData = void>(
-    createEventDto: CreateEventDto,
+    createBlogEventDto: CreateBlogEventDto,
     options?: HttpClientEventOptions
   ): Observable<HttpEvent<TData>>;
   eventControllerCreateEvent<TData = void>(
-    createEventDto: CreateEventDto,
+    createBlogEventDto: CreateBlogEventDto,
     options?: HttpClientResponseOptions
   ): Observable<AngularHttpResponse<TData>>;
   eventControllerCreateEvent<TData = void>(
-    createEventDto: CreateEventDto,
+    createBlogEventDto: CreateBlogEventDto,
     options?: HttpClientObserveOptions
   ): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
     if (options?.observe === 'events') {
-      return this.http.post<TData>(`/api/blog-events`, createEventDto, {
+      return this.http.post<TData>(`/api/blog-events`, createBlogEventDto, {
         ...(options as Omit<NonNullable<typeof options>, 'observe'>),
         observe: 'events',
       });
     }
 
     if (options?.observe === 'response') {
-      return this.http.post<TData>(`/api/blog-events`, createEventDto, {
+      return this.http.post<TData>(`/api/blog-events`, createBlogEventDto, {
         ...(options as Omit<NonNullable<typeof options>, 'observe'>),
         observe: 'response',
       });
     }
 
-    return this.http.post<TData>(`/api/blog-events`, createEventDto, {
+    return this.http.post<TData>(`/api/blog-events`, createBlogEventDto, {
       ...(options as Omit<NonNullable<typeof options>, 'observe'>),
       observe: 'body',
     });
@@ -1451,42 +1473,54 @@ export class OptomisitcTanukiAPIService {
 
   eventControllerUpdateEvent<TData = void>(
     id: string,
-    updateEventDto: UpdateEventDto,
+    updateBlogEventDto: UpdateBlogEventDto,
     options?: HttpClientBodyOptions
   ): Observable<TData>;
   eventControllerUpdateEvent<TData = void>(
     id: string,
-    updateEventDto: UpdateEventDto,
+    updateBlogEventDto: UpdateBlogEventDto,
     options?: HttpClientEventOptions
   ): Observable<HttpEvent<TData>>;
   eventControllerUpdateEvent<TData = void>(
     id: string,
-    updateEventDto: UpdateEventDto,
+    updateBlogEventDto: UpdateBlogEventDto,
     options?: HttpClientResponseOptions
   ): Observable<AngularHttpResponse<TData>>;
   eventControllerUpdateEvent<TData = void>(
     id: string,
-    updateEventDto: UpdateEventDto,
+    updateBlogEventDto: UpdateBlogEventDto,
     options?: HttpClientObserveOptions
   ): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
     if (options?.observe === 'events') {
-      return this.http.patch<TData>(`/api/blog-events/${id}`, updateEventDto, {
-        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
-        observe: 'events',
-      });
+      return this.http.patch<TData>(
+        `/api/blog-events/${id}`,
+        updateBlogEventDto,
+        {
+          ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+          observe: 'events',
+        }
+      );
     }
 
     if (options?.observe === 'response') {
-      return this.http.patch<TData>(`/api/blog-events/${id}`, updateEventDto, {
-        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
-        observe: 'response',
-      });
+      return this.http.patch<TData>(
+        `/api/blog-events/${id}`,
+        updateBlogEventDto,
+        {
+          ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+          observe: 'response',
+        }
+      );
     }
 
-    return this.http.patch<TData>(`/api/blog-events/${id}`, updateEventDto, {
-      ...(options as Omit<NonNullable<typeof options>, 'observe'>),
-      observe: 'body',
-    });
+    return this.http.patch<TData>(
+      `/api/blog-events/${id}`,
+      updateBlogEventDto,
+      {
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'body',
+      }
+    );
   }
 
   eventControllerDeleteEvent<TData = void>(

@@ -1,16 +1,6 @@
 import { Injectable, PLATFORM_ID, inject, signal } from '@angular/core';
 import { isPlatformBrowser } from '@angular/common';
-import {
-  ConfigurationDto,
-  PriceBreakdown,
-  ShippingAddress,
-} from '../services/hardware.service';
-
-interface CheckoutDraft {
-  shipping: ShippingAddress;
-  customerEmail: string;
-  paymentMethod: string;
-}
+import { ConfigurationDto, PriceBreakdown } from '../services/hardware.service';
 
 @Injectable({
   providedIn: 'root',
@@ -22,12 +12,24 @@ export class ConfiguratorStateService {
 
   readonly draft = signal<ConfigurationDto | null>(this.readDraft());
   readonly priceBreakdown = signal<PriceBreakdown | null>(null);
-  readonly checkoutDraft = signal<CheckoutDraft>(this.readCheckoutDraft());
+  constructor() {
+    // A preview never needs a previous visitor's shipping address.
+    if (this.isBrowser())
+      try {
+        localStorage.removeItem(this.checkoutKey);
+      } catch {
+        /* memory-only session */
+      }
+  }
 
   setDraft(draft: ConfigurationDto): void {
     this.draft.set(draft);
     if (this.isBrowser()) {
-      localStorage.setItem(this.draftKey, JSON.stringify(draft));
+      try {
+        localStorage.setItem(this.draftKey, JSON.stringify(draft));
+      } catch {
+        /* memory-only session */
+      }
     }
   }
 
@@ -50,20 +52,16 @@ export class ConfiguratorStateService {
     this.priceBreakdown.set(price);
   }
 
-  setCheckoutDraft(draft: CheckoutDraft): void {
-    this.checkoutDraft.set(draft);
-    if (this.isBrowser()) {
-      localStorage.setItem(this.checkoutKey, JSON.stringify(draft));
-    }
-  }
-
   clear(): void {
     this.draft.set(null);
     this.priceBreakdown.set(null);
-    this.checkoutDraft.set(this.defaultCheckoutDraft());
+
     if (this.isBrowser()) {
-      localStorage.removeItem(this.draftKey);
-      localStorage.removeItem(this.checkoutKey);
+      try {
+        localStorage.removeItem(this.draftKey);
+      } catch {
+        /* memory-only session */
+      }
     }
   }
 
@@ -72,37 +70,30 @@ export class ConfiguratorStateService {
       return null;
     }
 
-    const value = localStorage.getItem(this.draftKey);
-    return value ? (JSON.parse(value) as ConfigurationDto) : null;
-  }
-
-  private readCheckoutDraft(): CheckoutDraft {
-    if (!this.isBrowser()) {
-      return this.defaultCheckoutDraft();
+    try {
+      const d = JSON.parse(localStorage.getItem(this.draftKey) || 'null');
+      if (
+        !d ||
+        typeof d.chassisId !== 'string' ||
+        !Array.isArray(d.storageIds) ||
+        !d.storageIds.every((id: unknown) => typeof id === 'string')
+      )
+        return null;
+      return {
+        chassisId: d.chassisId,
+        chassisType: d.chassisType,
+        useCase: d.useCase,
+        cpuId: d.cpuId,
+        ramId: d.ramId,
+        storageIds: d.storageIds,
+        gpuId: d.gpuId,
+      };
+    } catch {
+      return null;
     }
-
-    const value = localStorage.getItem(this.checkoutKey);
-    return value
-      ? (JSON.parse(value) as CheckoutDraft)
-      : this.defaultCheckoutDraft();
   }
 
   private isBrowser(): boolean {
     return isPlatformBrowser(this.platformId);
-  }
-
-  private defaultCheckoutDraft(): CheckoutDraft {
-    return {
-      shipping: {
-        name: '',
-        street: '',
-        city: '',
-        state: '',
-        zip: '',
-        country: 'USA',
-      },
-      customerEmail: '',
-      paymentMethod: 'card',
-    };
   }
 }

@@ -1,4 +1,4 @@
-import { NEVER, of, throwError } from 'rxjs';
+import { NEVER, of, Subject, throwError } from 'rxjs';
 import {
   MarketingEnrichmentApiService,
   MarketingEnrichmentResult,
@@ -7,6 +7,24 @@ import {
 import { CampaignConcept, GenerationRequest } from '../types';
 
 describe('MarketingEnrichmentApiService', () => {
+  it('coalesces connection checks and recovers after a failed probe', () => {
+    const first = new Subject();
+    const get = jest
+      .fn()
+      .mockReturnValueOnce(first)
+      .mockReturnValueOnce(of({ writer: true, fooocus: true }));
+    const api = new MarketingEnrichmentApiService({ get } as any);
+    api.checkProviders();
+    api.checkProviders();
+    expect(get).toHaveBeenCalledTimes(1);
+    expect(api.checkingProviders()).toBe(true);
+    first.error(new Error('offline'));
+    expect(api.availability()).toEqual({ writer: false, fooocus: false });
+    expect(api.checkingProviders()).toBe(false);
+    api.checkProviders();
+    expect(api.availability()).toEqual({ writer: true, fooocus: true });
+    expect(api.checkingProviders()).toBe(false);
+  });
   const request: GenerationRequest = {
     offeringKind: 'preset-app',
     selectedOfferingId: 'video-client',

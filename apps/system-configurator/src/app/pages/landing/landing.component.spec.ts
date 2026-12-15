@@ -156,7 +156,7 @@ describe('LandingComponent', () => {
     expect(page).toContain('Workstation Tower Appliance');
     expect(page).toContain('Enterprise Rackmount Appliance');
     expect(page).toContain(
-      'confirms pricing in a written quote valid for 30 days.'
+      'Supplier availability and firm quotes are pending.'
     );
     expect(page).not.toMatch(
       /\$\s?(705|2,850|3,200|99|199|349|522\.22|2,111\.11)/

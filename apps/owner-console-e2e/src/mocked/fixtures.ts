@@ -1,3 +1,4 @@
+import { flattenNav } from '../../../owner-console/src/app/owner-nav';
 import { expect, Page, Route, test as base } from '@playwright/test';
 
 export const MOCK_TOWN = {
@@ -20,9 +21,7 @@ export const MODERATION_ONLY_ROLES: NonNullable<ApiMockOptions['roles']> = [
 
 export interface ApiMockOptions {
   /**
-   * Roles returned for the account; an empty list is a non-owner. A role with
-   * no `permissions` list holds every permission; with a list it holds only
-   * those (a partial owner).
+   * Roles returned for the account; an empty list is a non-owner. A missing permission list fails closed.
    */
   roles?: Array<{
     role: { name: string; permissions?: Array<{ name: string }> };
@@ -59,7 +58,14 @@ export interface ApiMockOptions {
  * reports as an unstubbed call.
  */
 const HEALTHY_GETS: Record<string, unknown> = {
+  '/api/statocyst/admin/accounts': {
+    items: [],
+    page: 1,
+    pageSize: 25,
+    total: 0,
+  },
   '/api/app-config': [],
+  '/api/blog/catalogs/mine': [],
   '/api/profile': [],
   '/api/permissions/role': [],
   '/api/permissions/app-scope': [],
@@ -132,6 +138,18 @@ const HEALTHY_GETS: Record<string, unknown> = {
     queues: null,
     controls: [],
     errors: [],
+  },
+  '/api/registry/working': {
+    success: true,
+    data: {
+      registry: {
+        version: '1',
+        generatedAt: '2026-11-23T00:00:00.000Z',
+        apps: [],
+      },
+      links: [],
+      release: { status: 'published', history: [] },
+    },
   },
   '/api/registry/apps': {
     success: true,
@@ -300,7 +318,20 @@ export async function installApiMocks(
   page: Page,
   options: ApiMockOptions = {}
 ): Promise<void> {
-  const roles = options.roles ?? [{ role: { name: 'owner_console_owner' } }];
+  const roles = options.roles ?? [
+    {
+      role: {
+        name: 'owner_console_owner',
+        permissions: [
+          ...flattenNav().flatMap(({ leaf }) =>
+            leaf.requiredPermission ? [{ name: leaf.requiredPermission }] : []
+          ),
+          { name: 'contact-leads.update' },
+          { name: 'contact-leads.respond' },
+        ],
+      },
+    },
+  ];
   const attention = options.attention === undefined ? [] : options.attention;
   const communities =
     options.communities === undefined ? [MOCK_TOWN] : options.communities;
@@ -318,6 +349,10 @@ export async function installApiMocks(
   const unstubbed: string[] = [];
   unstubbedByPage.set(page, unstubbed);
 
+  // The offline console exercises fallback fonts without contacting Google.
+  await page.route('https://fonts.googleapis.com/**', (route) =>
+    route.fulfill({ contentType: 'text/css', body: '' })
+  );
   await page.route('**/api/**', (route) => {
     const request = route.request();
     const url = new URL(request.url());

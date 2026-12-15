@@ -244,6 +244,7 @@ export type TcpServiceConfig = {
     | 'forum'
     | 'finance'
     | 'statocyst'
+    | 'sanctuary_sync'
     | 'wellness'
     | 'classifieds'
     | 'payments'
@@ -273,6 +274,7 @@ export type PermissionsCacheConfig = {
 };
 
 export type ContactLeadRoutingEntry = {
+  notificationEmail?: string;
   profileId?: string;
   sourceLabel?: string;
 };
@@ -324,6 +326,7 @@ export type Config = {
     forum: TcpServiceConfig;
     finance: TcpServiceConfig;
     statocyst: TcpServiceConfig;
+    sanctuary_sync: TcpServiceConfig;
     wellness: TcpServiceConfig;
     classifieds: TcpServiceConfig;
     payments: TcpServiceConfig;

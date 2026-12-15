@@ -57,6 +57,97 @@ test.describe.serial('Fresh local Setup Console', () => {
     });
   });
 
+  test('authors all seven pages with Core Compose defaults and preserves later opt-ins', async ({
+    page,
+    request,
+  }) => {
+    const advance = async (step: number) => {
+      await expect(page.locator('.step-guide-eyebrow')).toHaveText(
+        'Step ' + step
+      );
+      await page.getByRole('button', { name: 'Continue', exact: true }).click();
+    };
+    await page.goto('/');
+    await advance(1);
+    await advance(2);
+    await expect(page.locator('.step-guide-eyebrow')).toHaveText('Step 3');
+    const read = async () =>
+      (await (await request.get('/api/setup/state')).json()).data;
+    const saved = await read();
+    expect(
+      saved.apps.map((app: { appId: string }) => app.appId).sort()
+    ).toEqual(['owner-console']);
+    expect(saved.oauth).toMatchObject({
+      enabled: false,
+      bridgeAppId: 'owner-console',
+    });
+    expect(saved.environment.services.sort()).toEqual([
+      'authentication',
+      'gateway',
+      'owner-console',
+      'permissions',
+      'profile',
+    ]);
+    await advance(3);
+    await advance(4);
+    await expect(page.locator('.step-guide-eyebrow')).toHaveText('Step 5');
+    const pass = 'Fixture-only-' + Date.now() + '!';
+    for (const [id, value] of Object.entries({
+      operatorName: 'Trial Operator',
+      operatorEmail: 'trial@example.invalid',
+      operatorPassword: pass,
+      operatorPasswordConfirm: pass,
+    })) {
+      await page.locator('#' + id + ' input').fill(value);
+    }
+    await page.getByRole('button', { name: 'Save & Continue' }).click();
+    await advance(6);
+    await expect(page.locator('.step-guide-eyebrow')).toHaveText('Step 7');
+    expect((await read()).wizard.currentStep).toBe(6);
+    expect(
+      (await (await request.get('/api/setup/operator')).json()).saved
+    ).toBe(true);
+    await page
+      .getByRole('button', { name: 'Deploy & Launch Platform' })
+      .click();
+    await expect(
+      page.getByText('admin-env binary not found', { exact: true })
+    ).toBeVisible();
+    await expect(
+      page.getByRole('button', { name: 'Retry from build' })
+    ).toBeEnabled();
+    await page.getByRole('button', { name: 'Back', exact: true }).click();
+    await advance(6);
+    await expect(
+      page.getByRole('button', { name: 'Deploy & Launch Platform' })
+    ).toBeEnabled();
+    const reloaded = page.waitForResponse(
+      (r) =>
+        r.url().includes('/api/setup/state') && r.request().method() === 'GET'
+    );
+    await page.reload();
+    await reloaded;
+    await advance(1);
+    await page
+      .locator('label.service-item')
+      .filter({ hasText: 'Signal House' })
+      .click();
+    await advance(2);
+    await expect(page.locator('.step-guide-eyebrow')).toHaveText('Step 3');
+    const restored = page.waitForResponse(
+      (r) =>
+        r.url().includes('/api/setup/state') && r.request().method() === 'GET'
+    );
+    await page.reload();
+    await restored;
+    await advance(1);
+    await advance(2);
+    await expect(page.locator('.step-guide-eyebrow')).toHaveText('Step 3');
+    expect(
+      (await read()).apps.map((app: { appId: string }) => app.appId).sort()
+    ).toEqual(['owner-console', 'video-platform']);
+  });
+
   test('returns 404 for unsupported APIs without handing consumed bodies to SSR', async ({
     request,
   }) => {
@@ -105,6 +196,33 @@ test.describe.serial('Fresh local Setup Console', () => {
     });
   });
 
+  test('blocks Kubernetes and mixed targets before any Compose or activation action', async ({
+    request,
+  }) => {
+    const config = (await (await request.get('/api/setup/state')).json()).data;
+    for (const targets of [['k8s'], ['compose', 'k8s']]) {
+      const response = await request.put('/api/setup/state', {
+        data: { ...config, environment: { ...config.environment, targets } },
+      });
+      expect(response.ok()).toBeTruthy();
+      for (const phase of [
+        'build',
+        'infra',
+        'db',
+        'deploy',
+        'deploy-all',
+        'activate',
+      ]) {
+        const denied = await request.post('/api/setup/' + phase, { data: {} });
+        expect(denied.status()).toBe(409);
+        expect(await denied.json()).toMatchObject({
+          success: false,
+          message: 'Setup Console launches Docker Compose only.',
+        });
+      }
+    }
+  });
+
   test('denies cross-origin mutations even with valid credentials', async ({
     request,
   }) => {
@@ -123,5 +241,5 @@ test('first-install, disposable Docker deployment, reconfigure, credential rotat
     [join(workspaceRoot, 'apps/setup-console-e2e/acceptance/lifecycle.cjs')],
     { cwd: workspaceRoot, timeout: 90000, maxBuffer: 1024 * 1024 }
   );
-  expect(stdout.match(/^PASS /gm)).toHaveLength(6);
+  expect(stdout.match(/^PASS /gm)).toHaveLength(7);
 });

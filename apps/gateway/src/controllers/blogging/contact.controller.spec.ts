@@ -1,3 +1,5 @@
+import { ThrottlerModule } from '@nestjs/throttler';
+import { gatewayThrottleLimits } from '../../app/throttler-config';
 import { Test, TestingModule } from '@nestjs/testing';
 import { ContactController } from './contact.controller';
 import {
@@ -16,6 +18,7 @@ import { PermissionsCacheService } from '../../auth/permissions-cache.service';
 import { ConfigService } from '@nestjs/config';
 
 describe('ContactController', () => {
+  let module: TestingModule;
   let controller: ContactController;
   let contactService: any;
   let leadService: any;
@@ -51,7 +54,8 @@ describe('ContactController', () => {
       ),
     };
 
-    const module: TestingModule = await Test.createTestingModule({
+    module = await Test.createTestingModule({
+      imports: [ThrottlerModule.forRoot(gatewayThrottleLimits())],
       controllers: [ContactController],
       providers: [
         {
@@ -80,6 +84,14 @@ describe('ContactController', () => {
             get: jest.fn().mockReturnValue({
               appScopes: {
                 hai: { sourceLabel: 'HAI' },
+                'digital-homestead': {
+                  profileId: 'grange-only',
+                  notificationEmail: 'owner@example.test',
+                },
+                'christopherrutherford-net': {
+                  profileId: 'portfolio-only',
+                  notificationEmail: 'owner@example.test',
+                },
               },
             }),
           },
@@ -112,6 +124,141 @@ describe('ContactController', () => {
     controller = module.get<ContactController>(ContactController);
   });
 
+  it('ignores honeypots and limits repeated anonymous posts even with varying forwarded headers', async () => {
+    const app = module.createNestApplication();
+    await app.listen(0, '127.0.0.1');
+    try {
+      for (let n = 0; n < 11; n++) {
+        const response = await fetch((await app.getUrl()) + '/contact', {
+          method: 'POST',
+          headers: {
+            'content-type': 'application/json',
+            'x-forwarded-for': '192.0.2.' + n,
+          },
+          body: JSON.stringify({ appScope: 'hai', website: 'filled' }),
+        });
+        expect(response.status).toBe(n === 10 ? 429 : 201);
+        if (n < 10)
+          expect(await response.json()).toMatchObject({ leadId: null });
+      }
+      const other = await fetch((await app.getUrl()) + '/contact', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ appScope: 'other', website: 'filled' }),
+      });
+      expect(other.status).toBe(201);
+      expect(leadService.send).not.toHaveBeenCalled();
+      expect(profileService.send).not.toHaveBeenCalled();
+    } finally {
+      await app.close();
+    }
+  });
+
+  it('requires the owner role in the exact console scope for both reading and responding', async () => {
+    const user = {
+      profileId: 'p',
+      userId: 'u',
+      email: 'owner@example.test',
+      name: 'Example',
+      iat: 1,
+      exp: 2,
+    };
+    permissionsService.send.mockReturnValue(
+      of([{ role: { name: 'owner' }, appScope: 'other' }])
+    );
+    await expect(controller.findHaiOwnerLeads(user)).rejects.toMatchObject({
+      status: 403,
+    });
+    const dto = { subject: 'Reply', message: 'Test reply' };
+    await expect(
+      controller.respondToHaiOwnerLead('id', dto, user)
+    ).rejects.toMatchObject({ status: 403 });
+    expect(leadService.send).not.toHaveBeenCalled();
+    permissionsService.send.mockReturnValue(
+      of([{ role: { name: 'owner' }, appScope: 'owner-console' }])
+    );
+    leadService.send.mockReturnValue(
+      of({ lead: { id: 'id' }, delivery: { success: true } })
+    );
+    await controller.respondToHaiOwnerLead('id', dto, user);
+    expect(leadService.send).toHaveBeenCalledWith(
+      { cmd: LeadCommands.SEND_RESPONSE },
+      {
+        id: 'id',
+        dto,
+        context: {
+          profileId: 'p',
+          userId: 'u',
+          appScope: 'owner-console',
+          ownerConsoleAccess: true,
+        },
+      }
+    );
+  });
+
+  it('keeps provider errors out of public responses and logs', async () => {
+    leadService.send.mockReturnValue(
+      throwError(() => new Error('private inquiry'))
+    );
+    await expect(
+      controller.createContact({
+        name: 'Example',
+        email: 'test@example.test',
+        appScope: 'hai',
+        message: 'private inquiry',
+      })
+    ).rejects.toMatchObject({
+      status: 500,
+      message: 'Unable to accept this inquiry. Please try again later.',
+    });
+    expect(module.get(Logger).error).toHaveBeenCalledWith(
+      'Error creating public contact lead'
+    );
+  });
+
+  it.each([
+    ['christopherrutherford-net', 'portfolio-only'],
+    ['digital-homestead', 'grange-only'],
+  ])(
+    'uses only the configured %s inbox and profile',
+    async (appScope, profileId) => {
+      const payload = {
+        name: 'Sample Visitor',
+        email: 'visitor@example.test',
+        message: 'Consulting request',
+        appScope,
+        routingProfileId: 'untrusted',
+        profileId: 'untrusted',
+      };
+      leadService.send.mockReturnValue(of({ id: 'receipt' }));
+      await expect(
+        controller.createContact(payload, {
+          headers: { 'idempotency-key': 'c'.repeat(32) },
+        })
+      ).resolves.toMatchObject({ leadId: 'receipt' });
+      expect(leadService.send).toHaveBeenCalledWith(
+        { cmd: LeadCommands.CREATE },
+        expect.objectContaining({
+          ownerNotificationRecipients: ['owner@example.test'],
+          intakeKey: 'c'.repeat(32),
+          context: expect.objectContaining({
+            profileId,
+            appScope: payload.appScope,
+          }),
+        })
+      );
+      (module.get(ConfigService).get as jest.Mock).mockReturnValue({
+        defaultProfileId: 'global',
+        appScopes: {},
+      });
+      await expect(controller.createContact(payload)).rejects.toMatchObject({
+        status: 503,
+      });
+      expect(leadService.send).toHaveBeenCalledTimes(1);
+      expect(profileService.send).not.toHaveBeenCalled();
+    }
+  );
+
   it('should be defined', () => {
     expect(controller).toBeDefined();
   });
@@ -126,11 +273,14 @@ describe('ContactController', () => {
     };
     leadService.send.mockReturnValue(of({ id: 'lead-1' }));
 
-    await controller.createContact(dto);
+    await controller.createContact(dto, {
+      headers: { 'idempotency-key': 'a'.repeat(32) },
+    });
 
     expect(leadService.send).toHaveBeenCalledWith(
       { cmd: LeadCommands.CREATE },
       expect.objectContaining({
+        intakeKey: 'a'.repeat(32),
         ownerNotificationRecipients: ['global-profile@example.com'],
         context: expect.objectContaining({
           appScope: 'hai',

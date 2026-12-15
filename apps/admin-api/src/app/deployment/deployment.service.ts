@@ -1,3 +1,4 @@
+import { load } from 'js-yaml';
 import * as fs from 'fs';
 import * as path from 'path';
 import { Injectable } from '@nestjs/common';
@@ -133,19 +134,56 @@ export class DeploymentService {
       .slice(0, limit);
   }
 
+  private manifest() {
+    return load(fs.readFileSync(this.resolveDeploymentPath(), 'utf8')) as {
+      environment?: {
+        name?: string;
+        namespace?: string;
+        provider?: string;
+        defaultTag?: string;
+        imageOwner?: string;
+      };
+      imageOwner?: string;
+      services?: { serviceId: string; enabled?: boolean }[];
+      apps?: { domain?: string; visibility?: string }[];
+      oauth?: {
+        enabled?: boolean;
+        providers?: Record<string, { enabled?: boolean }>;
+      };
+    };
+  }
+
+  getPublicStatus() {
+    const { environment, services, apps, oauth } = this.manifest();
+    // Expose only summary fields. The manifest can also contain private settings.
+    return {
+      deploymentName: environment?.name ?? 'production',
+      namespace: environment?.namespace ?? 'optimistic-tanuki',
+      provider: environment?.provider ?? 'local',
+      defaultTag: environment?.defaultTag ?? 'latest',
+      serviceCount: services?.filter((s) => s.enabled !== false).length ?? 0,
+      appCount: apps?.length ?? 0,
+      publicHosts: (apps ?? []).flatMap((a) =>
+        a.visibility === 'public' && a.domain ? [a.domain] : []
+      ),
+      oauthEnabled: oauth?.enabled === true,
+      oauthProviders: oauth?.enabled
+        ? Object.values(oauth.providers ?? {}).filter((p) => p.enabled).length
+        : 0,
+    };
+  }
+
   getImages(): ImageInfo[] {
     const deploymentPath = this.resolveDeploymentPath();
     const rolloutStatePath = this.resolveRolloutStatePath();
 
-    let currentTag = 'latest';
-    let configHash = '';
+    let currentTag: string | undefined;
     if (fs.existsSync(rolloutStatePath)) {
       try {
         const state = JSON.parse(
           fs.readFileSync(rolloutStatePath, 'utf-8')
         ) as RolloutState;
-        currentTag = state.targetTag;
-        configHash = state.configHash;
+        if (state.status !== 'failed') currentTag = state.targetTag;
       } catch {
         // ignore
       }
@@ -155,9 +193,13 @@ export class DeploymentService {
       return [];
     }
 
-    const content = fs.readFileSync(deploymentPath, 'utf-8');
-    const services = this.parseServiceIds(content);
-    const imageOwner = this.parseImageOwner(content);
+    const config = this.manifest();
+    const services = (config.services ?? [])
+      .filter((s) => s.enabled !== false)
+      .map((s) => s.serviceId);
+    const imageOwner =
+      config.environment?.imageOwner ?? config.imageOwner ?? 'cjrutherford';
+    currentTag ??= config.environment?.defaultTag ?? 'latest';
 
     return services.map((serviceId) => ({
       serviceId,
@@ -197,20 +239,5 @@ export class DeploymentService {
       hash |= 0;
     }
     return Math.abs(hash).toString(16);
-  }
-
-  private parseServiceIds(content: string): string[] {
-    const services: string[] = [];
-    const serviceRegex = /serviceId:\s*([^\s]+)/g;
-    let match;
-    while ((match = serviceRegex.exec(content)) !== null) {
-      services.push(match[1]);
-    }
-    return services;
-  }
-
-  private parseImageOwner(content: string): string {
-    const match = content.match(/imageOwner:\s*([^\s]+)/);
-    return match ? match[1] : 'cjrutherford';
   }
 }

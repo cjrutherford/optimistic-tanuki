@@ -64,20 +64,36 @@ export class HttpApiEmailProvider implements EmailProvider {
       });
 
       if (!response.ok) {
-        const errorText = await response.text();
+        const errorText = message.sensitive
+          ? 'Sensitive email'
+          : await response.text();
         this.logger.error(
           `HTTP API email send failed (${response.status}): ${errorText}`
         );
         return { success: false, error: `API error: ${response.status}` };
       }
 
+      // Some mail APIs accept a send with an empty 202/204 response.
+      if (
+        response.status === 204 ||
+        (response.status === 202 &&
+          !response.headers?.get('content-type')?.includes('json'))
+      ) {
+        return { success: true };
+      }
       const result = await response.json();
       this.logger.debug(
-        `Email sent via ${this.name}: ${JSON.stringify(result)}`
+        message.sensitive
+          ? `Sensitive email accepted by ${this.name}`
+          : `Email sent via ${this.name}: ${JSON.stringify(result)}`
       );
       return { success: true, messageId: result.id || result.messageId };
     } catch (error: unknown) {
-      const errMsg = error instanceof Error ? error.message : String(error);
+      const errMsg = message.sensitive
+        ? 'Sensitive email failed'
+        : error instanceof Error
+        ? error.message
+        : String(error);
       this.logger.error(`${this.name} send failed: ${errMsg}`);
       return { success: false, error: errMsg };
     }

@@ -297,6 +297,110 @@ describe('OAuthServerService', () => {
     });
   });
 
+  describe('identity-only clients (wild-accord)', () => {
+    const redirect =
+      'https://wildaccord.christopherrutherford.net/api/v1/auth/optimistic-tanuki/callback';
+    const issue = (s: ReturnType<typeof setup>) =>
+      s.service.issueAuthorizationCode({
+        userId: s.user.id,
+        clientId: 'wild-accord',
+        redirectUri: redirect,
+        codeChallenge: challenge(verifier),
+      });
+    it('keeps Wild Accord and configured reTumbl callbacks and codes separate', async () => {
+      const blog = 'https://blog.example/api/auth/ot/callback';
+      const s = setup({ OT_OAUTH_RETUMBL_REDIRECTS: blog });
+      for (const [clientId, redirectUri] of [
+        ['wild-accord', blog],
+        ['wild-accord', 'com.aetheria.vpet://auth/callback'],
+        ['something-in-the-static', redirect],
+        ['retumbl', redirect],
+      ] as const) {
+        await expect(
+          s.service.issueAuthorizationCode({
+            userId: s.user.id,
+            clientId,
+            redirectUri,
+            codeChallenge: challenge(verifier),
+          })
+        ).rejects.toThrow('Invalid authorization request');
+      }
+      const { code } = await issue(s);
+      expect(
+        await exchange(s, code, { client_id: 'retumbl', redirect_uri: blog })
+      ).toMatchObject({ ok: false, error: 'invalid_grant' });
+      expect(
+        await exchange(s, code, {
+          client_id: 'wild-accord',
+          redirect_uri: redirect,
+        })
+      ).toMatchObject({ ok: true });
+    });
+
+    const claims = (token: string) =>
+      JSON.parse(Buffer.from(token.split('.')[1], 'base64url').toString());
+
+    it('only accepts its own redirect', () => {
+      const { service } = setup();
+      const check = (client_id: string, redirect_uri: string) =>
+        service.validateAuthorizeRequest({
+          response_type: 'code',
+          client_id,
+          redirect_uri,
+          code_challenge: challenge(verifier),
+          code_challenge_method: 'S256',
+        });
+      expect(check('wild-accord', redirect)).toEqual({ valid: true });
+      expect(check('wild-accord', REDIRECT)).toMatchObject({
+        clientError: true,
+      });
+      expect(check('statocyst', redirect)).toMatchObject({ clientError: true });
+    });
+
+    it('gets an identity token with no email, refresh token or Statocyst access', async () => {
+      const s = setup();
+      const { code } = await issue(s);
+      const res: any = await exchange(s, code, {
+        client_id: 'wild-accord',
+        redirect_uri: redirect,
+      });
+      expect(Object.keys(res.body).sort()).toEqual([
+        'access_token',
+        'expires_in',
+        'scope',
+        'token_type',
+      ]);
+      const token = claims(res.body.access_token);
+      expect(token).toMatchObject({
+        aud: 'wild-accord',
+        client_id: 'wild-accord',
+        sub: s.user.id,
+      });
+      expect(token).not.toHaveProperty('email');
+      expect(s.refresh.rows).toHaveLength(0);
+      expect(await s.service.statocystActor(res.body.access_token)).toBeNull();
+      expect(await s.service.sanctuaryActor(res.body.access_token)).toBeNull();
+    });
+
+    it('never swaps codes between clients or allows other grants', async () => {
+      const s = setup();
+      const mine = { client_id: 'wild-accord', redirect_uri: redirect };
+      const { code } = await issue(s);
+      expect(await exchange(s, code, { redirect_uri: redirect })).toEqual({
+        ok: false,
+        error: 'invalid_grant',
+      });
+      expect(
+        await exchange(s, await authorize(s), { client_id: 'wild-accord' })
+      ).toEqual({ ok: false, error: 'invalid_grant' });
+      expect(
+        await exchange(s, code, { ...mine, grant_type: 'refresh_token' })
+      ).toEqual({ ok: false, error: 'unsupported_grant_type' });
+      expect(await exchange(s, code, mine)).toMatchObject({ ok: true });
+      expect(await exchange(s, code, mine)).toMatchObject({ ok: false });
+    });
+  });
+
   describe('refresh_token grant', () => {
     const refresh = (s: ReturnType<typeof setup>, token: string) =>
       s.service.token({
@@ -387,6 +491,64 @@ describe('OAuthServerService', () => {
   });
 
   describe('jwks and access token', () => {
+    it('binds playlist requests to an active Statocyst user with a valid access token', async () => {
+      const s = setup();
+      const res: any = await exchange(s, await authorize(s));
+      const token = res.body.access_token;
+      expect(await s.service.statocystActor(token)).toEqual({
+        userId: s.user.id,
+        email: s.user.email,
+      });
+      expect(await s.service.statocystActor(token + 'invalid')).toBeNull();
+      s.fence.assertActiveAccount.mockRejectedValueOnce(new Error('deleted'));
+      expect(await s.service.statocystActor(token)).toBeNull();
+      const clock = jest
+        .spyOn(Date, 'now')
+        .mockReturnValue(Date.now() + 86400000);
+      try {
+        expect(await s.service.statocystActor(token)).toBeNull();
+      } finally {
+        clock.mockRestore();
+      }
+    });
+    it('closes a rotation raced by family revocation', async () => {
+      const s = setup();
+      const a: any = await exchange(s, await authorize(s));
+      const token = a.body.refresh_token;
+      const save = s.refresh.save.bind(s.refresh);
+      jest.spyOn(s.refresh, 'save').mockImplementationOnce(async (row) => {
+        await s.service.revoke({ token, client_id: 'statocyst' });
+        return save(row);
+      });
+      expect(
+        await s.service.token({
+          grant_type: 'refresh_token',
+          client_id: 'statocyst',
+          refresh_token: token,
+        })
+      ).toEqual({ ok: false, error: 'invalid_grant' });
+      expect(s.refresh.rows.every((row) => row.revokedAt)).toBe(true);
+    });
+    it('denies both access tokens after sign-out without cancelling another device', async () => {
+      const s = setup();
+      const a: any = await exchange(s, await authorize(s));
+      const b: any = await exchange(s, await authorize(s));
+      const rotated: any = await s.service.token({
+        grant_type: 'refresh_token',
+        client_id: 'statocyst',
+        refresh_token: a.body.refresh_token,
+      });
+      const actor = (grant: any) =>
+        s.service.statocystActor(grant.body.access_token);
+      expect(await actor(rotated)).toBeTruthy();
+      await s.service.revoke({
+        token: rotated.body.refresh_token,
+        client_id: 'statocyst',
+      });
+      expect(await actor(a)).toBeNull();
+      expect(await actor(rotated)).toBeNull();
+      expect(await actor(b)).toBeTruthy();
+    });
     it('publishes one Ed25519 OKP key', () => {
       const { service, key } = setup();
       const { keys } = service.jwks();
@@ -1031,5 +1193,171 @@ describe('OAuthServerService without a signing key', () => {
         error: 'temporarily_unavailable',
       });
     }
+  });
+});
+
+describe('sanctuary public client', () => {
+  const client_id = 'something-in-the-static';
+  const redirect_uri =
+    'https://cjrutherford.github.io/something-in-the-static/play.html';
+  const params = {
+    response_type: 'code',
+    client_id,
+    redirect_uri,
+    code_challenge: challenge(verifier),
+    code_challenge_method: 'S256',
+  };
+  it('isolates callbacks, including the two native shells, and requires PKCE', () => {
+    const { service } = setup();
+    for (const uri of [redirect_uri, 'com.aetheria.vpet://auth/callback']) {
+      expect(
+        service.validateAuthorizeRequest({ ...params, redirect_uri: uri }).valid
+      ).toBe(true);
+      expect(
+        service.validateAuthorizeRequest({
+          ...params,
+          client_id: 'statocyst',
+          redirect_uri: uri,
+        }).valid
+      ).toBe(false);
+    }
+    expect(
+      service.validateAuthorizeRequest({ ...params, redirect_uri: REDIRECT })
+        .valid
+    ).toBe(false);
+    expect(
+      service.validateAuthorizeRequest({
+        ...params,
+        code_challenge_method: 'plain',
+      }).valid
+    ).toBe(false);
+  });
+  it('binds codes, actors, rotation and revocation to the client and rejects relay grants', async () => {
+    const s = setup();
+    const { code } = await s.service.issueAuthorizationCode({
+      userId: s.user.id,
+      clientId: client_id,
+      redirectUri: redirect_uri,
+      codeChallenge: challenge(verifier),
+    });
+    expect((await exchange(s, code, { redirect_uri })).ok).toBe(false);
+    const first: any = await exchange(s, code, { client_id, redirect_uri });
+    expect(first.body.scope).toBe(client_id);
+    expect(await s.service.sanctuaryActor(first.body.access_token)).toEqual({
+      userId: s.user.id,
+    });
+    expect(await s.service.statocystActor(first.body.access_token)).toBeNull();
+    const stat: any = await exchange(s, await authorize(s));
+    expect(await s.service.sanctuaryActor(stat.body.access_token)).toBeNull();
+    const refresh = {
+      client_id,
+      grant_type: 'refresh_token',
+      refresh_token: first.body.refresh_token,
+    };
+    expect(
+      (await s.service.token({ ...refresh, client_id: 'statocyst' })).ok
+    ).toBe(false);
+    expect(
+      (
+        await s.service.token({
+          ...refresh,
+          grant_type: 'urn:statocyst:params:oauth:grant-type:pairing',
+        })
+      ).ok
+    ).toBe(false);
+    await s.service.revoke({
+      client_id: 'statocyst',
+      token: first.body.refresh_token,
+    });
+    const second: any = await s.service.token(refresh);
+    expect(await s.service.sanctuaryActor(second.body.access_token)).toEqual({
+      userId: s.user.id,
+    });
+    await s.service.revoke({ client_id, token: second.body.refresh_token });
+    expect(
+      (
+        await s.service.token({
+          ...refresh,
+          refresh_token: second.body.refresh_token,
+        })
+      ).ok
+    ).toBe(false);
+  });
+});
+
+describe('blog OAuth client', () => {
+  const redirectUri = 'https://blog.example/api/auth/ot/callback';
+  const client = 'retumbl';
+  const env = { OT_OAUTH_RETUMBL_REDIRECTS: redirectUri };
+  const params = {
+    client_id: client,
+    redirect_uri: redirectUri,
+    code_challenge: challenge(verifier),
+    code_challenge_method: 'S256',
+    response_type: 'code',
+  };
+  it('requires its own explicit redirect and disallows other grants', async () => {
+    expect(setup().service.validateAuthorizeRequest(params).valid).toBe(false);
+    const { service } = setup(env);
+    expect(
+      service.validateAuthorizeRequest({ ...params, redirect_uri: REDIRECT })
+        .valid
+    ).toBe(false);
+    expect(
+      service.validateAuthorizeRequest({ ...params, client_id: 'statocyst' })
+        .valid
+    ).toBe(false);
+    const game = 'something-in-the-static';
+    expect(
+      service.validateAuthorizeRequest({ ...params, client_id: game }).valid
+    ).toBe(false);
+    expect(
+      service.validateAuthorizeRequest({
+        ...params,
+        redirect_uri: 'com.aetheria.vpet://auth/callback',
+      }).valid
+    ).toBe(false);
+    for (const grant_type of [
+      'refresh_token',
+      'urn:ietf:params:oauth:grant-type:device_code',
+    ]) {
+      expect(
+        await service.token({ client_id: client, grant_type })
+      ).toMatchObject({ ok: false });
+    }
+  });
+  it('issues a dedicated identity token, without email, refresh or Statocyst access', async () => {
+    const s = setup(env);
+    const { code } = await s.service.issueAuthorizationCode({
+      userId: s.user.id,
+      clientId: client,
+      redirectUri,
+      codeChallenge: challenge(verifier),
+    });
+    expect(
+      await exchange(s, code, { redirect_uri: redirectUri })
+    ).toMatchObject({ ok: false });
+    const result = await exchange(s, code, {
+      client_id: client,
+      redirect_uri: redirectUri,
+    });
+    if (!result.ok || !('access_token' in result.body))
+      throw new Error('Expected identity');
+    expect(result.body).not.toHaveProperty('refresh_token');
+    const jwt = result.body.access_token;
+    const claims = JSON.parse(
+      Buffer.from(jwt.split('.')[1], 'base64url').toString()
+    );
+    expect(claims).toMatchObject({
+      sub: s.user.id,
+      client_id: client,
+      aud: client,
+    });
+    expect(claims).not.toHaveProperty('email');
+    expect(await s.service.statocystActor(jwt)).toBeNull();
+    expect(await s.service.sanctuaryActor(jwt)).toBeNull();
+    expect(
+      await exchange(s, code, { client_id: client, redirect_uri: redirectUri })
+    ).toMatchObject({ ok: false });
   });
 });

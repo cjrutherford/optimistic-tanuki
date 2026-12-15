@@ -35,7 +35,7 @@ describe('ContactService', () => {
       subject: '',
     };
     const expectedResponse = {
-      id: '1',
+      leadId: '1',
       name: data.name,
       email: data.email,
       message: data.message,
@@ -67,7 +67,7 @@ describe('ContactService', () => {
       subject: '',
     };
     const expectedResponse = {
-      id: '1',
+      leadId: '1',
       name: data.name,
       email: data.email,
       message: data.message,

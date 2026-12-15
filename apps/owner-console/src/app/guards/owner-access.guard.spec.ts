@@ -17,6 +17,7 @@ import { authGuard } from './auth.guard';
 import { noAccessGuard, ownerAccessGuard } from './owner-access.guard';
 
 interface AccessStub {
+  reset: jest.Mock;
   load: jest.Mock;
   can: jest.Mock;
 }
@@ -36,7 +37,11 @@ describe('owner access guards', () => {
   };
 
   beforeEach(() => {
-    access = { load: jest.fn(() => of(owner)), can: jest.fn(() => true) };
+    access = {
+      reset: jest.fn(),
+      load: jest.fn(() => of(owner)),
+      can: jest.fn(() => true),
+    };
     auth = { status: 'signed-in', isAuthenticated: jest.fn(() => true) };
     TestBed.configureTestingModule({
       providers: [
@@ -72,11 +77,12 @@ describe('owner access guards', () => {
     expect(serialize(await run('/dashboard/users'))).toBe('/no-access');
   });
 
-  it('allows the page when roles could not be verified (server decides)', async () => {
+  it('blocks unverified access and discards the failed lookup for retry', async () => {
     access.load.mockReturnValue(
-      of({ status: 'unverified', all: true, permissions: new Set() })
+      of({ status: 'unverified', all: false, permissions: new Set() })
     );
-    expect(await run('/dashboard/users')).toBe(true);
+    expect(serialize(await run('/dashboard/users'))).toBe('/no-access?retry=1');
+    expect(access.reset).toHaveBeenCalled();
   });
 
   describe('a leaf that requires a permission', () => {

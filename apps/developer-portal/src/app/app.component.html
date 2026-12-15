@@ -1,83 +1,99 @@
 <lib-personality-backdrop />
-<div class="portal-shell">
-  <otui-app-bar
-    appTitle="Developer Portal"
-    [showThemeToggle]="true"
-    [useTile]="false"
-    menuIcon="↓"
-    (menuToggle)="onMenuToggle()"
-  ></otui-app-bar>
-
+<otui-app-bar
+  appTitle="Developer Portal"
+  [showThemeToggle]="true"
+  [useTile]="false"
+  menuIcon="↓"
+  (menuToggle)="onMenuToggle()"
+/>
+<main class="portal-shell">
   <header class="hero">
-    <p class="eyebrow">Optimistic Tanuki developer portal</p>
-    <h1>API docs, SDK onboarding, and usage visibility in one place.</h1>
+    <p class="eyebrow">Optimistic Tanuki · Developer guide</p>
+    <h1>Explore the gateway API</h1>
     <p class="lede">
-      This MVP gives external developers a single home for the current gateway
-      surface, billing SDK getting-started flow, and the usage dashboard shape
-      planned in the metered usage roadmap.
+      Find an operation, read its request schema and try the examples below. You
+      can inspect this deployment’s API without an account or a key.
     </p>
-
-    <div class="hero-actions">
-      <a class="primary" href="/api-docs">Open API docs</a>
-      <a
-        class="secondary"
-        href="https://www.npmjs.com/package/@optimistic-tanuki/billing-sdk"
+    <nav aria-label="Developer resources">
+      <a href="/api-docs/">Browse API reference</a>
+      <a href="/api-docs-json" download="tanuki-api.json"
+        >Download OpenAPI JSON</a
       >
-        View billing SDK
-      </a>
-      <a class="secondary" href="#usage-dashboard"> Explore dashboard scope </a>
-    </div>
+      <a href="#quickstart">Run the examples</a>
+    </nav>
   </header>
-
-  <section class="metric-grid" aria-label="portal summary metrics">
-    @for (metric of metrics; track metric.label) {
-    <article class="metric-card">
-      <p>{{ metric.label }}</p>
-      <strong>{{ metric.value }}</strong>
-      <span>{{ metric.note }}</span>
-    </article>
-    }
-  </section>
-
-  <section class="content-grid">
-    @for (section of sections; track section.title) {
-    <article class="content-card">
-      <p class="eyebrow">{{ section.eyebrow }}</p>
-      <h2>{{ section.title }}</h2>
-      <p>{{ section.summary }}</p>
-      <ul>
-        @for (bullet of section.bullets; track bullet) {
-        <li>{{ bullet }}</li>
-        }
-      </ul>
-    </article>
-    }
-  </section>
-
-  <section class="split-panel">
-    <article class="content-card" id="usage-dashboard">
-      <p class="eyebrow">Getting started</p>
-      <h2>First integration checklist</h2>
-      <ol>
-        @for (step of integrationSteps; track step) {
-        <li>{{ step }}</li>
-        }
-      </ol>
-    </article>
-
-    <article class="content-card highlight">
-      <p class="eyebrow">Proof of platform</p>
-      <h2>Signal Foundry is the case study.</h2>
+  <section id="quickstart" tabindex="-1" aria-label="Quickstart">
+    <otui-section-heading
+      eyebrow="Quickstart"
+      heading="Read your first API contract"
+    />
+    <p>
+      Use a Bash terminal with curl and Node.js 22 or later. Run both commands
+      in the same empty directory. Only the first command contacts the server.
+    </p>
+    <otui-card [hoverLift]="false">
+      <h3>1. Save the specification</h3>
       <p>
-        Signal Foundry is the cleanest proof that the platform is not
-        theoretical: we built a full marketing campaign workbench on the same
-        stack we are offering to developers and operators.
+        OpenAPI describes the available paths, methods and data models. This
+        command saves the JSON file in your current directory.
       </p>
-      <ul>
-        @for (proof of proofPoints; track proof) {
-        <li>{{ proof }}</li>
-        }
-      </ul>
-    </article>
+      <pre
+        tabindex="0"
+        aria-label="Download command"
+      ><code>{{ download }}</code></pre>
+      <p>
+        Success leaves a file named <code>tanuki-api.json</code>. If curl
+        reports 503, the portal cannot reach a valid gateway specification.
+        Retry later or ask your operator to check the gateway connection.
+      </p>
+    </otui-card>
+    <otui-card [hoverLift]="false">
+      <h3>2. Find the required fields</h3>
+      <p>
+        Look up <code>POST /api/billing/usage/batch</code> in the saved file.
+        The request body contains an array of events. Each event follows the
+        <code>RecordUsageDto</code> schema.
+      </p>
+      <pre
+        tabindex="0"
+        aria-label="Inspect the schema"
+      ><code>{{ inspect }}</code></pre>
+      <p>
+        Expect “Record a batch of usage events” followed by
+        <code>tenantId, appScope, meterId, eventKey, quantity</code>. If the
+        path or schema is missing, check the reference for the version your
+        operator runs.
+      </p>
+    </otui-card>
+    <otui-card [hoverLift]="false">
+      <h3>3. Read a sample batch</h3>
+      <p>
+        The tenant and app identify who used the service. The meter names what
+        you count. This example gives one request its own event key and counts
+        it once.
+      </p>
+      <pre
+        tabindex="0"
+        aria-label="Example batch"
+      ><code>{{ example }}</code></pre>
+      <p>
+        This is sample data. Running the commands above creates no billing
+        events or charges.
+      </p>
+    </otui-card>
   </section>
-</div>
+  <section aria-label="Access">
+    <otui-section-heading heading="Before calling a protected operation" />
+    <p>
+      This portal provides read-only documentation. Ask your deployment operator
+      for an approved test environment, its gateway address and the permissions
+      for your app and workspace. Keep credentials out of browser code, shared
+      examples and logs.
+    </p>
+    <p>
+      For a 401, check your session or credentials. For a 403, confirm the
+      selected app, workspace and role. This portal does not issue API keys,
+      manage quotas or sell subscriptions.
+    </p>
+  </section>
+</main>

@@ -78,29 +78,6 @@ export interface PriceBreakdown {
   totalPrice: number;
 }
 
-export interface ShippingAddress {
-  name: string;
-  street: string;
-  city: string;
-  state: string;
-  zip: string;
-  country: string;
-}
-
-export type PaymentMethod = 'card' | 'cash-app' | 'venmo' | 'zelle' | 'cash';
-
-export interface Order {
-  id: string;
-  configuration: ConfigurationDto;
-  priceBreakdown: PriceBreakdown;
-  shippingAddress: ShippingAddress;
-  customerEmail: string;
-  paymentMethod: PaymentMethod;
-  status: string;
-  estimatedDelivery: Date | null;
-  createdAt: Date;
-}
-
 @Injectable({
   providedIn: 'root',
 })
@@ -131,23 +108,5 @@ export class HardwareService {
       `${this.apiUrl}/pricing/calculate`,
       config
     );
-  }
-
-  createOrder(
-    configuration: ConfigurationDto,
-    shippingAddress: ShippingAddress,
-    customerEmail: string,
-    paymentMethod: PaymentMethod
-  ): Observable<Order> {
-    return this.http.post<Order>(`${this.apiUrl}/orders`, {
-      configuration,
-      shippingAddress,
-      customerEmail,
-      paymentMethod,
-    });
-  }
-
-  getOrder(orderId: string): Observable<Order> {
-    return this.http.get<Order>(`${this.apiUrl}/orders/${orderId}`);
   }
 }
