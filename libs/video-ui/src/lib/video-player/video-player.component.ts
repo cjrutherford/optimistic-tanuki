@@ -114,7 +114,7 @@ import { Subscription } from 'rxjs';
       }
 
       .video-element:focus-visible {
-        outline: 3px solid var(--accent, #73baff);
+        outline: 3px solid var(--focus-ring, var(--accent, Highlight));
         outline-offset: -4px;
       }
       .video-info {
