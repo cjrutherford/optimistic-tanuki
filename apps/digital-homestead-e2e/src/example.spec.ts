@@ -215,10 +215,8 @@ test.describe('Digital Homestead E2E Tests', () => {
 
       // Click sign in link
       const signInLink = page.locator('.welcome-message a[href*="login"]');
-      if (await signInLink.isVisible()) {
-        await signInLink.click();
-        await expect(page).toHaveURL(/.*login/);
-      }
+      await signInLink.click();
+      await expect(page).toHaveURL(/\/login(?:[?#]|$)/);
     });
   });
 

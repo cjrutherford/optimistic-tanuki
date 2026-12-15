@@ -13,19 +13,15 @@
       <div class="sidebar-header">
         <h2>Blog Posts</h2>
         @if (canEdit() && setupRequired()) {
-        <otui-button [disabled]="loading()" (action)="initializePublication()"
+        <otui-button
+          [disabled]="listLoading()"
+          (action)="initializePublication()"
           >Set up publishing</otui-button
         >
         } @else if (canEdit()) {
         <otui-button (action)="startCreatePost()">New Post</otui-button>
         }
       </div>
-
-      @if (loading() && posts().length === 0) {
-      <div class="sidebar-loading">
-        <p>Loading posts...</p>
-      </div>
-      }
 
       <nav class="post-list">
         @for (post of posts(); track post.id) {
@@ -43,7 +39,15 @@
           </div>
           <span class="post-date">{{ formatDate(post.createdAt) }}</span>
         </button>
-        } @empty { @if (!loading()) {
+        } @empty { @if (listLoading()) {
+        <div class="sidebar-loading">
+          <p>Loading posts...</p>
+        </div>
+        } @else if (listFailed()) {
+        <otui-button (action)="loadAllPosts()"
+          >Retry loading articles</otui-button
+        >
+        } @else {
         <p class="no-posts">No posts yet.</p>
         } }
       </nav>

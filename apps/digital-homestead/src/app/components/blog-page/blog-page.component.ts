@@ -81,14 +81,14 @@ export class BlogPageComponent implements OnDestroy {
   readonly setupRequired = signal(false);
   private setupRequest?: Subscription;
   initializePublication() {
-    if (!this.canEdit() || !this.setupRequired() || this.loading()) return;
-    this.loading.set(true);
+    if (!this.canEdit() || !this.setupRequired() || this.listLoading()) return;
+    this.listLoading.set(true);
     this.setupRequest = this.http
       .post('/api/workspaces/digital-grange/provision', {})
       .subscribe({
         next: () => this.loadAllPosts(),
         error: () => {
-          this.loading.set(false);
+          this.listLoading.set(false);
           this.error.set(
             'Setup requires a verified Digital Grange publishing account. Check your access and retry.'
           );
@@ -122,6 +122,8 @@ export class BlogPageComponent implements OnDestroy {
   // Signals for state management
   private readonly allPosts = signal<BlogPostDto[]>([]);
   readonly selectedPost = signal<BlogPostDto | null>(null);
+  readonly listLoading = signal(false);
+  readonly listFailed = signal(false);
   readonly loading = signal(false);
   readonly error = signal<string | null>(null);
   readonly mode = signal<'view' | 'create' | 'edit'>('view');
@@ -282,7 +284,8 @@ export class BlogPageComponent implements OnDestroy {
    * Load all blog posts for the sidebar
    */
   loadAllPosts(): void {
-    this.loading.set(true);
+    this.listFailed.set(false);
+    this.listLoading.set(true);
     this.error.set(null);
 
     this.listRequest?.unsubscribe();
@@ -306,16 +309,17 @@ export class BlogPageComponent implements OnDestroy {
           ...published.filter((p) => !p.isDraft),
           ...drafts.filter((p) => p.isDraft && p.authorId === author),
         ]);
-        this.loading.set(false);
+        this.listLoading.set(false);
       },
       error: (err) => {
+        this.listFailed.set(true);
         this.setupRequired.set(err.status === 404 && !!author);
         this.error.set(
           err.status === 404 && !!author
             ? 'Initialize the publication to start writing.'
             : 'Articles are unavailable. Please try again.'
         );
-        this.loading.set(false);
+        this.listLoading.set(false);
         console.error('Error loading posts:', err);
       },
     });

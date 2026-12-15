@@ -7,7 +7,7 @@ import {
 import { provideHttpClient } from '@angular/common/http';
 import { provideHttpClientTesting } from '@angular/common/http/testing';
 import { ActivatedRoute, provideRouter, Router } from '@angular/router';
-import { BehaviorSubject, of, throwError } from 'rxjs';
+import { BehaviorSubject, NEVER, of, throwError } from 'rxjs';
 import { API_BASE_URL, BlogPostDto } from '@optimistic-tanuki/ui-models';
 import { ComponentPersistenceService } from '@optimistic-tanuki/blogging-ui';
 import { BlogPageComponent } from './blog-page.component';
@@ -145,6 +145,13 @@ describe('BlogPageComponent behaviour', () => {
   });
 
   describe('loadAllPosts', () => {
+    it('keeps the main page available during a pending sidebar request', () => {
+      blog.getAllPosts.mockReturnValue(NEVER);
+      component.loadAllPosts();
+      expect(component.listLoading()).toBe(true);
+      expect(component.loading()).toBe(false);
+    });
+
     it('reports a load failure and stops the spinner', () => {
       blog.getAllPosts.mockReturnValue(throwError(() => new Error('offline')));
 
@@ -153,7 +160,13 @@ describe('BlogPageComponent behaviour', () => {
       expect(component.error()).toBe(
         'Articles are unavailable. Please try again.'
       );
-      expect(component.loading()).toBe(false);
+      expect(component.listLoading()).toBe(false);
+      expect(component.listFailed()).toBe(true);
+
+      blog.getAllPosts.mockReturnValue(of([]));
+      component.loadAllPosts();
+      expect(component.listFailed()).toBe(false);
+      expect(component.error()).toBeNull();
     });
   });
 
