@@ -332,8 +332,11 @@ jobs:
         run: GOCACHE=/tmp/go-build go run ./cmd/deployment-inventory > /tmp/deployment-inventory.json
 
       - name: Validate workflow and k8s inventory
-        continue-on-error: true
-        run: DEPLOYMENT_INVENTORY_FILE=/tmp/deployment-inventory.json node scripts/validate-deployment-inventory.mjs
+        env:
+          DEPLOYMENT_INVENTORY_FILE: /tmp/deployment-inventory.json
+        run: |
+          node scripts/validate-deployment-inventory.mjs
+          node --test scripts/tests/update-k8s-overlay-images.test.mjs
 
       - name: Validate compose and k8s parity
         continue-on-error: true
@@ -1110,18 +1113,16 @@ jobs:
   update_staging_overlay:
     name: Update Staging Overlay
     runs-on: ubuntu-24.04
-    # Temporary: do not fail CI while staging promotion is being stabilized.
-    # Remove this line when staging overlay updates must gate merges again.
-    continue-on-error: true
     needs:
       [
         plan,
+        publish_images,
         microservices_e2e,
         ui_e2e,
         lighthouse_performance,
         load_performance,
       ]
-    if: needs.plan.outputs.deploy_staging == 'true' && needs.microservices_e2e.result == 'success' && needs.ui_e2e.result == 'success' && (needs.lighthouse_performance.result == 'success' || needs.lighthouse_performance.result == 'skipped') && (needs.load_performance.result == 'success' || needs.load_performance.result == 'skipped')
+    if: needs.plan.outputs.deploy_staging == 'true' && needs.publish_images.result == 'success' && needs.microservices_e2e.result == 'success' && needs.ui_e2e.result == 'success' && (needs.lighthouse_performance.result == 'success' || needs.lighthouse_performance.result == 'skipped') && (needs.load_performance.result == 'success' || needs.load_performance.result == 'skipped')
     steps:
       - uses: actions/checkout@v7
         with:
@@ -1157,9 +1158,20 @@ jobs:
           DEPLOYMENT_INVENTORY_FILE=/tmp/deployment-inventory.json \
           node scripts/update-k8s-overlay-images.mjs k8s/overlays/staging/kustomization.yaml "${{ needs.plan.outputs.image_tag }}"
 
+      - name: Verify staging image tags and service exposure
+        env:
+          DEPLOYMENT_INVENTORY_FILE: /tmp/deployment-inventory.json
+        run: |
+          set -o pipefail
+          kubectl kustomize k8s/overlays/staging | node scripts/verify-staging-render.mjs "${{ needs.plan.outputs.image_tag }}"
+
       - name: Commit and push changes
         run: |
-          git add -A
+          if [ "$(git rev-parse HEAD)" != "$GITHUB_SHA" ]; then
+            echo "::error::Branch advanced during the build. Refusing stale image promotion."
+            exit 1
+          fi
+          git add -- k8s/overlays/staging/kustomization.yaml
           if git diff --cached --quiet; then
             echo "No changes to commit"
           else
@@ -1171,9 +1183,6 @@ jobs:
     name: Deploy Staging
     runs-on: ubuntu-24.04
     environment: staging
-    # Temporary: do not fail CI while staging deployment is being stabilized.
-    # Remove this line when staging deployment must gate merges again.
-    continue-on-error: true
     needs: [plan, update_staging_overlay, deployment_secrets]
     if: needs.plan.outputs.deploy_staging == 'true' && needs.update_staging_overlay.result == 'success' && needs.deployment_secrets.outputs.available == 'true'
     timeout-minutes: 30
@@ -1222,8 +1231,9 @@ jobs:
 
       - name: Run staging smoke test
         run: |
-          sleep 30
-          curl -f "https://staging.${{ secrets.DOMAIN }}/api/mcp/sse"
+          kubectl --request-timeout=20s get --raw \
+            /api/v1/namespaces/optimistic-tanuki-staging/services/http:gateway:http/proxy/api/oauth/jwks.json \
+            | jq -e '.keys | type == "array"' >/dev/null
 
   summary:
     name: Summary
@@ -1267,7 +1277,9 @@ jobs:
             "${{ needs.microservices_e2e.result }}" \
             "${{ needs.ui_e2e.result }}" \
             "${{ needs.lighthouse_performance.result }}" \
-            "${{ needs.load_performance.result }}"; do
+            "${{ needs.load_performance.result }}" \
+            "${{ needs.update_staging_overlay.result }}" \
+            "${{ needs.deploy_staging.result }}"; do
             if [ "$status" = "failure" ]; then
               exit 1
             fi

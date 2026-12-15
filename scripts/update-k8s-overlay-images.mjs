@@ -4,6 +4,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import yaml from 'js-yaml';
+import { normalizeDeploymentInventory } from './lib/deployment-inventory-normalization.mjs';
 
 const [, , overlayPathArg, imageTag] = process.argv;
 
@@ -28,12 +29,22 @@ const inventoryJson = process.env.DEPLOYMENT_INVENTORY_FILE
       encoding: 'utf8',
     });
 
-const inventory = JSON.parse(inventoryJson);
+const inventory = normalizeDeploymentInventory(JSON.parse(inventoryJson));
+if (!inventory.apps.length) throw new Error('Empty deployment inventory');
+const names = new Set();
+for (const { id, imageName } of inventory.apps) {
+  if (typeof imageName !== 'string' || !imageName || /\s/.test(imageName)) {
+    throw new Error('Invalid imageName for ' + (id || 'unnamed app'));
+  }
+  if (names.has(imageName))
+    throw new Error('Duplicate imageName: ' + imageName);
+  names.add(imageName);
+}
 const overlay = yaml.load(fs.readFileSync(overlayPath, 'utf8'));
 
 overlay.images = inventory.apps
   .map((app) => ({
-    name: app.ImageName,
+    name: app.imageName,
     newTag: imageTag,
   }))
   .sort((a, b) => a.name.localeCompare(b.name));

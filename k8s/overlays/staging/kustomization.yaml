@@ -4,6 +4,22 @@ namespace: optimistic-tanuki-staging
 resources:
   - ../../base
 patches:
+  # Staging has no assigned public or tailnet hosts. Keep traffic internal.
+  - target:
+      kind: Ingress
+    patch: |-
+      $patch: delete
+      apiVersion: networking.k8s.io/v1
+      kind: Ingress
+      metadata:
+        name: unused
+  - target:
+      kind: Service
+      name: configurable-client|d6|marketing-generator|owner-console|ui-playground
+    patch: |-
+      - op: replace
+        path: /spec/type
+        value: ClusterIP
   - patch: |-
       apiVersion: apps/v1
       kind: Deployment
@@ -11,6 +27,18 @@ patches:
         name: gateway
       spec:
         replicas: 1
+        template:
+          spec:
+            containers:
+              - name: gateway
+                livenessProbe:
+                  httpGet: null
+                  tcpSocket:
+                    port: 3000
+                readinessProbe:
+                  httpGet:
+                    path: /api/oauth/jwks.json
+                    port: 3000
     target:
       kind: Deployment
       name: gateway
@@ -55,6 +83,8 @@ images:
   - name: cjrutherford/optimistic_tanuki_fin-commander
     newTag: sha-c925c64
   - name: cjrutherford/optimistic_tanuki_finance
+    newTag: sha-c925c64
+  - name: cjrutherford/optimistic_tanuki_compliance-audit
     newTag: sha-c925c64
   - name: cjrutherford/optimistic_tanuki_statocyst
     newTag: sha-c925c64
