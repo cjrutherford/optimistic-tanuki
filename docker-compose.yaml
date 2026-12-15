@@ -119,6 +119,7 @@ services:
       <<: *service_db_env
       JWT_SECRET: ${JWT_SECRET:-}
       OT_OAUTH_ED25519_PRIVATE_KEY: ${OT_OAUTH_ED25519_PRIVATE_KEY:-}
+      OT_OAUTH_RETUMBL_REDIRECTS: ${OT_OAUTH_RETUMBL_REDIRECTS:-}
       OT_OAUTH_ISSUER: ${OT_OAUTH_ISSUER:-}
       OT_OAUTH_STATOCYST_EXTRA_REDIRECTS: ${OT_OAUTH_STATOCYST_EXTRA_REDIRECTS:-}
       OT_OAUTH_SANCTUARY_EXTRA_REDIRECTS: ${OT_OAUTH_SANCTUARY_EXTRA_REDIRECTS:-}
@@ -912,7 +913,7 @@ services:
     build:
       context: .
       dockerfile: ./apps/sanctuary-sync/Dockerfile
-    image: cjrutherford/optimistic_tanuki_sanctuary_sync:${PRODUCTION_IMAGE_TAG:-latest}
+    image: cjrutherford/optimistic_tanuki_sanctuary-sync:${PRODUCTION_IMAGE_TAG:-latest}
     environment:
       <<: *service_db_env
       DATABASE_NAME: ot_sanctuary_sync

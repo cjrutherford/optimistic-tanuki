@@ -1080,3 +1080,39 @@ describe('OAuthServerController hosted Statocyst sign-up', () => {
     });
   });
 });
+
+describe('hosted blog sign-in', () => {
+  it.each([true, false])(
+    'requires a scoped profile before issuing a code (available %s)',
+    async (available) => {
+      const { controller, signer, bootstrap, sent } = setup((cmd) =>
+        cmd === AuthCommands.OAuthServerValidateAuthorize
+          ? { valid: true }
+          : undefined
+      );
+      if (!available)
+        bootstrap.ensureAppProfile.mockRejectedValueOnce(
+          new Error('profile offline')
+        );
+      const res = fakeRes();
+      const cookie = signer.sign('session', 'user-1', 60_000);
+      await controller.authorize(
+        {
+          ...params,
+          client_id: 'retumbl',
+          redirect_uri: 'https://blog.example/api/auth/ot/callback',
+        },
+        req({ cookies: { ot_oauth_sid: cookie } }),
+        res
+      );
+      expect(bootstrap.ensureAppProfile).toHaveBeenCalledWith(
+        'user-1',
+        'retumbl'
+      );
+      expect(
+        sent.some((item) => item.cmd === AuthCommands.OAuthServerIssueCode)
+      ).toBe(available);
+      expect(res.statusCode).toBe(available ? 302 : 503);
+    }
+  );
+});
