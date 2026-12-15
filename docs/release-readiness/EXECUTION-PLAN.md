@@ -479,3 +479,7 @@ COMPLETE locally for [viewing and accessibility checks](../audits/evidence/2026-
 ## 2026-12-12 Signal House V6
 
 VERIFY before launch. The [operations report](../audits/evidence/2026-12-12-signal-house-operations/README.md) records local reporting, reversible holds, a cold restore, failure detection and configuration rollback. Chris is the initial reviewer. Self-hosting assumes sufficient local disk. A 2 GB upload quota per profile passed concurrent PostgreSQL checks. Confirm an independent appeals contact, incident coverage, full account export and erasure, production alert delivery, off-host recovery and release rollback.
+
+## 2026-12-14 · RR-07 partial verification
+
+[Phase one](../audits/2026-12-14-phase-one.md) confirms deployment, two public edition readbacks, a weekly scheduling backlog and local regression coverage. Observe a mixed-cadence cycle after release, verify source provenance for the supported localities and resolve the historical Tifton item with editorial approval. RR-07 remains open.

@@ -29,6 +29,7 @@ import {
   localClock,
   planFor,
   shiftDate,
+  weekdayOf,
   sourcingDue,
   type RunPlan,
 } from './plan';
@@ -59,7 +60,7 @@ import type { LocalityRegistrySource } from '../registry/locality-registry.sourc
  *
  * One tick at a time: a tick that finds work still running waits for the
  * next. Within a tick, with hundreds of towns (D26), the due towns are ordered
- * least recently published first and the tick takes at most
+ * oldest first within each publication cadence. The tick takes at most
  * `maxTownsPerTick` of them, `concurrency` at a time (one by default; each
  * town has its own run lease, so towns do not contend). Source discovery is
  * a crawl, so at most `sourcingMaxPerTick` towns start one per tick; a town
@@ -191,8 +192,8 @@ export class DailySchedule {
   }
 
   /**
-   * The towns this tick will work on: the due ones, least recently published
-   * first (towns with no edition at all lead; ties by slug), cut off at
+   * Never-published towns lead. On weekly publication days, alternate
+   * established cadences, oldest first within each and ties by slug. Stop at
    * `maxTownsPerTick`. Towns are planned in that order and planning stops
    * once the batch is full, so a tick does not count records for towns it
    * will not run. A town that needs source discovery takes one of the tick's
@@ -216,10 +217,36 @@ export class DailySchedule {
         (a.last?.periodEnd ?? '').localeCompare(b.last?.periodEnd ?? '') ||
         a.town.slug.localeCompare(b.town.slug)
     );
+    // On the weekly publication day, a seven-day-old weekly edition
+    // otherwise beats every one-day-old daily edition for the whole day.
+    // Use the previous cadence for ordering only. planFor still determines
+    // eligibility and transitions using current local evidence.
+    let ordered = candidates;
+    if (
+      candidates.some(
+        ({ last, clock }) =>
+          last?.cadence === 'weekly' &&
+          weekdayOf(clock.localDate) === this.config.weeklyOn
+      )
+    ) {
+      ordered = candidates.filter(({ last }) => !last);
+      const weekly = candidates.filter(
+        ({ last }) => last?.cadence === 'weekly'
+      );
+      const daily = candidates.filter(
+        ({ last }) => last && last.cadence !== 'weekly'
+      );
+      const first = candidates[ordered.length];
+      const queues =
+        first.last?.cadence === 'weekly' ? [weekly, daily] : [daily, weekly];
+      for (let i = 0; i < Math.max(weekly.length, daily.length); i++) {
+        for (const queue of queues) if (queue[i]) ordered.push(queue[i]);
+      }
+    }
     const batch: TickItem[] = [];
     let sourcing = 0;
     let waiting = 0;
-    for (const { town, clock, last } of candidates) {
+    for (const { town, clock, last } of ordered) {
       if (batch.length >= this.config.maxTownsPerTick) break;
       const failuresToday =
         this.failures.get(`${town.slug}:${clock.localDate}`) ?? 0;

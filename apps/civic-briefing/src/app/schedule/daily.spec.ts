@@ -197,6 +197,31 @@ describe('DailySchedule.tick', () => {
     expect(schedule.order).toEqual(['never', 'b', 'c', 'a']);
   });
 
+  it('shares the weekly publication day with daily towns without exceeding the batch limit', async () => {
+    const schedule = new TestSchedule(
+      config({ PIPELINE_MAX_TOWNS_PER_TICK: '4' }),
+      new FakeSource(
+        registryOf('w4', 'w3', 'w2', 'w1', 'tifton-ga', 'daily-overdue')
+      )
+    );
+    for (const slug of ['w1', 'w2', 'w3', 'w4']) {
+      schedule.lasts.set(slug, { periodEnd: '2026-12-07', cadence: 'weekly' });
+    }
+    schedule.lasts.set('daily-overdue', {
+      periodEnd: '2026-12-12',
+      cadence: 'daily',
+    });
+    schedule.lasts.set('tifton-ga', {
+      periodEnd: '2026-12-13',
+      cadence: 'daily',
+    });
+    for (const slug of schedule.lasts.keys())
+      schedule.searched.set(slug, '2026-12-13');
+    await schedule.tick(new Date('2026-12-14T12:00:00Z'));
+    expect(schedule.order).toEqual(['w1', 'daily-overdue', 'w2', 'tifton-ga']);
+    expect(schedule.maxInFlight).toBe(1);
+  });
+
   it('skips a town whose edition for today exists', async () => {
     const schedule = new TestSchedule(
       config(),

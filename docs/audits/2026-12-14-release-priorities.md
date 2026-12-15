@@ -4,6 +4,8 @@
 
 This is a release sequencing review of the [application evidence](2026-12-12-remaining-release-work.md), [acceptance plan](../plans/2026-12-10-platform-acceptance-completion.md) and [product commitments](../product/HAI-PUBLIC-GOOD-PHILOSOPHY.md). It uses the recorded trials, a fresh Nx inventory, main CI job results and a local reproduction of the failed overlay update. No new customer sessions, production probes, application tests or deployments were performed.
 
+See the [phase one follow-up](2026-12-14-phase-one.md) for the merged baseline, local delivery repairs and updated production readback. The observations below describe the start of the review.
+
 ## What changed the order
 
 1. **Staging was skipped.** [Main run 49233414863](https://github.com/cjrutherford/optimistic-tanuki/actions/runs/49233414863) succeeded overall at `5a76a43`. [Update Staging Overlay](https://github.com/cjrutherford/optimistic-tanuki/actions/runs/49233414863/job/151579520802) failed and [Deploy Staging](https://github.com/cjrutherford/optimistic-tanuki/actions/runs/49233414863/job/151580186087) was skipped. The [Go exporter](../../tools/admin-env-wizard/cmd/deployment-inventory/main.go) emits `imageName`. The [updater](../../scripts/update-k8s-overlay-images.mjs) reads `ImageName` and fails sorting undefined names. A fresh local export had 48 distinct image names and zero uppercase keys. Running the updater against a temporary copy of main's staging overlay reproduced the same line 39 error. This finding affects that promotion path. Production Compose is separate.
