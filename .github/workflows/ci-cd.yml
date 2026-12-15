@@ -168,7 +168,7 @@ jobs:
 
           if [ "${{ github.event_name }}" = "push" ] && { [ "${{ github.ref_name }}" = "main" ] || [ "${{ github.ref_name }}" = "mvp-polish" ]; }; then
             PUBLISH_IMAGES=true
-            DEPLOY_STAGING=true
+            # Staging is opt-in via workflow_dispatch. Production uses the published SHA.
             RUN_PERFORMANCE=true
           elif [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
             RUN_DOCKER="${{ github.event.inputs.run_docker }}"
@@ -344,6 +344,7 @@ jobs:
 
   deployment_secrets:
     name: Check Staging Deployment Credentials
+    if: needs.plan.outputs.deploy_staging == 'true'
     runs-on: ubuntu-24.04
     needs: [plan]
     outputs:
