@@ -11,9 +11,9 @@
       "cache": false,
       "dependsOn": ["build"],
       "options": {
-        "command": "node -r ts-node/register/transpile-only -r tsconfig-paths/register apps/whitebox-field-flow/trial/run.ts",
+        "command": "node -r ts-node/register/transpile-only -r tsconfig-paths/register tools/field-flow/run.ts",
         "env": {
-          "TS_NODE_PROJECT": "apps/whitebox-field-flow/trial/tsconfig.json"
+          "TS_NODE_PROJECT": "tools/field-flow/tsconfig.json"
         }
       }
     },

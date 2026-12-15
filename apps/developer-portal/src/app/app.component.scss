@@ -92,7 +92,7 @@ pre {
   overflow-wrap: anywhere;
 }
 code {
-  font-family: ui-monospace, monospace;
+  font-family: var(--font-mono, ui-monospace, monospace);
   font-size: 0.94em;
 }
 @media (max-width: 600px) {

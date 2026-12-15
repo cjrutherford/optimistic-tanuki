@@ -1,7 +1,7 @@
 import { Reflector } from '@nestjs/core';
 import { of, from } from 'rxjs';
 import { AppScopeCommands, RoleCommands } from '@optimistic-tanuki/constants';
-import { RolesService } from '../../../permissions/src/app/roles.service';
+import { RolesService } from '../../apps/permissions/src/app/roles.service';
 import {
   ExecutionContext,
   ForbiddenException,
@@ -13,22 +13,22 @@ import {
   METHOD_METADATA,
   PATH_METADATA,
 } from '@nestjs/common/constants';
-import { OWNER_CONSOLE_MUTATION_MATRIX } from '../../../owner-console/src/app/owner-console-mutation-matrix.fixture';
-import { AuthGuard } from '../auth/auth.guard';
-import { WORKSPACE_CONTEXT_KEY } from '../decorators/workspace-context.decorator';
-import { WorkspaceContextGuard } from '../guards/workspace-context.guard';
-import { PermissionsGuard } from '../guards/permissions.guard';
-import { PERMISSIONS_KEY } from '../decorators/permissions.decorator';
-import { AppConfigController } from './app-config/app-config.controller';
-import { TrainerController } from './trainer/trainer.controller';
-import { CommunitiesController } from './communities/communities.controller';
-import { CommunityController } from './social/community/community.controller';
-import { StoreController } from './store/store.controller';
-import { ContactController } from './blogging/contact.controller';
-import { VideosController } from './videos/videos.controller';
-import { PrivacyController } from './social/privacy/privacy.controller';
-import { ForumController } from './forum/forum.controller';
-import { PermissionsController } from './permissions/permissions.controller';
+import { OWNER_CONSOLE_MUTATION_MATRIX } from '../../apps/owner-console/src/app/owner-console-mutation-matrix.fixture';
+import { AuthGuard } from '../../apps/gateway/src/auth/auth.guard';
+import { WORKSPACE_CONTEXT_KEY } from '../../apps/gateway/src/decorators/workspace-context.decorator';
+import { WorkspaceContextGuard } from '../../apps/gateway/src/guards/workspace-context.guard';
+import { PermissionsGuard } from '../../apps/gateway/src/guards/permissions.guard';
+import { PERMISSIONS_KEY } from '../../apps/gateway/src/decorators/permissions.decorator';
+import { AppConfigController } from '../../apps/gateway/src/controllers/app-config/app-config.controller';
+import { TrainerController } from '../../apps/gateway/src/controllers/trainer/trainer.controller';
+import { CommunitiesController } from '../../apps/gateway/src/controllers/communities/communities.controller';
+import { CommunityController } from '../../apps/gateway/src/controllers/social/community/community.controller';
+import { StoreController } from '../../apps/gateway/src/controllers/store/store.controller';
+import { ContactController } from '../../apps/gateway/src/controllers/blogging/contact.controller';
+import { VideosController } from '../../apps/gateway/src/controllers/videos/videos.controller';
+import { PrivacyController } from '../../apps/gateway/src/controllers/social/privacy/privacy.controller';
+import { ForumController } from '../../apps/gateway/src/controllers/forum/forum.controller';
+import { PermissionsController } from '../../apps/gateway/src/controllers/permissions/permissions.controller';
 
 // Exercise the real guard and permission evaluator with an isolated role
 // assignment. Transport, cache and repository are replaced for this contract.

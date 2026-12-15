@@ -41,6 +41,14 @@
       }
     },
     "test": {
+      "inputs": [
+        "default",
+        "^production",
+        "{workspaceRoot}/jest.preset.js",
+        "{workspaceRoot}/tools/gateway-contracts/**/*",
+        "{workspaceRoot}/apps/permissions/src/app/roles.service.ts",
+        "{workspaceRoot}/apps/owner-console/src/app/owner-console-mutation-matrix.fixture.ts"
+      ],
       "executor": "@nx/jest:jest",
       "outputs": ["{workspaceRoot}/coverage/{projectRoot}"],
       "options": {

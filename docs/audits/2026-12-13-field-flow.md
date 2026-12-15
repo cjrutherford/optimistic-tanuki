@@ -15,7 +15,7 @@
 
 ## How to reproduce
 
-Use a disposable loopback PostgreSQL database named `t02_trial` with its own port and login, system Chrome, and TCP port 14327 available. The [trial runner](../../apps/whitebox-field-flow/trial/run.ts) only accepts the dedicated local database. It uses the Gateway controller, tenant resolver, Nest TCP transport, Lead Tracker, PostgreSQL and a built portal. It substitutes authentication and uses a payment client that fails on any call.
+Use a disposable loopback PostgreSQL database named `t02_trial` with its own port and login, system Chrome, and TCP port 14327 available. The [trial runner](../../tools/field-flow/run.ts) only accepts the dedicated local database. It uses the Gateway controller, tenant resolver, Nest TCP transport, Lead Tracker, PostgreSQL and a built portal. It substitutes authentication and uses a payment client that fails on any call.
 
 ```sh
 export NX_DAEMON=false NX_ISOLATE_PLUGINS=false

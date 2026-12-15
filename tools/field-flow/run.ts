@@ -8,12 +8,12 @@ import { ClientProxyFactory, Transport } from '@nestjs/microservices';
 import { ExecutionContext, ValidationPipe } from '@nestjs/common';
 import { chromium } from '@playwright/test';
 import { ServiceTokens } from '@optimistic-tanuki/constants';
-import { TenantResolverService } from '../../gateway/src/guards/tenant-context.guard';
-import { AuthGuard } from '../../gateway/src/auth/auth.guard';
-import { FlowController } from '../../gateway/src/controllers/flow/flow.controller';
-import { FlowMessageController } from '../../lead-tracker/src/app/flow-message.controller';
-import { FlowService } from '../../lead-tracker/src/app/flow.service';
-import db from '../../lead-tracker/src/app/staticDatabase';
+import { TenantResolverService } from '../../apps/gateway/src/guards/tenant-context.guard';
+import { AuthGuard } from '../../apps/gateway/src/auth/auth.guard';
+import { FlowController } from '../../apps/gateway/src/controllers/flow/flow.controller';
+import { FlowMessageController } from '../../apps/lead-tracker/src/app/flow-message.controller';
+import { FlowService } from '../../apps/lead-tracker/src/app/flow.service';
+import db from '../../apps/lead-tracker/src/app/staticDatabase';
 
 async function run() {
   assert(

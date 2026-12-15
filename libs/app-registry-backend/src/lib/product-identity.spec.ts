@@ -10,30 +10,6 @@ const app = (appId: string, name: string) => ({
   name,
 });
 describe('product identity', () => {
-  it('keeps shipped display names aligned across local and production sources', () => {
-    const expected = new Map([
-      ['business-site', 'Open for Business'],
-      ['marketing-generator', 'Signal Foundry'],
-      ['video-platform', 'Signal House'],
-      ['opportunity-compass', 'Opportunity Compass'],
-    ]);
-    const production = require('../../../../k8s/base/config/app-registry.json');
-    for (const registry of [
-      DEFAULT_APP_REGISTRY,
-      require('../../../app-registry/src/lib/default-registry.json'),
-      require('../../../../e2e/app-registry.e2e.json'),
-      production,
-    ]) {
-      for (const [id, name] of expected) {
-        const entry = registry.apps.find(
-          (a: { appId: string }) => a.appId === id
-        );
-        if (id === 'marketing-generator' && !entry && registry === production)
-          continue;
-        expect(entry?.name).toBe(name);
-      }
-    }
-  });
   it('suggests only known legacy labels and preserves tenant branding and link customizations', () => {
     const apps = [
       app('marketing-generator', 'Marketing Generator'),

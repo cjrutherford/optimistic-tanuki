@@ -455,7 +455,7 @@ export class FlowService {
           idempotencyKey: item.idempotencyKey,
         });
         return;
-      case 'booking':
+      case 'booking': {
         const result = await this.createBooking({
           ...(item.payload as unknown as CreateBookingDto),
           customerUserId,
@@ -463,6 +463,7 @@ export class FlowService {
           idempotencyKey: item.idempotencyKey,
         });
         return result.bookingId;
+      }
       default:
         throw new BadRequestException(
           `Unsupported sync item type: ${item.type}`
