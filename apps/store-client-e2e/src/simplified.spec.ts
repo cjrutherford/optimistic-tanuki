@@ -13,8 +13,9 @@ test.describe('Simplified Store Client E2E', () => {
   test('should load the donations page', async ({ page }) => {
     await page.goto('/donations');
 
-    const heading = page.locator('.page-header h1');
-    await expect(heading).toContainText('Support Us');
+    await expect(
+      page.getByRole('heading', { name: 'Support HAI' })
+    ).toBeVisible();
   });
 
   test('should load the cart page', async ({ page }) => {

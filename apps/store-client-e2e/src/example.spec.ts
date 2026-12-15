@@ -1,3 +1,4 @@
+import { verifyDonationReceipt } from './support/donation-review';
 import { test, expect } from '@playwright/test';
 import {
   isProductsRequest,
@@ -20,7 +21,7 @@ test.describe('Store Client E2E Tests', () => {
 
     // Scoped to the page header: the app shell's nav carries its own
     // `<h1>Store</h1>`, so a bare `h1` matches two elements and trips strict
-    // mode. The donations test alongside already scopes the same way.
+    // mode.
     const heading = page.locator('.page-header h1');
     await expect(heading).toContainText('Product Catalog');
 
@@ -89,51 +90,15 @@ test.describe('Store Client E2E Tests', () => {
 
   test('should display donations page', async ({ page }) => {
     await page.goto('/donations');
-
-    // Check page title
-    const heading = page.locator('.page-header h1');
-    await expect(heading).toContainText('Support Us');
-
-    // Verify donation component is present
-    const donationComponent = page.locator('store-donation');
-    await expect(donationComponent).toBeVisible();
+    await expect(
+      page.getByRole('heading', { name: 'Support HAI' })
+    ).toBeVisible();
   });
 
-  test('should submit a donation successfully', async ({ page }) => {
-    // Mock successful donation API response
-    await page.route('**/api/payments/donations', (route) => {
-      route.fulfill({
-        status: 200,
-        contentType: 'application/json',
-        body: JSON.stringify({ success: true, id: 'donation-123' }),
-      });
-    });
-
-    await page.goto('/donations');
-
-    // Wait for donation form to load
-    await page.waitForSelector('store-donation', { timeout: 10000 });
-
-    // Select a preset amount
-    const presetButton = page.locator('button:has-text("$25")');
-    if (await presetButton.isVisible()) {
-      await presetButton.click();
-    }
-
-    // Enter custom amount if no preset available
-    const customInput = page.locator('input[type="number"]');
-    if (await customInput.isVisible()) {
-      await customInput.fill('25');
-    }
-
-    // Submit donation
-    const submitButton = page.locator('button:has-text("Donate")').first();
-    await submitButton.click();
-
-    // Verify success message
-    await expect(page.locator('.success-message')).toBeVisible({
-      timeout: 10000,
-    });
+  test('donation remains unconfirmed until a paid receipt is returned', async ({
+    page,
+  }) => {
+    await verifyDonationReceipt(page);
   });
 
   test('should display cart page', async ({ page }) => {

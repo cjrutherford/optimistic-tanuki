@@ -11,7 +11,7 @@ This directory contains end-to-end tests for the store-client application using 
 
 - `example.spec.ts` - Main store functionality tests (catalog, donations, cart)
 - `products.spec.ts` - Product display and management tests
-- `donations.spec.ts` - Donation form and submission tests
+- `donations.spec.ts` - Donation availability, USD validation, review and safe retry tests
 - `integration.spec.ts` - Full backend-to-frontend integration tests
 
 ## Prerequisites
@@ -64,13 +64,13 @@ pnpm exec playwright test --ui
 
 ## Test Categories
 
-### Unit Tests (Mocked Backend)
+### Browser Tests (Mocked Backend)
 
 Tests in `example.spec.ts` and `donations.spec.ts` that mock API responses to test frontend behavior in isolation.
 
 ### Integration Tests (Real Backend)
 
-Tests in `integration.spec.ts` that connect to the actual backend services to verify end-to-end functionality.
+The integration suite checks the real Store availability endpoint with Stripe disabled. Donation receipt tests mock checkout and receipt refresh. They never submit a live payment.
 
 ## Seeded Data
 

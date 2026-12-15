@@ -42,7 +42,7 @@ const products = [
     catalogId,
   },
 ];
-let forbidden = [];
+const forbidden = [];
 const api = http.createServer((req, res) => {
   const url = new URL(req.url, 'http://fixture');
   res.setHeader('content-type', 'application/json');
