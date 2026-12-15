@@ -89,21 +89,27 @@ export const parseRssItems = (xml: string): RssItem[] => {
   });
 };
 
+type SourceDate = string | number | null | undefined;
+function timestamp(value: string | number): number {
+  if (typeof value === 'number' || /^\d{10,13}$/.test(value)) {
+    const epoch = Number(value);
+    return epoch < 1e12 ? epoch * 1000 : epoch;
+  }
+  return Date.parse(value);
+}
+
+// Undated feeds remain eligible. Explicit invalid dates fail closed.
 export const isRecentPublication = (
-  value: string | undefined,
-  maxAgeDays = 120
+  value: SourceDate,
+  maxAgeDays = 120,
+  expiry?: SourceDate
 ): boolean => {
-  if (!value) {
-    return true;
-  }
-
-  const publishedAt = new Date(value);
-  if (Number.isNaN(publishedAt.getTime())) {
-    return true;
-  }
-
-  const maxAgeMs = maxAgeDays * 24 * 60 * 60 * 1000;
-  return Date.now() - publishedAt.getTime() <= maxAgeMs;
+  const now = Date.now();
+  if (expiry != null && expiry !== '' && !(timestamp(expiry) > now))
+    return false;
+  if (value == null || value === '') return true;
+  const age = now - timestamp(value);
+  return age >= -86400000 && age <= maxAgeDays * 86400000;
 };
 
 const readXmlTag = (value: string, tag: string): string => {

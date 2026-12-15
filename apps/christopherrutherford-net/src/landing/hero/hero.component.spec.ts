@@ -31,7 +31,7 @@ describe('HeroComponent', () => {
       a.textContent?.includes('Download résumé')
     );
     expect(resume?.getAttribute('href')).toBe(
-      '/assets/christopher-rutherford-resume.pdf'
+      '/assets/christopher-rutherford-resume.pdf?v=9657123d'
     );
     expect(resume?.textContent?.trim()).toBe('Download résumé (PDF)');
     expect(resume?.getAttribute('target')).toBe('_blank');

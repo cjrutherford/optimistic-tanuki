@@ -44,7 +44,7 @@ func TestNewUsesDefaultOutputRoot(t *testing.T) {
 	}
 }
 
-func TestProcessCreatesOutputDirBeforeTranscode(t *testing.T) {
+func TestProcessRemovesIncompleteOutput(t *testing.T) {
 	tempDir := t.TempDir()
 	sourcePath := filepath.Join(tempDir, "input.mp4")
 	if err := os.WriteFile(sourcePath, []byte("not-a-real-video"), 0o644); err != nil {
@@ -52,13 +52,16 @@ func TestProcessCreatesOutputDirBeforeTranscode(t *testing.T) {
 	}
 
 	worker := New(tempDir)
-	_, _ = worker.Process(context.Background(), protocol.TranscodeJob{
+	_, failure := worker.Process(context.Background(), protocol.TranscodeJob{
 		VideoID:    "00000000-0000-4000-8000-000000000001",
 		SourcePath: sourcePath,
 	})
 
-	if _, err := os.Stat(filepath.Join(tempDir, "00000000-0000-4000-8000-000000000001")); err != nil {
-		t.Fatalf("expected output dir to exist: %v", err)
+	if failure == nil {
+		t.Fatal("invalid video was accepted")
+	}
+	if _, err := os.Stat(filepath.Join(tempDir, "00000000-0000-4000-8000-000000000001")); !os.IsNotExist(err) {
+		t.Fatalf("incomplete output left behind: %v", err)
 	}
 }
 
@@ -181,5 +184,85 @@ func TestLockUsesExclusiveFlock(t *testing.T) {
 	defer f.Close()
 	if err := syscall.Flock(int(f.Fd()), syscall.LOCK_EX|syscall.LOCK_NB); err == nil {
 		t.Fatal("expected lock contention")
+	}
+}
+
+func TestProcessingLimits(t *testing.T) {
+	root := t.TempDir()
+	worker := New(root)
+	source := filepath.Join(root, "input")
+	if err := os.WriteFile(source, []byte("fixture"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	job := protocol.TranscodeJob{VideoID: testVideo, SourcePath: source}
+	worker.slots <- struct{}{}
+	worker.slots <- struct{}{}
+	if _, err := worker.Process(context.Background(), job); err == nil || err.Error() != "video worker busy" {
+		t.Fatal("worker overcommitted")
+	}
+	<-worker.slots
+	<-worker.slots
+	if err := os.Truncate(source, maxSource+1); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := worker.Process(context.Background(), job); err == nil || err.Error() != "source asset not accessible" {
+		t.Fatal("oversized source accepted")
+	}
+	if err := os.Truncate(source, maxWorkspace); err != nil {
+		t.Fatal(err)
+	}
+	if checkSpace(root) != errCapacity {
+		t.Fatal("workspace budget ignored")
+	}
+	if withinBudget(root, maxOutput) != errCapacity {
+		t.Fatal("job output budget ignored")
+	}
+}
+
+func TestPruneProtectsActiveAndUnrelatedFiles(t *testing.T) {
+	w := New(t.TempDir())
+	root, err := w.ensureRoot()
+	if err != nil {
+		t.Fatal(err)
+	}
+	now := time.Now()
+	for _, id := range []string{testVideo, testOperation, "unrelated"} {
+		dir := filepath.Join(root, id)
+		if err := os.Mkdir(dir, 0700); err != nil {
+			t.Fatal(err)
+		}
+		if id != testOperation {
+			old := now.Add(-2 * retention)
+			if err := os.Chtimes(dir, old, old); err != nil {
+				t.Fatal(err)
+			}
+		}
+	}
+	lock, err := acquireLock(context.Background(), root, testVideo, syscall.LOCK_NB)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Millisecond)
+	defer cancel()
+	if _, err := w.Process(ctx, protocol.TranscodeJob{VideoID: testVideo, SourcePath: "input"}); err == nil || ctx.Err() == nil {
+		t.Fatal("job lock ignored deadline")
+	}
+	if err := w.Prune(now); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(filepath.Join(root, testVideo)); err != nil {
+		t.Fatal("removed locked job")
+	}
+	lock.Close()
+	if err := w.Prune(now); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(filepath.Join(root, testVideo)); !os.IsNotExist(err) {
+		t.Fatal("stale output retained")
+	}
+	for _, name := range []string{testOperation, "unrelated", ".deletion-fences"} {
+		if _, err := os.Stat(filepath.Join(root, name)); err != nil {
+			t.Fatalf("lost %s", name)
+		}
 	}
 }

@@ -17,6 +17,13 @@ describe('VideoService processing lifecycle', () => {
     videoRepository = {
       create: jest.fn(),
       save: jest.fn(),
+      exists: jest.fn().mockResolvedValue(false),
+      count: jest.fn().mockResolvedValue(0),
+      manager: {
+        transaction: jest.fn((callback) =>
+          callback({ query: jest.fn(), getRepository: () => videoRepository })
+        ),
+      },
       findOne: jest.fn(),
       find: jest.fn(),
       update: jest.fn(),
@@ -38,6 +45,50 @@ describe('VideoService processing lifecycle', () => {
       channelRepository,
       processingService as never
     );
+  });
+
+  it('rejects detached, stale and mixed-visibility media bindings', async () => {
+    const current = {
+      channel: { profileId: 'owner' },
+      visibility: 'public',
+      processingStatus: 'ready',
+      playbackAssetId: 'current',
+      hlsManifestAssetId: 'manifest',
+      thumbnailAssetId: 'thumb',
+    } as Video;
+    const segment = {
+      profileId: 'owner',
+      assetId: 'segment',
+      videoId: 'video',
+      segmentOf: 'current',
+    };
+    videoRepository.find.mockResolvedValue([current]);
+    await expect(service.authorizeMedia(segment)).resolves.toBe(true);
+    for (const override of [
+      { profileId: 'other' },
+      { segmentOf: 'stale' },
+      { videoId: undefined },
+      { segmentOf: undefined },
+    ]) {
+      await expect(
+        service.authorizeMedia({ ...segment, ...override })
+      ).resolves.toBe(false);
+    }
+    videoRepository.find.mockResolvedValue([
+      current,
+      { ...current, visibility: 'private' },
+    ]);
+    await expect(
+      service.authorizeMedia({ profileId: 'owner', assetId: 'thumb' })
+    ).resolves.toBe(false);
+    videoRepository.find.mockResolvedValue([
+      { ...current, processingStatus: VideoProcessingStatus.FAILED },
+    ]);
+    await expect(service.authorizeMedia(segment)).resolves.toBe(false);
+    videoRepository.find.mockResolvedValue([]);
+    await expect(
+      service.authorizeMedia({ ...segment, viewerProfileId: 'owner' })
+    ).resolves.toBe(false);
   });
 
   it('creates uploaded videos in pending status with the source asset retained', async () => {
@@ -62,8 +113,22 @@ describe('VideoService processing lifecycle', () => {
         communityId: 'community-1',
       })
     );
-    expect(result.processingStatus).toBe(VideoProcessingStatus.PENDING);
-    expect(processingService.enqueue).toHaveBeenCalledWith(result.id);
+    expect(result?.processingStatus).toBe(VideoProcessingStatus.PENDING);
+    expect(processingService.enqueue).toHaveBeenCalledWith(result?.id);
+  });
+
+  it('keeps full-queue submissions and retries out of the durable queue', async () => {
+    videoRepository.count.mockResolvedValue(32);
+    videoRepository.findOne.mockResolvedValue({ channelId: 'mine' } as Video);
+    await expect(
+      service.create({ title: 'Full', assetId: 'source', channelId: 'mine' })
+    ).resolves.toBeNull();
+    await expect(service.retryProcessing('video', 'mine')).resolves.toEqual({
+      queued: false,
+    });
+    expect(videoRepository.save).not.toHaveBeenCalled();
+    expect(videoRepository.update).not.toHaveBeenCalled();
+    expect(processingService.enqueue).not.toHaveBeenCalled();
   });
 
   it('queues a failed video for retry and clears its previous error', async () => {
@@ -72,16 +137,29 @@ describe('VideoService processing lifecycle', () => {
       processingStatus: VideoProcessingStatus.FAILED,
     } as Video);
 
-    await service.retryProcessing('video-1');
+    videoRepository.update.mockResolvedValue({ affected: 1 } as never);
+    await service.retryProcessing('video-1', 'mine');
+    expect(videoRepository.findOne).toHaveBeenCalledWith({
+      where: {
+        id: 'video-1',
+        channel: { profileId: 'mine' },
+        processingStatus: 'failed',
+      },
+    });
 
     expect(videoRepository.update).toHaveBeenCalledWith(
-      'video-1',
+      expect.objectContaining({ id: 'video-1', processingStatus: 'failed' }),
       expect.objectContaining({
         processingStatus: VideoProcessingStatus.PENDING,
         processingError: null,
       })
     );
-    expect(processingService.enqueue).toHaveBeenCalledWith('video-1');
+    expect(processingService.enqueue).toHaveBeenCalledWith('video-1', true);
+    videoRepository.update.mockResolvedValue({ affected: 0 } as never);
+    expect(await service.retryProcessing('video-1', 'mine')).toEqual({
+      queued: false,
+    });
+    expect(processingService.enqueue).toHaveBeenCalledTimes(1);
   });
 
   it('summarizes processing jobs for operators', async () => {
@@ -107,14 +185,14 @@ describe('VideoService processing lifecycle', () => {
       },
     ] as Video[]);
 
-    await expect(service.getProcessingOverview()).resolves.toEqual(
+    await expect(service.getProcessingOverview('mine')).resolves.toEqual(
       expect.objectContaining({
         totals: expect.objectContaining({ ready: 1, processing: 1, failed: 1 }),
         queue: { activeJobs: 1, queuedJobs: 2, maxConcurrentJobs: 2 },
         jobs: expect.arrayContaining([
           expect.objectContaining({
             id: 'failed-1',
-            processingError: 'ffmpeg exited 1',
+            processingError: 'Video processing failed',
           }),
         ]),
       })

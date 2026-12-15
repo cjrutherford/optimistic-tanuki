@@ -459,9 +459,12 @@ export class TrainerController {
     const config = await this.loadSiteConfigBySlug(slug);
     const ownerUserId = config?.site?.ownerUserId;
 
-    return typeof ownerUserId === 'string' && ownerUserId.trim()
-      ? ownerUserId.trim()
-      : null;
+    if (typeof ownerUserId === 'string' && ownerUserId.trim())
+      return ownerUserId.trim();
+    // A named business must never fall back to the platform-wide calendar.
+    if (slug?.trim())
+      throw new NotFoundException('Business calendar unavailable');
+    return null;
   }
 
   private async loadSiteConfig() {
@@ -494,7 +497,9 @@ export class TrainerController {
             catalogId,
           })
         : ownerId
-        ? this.storeService.send(ProductCommands.FIND_OWNER_PRODUCTS, ownerId)
+        ? this.storeService.send(ProductCommands.FIND_OWNER_PRODUCTS, {
+            ownerId,
+          })
         : this.storeService.send(ProductCommands.FIND_ALL_PRODUCTS, {})
     )) as Array<any>;
 
@@ -662,6 +667,7 @@ export class TrainerController {
       }));
     }
 
+    if (slug?.trim() && !ownerUserId) return [];
     const serviceProducts = await this.loadActiveStoreServiceProducts(
       ownerUserId
     );
@@ -678,7 +684,15 @@ export class TrainerController {
     }
 
     const availabilities = (await firstValueFrom(
-      this.storeService.send(AvailabilityCommands.FIND_ALL_AVAILABILITIES, {})
+      ownerUserId
+        ? this.storeService.send(
+            AvailabilityCommands.FIND_OWNER_AVAILABILITIES,
+            ownerUserId
+          )
+        : this.storeService.send(
+            AvailabilityCommands.FIND_ALL_AVAILABILITIES,
+            {}
+          )
     )) as Array<any>;
 
     const seen = new Set<string>();
@@ -857,9 +871,8 @@ export class TrainerController {
       })
     )) as { config?: Record<string, any> } | null;
     const leadContext = this.getBusinessLeadContext(result?.config);
-    const linkedUserId =
-      payload.userId || req?.user?.userId || 'anonymous-business-site';
-    const linkedProfileId = payload.profileId || req?.user?.profileId || '';
+    const linkedUserId = req?.user?.userId || 'anonymous-business-site';
+    const linkedProfileId = req?.user?.profileId || '';
     const dto: CreateLeadDto = {
       name: this.resolveBusinessLeadName(payload),
       email: payload.email,
@@ -1248,7 +1261,7 @@ export class TrainerController {
     return firstValueFrom(
       this.storeService.send(AvailabilityCommands.CREATE_AVAILABILITY, {
         ...payload,
-        ownerId: payload.ownerId || user.userId,
+        ownerId: user.userId,
       })
     );
   }
@@ -1264,7 +1277,7 @@ export class TrainerController {
     return firstValueFrom(
       this.storeService.send(AvailabilityCommands.UPDATE_AVAILABILITY, {
         id,
-        updateAvailabilityDto: payload,
+        updateAvailabilityDto: { ...payload, ownerId: user.userId },
         requesterOwnerId: user.userId,
       })
     );
@@ -1306,7 +1319,7 @@ export class TrainerController {
         AvailabilityCommands.CREATE_AVAILABILITY_OVERRIDE,
         {
           ...payload,
-          ownerId: payload.ownerId || user.userId,
+          ownerId: user.userId,
         }
       )
     );
@@ -1325,7 +1338,7 @@ export class TrainerController {
         AvailabilityCommands.UPDATE_AVAILABILITY_OVERRIDE,
         {
           id,
-          updateAvailabilityOverrideDto: payload,
+          updateAvailabilityOverrideDto: { ...payload, ownerId: user.userId },
           requesterOwnerId: user.userId,
         }
       )
@@ -1391,6 +1404,7 @@ export class TrainerController {
   @RequirePermissions('app-config.update')
   @WorkspaceContext({
     kind: 'business-site',
+    ownerConsoleScope: 'business-site',
     source: 'query',
     path: 'slug',
     strict: true,
@@ -1406,8 +1420,25 @@ export class TrainerController {
     @Req() request?: any
   ) {
     const normalizedSlug = slug?.trim();
+    const site = payload.config?.['site'];
+    if (
+      site !== undefined &&
+      (!site || typeof site !== 'object' || Array.isArray(site))
+    ) {
+      throw new BadRequestException('Invalid business site settings');
+    }
     const config = {
       ...(payload.config ?? {}),
+      // Leave partial updates alone. Never trust owner IDs from an editor draft.
+      ...(site !== undefined || !payload.configId
+        ? {
+            site: {
+              ...(site as Record<string, unknown>),
+              ownerUserId: user.userId,
+              ownerProfileId: user.profileId,
+            },
+          }
+        : {}),
       leadContext: {
         profileId: user.profileId,
         appScope: 'business-site',
@@ -1438,6 +1469,7 @@ export class TrainerController {
   @RequirePermissions('business-site.catalog.update')
   @WorkspaceContext({
     kind: 'business-site',
+    ownerConsoleScope: 'business-site',
     source: 'query',
     path: 'slug',
     strict: true,
@@ -1458,9 +1490,11 @@ export class TrainerController {
     @Req() request?: any
   ) {
     const normalizedSlug = slug?.trim();
-    const catalogOwnerId = normalizedSlug
-      ? (await this.loadOwnerUserIdForSlug(normalizedSlug)) || user.userId
-      : user.userId;
+    const existingConfig = normalizedSlug
+      ? await this.loadSiteConfigBySlug(normalizedSlug)
+      : await this.loadSiteConfig();
+    const catalogOwnerId =
+      (normalizedSlug && existingConfig?.site?.ownerUserId) || user.userId;
 
     if (payload.source === 'store') {
       const catalogId = payload.catalogId?.trim();
@@ -1490,9 +1524,6 @@ export class TrainerController {
       );
     }
 
-    const existingConfig = normalizedSlug
-      ? await this.loadSiteConfigBySlug(normalizedSlug)
-      : await this.loadSiteConfig();
     const nextConfig = {
       ...existingConfig,
       leadContext: {
@@ -1539,14 +1570,14 @@ export class TrainerController {
   @UseGuards(AuthGuard)
   @Get('client/routines')
   async getClientRoutines(
-    @Query('clientId') clientId: string,
+    @User() user: UserDetails,
     @Query('slug') slug?: string
   ) {
     const ownerUserId = await this.loadOwnerUserIdForSlug(slug);
 
     return firstValueFrom(
       this.storeService.send('trainer.client.routines.find', {
-        clientId,
+        clientId: user.userId,
         ownerId: ownerUserId || undefined,
       })
     );
@@ -1581,7 +1612,10 @@ export class TrainerController {
 
   @UseGuards(AuthGuard)
   @Post('client/check-ins')
-  async submitCheckIn(@Body() payload: Record<string, unknown>) {
+  async submitCheckIn(
+    @Body() payload: Record<string, unknown>,
+    @User() user: UserDetails
+  ) {
     const ownerUserId = await this.loadOwnerUserIdForSlug(
       (payload as any)?.siteSlug
     );
@@ -1589,6 +1623,7 @@ export class TrainerController {
     return firstValueFrom(
       this.storeService.send('trainer.client.checkins.create', {
         ...payload,
+        clientId: user.userId,
         ownerId: ownerUserId || undefined,
       })
     );
@@ -1597,14 +1632,14 @@ export class TrainerController {
   @UseGuards(AuthGuard)
   @Get('client/check-ins')
   async getClientCheckIns(
-    @Query('clientId') clientId: string,
+    @User() user: UserDetails,
     @Query('slug') slug?: string
   ) {
     const ownerUserId = await this.loadOwnerUserIdForSlug(slug);
 
     return firstValueFrom(
       this.storeService.send('trainer.client.checkins.find', {
-        clientId,
+        clientId: user.userId,
         ownerId: ownerUserId || undefined,
       })
     );
@@ -1644,7 +1679,7 @@ export class TrainerController {
     return firstValueFrom(
       this.storeService.send('trainer.owner.routines.assign', {
         ...payload,
-        ownerId: (payload?.['ownerId'] as string | undefined) || user.userId,
+        ownerId: user.userId,
       })
     );
   }

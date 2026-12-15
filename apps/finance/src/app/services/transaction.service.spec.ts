@@ -49,6 +49,15 @@ describe('TransactionService', () => {
 
     service = module.get(TransactionService);
     transactionRepo = module.get(getRepositoryToken(Transaction));
+    Object.assign(accountService, { forManager: () => accountService });
+    Object.assign(transactionRepo, {
+      query: jest.fn(),
+      manager: {
+        transaction: jest.fn(async (callback) =>
+          callback({ getRepository: () => transactionRepo })
+        ),
+      },
+    });
   });
 
   it('reconciles account balances when amount, type, and account change', async () => {
@@ -175,16 +184,50 @@ describe('TransactionService', () => {
       ] as any
     );
 
-    expect(transactionRepo.save).toHaveBeenCalledWith(
-      expect.arrayContaining([
-        expect.objectContaining({
-          id: 'txn-1',
-          externalTransactionId: 'bank-txn-1',
-          sourceType: 'bank-sync',
-        }),
-      ])
+    expect(transactionRepo.update).toHaveBeenCalledWith(
+      'txn-1',
+      expect.objectContaining({
+        externalTransactionId: 'bank-txn-1',
+        sourceType: 'bank-sync',
+      })
     );
     expect(accountService.updateBalance).not.toHaveBeenCalled();
     expect(result).toEqual({ added: 0, modified: 1, removed: 0 });
+  });
+  it('reconciles a same-account edit using an exact cent delta', async () => {
+    transactionRepo.findOne.mockResolvedValue({
+      id: 't',
+      accountId: 'a',
+      amount: '0.10',
+      type: 'debit',
+    } as unknown as Transaction);
+    await service.update(
+      't',
+      { amount: 0.3 },
+      { userId: 'u', profileId: 'p', tenantId: 'entity', appScope: 'finance' }
+    );
+    expect(accountService.updateBalance).toHaveBeenCalledWith(
+      'a',
+      -0.2,
+      expect.objectContaining({ profileId: 'p' })
+    );
+  });
+  it.each([
+    [-10, 'debit'],
+    [10, 'unknown'],
+  ])('rejects ambiguous transaction %s %s', async (amount, type) => {
+    await expect(
+      service.create({ amount, type, accountId: 'a' } as never)
+    ).rejects.toThrow('nonnegative amount');
+    expect(accountService.updateBalance).not.toHaveBeenCalled();
+    expect(transactionRepo.save).not.toHaveBeenCalled();
+  });
+
+  it('rejects invalid money precision before saving a transaction', async () => {
+    await expect(
+      service.create({ amount: 0.001, type: 'debit', accountId: 'a' } as never)
+    ).rejects.toThrow('two decimal places');
+    expect(transactionRepo.save).not.toHaveBeenCalled();
+    expect(accountService.updateBalance).not.toHaveBeenCalled();
   });
 });

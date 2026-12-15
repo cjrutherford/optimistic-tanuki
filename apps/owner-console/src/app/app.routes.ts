@@ -1,5 +1,5 @@
 import { inject } from '@angular/core';
-import { Route, Router } from '@angular/router';
+import { CanActivateFn, Route, Router } from '@angular/router';
 import { authGuard } from './guards/auth.guard';
 import { appConfigDesignerDeactivateGuard } from './components/app-config-designer/app-config-designer-deactivate.guard';
 import { AuthService } from './services/auth.service';
@@ -9,6 +9,11 @@ import {
   emailAuthRoutes,
   OAuthCallbackComponent,
 } from '@optimistic-tanuki/auth-ui';
+
+const requireWorkspace: CanActivateFn = (route) =>
+  route.queryParamMap.get('slug')?.trim()
+    ? true
+    : inject(Router).createUrlTree(['/dashboard/app-config']);
 
 export const appRoutes: Route[] = [
   ...emailAuthRoutes('auth_token', true),
@@ -420,6 +425,7 @@ export const appRoutes: Route[] = [
           editorMode: 'studio',
           workspaceKind: 'app-config',
         },
+        canActivate: [requireWorkspace],
         canDeactivate: [appConfigDesignerDeactivateGuard],
       },
       {

@@ -1,3 +1,15 @@
+@if (!workspaceSlug && !configId) {
+<ot-owner-page-header
+  title="Config designer"
+  description="Design a new configuration for a workspace."
+/>
+<ot-owner-state
+  kind="empty"
+  message="Select a live workspace and open App configurations to begin."
+  actionLabel="Choose workspace"
+  (action)="chooseWorkspace()"
+/>
+} @else {
 <otui-card class="app-config-designer">
   <ot-owner-page-header
     title="Config designer"
@@ -481,4 +493,4 @@
   (sectionSaved)="onSectionEditorSave($event)"
   (closed)="hideSectionEditor()"
 ></app-section-editor>
-}
+} }

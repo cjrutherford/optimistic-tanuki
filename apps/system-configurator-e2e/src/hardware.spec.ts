@@ -1,8 +1,5 @@
 import { test, expect } from '@playwright/test';
 
-const authToken =
-  'eyJhbGciOiJub25lIiwidHlwIjoiSldUIn0.eyJ1c2VySWQiOiJ1c2VyLTEiLCJwcm9maWxlSWQiOiJwcm9maWxlLTEiLCJlbWFpbCI6ImFsZXhAaGFpLmV4YW1wbGUifQ.';
-
 const mockChassis = [
   {
     id: 'xs-cloud',
@@ -119,33 +116,6 @@ const mockDraft = {
   gpuId: '',
 };
 
-const mockProfile = {
-  id: 'profile-1',
-  userId: 'user-1',
-  profileName: 'HAI Primary',
-  profilePic: '',
-  coverPic: '',
-  bio: '',
-  location: '',
-  occupation: 'Systems integrator',
-  interests: 'systems integration',
-  skills: 'hardware configuration',
-  appScope: 'system-configurator',
-};
-
-const mockCheckoutDraft = {
-  shipping: {
-    name: 'Alex Integrator',
-    street: '204 Deployment Lane',
-    city: 'Savannah',
-    state: 'Georgia',
-    zip: '31401',
-    country: 'USA',
-  },
-  customerEmail: 'alex@hai.example',
-  paymentMethod: 'card',
-};
-
 async function mockHardwareApi(page: Parameters<typeof test>[0]['page']) {
   await page.route('**/api/hardware/**', async (route) => {
     const request = route.request();
@@ -196,94 +166,8 @@ async function mockHardwareApi(page: Parameters<typeof test>[0]['page']) {
       return;
     }
 
-    if (request.method() === 'POST' && path.endsWith('/api/hardware/orders')) {
-      await route.fulfill({
-        status: 200,
-        contentType: 'application/json',
-        body: JSON.stringify({
-          id: 'order-1',
-          configuration: mockDraft,
-          priceBreakdown: mockPriceBreakdown,
-          shippingAddress: mockCheckoutDraft.shipping,
-          customerEmail: mockCheckoutDraft.customerEmail,
-          paymentMethod: mockCheckoutDraft.paymentMethod,
-          status: 'payment_pending',
-          estimatedDelivery: '2026-04-30T00:00:00.000Z',
-          createdAt: '2026-04-02T00:00:00.000Z',
-        }),
-      });
-      return;
-    }
-
-    if (
-      request.method() === 'GET' &&
-      path.endsWith('/api/hardware/orders/order-1')
-    ) {
-      await route.fulfill({
-        status: 200,
-        contentType: 'application/json',
-        body: JSON.stringify({
-          id: 'order-1',
-          configuration: mockDraft,
-          priceBreakdown: mockPriceBreakdown,
-          shippingAddress: mockCheckoutDraft.shipping,
-          customerEmail: mockCheckoutDraft.customerEmail,
-          paymentMethod: mockCheckoutDraft.paymentMethod,
-          status: 'payment_pending',
-          estimatedDelivery: '2026-04-30T00:00:00.000Z',
-          createdAt: '2026-04-02T00:00:00.000Z',
-        }),
-      });
-      return;
-    }
-
     await route.abort();
   });
-
-  await page.route('**/api/profile', async (route) => {
-    await route.fulfill({
-      status: 200,
-      contentType: 'application/json',
-      body: JSON.stringify([mockProfile]),
-    });
-  });
-}
-
-async function seedAuthenticatedSession(
-  page: Parameters<typeof test>[0]['page'],
-  options?: { withDraft?: boolean }
-) {
-  await page.addInitScript(
-    ({ token, profile, draft, checkoutDraft, withDraft }) => {
-      localStorage.setItem('hai-system-configurator-authToken', token);
-      localStorage.setItem(
-        'hai-system-configurator-profiles',
-        JSON.stringify([profile])
-      );
-      localStorage.setItem(
-        'hai-system-configurator-selectedProfile',
-        JSON.stringify(profile)
-      );
-
-      if (withDraft) {
-        localStorage.setItem(
-          'hai-system-configurator-draft',
-          JSON.stringify(draft)
-        );
-        localStorage.setItem(
-          'hai-system-configurator-checkout',
-          JSON.stringify(checkoutDraft)
-        );
-      }
-    },
-    {
-      token: authToken,
-      profile: mockProfile,
-      draft: mockDraft,
-      checkoutDraft: mockCheckoutDraft,
-      withDraft: options?.withDraft ?? false,
-    }
-  );
 }
 
 test.describe('System Configurator', () => {
@@ -319,67 +203,81 @@ test.describe('System Configurator', () => {
 
     await page.locator('.continue-action').click();
     await expect(page).toHaveURL(/\/review/);
-    await expect(page.locator('h1')).toContainText(
-      'Review your system before checkout'
-    );
+    await expect(page.locator('h1')).toContainText('Review your build');
     await expect(page.locator('.price-card')).toContainText(
-      'Estimated order total'
+      'Estimated build cost'
     );
-    await expect(page.locator('.checkout-action')).toBeVisible();
+    const email = page.getByRole('link', {
+      name: 'Email Chris about this build',
+    });
+    const href = await email.getAttribute('href');
+    expect(href).toMatch(/^mailto:chris@christopherrutherford.net[?]/);
+    const body = new URL(href!).searchParams.get('body')!;
+    expect(body).toContain('HAI XS Cloud Node');
+    expect(body).toContain('$210.00');
+    const download = page.waitForEvent('download');
+    await page.getByRole('button', { name: 'Download build summary' }).click();
+    const file = await download;
+    const text = await (
+      await import('node:fs/promises')
+    ).readFile(await file.path(), 'utf8');
+    expect(body.endsWith(text)).toBe(true);
+    expect(text).toContain('No quote, order or payment');
+    expect(
+      await page.evaluate(
+        () => document.documentElement.scrollWidth <= innerWidth
+      )
+    ).toBe(true);
   });
-
-  test('redirects unauthenticated users from checkout to login', async ({
+  for (const path of ['/checkout', '/confirmation/order-1']) {
+    test(
+      'opens a preview without sending personal data from ' + path,
+      async ({ page }) => {
+        const orders: string[] = [];
+        page.on('request', (req) => {
+          if (req.url().includes('/hardware/orders')) orders.push(req.url());
+        });
+        await page.addInitScript((draft) => {
+          localStorage.setItem(
+            'hai-system-configurator-draft',
+            JSON.stringify(draft)
+          );
+          localStorage.setItem(
+            'hai-system-configurator-checkout',
+            'old contact data'
+          );
+        }, mockDraft);
+        await page.goto(path);
+        await expect(
+          page.getByRole('heading', { name: 'Review your build' })
+        ).toBeVisible();
+        await expect(page.getByText('Estimated build cost')).toBeVisible();
+        await expect(page.locator('form')).toHaveCount(0);
+        expect(
+          await page.evaluate(() =>
+            localStorage.getItem('hai-system-configurator-checkout')
+          )
+        ).toBeNull();
+        expect(orders).toEqual([]);
+      }
+    );
+  }
+  test('failed price refresh leaves no stale estimate or inquiry', async ({
     page,
   }) => {
     await page.addInitScript(
-      ({ draft, checkoutDraft }) => {
+      (draft) =>
         localStorage.setItem(
           'hai-system-configurator-draft',
           JSON.stringify(draft)
-        );
-        localStorage.setItem(
-          'hai-system-configurator-checkout',
-          JSON.stringify(checkoutDraft)
-        );
-      },
-      { draft: mockDraft, checkoutDraft: mockCheckoutDraft }
+        ),
+      mockDraft
     );
-
-    await page.goto('/checkout');
-
-    await expect(page).toHaveURL(/\/login/);
-    await expect(page.locator('body')).toContainText('Welcome to HAI Computer');
-  });
-
-  test('allows an authenticated user with a selected profile to access checkout', async ({
-    page,
-  }) => {
-    await seedAuthenticatedSession(page, { withDraft: true });
-
-    await page.goto('/checkout');
-
-    await expect(page).toHaveURL(/\/checkout/);
-    await expect(page.locator('h1')).toContainText(
-      'Shipping and payment coordination'
+    await page.route('**/api/hardware/pricing/calculate', (route) =>
+      route.fulfill({ status: 503, json: {} })
     );
-    await expect(page.locator('.submit-action')).toBeEnabled();
-    await expect(page.locator('.profile-note')).toContainText('Active profile');
-  });
-
-  test('loads the confirmation page for an authenticated session', async ({
-    page,
-  }) => {
-    await seedAuthenticatedSession(page, { withDraft: true });
-
-    await page.goto('/confirmation/order-1');
-
-    await expect(page).toHaveURL(/\/confirmation\/order-1/);
-    await expect(page.locator('h1')).toContainText(
-      'Order accepted into the integration queue.'
-    );
-    await expect(page.locator('.confirmation-grid')).toContainText('order-1');
-    await expect(page.locator('.shipping-panel')).toContainText(
-      'Alex Integrator'
-    );
+    await page.goto('/review');
+    await expect(page.getByText('Build preview unavailable')).toBeVisible();
+    await expect(page.locator('a[href^=mailto]')).toHaveCount(0);
   });
 });

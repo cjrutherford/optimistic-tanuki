@@ -6,8 +6,14 @@ import {
   OnInit,
   PLATFORM_ID,
 } from '@angular/core';
-import { ActivatedRoute, Router, RouterModule } from '@angular/router';
+import {
+  ActivatedRoute,
+  NavigationEnd,
+  Router,
+  RouterModule,
+} from '@angular/router';
 import { normalizeAuthReturnTo } from '@optimistic-tanuki/auth-ui';
+import { containsManagedLandingMedia } from '@optimistic-tanuki/app-config-models';
 import type {
   AppConfiguration,
   PublishedAppConfiguration,
@@ -68,6 +74,7 @@ export function isRenderableAppConfiguration(
       landingPage['layout'] as string
     ) &&
     Array.isArray(landingPage['sections']) &&
+    !containsManagedLandingMedia(landingPage) &&
     Array.isArray(value['routes']) &&
     isRecord(value['features']) &&
     isRecord(value['theme'])
@@ -208,12 +215,47 @@ export class AppResolverComponent implements OnInit, OnDestroy {
       return;
     }
 
-    void this.tenantTheme.applyDefaults();
+    let key = this.routeIdentity();
+    this.navigation = this.router.events?.subscribe((event) => {
+      if (!(event instanceof NavigationEnd)) return;
+      const next = this.routeIdentity();
+      if (key === next) return;
+      key = next;
+      this.resetTenant();
+      this.loadConfiguration();
+    });
+    this.resetTenant();
     this.loadConfiguration();
   }
 
-  ngOnDestroy(): void {
+  private navigation?: Subscription;
+  private requests = new Subscription();
+  private epoch = 0;
+
+  private routeIdentity() {
+    const { paramMap, queryParamMap } = this.route.snapshot;
+    return JSON.stringify([
+      paramMap.get('configId'),
+      paramMap.get('appName'),
+      queryParamMap.get('workspaceSlug'),
+      queryParamMap.get('appName'),
+    ]);
+  }
+
+  private resetTenant() {
+    this.epoch++;
+    this.requests.unsubscribe();
+    this.requests = new Subscription();
     this.rootSessionSubscription?.unsubscribe();
+    this.rootRestoreStarted = false;
+    this.retryHandler = null;
+    this.configService.clearConfiguration?.();
+    void this.tenantTheme.applyDefaults();
+  }
+
+  ngOnDestroy(): void {
+    this.navigation?.unsubscribe();
+    if (isPlatformBrowser(this.platformId)) this.resetTenant();
   }
 
   private loadConfiguration(): void {
@@ -272,34 +314,36 @@ export class AppResolverComponent implements OnInit, OnDestroy {
     this.publicRoot = false;
     this.rootMode = null;
     this.outcome = 'loading';
-    this.configService.getConfigurationByDomain(domain).subscribe({
-      next: (config) => this.applyPublicConfiguration(config),
-      error: (err) => {
-        const query = this.route.snapshot.queryParamMap;
-        const appName = query.get('appName');
-        if (err?.status === 404 && appName) {
-          this.loadingMessage = `Loading app: ${appName}`;
-          this.loadProtected(
-            () =>
-              this.configService.getConfigurationByName(
-                appName,
-                query.get('workspaceSlug') ?? undefined
-              ),
-            `application configuration for "${appName}"`
+    this.requests.add(
+      this.configService.getConfigurationByDomain(domain).subscribe({
+        next: (config) => this.applyPublicConfiguration(config),
+        error: (err) => {
+          const query = this.route.snapshot.queryParamMap;
+          const appName = query.get('appName');
+          if (err?.status === 404 && appName) {
+            this.loadingMessage = `Loading app: ${appName}`;
+            this.loadProtected(
+              () =>
+                this.configService.getConfigurationByName(
+                  appName,
+                  query.get('workspaceSlug') ?? undefined
+                ),
+              `application configuration for "${appName}"`
+            );
+            return;
+          }
+          if (err?.status === 404) {
+            this.resolveRoot();
+            return;
+          }
+          this.setFailure(
+            'transient-failure',
+            `We couldn't load the published experience right now. Try again.`,
+            () => this.loadByDomain(domain)
           );
-          return;
-        }
-        if (err?.status === 404) {
-          this.resolveRoot();
-          return;
-        }
-        this.setFailure(
-          'transient-failure',
-          `We couldn't load the published experience right now. Try again.`,
-          () => this.loadByDomain(domain)
-        );
-      },
-    });
+        },
+      })
+    );
   }
 
   /** Shared app links are public only when the immutable release permits it. */
@@ -309,23 +353,25 @@ export class AppResolverComponent implements OnInit, OnDestroy {
     this.publicRoot = false;
     this.rootMode = null;
     this.outcome = 'loading';
-    this.configService.getPublishedConfiguration(id).subscribe({
-      next: (config) => this.applyPublicConfiguration(config),
-      error: (err) => {
-        if (err?.status === 404) {
+    this.requests.add(
+      this.configService.getPublishedConfiguration(id).subscribe({
+        next: (config) => this.applyPublicConfiguration(config),
+        error: (err) => {
+          if (err?.status === 404) {
+            this.setFailure(
+              'unknown',
+              "We couldn't find a published experience at that link."
+            );
+            return;
+          }
           this.setFailure(
-            'unknown',
-            "We couldn't find a published experience at that link."
+            'transient-failure',
+            "We couldn't load the published experience right now. Try again.",
+            () => this.loadPublishedApp(id)
           );
-          return;
-        }
-        this.setFailure(
-          'transient-failure',
-          "We couldn't load the published experience right now. Try again.",
-          () => this.loadPublishedApp(id)
-        );
-      },
-    });
+        },
+      })
+    );
   }
 
   private resolveRoot(): void {
@@ -350,7 +396,9 @@ export class AppResolverComponent implements OnInit, OnDestroy {
       );
       if (!this.rootRestoreStarted) {
         this.rootRestoreStarted = true;
+        const epoch = this.epoch;
         void Promise.resolve(this.auth.restoreSession()).then(() => {
+          if (epoch !== this.epoch) return;
           if (this.loading && this.auth.status !== 'loading') {
             this.showRoot(
               this.auth.status === 'signed-in' ? 'authenticated' : 'anonymous'
@@ -380,7 +428,9 @@ export class AppResolverComponent implements OnInit, OnDestroy {
     request: () => ReturnType<ConfigurationService['getConfiguration']>,
     description: string
   ): void {
+    const epoch = this.epoch;
     const load = (): void => {
+      if (epoch !== this.epoch) return;
       this.loading = true;
       this.error = null;
       this.publicRoot = false;
@@ -392,31 +442,33 @@ export class AppResolverComponent implements OnInit, OnDestroy {
         return;
       }
 
-      request().subscribe({
-        next: (config) => this.applyProtectedConfiguration(config),
-        error: (err) => {
-          if (err?.status === 401) {
-            this.auth.markExpired(this.safeReturnPath());
-            this.redirectToLogin();
-            return;
-          }
-          if (err?.status === 404) {
+      this.requests.add(
+        request().subscribe({
+          next: (config) => this.applyProtectedConfiguration(config),
+          error: (err) => {
+            if (err?.status === 401) {
+              this.auth.markExpired(this.safeReturnPath());
+              this.redirectToLogin();
+              return;
+            }
+            if (err?.status === 404) {
+              this.setFailure(
+                'unknown',
+                `Failed to load ${description}. Configuration not found.`
+              );
+              return;
+            }
             this.setFailure(
-              'unknown',
-              `Failed to load ${description}. Configuration not found.`
+              err?.status === 403 || err?.status === 410
+                ? 'unavailable'
+                : 'transient-failure',
+              err?.status === 403 || err?.status === 410
+                ? `${description} is not currently available.`
+                : `We couldn't load ${description} right now. Try again.`
             );
-            return;
-          }
-          this.setFailure(
-            err?.status === 403 || err?.status === 410
-              ? 'unavailable'
-              : 'transient-failure',
-            err?.status === 403 || err?.status === 410
-              ? `${description} is not currently available.`
-              : `We couldn't load ${description} right now. Try again.`
-          );
-        },
-      });
+          },
+        })
+      );
     };
 
     this.retryHandler = load;
@@ -551,12 +603,35 @@ export class AppResolverComponent implements OnInit, OnDestroy {
     } else {
       this.configService.setConfiguration(config as PublishedAppConfiguration);
     }
+    const epoch = this.epoch;
+    if (
+      protectedConfiguration ||
+      ('accessPolicy' in config &&
+        config.accessPolicy &&
+        config.accessPolicy !== 'public')
+    ) {
+      this.requests.add(
+        this.auth.sessionState$?.subscribe((state) => {
+          if (
+            epoch === this.epoch &&
+            (state.status === 'signed-out' || state.status === 'expired')
+          ) {
+            this.resetTenant();
+            this.redirectToLogin();
+          }
+        })
+      );
+      if (epoch !== this.epoch) return;
+    }
     void this.tenantTheme.apply(config.theme).then(
       () => {
+        if (epoch !== this.epoch) return;
         this.loading = false;
         this.outcome = 'resolved';
       },
       () => {
+        if (epoch !== this.epoch) return;
+        this.resetTenant();
         this.setFailure(
           'transient-failure',
           'The app configuration could not be applied. Try again.'

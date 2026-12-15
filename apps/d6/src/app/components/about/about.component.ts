@@ -12,6 +12,24 @@ import { CardComponent } from '@optimistic-tanuki/common-ui';
 
       <div class="content-grid">
         <otui-card class="content-card">
+          <h2>How your journal works</h2>
+          <p>
+            Daily Reflections is a personal journal. It does not provide
+            diagnosis, treatment or emergency support. Nobody monitors your
+            answers for emergencies.
+          </p>
+          <p>
+            You can complete every step without AI. Asking for AI feedback sends
+            the current answer for processing. AI suggestions can be wrong.
+          </p>
+          <p>
+            Save privately to keep an entry out of the community feed. Sharing
+            makes every answer public with your profile. You can make an entry
+            private again or delete it under Previous entries. Copies already
+            saved by others may remain.
+          </p>
+        </otui-card>
+        <otui-card class="content-card">
           <h2>What's a Daily 6 or Daily 4?</h2>
           <p>
             A Daily 6 is a set of six tasks to complete each day, while a Daily

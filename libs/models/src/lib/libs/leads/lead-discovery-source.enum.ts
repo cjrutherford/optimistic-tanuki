@@ -19,9 +19,9 @@ export enum LeadDiscoverySource {
 }
 
 /**
- * Sources a new topic gets by default.
+ * Sources a new topic gets by default. Billable Google Maps requires opt-in.
  *
- * Retired ids (`clutch`, `indeed`, `crunchbase`, `justremote`) stay in the enum
+ * Retired ids stay in the enum
  * so historical leads keep their provenance, but they are deliberately absent
  * here — see `LEAD_DISCOVERY_SOURCE_REGISTRY` in `@optimistic-tanuki/leads-contracts`
  * for why each was retired.
@@ -33,9 +33,6 @@ export const DEFAULT_LEAD_DISCOVERY_SOURCES: LeadDiscoverySource[] = [
   LeadDiscoverySource.JOBICY,
   LeadDiscoverySource.ARBEITNOW,
   LeadDiscoverySource.REMOTIVE,
-  LeadDiscoverySource.THE_MUSE,
   LeadDiscoverySource.HACKER_NEWS,
   LeadDiscoverySource.FUNDING_NEWS,
-  LeadDiscoverySource.OVERPASS,
-  LeadDiscoverySource.GOOGLE_MAPS,
 ];

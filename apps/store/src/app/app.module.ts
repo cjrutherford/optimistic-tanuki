@@ -1,3 +1,6 @@
+import { CheckoutController } from '../orders/checkout.controller';
+import { CheckoutService } from '../orders/checkout.service';
+import { TestStripe } from '../orders/stripe-test';
 import { Module } from '@nestjs/common';
 import { ConfigModule } from '@nestjs/config';
 import { getRepositoryToken } from '@nestjs/typeorm';
@@ -57,6 +60,7 @@ import loadDatabase from './loadDatabase';
     ProductsController,
     SubscriptionsController,
     OrdersController,
+    CheckoutController,
     AppointmentsController,
     AvailabilitiesController,
     ResourcesController,
@@ -69,6 +73,8 @@ import loadDatabase from './loadDatabase';
     ProductsService,
     SubscriptionsService,
     OrdersService,
+    CheckoutService,
+    TestStripe,
     AppointmentsService,
     AvailabilitiesService,
     ResourcesService,

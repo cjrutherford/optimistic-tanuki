@@ -165,7 +165,8 @@ export const LEAD_DISCOVERY_SOURCE_REGISTRY: Record<
   [LeadDiscoverySource.THE_MUSE]: {
     id: LeadDiscoverySource.THE_MUSE,
     label: 'The Muse',
-    status: 'active',
+    status: 'retired',
+    retiredReason: 'The public jobs API repeatedly refused access (HTTP 403).',
     legalBasis: 'public-api',
     requiresApiKey: false,
     attributionRequired: false,
@@ -190,7 +191,9 @@ export const LEAD_DISCOVERY_SOURCE_REGISTRY: Record<
   [LeadDiscoverySource.OVERPASS]: {
     id: LeadDiscoverySource.OVERPASS,
     label: 'OpenStreetMap',
-    status: 'active',
+    status: 'retired',
+    retiredReason:
+      'The shared Overpass endpoint repeatedly exceeded the discovery timeout.',
     legalBasis: 'public-api',
     requiresApiKey: false,
     attributionRequired: true,

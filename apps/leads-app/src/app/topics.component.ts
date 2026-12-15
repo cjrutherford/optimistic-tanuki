@@ -51,7 +51,9 @@ export class TopicsComponent implements OnInit, OnDestroy {
   })[] = [];
   atsSuggestionsLoaded = false;
   readonly LeadTopicDiscoveryIntent = LeadTopicDiscoveryIntent;
-  readonly defaultSources: LeadDiscoverySource[] = [...this.availableSources];
+  readonly defaultSources: LeadDiscoverySource[] = this.availableSources.filter(
+    (source) => source !== LeadDiscoverySource.GOOGLE_MAPS
+  );
   private readonly discoveryPollTimers = new Map<
     string,
     ReturnType<typeof setTimeout>
@@ -177,7 +179,9 @@ export class TopicsComponent implements OnInit, OnDestroy {
       excludedTerms: (topic.excludedTerms || []).join(', '),
       discoveryIntent:
         topic.discoveryIntent || LeadTopicDiscoveryIntent.JOB_OPENINGS,
-      sources: [...this.getTopicSources(topic)],
+      sources: this.getTopicSources(topic).filter(
+        (source) => !isRetiredLeadSource(source)
+      ),
       aspirationalCompanies: [...(topic.aspirationalCompanies || [])],
       googleMapsCities: (topic.googleMapsCities || []).join('; '),
       googleMapsTypes: (topic.googleMapsTypes || []).join(', '),
@@ -514,7 +518,7 @@ export class TopicsComponent implements OnInit, OnDestroy {
   }
 
   getTopicSources(topic: Topic): LeadDiscoverySource[] {
-    return topic.sources?.length ? topic.sources : [...this.availableSources];
+    return topic.sources?.length ? topic.sources : [...this.defaultSources];
   }
 
   formatSourceLabel(source: LeadDiscoverySource): string {

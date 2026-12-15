@@ -6,7 +6,7 @@ import {
   TestRequest,
 } from '@angular/common/http/testing';
 import { Router } from '@angular/router';
-import { Observable, of, throwError } from 'rxjs';
+import { defer, Observable, of, throwError } from 'rxjs';
 import { ChannelDto, VideoDto } from '@optimistic-tanuki/ui-models';
 import { UploadComponent } from './upload.component';
 import { VideoService } from '../../services/video.service';
@@ -17,7 +17,9 @@ import { ProfileService } from '../../services/profile.service';
  * named interfaces rather than index-signature maps.
  */
 interface VideoServiceStub {
-  getChannels: jest.Mock<Observable<ChannelDto[]>, []>;
+  getUserChannels: jest.Mock<Observable<ChannelDto[]>, []>;
+  getProcessingJobs: jest.Mock;
+  getVideo: jest.Mock;
   createVideo: jest.Mock<Observable<VideoDto>, [unknown]>;
 }
 
@@ -77,12 +79,25 @@ describe('UploadComponent behaviour', () => {
       .mockImplementation(() => undefined);
 
     videoService = {
-      getChannels: jest.fn(() => of([channelFixture])),
+      getUserChannels: jest.fn(() =>
+        of([channelFixture, { ...channelFixture, profileId: 'other' }])
+      ),
+      getProcessingJobs: jest.fn(() => of({ jobs: [] })),
+      getVideo: jest.fn(() =>
+        of({
+          ...videoFixture,
+          processingStatus: 'ready',
+          playbackAssetId: 'processed',
+        })
+      ),
       createVideo: jest.fn(() => of(videoFixture)),
     };
     router = { navigate: jest.fn() };
     profileService = {
-      getCurrentUserProfile: jest.fn(() => ({ id: 'profile-1' })),
+      getCurrentUserProfile: jest.fn(() => ({
+        id: 'profile-1',
+        userId: 'user-1',
+      })),
     };
   });
 
@@ -130,13 +145,13 @@ describe('UploadComponent behaviour', () => {
     it('exposes the channels returned by the video service', () => {
       const component = createComponent();
 
-      expect(videoService.getChannels).toHaveBeenCalled();
+      expect(videoService.getUserChannels).toHaveBeenCalledWith('user-1');
       expect(component.channels).toEqual([channelFixture]);
     });
 
     it('reports a channel load failure and leaves the channel list empty', () => {
       const failure = new Error('channels unavailable');
-      videoService.getChannels.mockReturnValue(throwError(() => failure));
+      videoService.getUserChannels.mockReturnValue(throwError(() => failure));
 
       const component = createComponent();
 
@@ -221,6 +236,31 @@ describe('UploadComponent behaviour', () => {
       expect(router.navigate).toHaveBeenCalledWith(['/watch', 'video-1']);
     });
 
+    it('waits through a pending 404 before navigating to a processed video', async () => {
+      const component = createComponent();
+      component.videoFile = fileWith('tour.mp4', 'sample');
+      // HttpClient sends a new request for each subscription to the same observable.
+      let attempts = 0;
+      videoService.getVideo.mockReturnValueOnce(
+        defer(() =>
+          ++attempts === 1
+            ? throwError(() => ({ status: 404 }))
+            : of({
+                ...videoFixture,
+                processingStatus: 'ready',
+                playbackAssetId: 'processed',
+              })
+        )
+      );
+      const submission = component.onSubmit();
+      (await awaitRequest('/api/asset')).flush({ id: 'source' });
+      await submission;
+      jest.advanceTimersByTime(2000);
+      expect(router.navigate).not.toHaveBeenCalled();
+      jest.advanceTimersByTime(2000);
+      expect(router.navigate).toHaveBeenCalledWith(['/watch', 'video-1']);
+    });
+
     it('attributes the asset to the signed-in profile', async () => {
       // Previously hardcoded to 'user-profile-id', so every upload in the
       // running app was filed against a profile that does not exist.
@@ -280,6 +320,38 @@ describe('UploadComponent behaviour', () => {
 
       jest.advanceTimersByTime(2000);
       expect(router.navigate).toHaveBeenCalledWith(['/watch', 'video-1']);
+    });
+
+    it('removes the unlinked source when the thumbnail exceeds quota', async () => {
+      const component = createComponent();
+      component.videoFile = fileWith('tour.mp4', 'video-bytes');
+      component.thumbnailFile = fileWith('thumb.png', 'png-bytes');
+      const submission = component.onSubmit();
+      (await awaitRequest('/api/asset')).flush({ id: 'asset-video' });
+      (await awaitRequest('/api/asset')).flush(
+        { message: 'Signal House upload storage limit reached' },
+        { status: 413, statusText: 'Payload Too Large' }
+      );
+      const cleanup = await awaitRequest('/api/asset/asset-video');
+      expect(cleanup.request.method).toBe('DELETE');
+      cleanup.flush({});
+      await submission;
+      expect(component.error).toContain('2 GB');
+      expect(videoService.createVideo).not.toHaveBeenCalled();
+    });
+
+    it('explains the profile quota without creating a video', async () => {
+      const component = createComponent();
+      component.videoFile = fileWith('tour.mp4', 'video-bytes');
+      const submission = component.onSubmit();
+      (await awaitRequest('/api/asset')).flush(
+        { message: 'Signal House upload storage limit reached' },
+        { status: 413, statusText: 'Payload Too Large' }
+      );
+      await submission;
+      expect(component.error).toContain('2 GB');
+      expect(component.uploading).toBe(false);
+      expect(videoService.createVideo).not.toHaveBeenCalled();
     });
 
     it('surfaces an asset upload failure and stops uploading', async () => {

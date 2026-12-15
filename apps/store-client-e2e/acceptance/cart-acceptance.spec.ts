@@ -1,3 +1,4 @@
+import { verifyDonationReceipt } from '../src/support/donation-review';
 import { test, expect } from '@playwright/test';
 import { workspaceRoot } from '@nx/devkit';
 test.beforeEach(async ({ page }) => {
@@ -199,4 +200,94 @@ test('light theme keeps cart and checkout controls usable', async ({
     .getByRole('button', { name: 'Back to catalog', exact: true })
     .click();
   await expect(page).toHaveURL(/catalogId=p02-fixture/);
+});
+
+test('disabled donations cannot record or collect funds', async ({ page }) => {
+  await page.goto('/donations');
+  await expect(page.getByText('Donations are unavailable')).toBeVisible();
+  await expect(page.locator('store-donations input')).toHaveCount(0);
+});
+test('test donation reviews cents and confirms only from a refreshed receipt', async ({
+  page,
+}) => {
+  await verifyDonationReceipt(page);
+});
+
+test('product retry keeps the request ID and cancellation preserves the cart', async ({
+  page,
+}) => {
+  await page.route('**/api/store/checkout/available', (route) =>
+    route.fulfill({ json: { enabled: true } })
+  );
+  const ids: string[] = [];
+  const receipt = {
+    id: 'cart-example',
+    kind: 'product',
+    amountCents: 12999,
+    lines: [{ name, quantity: 1, unitPriceCents: 12999 }],
+    status: 'open',
+    entries: [],
+  };
+  await page.route('**/api/store/checkout', (route) => {
+    const body = route.request().postDataJSON();
+    expect(body.purchase.items).toEqual([
+      { productId: 'p02-desk', quantity: 1, priceCents: 12999 },
+    ]);
+    ids.push(body.requestId);
+    if (ids.length === 1) return route.fulfill({ status: 503, json: {} });
+    return route.fulfill({ json: receipt });
+  });
+  await page.route('**/api/store/checkout/cart-example/cancel', (route) =>
+    route.fulfill({ json: { ...receipt, status: 'cancelled' } })
+  );
+  await addDesk(page);
+  await page
+    .getByRole('button', { name: 'Review checkout availability' })
+    .click();
+  const start = page.getByRole('button', {
+    name: 'Continue to Stripe test checkout',
+  });
+  await start.click();
+  await expect(page.getByText('Checkout needs attention')).toBeVisible();
+  await page.reload();
+  await start.click();
+  await page.getByRole('button', { name: 'Cancel reservation' }).click();
+  await expect(page.getByText(/Test product · cancelled/)).toBeVisible();
+  expect(ids).toHaveLength(2);
+  expect(ids[0]).toBe(ids[1]);
+  await page.goto('/cart');
+  await expect(page.locator('store-shopping-cart')).toContainText(name);
+});
+
+test('a paid booking shows the half-hour total before redirect', async ({
+  page,
+}) => {
+  await page.route('**/api/store/checkout/available', (route) =>
+    route.fulfill({ json: { enabled: true } })
+  );
+  await page.route('**/api/store/resources*', (route) =>
+    route.fulfill({
+      json: [
+        {
+          id: 'studio',
+          name: 'Studio',
+          hourlyRate: '25.00',
+          type: 'room',
+          isActive: true,
+        },
+      ],
+    })
+  );
+  await page.route('**/api/store/appointments/user/me', (route) =>
+    route.fulfill({ json: [] })
+  );
+  await page.goto('/bookings');
+  await page.getByRole('button', { name: 'Review test booking' }).click();
+  const form = page.locator('app-bookings form').first();
+  await form.locator('input[type=text]').fill('Studio test');
+  const times = form.locator('input[type=datetime-local]');
+  await times.first().fill('2037-04-05T12:00');
+  await times.last().fill('2037-04-05T12:30');
+  await form.getByRole('button', { name: 'Review test booking' }).click();
+  await expect(page.getByText(/Test booking · \$12.50/)).toBeVisible();
 });

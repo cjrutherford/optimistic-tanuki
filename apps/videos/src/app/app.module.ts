@@ -162,6 +162,8 @@ import { ServiceTokens } from '@optimistic-tanuki/constants';
     {
       provide: VIDEO_PROCESSING_CONFIG,
       useValue: {
+        mediaUrl: process.env['ASSETS_INTERNAL_MEDIA_URL'],
+        mediaToken: process.env['ASSETS_INTERNAL_MEDIA_TOKEN'],
         assetStorageRoot:
           process.env['LOCAL_STORAGE_PATH'] || '/usr/src/app/storage',
       },

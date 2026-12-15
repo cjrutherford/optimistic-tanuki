@@ -1,15 +1,20 @@
+import { RpcException } from '@nestjs/microservices';
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository, MoreThan, And, IsNull, Not } from 'typeorm';
+import { In, Repository, MoreThan, And, IsNull, Not } from 'typeorm';
 import {
   CreateVideoDto,
   UpdateVideoDto,
   VideoProcessingStatus,
   CompleteVideoProcessingResultDto,
 } from '@optimistic-tanuki/models';
+import { VideoView } from '../../entities/video-view.entity';
 import { Video } from '../../entities/video.entity';
 import { Channel } from '../../entities/channel.entity';
-import { VideoProcessingService } from './video-processing.service';
+import {
+  VideoProcessingService,
+  processingCapacity,
+} from './video-processing.service';
 
 @Injectable()
 export class VideoService {
@@ -21,7 +26,27 @@ export class VideoService {
     private readonly videoProcessingService?: VideoProcessingService
   ) {}
 
-  async create(createVideoDto: CreateVideoDto): Promise<Video> {
+  // Serialize the capacity check and pending write across all Videos processes.
+  // Release this short lock before starting the much longer per-video lease.
+  private async admit<T>(
+    write: (repo: Repository<Video>) => Promise<T>
+  ): Promise<T | null> {
+    return this.videoRepository.manager.transaction(async (manager) => {
+      await manager.query(
+        "SELECT pg_advisory_xact_lock(hashtextextended('ot-video-capacity-v1',0))"
+      );
+      const repo = manager.getRepository(Video);
+      const count = await repo.count({
+        where: [
+          { processingStatus: VideoProcessingStatus.PENDING },
+          { processingStatus: VideoProcessingStatus.PROCESSING },
+        ],
+      });
+      return count >= processingCapacity() ? null : write(repo);
+    });
+  }
+
+  async create(createVideoDto: CreateVideoDto): Promise<Video | null> {
     const channel = await this.channelRepository.findOne({
       where: { id: createVideoDto.channelId },
     });
@@ -32,7 +57,23 @@ export class VideoService {
         createVideoDto.processingStatus ?? VideoProcessingStatus.PENDING,
       communityId: createVideoDto.communityId ?? channel?.communityId,
     });
-    const savedVideo = await this.videoRepository.save(video);
+    const savedVideo = await this.admit(async (repo) => {
+      if (
+        await repo.exists({
+          where: {
+            visibility: 'held',
+            sourceAssetId: video.sourceAssetId ?? createVideoDto.assetId,
+          },
+        })
+      ) {
+        throw new RpcException({
+          code: 'VIDEO_SOURCE_HELD',
+          message: 'Source unavailable',
+        });
+      }
+      return repo.save(video);
+    });
+    if (!savedVideo) return null;
     this.videoProcessingService?.enqueue(savedVideo.id);
     return savedVideo;
   }
@@ -48,8 +89,65 @@ export class VideoService {
   async findOne(id: string): Promise<Video> {
     return this.videoRepository.findOne({
       where: { id },
-      relations: ['channel', 'views'],
+      relations: ['channel'],
     });
+  }
+
+  async authorizeMedia(input: {
+    assetId: string;
+    profileId: string;
+    viewerProfileId?: string;
+    videoId?: string;
+    segmentOf?: string;
+  }): Promise<boolean> {
+    const { assetId, profileId, viewerProfileId, videoId, segmentOf } = input;
+    if (!assetId || !profileId || (segmentOf && !videoId)) return false;
+    const matches = await this.videoRepository.find({
+      where: videoId
+        ? { id: videoId }
+        : [
+            { sourceAssetId: assetId },
+            { assetId },
+            { playbackAssetId: assetId },
+            { thumbnailAssetId: assetId },
+            { hlsManifestAssetId: assetId },
+          ],
+      relations: ['channel'],
+    });
+    // If an upload was reused, the most restrictive reference wins.
+    return (
+      matches.length > 0 &&
+      matches.every((video) => {
+        if (
+          video.visibility === 'held' ||
+          video.channel?.profileId !== profileId
+        )
+          return false;
+        const owner = profileId === viewerProfileId;
+        if (
+          video.sourceAssetId === assetId ||
+          (!video.sourceAssetId &&
+            video.assetId === assetId &&
+            !video.playbackAssetId)
+        )
+          return owner;
+        if (
+          video.processingStatus !== 'ready' ||
+          !video.playbackAssetId ||
+          (!owner && !['public', 'unlisted'].includes(video.visibility))
+        )
+          return false;
+        if (segmentOf)
+          return (
+            !!video.hlsManifestAssetId && segmentOf === video.playbackAssetId
+          );
+        return [
+          video.playbackAssetId,
+          video.hlsManifestAssetId,
+          video.thumbnailAssetId,
+        ].includes(assetId);
+      })
+    );
   }
 
   /**
@@ -71,7 +169,7 @@ export class VideoService {
   ): Promise<Video | null> {
     const video = await this.videoRepository.findOne({
       where: { id },
-      relations: ['channel', 'views'],
+      relations: ['channel'],
     });
 
     if (!video) {
@@ -86,8 +184,9 @@ export class VideoService {
     }
 
     if (
-      video.visibility === 'private' &&
-      (!viewerProfileId || video.channel?.profileId !== viewerProfileId)
+      video.visibility === 'held' ||
+      (!['public', 'unlisted'].includes(video.visibility) &&
+        (!viewerProfileId || video.channel?.profileId !== viewerProfileId))
     ) {
       return null;
     }
@@ -95,9 +194,24 @@ export class VideoService {
     return video;
   }
 
-  async findByChannel(channelId: string): Promise<Video[]> {
+  async findByChannel(
+    channelId: string,
+    viewerProfileId?: string
+  ): Promise<Video[]> {
+    const listed = { ...this.publicReadyVideoWhere(), channelId };
     return this.videoRepository.find({
-      where: { ...this.publicReadyVideoWhere(), channelId },
+      where: viewerProfileId
+        ? [
+            listed,
+            {
+              channelId,
+              channel: { profileId: viewerProfileId },
+              visibility: In(['private', 'unlisted']),
+              processingStatus: VideoProcessingStatus.READY,
+              playbackAssetId: listed.playbackAssetId,
+            },
+          ]
+        : listed,
       relations: ['channel'],
       order: { createdAt: 'DESC' },
     });
@@ -135,16 +249,30 @@ export class VideoService {
     });
   }
 
-  async update(id: string, updateVideoDto: UpdateVideoDto): Promise<Video> {
-    const video = await this.findOne(id);
-    if (!video) {
-      throw new Error(`Video with ID ${id} not found`);
-    }
-    await this.videoRepository.update(id, {
-      ...updateVideoDto,
-      updatedAt: new Date(),
+  async update(
+    id: string,
+    dto: UpdateVideoDto,
+    profileId: string
+  ): Promise<Video | null> {
+    if (!profileId || !id) return null;
+    const video = await this.videoRepository.findOne({
+      where: { id, channel: { profileId } },
     });
-    return this.findOne(id);
+    if (!video || video.visibility === 'held') return null;
+    const { title, description, visibility, publishedAt, thumbnailAssetId } =
+      dto;
+    const result = await this.videoRepository.update(
+      { id, channelId: video.channelId, visibility: Not('held') },
+      {
+        title,
+        description,
+        visibility,
+        publishedAt,
+        thumbnailAssetId,
+        updatedAt: new Date(),
+      }
+    );
+    return result.affected === 1 ? this.findOne(id) : null;
   }
 
   private publicReadyVideoWhere() {
@@ -167,8 +295,20 @@ export class VideoService {
     await this.videoRepository.decrement({ id }, 'likeCount', 1);
   }
 
-  async remove(id: string): Promise<void> {
-    await this.videoRepository.delete(id);
+  async remove(id: string, profileId: string): Promise<boolean> {
+    if (!profileId || !id) return false;
+    return this.videoRepository.manager.transaction(async (manager) => {
+      const owned = await manager.findOne(Video, {
+        where: { id, channel: { profileId } },
+      });
+      if (!owned) return false;
+      await manager.delete(VideoView, { videoId: id });
+      const result = await manager.delete(Video, {
+        id,
+        channelId: owned.channelId,
+      });
+      return result.affected === 1;
+    });
   }
 
   async markProcessing(id: string): Promise<void> {
@@ -180,18 +320,39 @@ export class VideoService {
     });
   }
 
-  async retryProcessing(id: string): Promise<void> {
-    const video = await this.findOneOrFail(id);
-
-    await this.videoRepository.update(id, {
-      processingStatus: VideoProcessingStatus.PENDING,
-      processingError: null,
-      updatedAt: new Date(),
+  async retryProcessing(
+    id: string,
+    profileId: string
+  ): Promise<{ queued: boolean }> {
+    if (!profileId || !id) return { queued: false };
+    const video = await this.videoRepository.findOne({
+      where: {
+        id,
+        channel: { profileId },
+        processingStatus: VideoProcessingStatus.FAILED,
+      },
     });
-    this.videoProcessingService?.enqueue(video.id);
+    if (!video) return { queued: false };
+    const result = await this.admit((repo) =>
+      repo.update(
+        {
+          id,
+          channelId: video.channelId,
+          processingStatus: VideoProcessingStatus.FAILED,
+        },
+        {
+          processingStatus: VideoProcessingStatus.PENDING,
+          processingError: null,
+          updatedAt: new Date(),
+        }
+      )
+    );
+    if (result?.affected !== 1) return { queued: false };
+    this.videoProcessingService?.enqueue(id, true);
+    return { queued: true };
   }
 
-  async getProcessingOverview(): Promise<{
+  async getProcessingOverview(profileId: string): Promise<{
     totals: Record<VideoProcessingStatus, number>;
     queue: {
       activeJobs: number;
@@ -206,7 +367,9 @@ export class VideoService {
       updatedAt: Date;
     }>;
   }> {
+    if (!profileId) throw new Error('Creator profile required');
     const videos = await this.videoRepository.find({
+      where: { channel: { profileId } },
       order: { updatedAt: 'DESC' },
     });
     const totals: Record<VideoProcessingStatus, number> = {
@@ -231,23 +394,32 @@ export class VideoService {
         id: video.id,
         title: video.title,
         processingStatus: video.processingStatus as VideoProcessingStatus,
-        processingError: video.processingError,
+        processingError:
+          video.processingStatus === VideoProcessingStatus.FAILED
+            ? 'Video processing failed'
+            : null,
         updatedAt: video.updatedAt,
       })),
     };
   }
 
-  async retryFailedProcessing(): Promise<{ queued: number }> {
+  async retryFailedProcessing(profileId: string): Promise<{ queued: number }> {
+    if (!profileId) return { queued: 0 };
     const failedVideos = await this.videoRepository.find({
-      where: { processingStatus: VideoProcessingStatus.FAILED },
+      take: processingCapacity(),
+      where: {
+        channel: { profileId },
+        processingStatus: VideoProcessingStatus.FAILED,
+      },
       order: { updatedAt: 'ASC' },
     });
 
+    let queued = 0;
     for (const video of failedVideos) {
-      await this.retryProcessing(video.id);
+      if ((await this.retryProcessing(video.id, profileId)).queued) queued++;
     }
 
-    return { queued: failedVideos.length };
+    return { queued };
   }
 
   async completeProcessing(
@@ -281,7 +453,7 @@ export class VideoService {
   private async findOneOrFail(id: string): Promise<Video> {
     const video = await this.videoRepository.findOne({
       where: { id },
-      relations: ['channel', 'views'],
+      relations: ['channel'],
     });
     if (!video) {
       throw new Error(`Video with ID ${id} not found`);

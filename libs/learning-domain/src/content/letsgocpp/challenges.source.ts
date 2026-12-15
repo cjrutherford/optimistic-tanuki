@@ -5,6 +5,7 @@ export interface CodeChallenge {
   description: string;
   starterCode: string;
   testCode: string;
+  expectedOutput?: string;
   hints: string[];
   points: number;
   difficulty: 'easy' | 'medium' | 'hard';
@@ -39,7 +40,8 @@ int main() {
     // TODO: print "Hello, World!"
     return 0;
 }`,
-    testCode: ``,
+    testCode: '',
+    expectedOutput: 'Hello, World!',
     hints: [
       'Use std::cout to write to standard output',
       'std::endl or "\\n" ends the line',
@@ -755,7 +757,12 @@ int multiply(int a, int b) {
 // - multiply(3, 4) == 12
 // - multiply(-2, 5) == -10
 // - multiply(0, 99) == 0`,
-    testCode: ``,
+    testCode: `TEST_CASE("Course checks 01") {
+    CHECK(multiply(7, 6) == 42);
+    CHECK(multiply(-2, 5) == -10);
+    CHECK(multiply(-3, -4) == 12);
+    CHECK(multiply(9, 0) == 0);
+}`,
     hints: [
       'TEST_CASE("multiply works", "[testing]") { REQUIRE(multiply(3, 4) == 12); ... }',
       'The implementation is just: return a * b;',
@@ -784,7 +791,16 @@ int multiply(int a, int b) {
 // - "deposit increases balance"
 // - "withdraw decreases balance"
 // - "overdraft throws exception"`,
-    testCode: ``,
+    testCode: `TEST_CASE("Course checks 02") {
+    BankAccount account(10.0);
+    REQUIRE(account.balance() == 10.0);
+    account.deposit(2.5);
+    CHECK(account.balance() == 12.5);
+    account.withdraw(4.0);
+    CHECK(account.balance() == 8.5);
+    CHECK_THROWS_AS(account.withdraw(9.0), std::invalid_argument);
+    CHECK(account.balance() == 8.5);
+}`,
     hints: [
       'SECTION("name") { ... } blocks inside a TEST_CASE each run with a fresh state',
       'REQUIRE_THROWS_AS(expr, ExceptionType) checks that an exception is thrown',
@@ -1108,7 +1124,7 @@ TEST_CASE("countAbove counts what is bigger", "[stl]") {
     lessonSlug: 'template-specialization',
     title: 'Specialise a Template',
     description:
-      'Write a general template, then a full specialisation for one type that needs to behave differently.',
+      'Write a general template, then specialise it for bool (true or false as text) and std::string (return it unchanged).',
     starterCode: `#include <string>
 
 // The general case: describe any type as "value".

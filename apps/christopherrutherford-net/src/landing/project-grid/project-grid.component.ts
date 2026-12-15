@@ -2,7 +2,10 @@ import { Component, inject } from '@angular/core';
 
 import { CommonModule } from '@angular/common';
 import { CardComponent } from '@optimistic-tanuki/common-ui';
-import { AppRegistration } from '@optimistic-tanuki/app-registry-backend';
+import {
+  distinctProductListings,
+  AppRegistration,
+} from '@optimistic-tanuki/app-registry-backend';
 import { AppRegistryService } from '@optimistic-tanuki/app-registry';
 import { map } from 'rxjs';
 import {
@@ -26,6 +29,13 @@ interface PortfolioCardViewModel {
   initials: string;
 }
 
+// Registry visibility indicates audience. Only owner-confirmed deployments get a live link.
+const publicSites = new Map([
+  ['client-interface', 'https://optimistic-tanuki.com/'],
+  ['local-hub', 'https://towne-square.com/'],
+  ['forgeofwill', 'https://forgeofwill.com/'],
+]);
+
 const REPOSITORY_ROOT =
   'https://github.com/cjrutherford/optimistic-tanuki/tree/main/';
 
@@ -48,49 +58,56 @@ export class ProjectGridComponent {
       PORTFOLIO_ENTRIES.map((entry) => [entry.id, entry])
     );
 
-    return apps.filter(isRegisteredWebApp).map((registryEntry) => {
-      const catalogEntry = catalogEntries.find(
-        (entry) => entry.registryId === registryEntry.appId
-      );
-      const staticEntry = APP_CATALOG.find(
-        (entry) => entry.registryId === registryEntry.appId
-      );
-      const portfolioEntry =
-        catalogEntry && portfolioEntries.get(catalogEntry.id);
-      const name = registryEntry.name;
+    return distinctProductListings(apps.filter(isRegisteredWebApp)).map(
+      (registryEntry) => {
+        const catalogEntry = catalogEntries.find(
+          (entry) => entry.registryId === registryEntry.appId
+        );
+        const staticEntry = APP_CATALOG.find(
+          (entry) => entry.registryId === registryEntry.appId
+        );
+        const portfolioEntry =
+          catalogEntry && portfolioEntries.get(catalogEntry.id);
+        const name = registryEntry.name;
 
-      return {
-        id: catalogEntry?.id ?? registryEntry.appId,
-        name,
-        category:
-          registryEntry.visibility === 'internal'
-            ? staticEntry?.group === 'internalTools'
-              ? staticEntry.category
-              : 'Internal tool'
-            : catalogEntry?.category ?? 'Web app',
-        tagline:
-          registryEntry.description ??
-          catalogEntry?.tagline ??
-          'Part of the app catalog.',
-        summary: portfolioEntry?.summary ?? `${name} is part of the platform.`,
-        proof: portfolioEntry?.proof ?? 'Explore this application.',
-        tone:
-          registryEntry.visibility === 'internal'
-            ? 'internal'
-            : portfolioEntry?.tone ?? 'business',
-        logoSrc: getPublicExternalUrl(registryEntry.iconUrl),
-        liveHref: this.getVisitUrl(registryEntry),
-        repoHref: catalogEntry?.root
-          ? `${REPOSITORY_ROOT}${catalogEntry.root}`
-          : undefined,
-        initials: this.getInitials(name),
-      } satisfies PortfolioCardViewModel;
-    });
+        return {
+          id: catalogEntry?.id ?? registryEntry.appId,
+          name,
+          category:
+            registryEntry.visibility === 'internal'
+              ? staticEntry?.group === 'internalTools'
+                ? staticEntry.category
+                : 'Internal tool'
+              : catalogEntry?.category ?? 'Web app',
+          tagline:
+            registryEntry.description ??
+            catalogEntry?.tagline ??
+            'Part of the app catalog.',
+          summary:
+            portfolioEntry?.summary ?? `${name} is part of the platform.`,
+          proof: portfolioEntry?.proof ?? 'Explore this application.',
+          tone:
+            registryEntry.visibility === 'internal'
+              ? 'internal'
+              : portfolioEntry?.tone ?? 'business',
+          logoSrc:
+            registryEntry.visibility === 'public' &&
+            publicSites.has(registryEntry.appId)
+              ? getPublicExternalUrl(registryEntry.iconUrl)
+              : undefined,
+          liveHref: this.getVisitUrl(registryEntry),
+          repoHref: catalogEntry?.root
+            ? `${REPOSITORY_ROOT}${catalogEntry.root}`
+            : undefined,
+          initials: this.getInitials(name),
+        } satisfies PortfolioCardViewModel;
+      }
+    );
   }
 
   private getVisitUrl(app?: AppRegistration): string | undefined {
     if (app?.visibility !== 'public' || !app.uiBaseUrl) return undefined;
-    return getPublicExternalUrl(app.uiBaseUrl);
+    return publicSites.get(app.appId);
   }
 
   private getInitials(name: string): string {
@@ -125,6 +142,8 @@ export function getPublicExternalUrl(value?: string): string | undefined {
 
     if (
       url.protocol !== 'https:' ||
+      url.username ||
+      url.password ||
       !hostname.includes('.') ||
       isIpAddress ||
       isLocalHostname

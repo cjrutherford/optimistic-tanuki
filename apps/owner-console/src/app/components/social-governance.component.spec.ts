@@ -191,7 +191,8 @@ describe('SocialGovernanceComponent', () => {
       {
         status: 'reviewed',
         adminNotes: 'Checked by owner-console',
-      }
+      },
+      'community-1'
     );
   });
 
@@ -258,17 +259,22 @@ describe('SocialGovernanceComponent', () => {
       expect.objectContaining({ level: 'reason' })
     );
 
-    expect(socialGovernanceService.moderateContent).toHaveBeenCalledWith({
-      contentType: 'post',
-      contentId: 'post-1',
-      moderationStatus: 'hidden',
-      adminNotes: 'Hidden pending review',
-    });
+    expect(socialGovernanceService.moderateContent).toHaveBeenCalledWith(
+      {
+        reportId: 'report-1',
+        contentType: 'post',
+        contentId: 'post-1',
+        moderationStatus: 'hidden',
+        adminNotes: 'Hidden pending review',
+      },
+      'community-1'
+    );
     expect(socialGovernanceService.updateReport).toHaveBeenCalledWith(
       'report-1',
       expect.objectContaining({
         status: 'actioned',
-      })
+      }),
+      'community-1'
     );
   });
 

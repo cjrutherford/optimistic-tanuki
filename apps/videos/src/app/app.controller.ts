@@ -66,7 +66,8 @@ export class AppController {
 
   @MessagePattern({ cmd: VideoCommands.DELETE_CHANNEL })
   async deleteChannel(@Payload() id: string) {
-    return this.channelService.remove(id);
+    await this.channelService.remove(id);
+    return { deleted: true };
   }
 
   // Video endpoints
@@ -78,6 +79,13 @@ export class AppController {
   @MessagePattern({ cmd: VideoCommands.FIND_ALL_VIDEOS })
   async findAllVideos() {
     return this.videoService.findAll();
+  }
+
+  @MessagePattern({ cmd: VideoCommands.AUTHORIZE_MEDIA })
+  authorizeMedia(
+    @Payload() input: Parameters<VideoService['authorizeMedia']>[0]
+  ) {
+    return this.videoService.authorizeMedia(input);
   }
 
   @MessagePattern({ cmd: VideoCommands.FIND_ONE_VIDEO })
@@ -92,8 +100,12 @@ export class AppController {
   }
 
   @MessagePattern({ cmd: VideoCommands.FIND_VIDEOS_BY_CHANNEL })
-  async findVideosByChannel(@Payload() channelId: string) {
-    return this.videoService.findByChannel(channelId);
+  async findVideosByChannel(
+    @Payload() data: string | { channelId: string; viewerProfileId?: string }
+  ) {
+    return typeof data === 'string'
+      ? this.videoService.findByChannel(data)
+      : this.videoService.findByChannel(data.channelId, data.viewerProfileId);
   }
 
   @MessagePattern({ cmd: VideoCommands.FIND_RECOMMENDED_VIDEOS })
@@ -110,14 +122,25 @@ export class AppController {
 
   @MessagePattern({ cmd: VideoCommands.UPDATE_VIDEO })
   async updateVideo(
-    @Payload() payload: { id: string; updateVideoDto: UpdateVideoDto }
+    @Payload()
+    payload: {
+      id: string;
+      updateVideoDto: UpdateVideoDto;
+      profileId: string;
+    }
   ) {
-    return this.videoService.update(payload.id, payload.updateVideoDto);
+    return this.videoService.update(
+      payload.id,
+      payload.updateVideoDto,
+      payload.profileId
+    );
   }
 
   @MessagePattern({ cmd: VideoCommands.INCREMENT_VIEW_COUNT })
   async incrementViewCount(@Payload() id: string) {
-    return this.videoService.incrementViewCount(id);
+    await this.videoService.incrementViewCount(id);
+    // A void result closes the TCP observable without acknowledging the write.
+    return { recorded: true };
   }
 
   @MessagePattern({ cmd: VideoCommands.INCREMENT_LIKE_COUNT })
@@ -131,8 +154,8 @@ export class AppController {
   }
 
   @MessagePattern({ cmd: VideoCommands.DELETE_VIDEO })
-  async deleteVideo(@Payload() id: string) {
-    return this.videoService.remove(id);
+  async deleteVideo(@Payload() data: { id: string; profileId: string }) {
+    return this.videoService.remove(data.id, data.profileId);
   }
 
   @MessagePattern({ cmd: VideoCommands.MARK_VIDEO_PROCESSING })
@@ -157,18 +180,20 @@ export class AppController {
   }
 
   @MessagePattern({ cmd: VideoCommands.GET_VIDEO_PROCESSING_OVERVIEW })
-  async getVideoProcessingOverview() {
-    return this.videoService.getProcessingOverview();
+  async getVideoProcessingOverview(@Payload() data: { profileId: string }) {
+    return this.videoService.getProcessingOverview(data.profileId);
   }
 
   @MessagePattern({ cmd: VideoCommands.RETRY_VIDEO_PROCESSING })
-  async retryVideoProcessing(@Payload() id: string) {
-    return this.videoService.retryProcessing(id);
+  async retryVideoProcessing(
+    @Payload() data: { id: string; profileId: string }
+  ) {
+    return this.videoService.retryProcessing(data.id, data.profileId);
   }
 
   @MessagePattern({ cmd: VideoCommands.RETRY_FAILED_VIDEO_PROCESSING })
-  async retryFailedVideoProcessing() {
-    return this.videoService.retryFailedProcessing();
+  async retryFailedVideoProcessing(@Payload() data: { profileId: string }) {
+    return this.videoService.retryFailedProcessing(data.profileId);
   }
 
   // Subscription endpoints
@@ -181,17 +206,24 @@ export class AppController {
 
   @MessagePattern({ cmd: VideoCommands.UNSUBSCRIBE_FROM_CHANNEL })
   async unsubscribeFromChannel(
-    @Payload() payload: { channelId: string; userId: string }
+    @Payload() payload: { channelId: string; userId: string; profileId: string }
   ) {
-    return this.subscriptionService.unsubscribe(
+    await this.subscriptionService.unsubscribe(
       payload.channelId,
-      payload.userId
+      payload.userId,
+      payload.profileId
     );
+    return { subscribed: false };
   }
 
   @MessagePattern({ cmd: VideoCommands.FIND_USER_SUBSCRIPTIONS })
-  async findUserSubscriptions(@Payload() userId: string) {
-    return this.subscriptionService.findUserSubscriptions(userId);
+  async findUserSubscriptions(
+    @Payload() data: { userId: string; profileId: string }
+  ) {
+    return this.subscriptionService.findUserSubscriptions(
+      data.userId,
+      data.profileId
+    );
   }
 
   @MessagePattern({ cmd: VideoCommands.FIND_CHANNEL_SUBSCRIBERS })

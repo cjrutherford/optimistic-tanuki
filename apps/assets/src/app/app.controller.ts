@@ -14,6 +14,23 @@ import { MessagePattern, RpcException } from '@nestjs/microservices';
 export class AppController {
   constructor(private readonly appService: AppService) {}
 
+  @MessagePattern({ cmd: AssetCommands.CREATE_VIDEO_MEDIA })
+  async createVideoMedia(
+    data: CreateAssetDto & { videoId?: string; segmentOf?: string }
+  ) {
+    const { videoId, segmentOf, ...asset } = data;
+    try {
+      return await this.appService.createAsset(asset, {
+        type: 'video',
+        profileId: asset.profileId,
+        videoId,
+        segmentOf,
+      });
+    } catch (error) {
+      throw new RpcException(error);
+    }
+  }
+
   @MessagePattern({ cmd: AssetCommands.CREATE })
   async createAsset(data: CreateAssetDto) {
     try {

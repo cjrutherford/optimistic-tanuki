@@ -1,6 +1,21 @@
 <div class="field-flow-shell" data-theme-surface="page">
   <flow-header></flow-header>
   <main class="main-content">
+    @if(sync.failedSyncCount()){
+    <otui-state-message
+      tone="warning"
+      headline="A saved request needs review"
+      body="It could not be confirmed. Check your appointment before trying a new time."
+    />
+    } @if(sync.pendingSyncCount()){
+    <otui-state-message
+      tone="info"
+      headline="Request saved on this device"
+      body="Waiting to reconnect. Your appointment is not confirmed yet."
+    />
+    } @if(sync.syncedBooking();as bookingId){
+    <a [routerLink]="['/status', bookingId]">View your synced appointment</a>
+    }
     <router-outlet></router-outlet>
   </main>
 </div>

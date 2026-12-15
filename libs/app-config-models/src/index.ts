@@ -15,3 +15,4 @@ export * from './lib/configurable-plugin-manifest.model';
 
 // Main app configuration
 export * from './lib/app-configuration.model';
+export * from './lib/landing-media';

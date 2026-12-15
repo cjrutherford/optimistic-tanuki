@@ -135,3 +135,14 @@ A "yes" to any of these means the signature is incomplete. That's not
 necessarily a bug (programs need effects), but it means the honest version
 of the signature is the one in the docstring, not the one in the type, and you
 should read the body before you trust the name.
+
+## Check your understanding
+
+A function formats an invoice and sends it by email. What split makes repeated preview safe?
+
+<details>
+<summary>Compare your answer</summary>
+
+Make formatting return the preview without sending anything. Call a separate delivery operation only when the user chooses to send.
+
+</details>

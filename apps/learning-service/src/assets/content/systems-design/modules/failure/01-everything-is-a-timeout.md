@@ -65,3 +65,14 @@ If the claim in this lesson doesn't land, the rest reads as a list of unrelated 
 2. A remote call has a third: it might never come back, and you find out nothing when it doesn't.
 3. Every boundary (HTTP, message transport, database, model inference) carries that third outcome, whether or not the syntax looks like a boundary.
 4. Deciding what happens on that third outcome is not optional error handling. It is the actual design of the call.
+
+## Check your understanding
+
+A page has a two-second deadline. Should its final dependency get a fresh two seconds after the first one used 1.5 seconds?
+
+<details>
+<summary>Compare your answer</summary>
+
+No. Pass along the remaining budget, at most half a second here, and reserve time to assemble and return the response.
+
+</details>

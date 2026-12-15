@@ -74,3 +74,14 @@ myapp/
 2. Use descriptive names for libraries
 3. Keep package names short
 4. Match directory names
+
+## Practice · Separate a command from a library
+
+Put a command in a folder named cmd/report and a reusable function in a sibling folder named totals. Decide which package owns main and how the command can call the helper.
+
+<details>
+<summary>Walk through the result</summary>
+
+Use package main for the command and package totals for the helper. Export a name such as Sum. Import the helper using the module path plus /totals. Two different ordinary package declarations in the same folder would prevent a normal build.
+
+</details>

@@ -35,6 +35,7 @@ describe('AccountService CRUD', () => {
             find: jest.fn(),
             findOne: jest.fn(),
             update: jest.fn(),
+            increment: jest.fn().mockResolvedValue({ affected: 1 }),
             delete: jest.fn(),
           }),
         },
@@ -194,7 +195,11 @@ describe('AccountService CRUD', () => {
 
       await service.updateBalance('acc-1', 25);
 
-      expect(repo.update).toHaveBeenCalledWith('acc-1', { balance: 125 });
+      expect(repo.increment).toHaveBeenCalledWith(
+        { id: 'acc-1' },
+        'balance',
+        25
+      );
     });
 
     it('coerces a string balance before adding', async () => {
@@ -202,7 +207,11 @@ describe('AccountService CRUD', () => {
 
       await service.updateBalance('acc-1', 0.75);
 
-      expect(repo.update).toHaveBeenCalledWith('acc-1', { balance: 101 });
+      expect(repo.increment).toHaveBeenCalledWith(
+        { id: 'acc-1' },
+        'balance',
+        0.75
+      );
     });
 
     it('subtracts for a negative amount', async () => {
@@ -210,7 +219,27 @@ describe('AccountService CRUD', () => {
 
       await service.updateBalance('acc-1', -30);
 
-      expect(repo.update).toHaveBeenCalledWith('acc-1', { balance: 70 });
+      expect(repo.increment).toHaveBeenCalledWith(
+        { id: 'acc-1' },
+        'balance',
+        -30
+      );
     });
+  });
+  it('uses a scoped atomic delta instead of overwriting a stale balance', async () => {
+    repo.findOne.mockResolvedValue(account({ balance: 0.1 }));
+    const scope = {
+      userId: 'u',
+      profileId: 'p',
+      tenantId: 'entity',
+      appScope: 'finance',
+    };
+    await service.updateBalance('acc-1', 0.2, scope);
+    expect(repo.increment).toHaveBeenCalledWith(
+      { id: 'acc-1', ...scope },
+      'balance',
+      0.2
+    );
+    expect(repo.update).not.toHaveBeenCalled();
   });
 });

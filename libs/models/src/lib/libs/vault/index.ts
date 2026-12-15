@@ -85,6 +85,7 @@ export const VAULT_TOKEN_PURPOSES = ['document-drop', 'escrow-wire'] as const;
 export type VaultTokenPurpose = (typeof VAULT_TOKEN_PURPOSES)[number];
 
 export type VaultTokenIssueInput = {
+  recipientUserId?: string;
   tenantId: string;
   documentId: string;
   purpose: VaultTokenPurpose;
@@ -109,6 +110,7 @@ export type VaultTokenCheckInput = {
 };
 
 export type VaultTokenClaims = {
+  recipientUserId?: string;
   tenantId: string;
   documentId: string;
   purpose: VaultTokenPurpose;
@@ -184,6 +186,9 @@ export class UploadDocumentDto {
 }
 
 export class DocumentAuditResponseDto {
+  @IsOptional()
+  @IsString()
+  action?: string;
   @IsString()
   id: string;
 

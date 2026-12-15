@@ -1,3 +1,4 @@
+import { discoveryFetch } from './discovery-http';
 import { Injectable, Logger } from '@nestjs/common';
 import {
   AspirationalAtsProvider,
@@ -55,9 +56,13 @@ export class AtsCompanyLookupService {
     label: string
   ): Promise<AtsCompanyMatch | null> {
     try {
-      const response = await fetch(boardUrl(provider, token), {
-        headers: { accept: 'application/json' },
-      });
+      const response = await discoveryFetch(
+        provider,
+        boardUrl(provider, token),
+        {
+          headers: { accept: 'application/json' },
+        }
+      );
 
       // Both APIs answer 404 for an unknown token, which is what makes this
       // verification meaningful rather than a guess.

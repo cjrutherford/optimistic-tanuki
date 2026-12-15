@@ -118,3 +118,14 @@ situation would tell you if the answer were confidently wrong.
 3. Summarizing is safe when you can and do check the summary against the original.
 4. Getting unstuck on structure and convention plays to what the model has actually absorbed at scale.
 5. The common thread is verifiability — use it where you're equipped to catch a wrong answer.
+
+## Check your understanding
+
+Which is easier to check, a rewrite of a paragraph you supplied or a list of unfamiliar historical facts? Why?
+
+<details>
+<summary>Compare your answer</summary>
+
+The rewrite can be compared sentence by sentence with your original. The unfamiliar claims each need independent evidence.
+
+</details>

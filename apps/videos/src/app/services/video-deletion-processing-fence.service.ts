@@ -62,6 +62,11 @@ export class VideoDeletionProcessingFenceService {
       );
       if (!Array.isArray(fenced) || fenced.length)
         throw new Error('VIDEO_PROCESSING_DELETION_FENCED');
+      // Serialize admission across replicas, then re-read the durable status in work.
+      await runner.query(
+        'SELECT pg_advisory_xact_lock(hashtextextended($1,0))',
+        ['ot-video-job:' + videoId]
+      );
       await work(owner.profileId);
       await runner.commitTransaction();
     } catch (error) {

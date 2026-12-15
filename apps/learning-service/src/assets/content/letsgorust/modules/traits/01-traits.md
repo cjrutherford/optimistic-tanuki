@@ -2,6 +2,12 @@
 
 Traits define shared behavior across types — similar to interfaces in other languages.
 
+## Read the syntax
+
+A trait names behavior that different types can provide. In `impl Summary for Article`, the words before and after for identify the shared contract and the concrete type implementing it. An implementation supplies method bodies.
+
+The bound in `fn show<T: Summary>(item: &T)` lets show use Summary methods without knowing the fields of T. The caller chooses a type that meets the bound and the function borrows the value.
+
 ## Defining and Implementing Traits
 
 ```rust

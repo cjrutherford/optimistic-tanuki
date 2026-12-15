@@ -10,7 +10,7 @@ const validPrice = (value: number) =>
   value >= 0 &&
   value <= Math.floor(Number.MAX_SAFE_INTEGER / (999 * 100));
 
-/** Selections only. Prices and stock must be revalidated by a future checkout API. */
+/** Selections only. Prices and stock must be revalidated by the checkout API. */
 @Injectable({ providedIn: 'root' })
 export class CartService {
   private readonly browser = isPlatformBrowser(inject(PLATFORM_ID));
@@ -80,6 +80,9 @@ export class CartService {
     this.commit(this.state().filter((item) => item.productId !== productId));
   }
 
+  clear() {
+    this.commit([]);
+  }
   private commit(items: CartItem[]): void {
     this.state.set(items);
     if (!this.browser) return;

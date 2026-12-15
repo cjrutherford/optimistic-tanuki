@@ -83,7 +83,7 @@ notification appears." It's "don't let updates silently expire into never
 happening." Turning on automatic updates where the option exists removes
 the decision entirely for most routine fixes. Where automatic updates
 aren't available or aren't appropriate, checking on a fixed schedule — the
-next lesson gives you a monthly routine that includes this — turns "later"
+last lesson in this module gives you a monthly routine that includes this — turns "later"
 from a habit of indefinite postponement into a bounded, known delay you've
 actually chosen.
 
@@ -111,3 +111,14 @@ the one you use on your phone or computer.
 3. The annoyance of updating is real; scheduling updates for a convenient time addresses that without skipping them.
 4. Prompt updates for security fixes matter more than promptness on feature updates.
 5. Automatic updates, or a fixed check-in schedule, turn indefinite postponement into a bounded, chosen delay.
+
+## Check your understanding
+
+A device says an update needs a restart. What is a practical next step before a long meeting?
+
+<details>
+<summary>Compare your answer</summary>
+
+Save open work, choose a time with enough room for the restart and confirm afterward that the update completed.
+
+</details>

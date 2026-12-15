@@ -1,3 +1,4 @@
+import type { GeneratedTopicSuggestion } from '@optimistic-tanuki/models';
 import { TestBed } from '@angular/core/testing';
 import { of } from 'rxjs';
 import { InterviewWizardComponent } from './interview-wizard.component';
@@ -16,6 +17,26 @@ describe('InterviewWizardComponent', () => {
         },
       ],
     }).compileComponents();
+  });
+
+  it('requires opt-in for every new set of billable topic suggestions', () => {
+    const component = TestBed.createComponent(
+      InterviewWizardComponent
+    ).componentInstance;
+    const topics = [
+      { sources: ['google-maps'] },
+      { sources: ['jobicy'] },
+    ] as GeneratedTopicSuggestion[];
+    const emit = jest.spyOn(component.confirmTopics, 'emit');
+    component.onTopicsAnalyzed(topics);
+    component.confirmAndCreate();
+    expect(emit).toHaveBeenCalledWith([topics[1]]);
+    component.includeMapsTopics = true;
+    component.confirmAndCreate();
+    expect(emit).toHaveBeenLastCalledWith(topics);
+    component.onTopicsAnalyzed([topics[0]]);
+    component.confirmAndCreate();
+    expect(emit).toHaveBeenCalledTimes(2);
   });
 
   it('enables moving past the skills question when there is pending chip text', () => {

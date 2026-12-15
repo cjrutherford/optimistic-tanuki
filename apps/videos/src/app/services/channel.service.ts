@@ -45,28 +45,28 @@ export class ChannelService {
 
   async findAll(): Promise<Channel[]> {
     return this.channelRepository.find({
-      relations: ['videos', 'subscriptions', 'feed'],
+      relations: ['feed'],
     });
   }
 
   async findOne(id: string): Promise<Channel> {
     return this.channelRepository.findOne({
       where: { id },
-      relations: ['videos', 'subscriptions', 'feed'],
+      relations: ['feed'],
     });
   }
 
   async findByUser(userId: string): Promise<Channel[]> {
     return this.channelRepository.find({
       where: { userId },
-      relations: ['videos', 'subscriptions', 'feed'],
+      relations: ['feed'],
     });
   }
 
   async findBySlugOrId(slugOrId: string): Promise<Channel | null> {
     const bySlug = await this.channelRepository.findOne({
       where: { communitySlug: slugOrId },
-      relations: ['videos', 'subscriptions', 'feed'],
+      relations: ['feed'],
     });
     if (bySlug) {
       return bySlug;
@@ -74,7 +74,7 @@ export class ChannelService {
 
     return this.channelRepository.findOne({
       where: { id: slugOrId },
-      relations: ['videos', 'subscriptions', 'feed'],
+      relations: ['feed'],
     });
   }
 

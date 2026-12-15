@@ -6,7 +6,9 @@
       <otui-heading [size]="'2em'" [text]="subtitle"></otui-heading>
       }
       <p>{{ description }}</p>
-      <otui-button [variant]="'primary'">{{ buttonText }}</otui-button>
+      <otui-button (action)="action.emit()" [variant]="'primary'">{{
+        buttonText
+      }}</otui-button>
     </div>
   </div>
 </otui-glass-container>

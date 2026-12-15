@@ -79,6 +79,7 @@ export class ApplicationService {
       leadId,
       context,
       generated,
+      onboarding.id,
       nextVersion
     );
 
@@ -104,23 +105,47 @@ export class ApplicationService {
     leadId: string,
     context: LeadAuthContext,
     generated: GeneratedApplication,
+    onboardingId: string,
     intendedVersion: number
   ): Promise<number> {
     let version = intendedVersion;
 
     for (let attempt = 0; attempt < 5; attempt += 1) {
       try {
-        await this.applicationRepository.insert(
-          this.applicationRepository.create({
-            leadId,
-            profileId: context.profileId,
-            userId: context.userId || null,
-            version,
-            resume: generated.resume,
-            coverLetter: generated.coverLetter,
-            evidence: generated.evidence,
-            modelGenerated: generated.modelGenerated,
-          })
+        // Generation runs outside the transaction. Lock only for the final
+        // write so concurrent deletion either removes this draft or wins first.
+        await this.applicationRepository.manager.transaction(
+          async (manager) => {
+            const owner = await manager.getRepository(Lead).findOne({
+              where: { id: leadId, profileId: context.profileId },
+              select: { id: true },
+              lock: { mode: 'pessimistic_read' },
+            });
+            if (!owner)
+              throw new NotFoundException('Opportunity no longer available');
+            const interview = await manager
+              .getRepository(LeadOnboardingProfileRecord)
+              .findOne({
+                where: { id: onboardingId, profileId: context.profileId },
+                select: { id: true },
+                lock: { mode: 'pessimistic_read' },
+              });
+            if (!interview)
+              throw new NotFoundException('Interview data no longer available');
+            const drafts = manager.getRepository(LeadApplicationRecord);
+            await drafts.insert(
+              drafts.create({
+                leadId,
+                profileId: context.profileId,
+                userId: context.userId || null,
+                version,
+                resume: generated.resume,
+                coverLetter: generated.coverLetter,
+                evidence: generated.evidence,
+                modelGenerated: generated.modelGenerated,
+              })
+            );
+          }
         );
         return version;
       } catch (error) {

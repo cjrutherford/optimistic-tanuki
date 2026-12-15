@@ -1,3 +1,4 @@
+import { TownContextService } from './town-context.service';
 import { TestBed } from '@angular/core/testing';
 import {
   HttpClientTestingModule,
@@ -15,6 +16,9 @@ describe('governance services', () => {
   beforeEach(() => {
     TestBed.configureTestingModule({
       imports: [HttpClientTestingModule],
+      providers: [
+        { provide: TownContextService, useValue: { selectedId: () => 'town' } },
+      ],
     });
     httpMock = TestBed.inject(HttpTestingController);
   });
@@ -103,16 +107,38 @@ describe('governance services', () => {
       service = TestBed.inject(SocialGovernanceService);
     });
 
+    it('keeps app-wide reviews separate from community reports', () => {
+      service.getLocalHubOperatorReports().subscribe();
+      httpMock
+        .expectOne('/api/privacy/operator/reports?reviewScope=local-hub')
+        .flush([]);
+      service
+        .updateClientInterfaceOperatorReport('r1', { status: 'dismissed' })
+        .subscribe();
+      httpMock
+        .expectOne(
+          '/api/privacy/operator/reports/r1?reviewScope=client-interface'
+        )
+        .flush({});
+      service.getReports(null).subscribe((rows) => expect(rows).toEqual([]));
+      service
+        .updateReport('r1', { status: 'dismissed' }, null)
+        .subscribe({ error: (e) => expect(e.message).toContain('community') });
+    });
     it('lists privacy moderation reports', () => {
       service.getReports().subscribe();
-      const req = httpMock.expectOne('/api/privacy/admin/reports');
+      const req = httpMock.expectOne(
+        '/api/privacy/admin/reports?communityId=town'
+      );
       expect(req.request.method).toBe('GET');
       req.flush([]);
     });
 
     it('updates a report', () => {
-      service.updateReport('r1', { status: 'dismissed' }).subscribe();
-      const req = httpMock.expectOne('/api/privacy/admin/reports/r1');
+      service.updateReport('r1', { status: 'dismissed' }, 'town').subscribe();
+      const req = httpMock.expectOne(
+        '/api/privacy/admin/reports/r1?communityId=town'
+      );
       expect(req.request.method).toBe('PUT');
       expect(req.request.body).toEqual({ status: 'dismissed' });
       req.flush({});
@@ -120,12 +146,15 @@ describe('governance services', () => {
 
     it('moderates social content on the moderation endpoint', () => {
       const dto = {
+        reportId: 'r1',
         contentType: 'post' as const,
         contentId: 'c1',
         moderationStatus: 'hidden' as const,
       };
-      service.moderateContent(dto).subscribe();
-      const req = httpMock.expectOne('/api/privacy/admin/moderation');
+      service.moderateContent(dto, 'town').subscribe();
+      const req = httpMock.expectOne(
+        '/api/privacy/admin/moderation?communityId=town'
+      );
       expect(req.request.method).toBe('PUT');
       expect(req.request.body).toEqual(dto);
       req.flush({ success: true });

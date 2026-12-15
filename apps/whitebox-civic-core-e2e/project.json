@@ -15,6 +15,17 @@
           "skipInstall": true
         }
       }
+    },
+    "nashville-trial": {
+      "executor": "nx:run-commands",
+      "cache": false,
+      "dependsOn": ["^build"],
+      "options": {
+        "command": "node -r ts-node/register/transpile-only -r tsconfig-paths/register apps/whitebox-civic-core-e2e/trial/run.ts",
+        "env": {
+          "TS_NODE_PROJECT": "apps/whitebox-civic-core-e2e/trial/tsconfig.json"
+        }
+      }
     }
   },
   "tags": ["type:e2e"]

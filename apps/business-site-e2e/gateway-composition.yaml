@@ -1,8 +1,12 @@
 enabledServices:
   - authentication
+  - assets
   - blogging
   - lead-tracker
   - permissions
   - profile
   - store
   - workspace
+  - social
+  - forum
+  - classifieds

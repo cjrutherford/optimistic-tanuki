@@ -1,7 +1,7 @@
 @if (projects$ | async; as projects) {
 <p class="section-intro">
-  {{ projects.length }} registered web apps share the same workspace and
-  deployment path. Each card links to its source.
+  {{ projects.length }} registered web apps share the same workspace. Only
+  confirmed public deployments have a Visit site link.
 </p>
 <div class="projectGrid" role="list" aria-label="Registered web apps">
   @for (project of projects; track project.id) {
@@ -23,7 +23,13 @@
         <h3>{{ project.name }}</h3>
         <p class="portfolio-tagline">{{ project.tagline }}</p>
       </div>
-      <span class="portfolio-state">Source in workspace</span>
+      <span class="portfolio-state">{{
+        project.liveHref
+          ? 'Public site'
+          : project.tone === 'internal'
+          ? 'Internal tool'
+          : 'Development project'
+      }}</span>
     </div>
 
     <div class="portfolio-copy">
@@ -33,9 +39,17 @@
 
     <div class="portfolio-actions">
       @if (project.liveHref) {
-      <a class="portfolio-link primary" [href]="project.liveHref">Visit site</a>
+      <a
+        class="portfolio-link primary"
+        [attr.aria-label]="'Visit site for ' + project.name"
+        [href]="project.liveHref"
+        >Visit site</a
+      >
       } @if (project.repoHref) {
-      <a class="portfolio-link secondary" [href]="project.repoHref"
+      <a
+        class="portfolio-link secondary"
+        [attr.aria-label]="'View source for ' + project.name"
+        [href]="project.repoHref"
         >View source</a
       >
       }

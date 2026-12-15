@@ -25,10 +25,8 @@ describe('AppComponent', () => {
     fixture.detectChanges();
     const compiled = fixture.nativeElement as HTMLElement;
 
-    expect(compiled.textContent).toContain(
-      'API docs, SDK onboarding, and usage visibility in one place.'
-    );
-    expect(compiled.textContent).toContain('Signal Foundry is the case study.');
+    expect(compiled.textContent).toContain('Explore the gateway API');
+    expect(compiled.textContent).toContain('read-only documentation');
   });
 
   it('renders the shared otui-app-bar with the portal title', () => {
@@ -41,12 +39,12 @@ describe('AppComponent', () => {
     expect(appBar?.textContent).toContain('Developer Portal');
   });
 
-  it('scrolls to the usage dashboard anchor when the menu is toggled', () => {
+  it('scrolls to the quickstart when the menu is toggled', () => {
     const fixture = TestBed.createComponent(AppComponent);
     fixture.detectChanges();
 
     const target = fixture.nativeElement.querySelector(
-      '#usage-dashboard'
+      '#quickstart'
     ) as HTMLElement;
     expect(target).toBeTruthy();
     // JSDOM does not implement scrollIntoView; install a stub before spying.
@@ -61,21 +59,30 @@ describe('AppComponent', () => {
     ).onMenuToggle();
 
     expect(scrollSpy).toHaveBeenCalledWith({
-      behavior: 'smooth',
       block: 'start',
     });
     scrollSpy.mockRestore();
   });
 
-  it('renders the usage and getting started sections', () => {
+  it('links only to the reference, download and local quickstart', () => {
     const fixture = TestBed.createComponent(AppComponent);
     fixture.detectChanges();
-    const compiled = fixture.nativeElement as HTMLElement;
-
-    expect(compiled.textContent).toContain('MVP dashboard');
-    expect(compiled.textContent).toContain('First integration checklist');
-    expect(compiled.querySelectorAll('.content-card').length).toBeGreaterThan(
-      2
+    const root = fixture.nativeElement as HTMLElement;
+    expect(
+      Array.from(root.querySelectorAll('main a'), (a) => a.getAttribute('href'))
+    ).toEqual(['/api-docs/', '/api-docs-json', '#quickstart']);
+    const [download, inspect, sample] = Array.from(
+      root.querySelectorAll('pre'),
+      (p) => p.textContent!
     );
+    expect(download).toContain(window.location.origin + '/api-docs-json');
+    expect(inspect).toContain('/api/billing/usage/batch');
+    expect(JSON.parse(sample).events[0]).toEqual({
+      tenantId: 'demo-tenant',
+      appScope: 'demo-app',
+      meterId: 'api-requests',
+      eventKey: 'demo-request-001',
+      quantity: 1,
+    });
   });
 });

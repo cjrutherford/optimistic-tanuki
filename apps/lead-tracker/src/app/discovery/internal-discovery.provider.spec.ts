@@ -18,6 +18,11 @@ describe('InternalDiscoveryProvider', () => {
           source: LeadSource.REMOTE_OK,
         },
         {
+          id: 'retired',
+          name: 'React modernization',
+          source: LeadSource.THE_MUSE,
+        },
+        {
           id: 'lead-2',
           name: 'Unrelated finance role',
           company: 'Globex',
@@ -34,7 +39,7 @@ describe('InternalDiscoveryProvider', () => {
       description: 'Find React modernization leads',
       keywords: ['react modernization'],
       excludedTerms: [],
-      sources: [LeadDiscoverySource.REMOTE_OK],
+      sources: [LeadDiscoverySource.REMOTE_OK, LeadDiscoverySource.THE_MUSE],
       enabled: true,
       leadCount: 0,
       appScope: 'leads-app',

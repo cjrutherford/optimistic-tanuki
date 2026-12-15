@@ -119,3 +119,14 @@ interest in you.
 3. Turn on two-factor authentication on the affected account and, ideally, everywhere else it is available.
 4. Check for attacker-added recovery information before considering the account fully secured.
 5. Treat the incident as a reused-password problem to fix at the root, not an isolated event to move past.
+
+## Check your understanding
+
+A friend receives an odd message under your name. What fact would help distinguish an imitation account from misuse of your own account?
+
+<details>
+<summary>Compare your answer</summary>
+
+Compare the exact account identifier with yours and review your own sent history and sign-in activity through the usual app. A familiar display name alone does not establish who sent it.
+
+</details>

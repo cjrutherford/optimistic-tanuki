@@ -24,6 +24,7 @@ export default defineConfig({
   use: {
     baseURL,
     headless: true,
+    ...(!useManagedChromium ? { channel: 'chrome' } : {}),
     launchOptions: {
       args: ['--disable-crash-reporter'],
       ...(useManagedChromium ? { executablePath: managedChromiumPath } : {}),

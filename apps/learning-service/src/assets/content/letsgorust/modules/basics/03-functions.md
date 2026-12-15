@@ -83,3 +83,14 @@ let result = apply(|x| x * x, 5);  // 25
 ```
 
 > **Challenge**: Implement a function that adds two numbers together.
+
+## Practice · Find a disappearing return value
+
+A function promises an i32 result. Its last line is the sum of two integers followed by a semicolon. Predict the return type of that block and repair it two different ways.
+
+<details>
+<summary>Walk through the result</summary>
+
+A final statement with no trailing expression leaves the block with unit type. Remove the semicolon from the sum or use an explicit return statement. Keep the expression form when it makes the result easy to see.
+
+</details>

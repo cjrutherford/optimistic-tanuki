@@ -51,7 +51,7 @@ describe('Gateway TrainerController owner handlers', () => {
       expect(lastPayload()).toEqual({ dayOfWeek: 1, ownerId: 'owner-1' });
     });
 
-    it('honours an explicit owner id on create', async () => {
+    it('ignores a supplied owner id on create', async () => {
       await controller.createOwnerAvailability(
         { dayOfWeek: 1, ownerId: 'someone-else' } as never,
         user
@@ -59,21 +59,21 @@ describe('Gateway TrainerController owner handlers', () => {
 
       expect(lastPayload()).toEqual({
         dayOfWeek: 1,
-        ownerId: 'someone-else',
+        ownerId: 'owner-1',
       });
     });
 
     it('sends the patch and the requester on update', async () => {
       await controller.updateOwnerAvailability(
         'avail-1',
-        { dayOfWeek: 2 } as never,
+        { dayOfWeek: 2, ownerId: 'someone-else' } as never,
         user
       );
 
       expect(lastPattern()).toBe(AvailabilityCommands.UPDATE_AVAILABILITY);
       expect(lastPayload()).toEqual({
         id: 'avail-1',
-        updateAvailabilityDto: { dayOfWeek: 2 },
+        updateAvailabilityDto: { dayOfWeek: 2, ownerId: 'owner-1' },
         requesterOwnerId: 'owner-1',
       });
     });
@@ -111,19 +111,19 @@ describe('Gateway TrainerController owner handlers', () => {
       });
     });
 
-    it('honours an explicit owner id on override create', async () => {
+    it('ignores a supplied owner id on override create', async () => {
       await controller.createOwnerAvailabilityOverride(
         { date: '2026-03-04', ownerId: 'someone-else' } as never,
         user
       );
 
-      expect(lastPayload()).toMatchObject({ ownerId: 'someone-else' });
+      expect(lastPayload()).toMatchObject({ ownerId: 'owner-1' });
     });
 
     it('sends the patch and the requester on override update', async () => {
       await controller.updateOwnerAvailabilityOverride(
         'ovr-1',
-        { date: '2026-03-05' } as never,
+        { date: '2026-03-05', ownerId: 'someone-else' } as never,
         user
       );
 
@@ -132,7 +132,10 @@ describe('Gateway TrainerController owner handlers', () => {
       );
       expect(lastPayload()).toEqual({
         id: 'ovr-1',
-        updateAvailabilityOverrideDto: { date: '2026-03-05' },
+        updateAvailabilityOverrideDto: {
+          date: '2026-03-05',
+          ownerId: 'owner-1',
+        },
         requesterOwnerId: 'owner-1',
       });
     });

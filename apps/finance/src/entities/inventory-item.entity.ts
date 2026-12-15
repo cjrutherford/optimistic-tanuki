@@ -28,6 +28,9 @@ export class InventoryItem {
   @Column({ type: 'decimal', precision: 15, scale: 2, default: 0 })
   totalValue: number;
 
+  @Column({ type: 'varchar', length: 3, default: 'USD' })
+  currency: string;
+
   @Column()
   category: string;
 

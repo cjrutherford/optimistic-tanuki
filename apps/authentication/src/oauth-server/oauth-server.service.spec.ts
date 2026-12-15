@@ -511,6 +511,44 @@ describe('OAuthServerService', () => {
         clock.mockRestore();
       }
     });
+    it('closes a rotation raced by family revocation', async () => {
+      const s = setup();
+      const a: any = await exchange(s, await authorize(s));
+      const token = a.body.refresh_token;
+      const save = s.refresh.save.bind(s.refresh);
+      jest.spyOn(s.refresh, 'save').mockImplementationOnce(async (row) => {
+        await s.service.revoke({ token, client_id: 'statocyst' });
+        return save(row);
+      });
+      expect(
+        await s.service.token({
+          grant_type: 'refresh_token',
+          client_id: 'statocyst',
+          refresh_token: token,
+        })
+      ).toEqual({ ok: false, error: 'invalid_grant' });
+      expect(s.refresh.rows.every((row) => row.revokedAt)).toBe(true);
+    });
+    it('denies both access tokens after sign-out without cancelling another device', async () => {
+      const s = setup();
+      const a: any = await exchange(s, await authorize(s));
+      const b: any = await exchange(s, await authorize(s));
+      const rotated: any = await s.service.token({
+        grant_type: 'refresh_token',
+        client_id: 'statocyst',
+        refresh_token: a.body.refresh_token,
+      });
+      const actor = (grant: any) =>
+        s.service.statocystActor(grant.body.access_token);
+      expect(await actor(rotated)).toBeTruthy();
+      await s.service.revoke({
+        token: rotated.body.refresh_token,
+        client_id: 'statocyst',
+      });
+      expect(await actor(a)).toBeNull();
+      expect(await actor(rotated)).toBeNull();
+      expect(await actor(b)).toBeTruthy();
+    });
     it('publishes one Ed25519 OKP key', () => {
       const { service, key } = setup();
       const { keys } = service.jwks();

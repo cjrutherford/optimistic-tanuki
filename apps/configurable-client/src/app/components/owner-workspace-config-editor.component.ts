@@ -24,6 +24,7 @@ import {
   configDocumentToAppConfig,
   updateBlockInWorkspace,
   createEditorWorkspace,
+  containsManagedLandingMedia,
   insertBlockInWorkspace,
   moveBlockInWorkspace,
   removeBlockFromWorkspace,
@@ -1904,6 +1905,10 @@ export class OwnerWorkspaceConfigEditorComponent implements OnInit, OnDestroy {
 
   private validate(config: AppConfiguration): Record<string, string> {
     const errors: Record<string, string> = {};
+    if (containsManagedLandingMedia(config.landingPage)) {
+      errors['Landing page media'] =
+        'Use a public image URL. Managed assets cannot be verified for this workspace.';
+    }
     if (!config.name.trim())
       errors['Application name'] = 'Application name is required.';
     if (

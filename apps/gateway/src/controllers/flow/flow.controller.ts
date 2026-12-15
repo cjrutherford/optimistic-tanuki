@@ -12,6 +12,8 @@ import {
   Req,
   UseGuards,
   NotFoundException,
+  UnauthorizedException,
+  ServiceUnavailableException,
 } from '@nestjs/common';
 import { ApiTags, ApiOperation, ApiResponse } from '@nestjs/swagger';
 import { ClientProxy } from '@nestjs/microservices';
@@ -19,10 +21,10 @@ import { firstValueFrom } from 'rxjs';
 import {
   FLOW_CALCULATE_ESTIMATE,
   FLOW_CREATE_BOOKING,
-  FLOW_PROCESS_DEPOSIT,
   FLOW_GET_STATUS,
   FLOW_GET_AVAILABILITY,
-  FlowCommands,
+  FLOW_SYNC,
+  FLOW_ADVANCE_JOB,
   ServiceTokens,
 } from '@optimistic-tanuki/constants';
 import {
@@ -35,10 +37,12 @@ import {
   JobStatusDto,
   SyncFlowDto,
 } from '@optimistic-tanuki/models';
+import { AuthGuard } from '../../auth/auth.guard';
 import { Public } from '../../decorators/public.decorator';
 import { TenantContextGuard } from '../../guards/tenant-context.guard';
 
 type FlowRequest = {
+  user?: { userId: string };
   tenantId?: string;
   tenantContext?: unknown;
 };
@@ -83,7 +87,7 @@ export class FlowController {
     );
   }
 
-  @Public()
+  @UseGuards(AuthGuard)
   @Post('bookings')
   @HttpCode(HttpStatus.CREATED)
   @ApiOperation({ summary: 'Create new field flow booking' })
@@ -92,37 +96,26 @@ export class FlowController {
     @Body() dto: CreateBookingDto,
     @Req() req: FlowRequest
   ): Promise<unknown> {
-    this.logger.log(`Creating booking for ${dto.customerName}`);
     return firstValueFrom(
       this.leadTrackerClient.send(
         FLOW_CREATE_BOOKING,
-        this.withTenantContext(dto, req)
+        this.withCustomer(dto, req)
       )
     );
   }
 
   @Post('payments/deposit')
-  @HttpCode(HttpStatus.OK)
-  @ApiOperation({ summary: 'Process Stripe deposit payment for booking' })
-  @ApiResponse({
-    status: 200,
-    description: 'Payment intent created and SMS dispatched',
-  })
+  @ApiResponse({ status: 503, description: 'Field Flow deposits are closed' })
   async processDeposit(
-    @Body() dto: DepositPaymentDto,
-    @Req() req: FlowRequest
-  ): Promise<unknown> {
-    this.logger.log(
-      `Processing deposit for booking ${dto.bookingId ?? dto.trackingCode}`
-    );
-    return firstValueFrom(
-      this.paymentsClient.send(
-        FLOW_PROCESS_DEPOSIT,
-        this.withTenantContext(dto, req)
-      )
+    @Body() _dto: DepositPaymentDto,
+    @Req() _req: FlowRequest
+  ): Promise<never> {
+    throw new ServiceUnavailableException(
+      'Deposits are unavailable. No payment was taken.'
     );
   }
 
+  @UseGuards(AuthGuard)
   @Post('sync')
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Synchronize offline field-flow actions' })
@@ -133,10 +126,7 @@ export class FlowController {
   ): Promise<unknown> {
     this.logger.log(`Synchronizing ${dto.items.length} field-flow actions`);
     return firstValueFrom(
-      this.leadTrackerClient.send(
-        FlowCommands.SYNC,
-        this.withTenantContext(dto, req)
-      )
+      this.leadTrackerClient.send(FLOW_SYNC, this.withCustomer(dto, req))
     );
   }
 
@@ -156,6 +146,26 @@ export class FlowController {
     );
   }
 
+  @UseGuards(AuthGuard)
+  @Post('jobs/:id/advance')
+  @HttpCode(200)
+  async advance(
+    @Param('id') id: string,
+    @Body() body: { expectedStatus: string; status: string },
+    @Req() req: FlowRequest
+  ) {
+    return firstValueFrom(
+      this.leadTrackerClient.send(
+        FLOW_ADVANCE_JOB,
+        this.withCustomer(
+          { id, expectedStatus: body?.expectedStatus, status: body?.status },
+          req
+        )
+      )
+    );
+  }
+
+  @UseGuards(AuthGuard)
   @Get('status/:id')
   @ApiOperation({ summary: 'Get current job and dispatch status' })
   @ApiResponse({
@@ -167,11 +177,10 @@ export class FlowController {
     @Param('id') id: string,
     @Req() req: FlowRequest
   ): Promise<JobStatusDto> {
-    this.logger.log(`Retrieving status for job ${id}`);
     return firstValueFrom(
       this.leadTrackerClient.send<JobStatusDto>(
         FLOW_GET_STATUS,
-        this.withTenantContext({ id }, req)
+        this.withCustomer({ id }, req)
       )
     );
   }
@@ -196,13 +205,14 @@ export class FlowController {
         'matchedValue' in context.tenantContext
           ? context.tenantContext.matchedValue
           : null,
-      tenant:
-        typeof context.tenantContext === 'object' &&
-        context.tenantContext !== null &&
-        'tenant' in context.tenantContext
-          ? context.tenantContext.tenant
-          : null,
     };
+  }
+
+  private withCustomer<T extends object>(payload: T, req: FlowRequest) {
+    const context = this.withTenantContext(payload, req);
+    if (!req.user?.userId?.trim())
+      throw new UnauthorizedException('Sign in to manage a booking');
+    return { ...context, customerUserId: req.user.userId };
   }
 
   private requireTenantContext(req: FlowRequest): FlowInternalContext {

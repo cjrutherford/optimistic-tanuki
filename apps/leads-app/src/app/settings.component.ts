@@ -1,3 +1,11 @@
+import { HttpClient } from '@angular/common/http';
+import { firstValueFrom } from 'rxjs';
+import {
+  ButtonComponent,
+  ModalComponent,
+  SectionHeadingComponent,
+  StateMessageComponent,
+} from '@optimistic-tanuki/common-ui';
 import { CommonModule } from '@angular/common';
 import { Component, OnInit, inject } from '@angular/core';
 import { FormsModule } from '@angular/forms';
@@ -16,7 +24,14 @@ type LeadsProfileFormState = {
 @Component({
   selector: 'app-settings',
   standalone: true,
-  imports: [CommonModule, FormsModule],
+  imports: [
+    CommonModule,
+    FormsModule,
+    ButtonComponent,
+    ModalComponent,
+    SectionHeadingComponent,
+    StateMessageComponent,
+  ],
   template: `
     <section class="settings-shell">
       <div class="settings-card">
@@ -25,7 +40,9 @@ type LeadsProfileFormState = {
             <p class="eyebrow">Settings</p>
             <h1>Leads profile</h1>
           </div>
-          <p class="hint">Updates apply to your leads-app profile only.</p>
+          <p class="hint">
+            Updates apply to your Opportunity Compass profile only.
+          </p>
         </div>
 
         <form *ngIf="profileId" (ngSubmit)="saveProfile()">
@@ -69,11 +86,64 @@ type LeadsProfileFormState = {
 
           <button type="submit">Save Changes</button>
         </form>
+        <section *ngIf="profileId" class="data-controls">
+          <otui-section-heading
+            heading="Your Opportunity Compass data"
+            subheading="Download a private JSON copy of your interviews, opportunities, topics, match assessments and application documents. Store it somewhere secure."
+          />
+          <otui-button [disabled]="busy" (action)="downloadData()"
+            >Download my data</otui-button
+          >
+          <p>
+            Interview and document versions stay saved until you remove them.
+            You can keep the latest interview and the newest application for
+            each opportunity, or erase them all.
+          </p>
+          <otui-button [disabled]="busy" (action)="pending = 'trim'"
+            >Remove older versions</otui-button
+          >
+          <otui-button [disabled]="busy" (action)="pending = 'erase'"
+            >Erase interviews and documents</otui-button
+          >
+          <otui-state-message *ngIf="notice" [headline]="notice" />
+          <otui-modal
+            [visible]="!!pending"
+            [heading]="
+              pending === 'trim'
+                ? 'Remove older versions?'
+                : 'Erase interviews and documents?'
+            "
+            (close)="pending = null"
+          >
+            <p>
+              {{
+                pending === 'trim'
+                  ? 'Only the latest interview and newest application for each opportunity will remain.'
+                  : 'All interview answers, parsed résumé data, match assessments and generated applications will be removed from this workspace.'
+              }}
+            </p>
+            <p>
+              Your profile, saved opportunities, notes, topics and downloaded
+              files will remain. This cannot be undone.
+            </p>
+            <div modal-footer>
+              <otui-button (action)="pending = null">Cancel</otui-button>
+              <otui-button (action)="confirmRetention()"
+                >Confirm removal</otui-button
+              >
+            </div>
+          </otui-modal>
+        </section>
       </div>
     </section>
   `,
   styles: [
     `
+      .data-controls {
+        display: grid;
+        gap: 1rem;
+        margin-top: 2rem;
+      }
       .settings-shell {
         padding: 2rem 1rem 3rem;
         display: flex;
@@ -162,6 +232,58 @@ type LeadsProfileFormState = {
 })
 export class SettingsComponent implements OnInit {
   private readonly profileService = inject(ProfileService);
+
+  private readonly http = inject(HttpClient);
+  busy = false;
+  pending: 'trim' | 'erase' | null = null;
+  notice = '';
+
+  async downloadData() {
+    if (this.busy) return;
+    this.busy = true;
+    this.notice = '';
+    try {
+      const file = await firstValueFrom(
+        this.http.get('/api/leads/personal-data/export', {
+          responseType: 'blob',
+        })
+      );
+      const link = document.createElement('a');
+      const url = URL.createObjectURL(file);
+      link.href = url;
+      link.download = 'opportunity-compass.json';
+      link.click();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+      this.notice = 'Your download has started.';
+    } catch {
+      this.notice = 'Could not download your data. Please try again.';
+    } finally {
+      this.busy = false;
+    }
+  }
+
+  async confirmRetention() {
+    if (!this.pending || this.busy) return;
+    const action = this.pending;
+    this.pending = null;
+    this.busy = true;
+    this.notice = '';
+    try {
+      const counts = await firstValueFrom(
+        this.http.post<{
+          interviews: number;
+          applications: number;
+          qualifications: number;
+        }>('/api/leads/personal-data/retention', { action, confirm: true })
+      );
+      this.notice = `Removed ${counts.interviews} interview records, ${counts.applications} applications and ${counts.qualifications} match assessments.`;
+    } catch {
+      this.notice =
+        'Could not confirm removal. Check your data before retrying.';
+    } finally {
+      this.busy = false;
+    }
+  }
 
   profileId = '';
   saved = false;

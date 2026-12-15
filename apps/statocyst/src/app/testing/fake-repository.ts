@@ -13,6 +13,13 @@ type Where<T> = FindOptionsWhere<T> & Record<string, unknown>;
 
 export class FakeRepository<T extends Row> {
   rows: T[] = [];
+  readonly manager = {
+    transaction: (run: (manager: unknown) => Promise<unknown>) =>
+      run({
+        findOneOrFail: async () => ({}),
+        getRepository: () => this,
+      }),
+  };
   private seq = 0;
 
   constructor(

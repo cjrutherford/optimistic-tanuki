@@ -138,3 +138,14 @@ computed only when asked for.
    about the operation, not something the loop's syntax expresses.
 4. The next three lessons are three different answers to "what if the
    running total didn't live in a mutable variable at all."
+
+## Check your understanding
+
+A loop visits 100 records and checks ten fields on each. How many field checks run? What if only the records double?
+
+<details>
+<summary>Compare your answer</summary>
+
+There are 1,000 checks, then 2,000. With ten fields fixed, the work grows in proportion to the number of records.
+
+</details>

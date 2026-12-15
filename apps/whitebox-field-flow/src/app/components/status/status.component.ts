@@ -1,40 +1,27 @@
 import { Component, OnInit, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
-import { FormsModule } from '@angular/forms';
 import { ActivatedRoute } from '@angular/router';
 import {
   CardComponent,
   ButtonComponent,
   BadgeComponent,
 } from '@optimistic-tanuki/common-ui';
-import { TextAreaComponent } from '@optimistic-tanuki/form-ui';
 import { JobDispatchStatus, JobRecord } from '../../models/field-flow.models';
 import { FieldFlowApiService } from '../../services/field-flow-api.service';
-import { FieldFlowSyncService } from '../../services/field-flow-sync.service';
 
 @Component({
   selector: 'flow-status',
   standalone: true,
-  imports: [
-    CommonModule,
-    FormsModule,
-    CardComponent,
-    ButtonComponent,
-    BadgeComponent,
-    TextAreaComponent,
-  ],
+  imports: [CommonModule, CardComponent, ButtonComponent, BadgeComponent],
   templateUrl: './status.component.html',
   styleUrl: './status.component.scss',
 })
 export class StatusComponent implements OnInit {
   private readonly route = inject(ActivatedRoute);
   readonly apiService = inject(FieldFlowApiService);
-  readonly syncService = inject(FieldFlowSyncService);
 
   jobId = '';
   job: JobRecord | null = null;
-  technicianInputNotes = '';
-  showTechnicianConsole = false;
   isLoading = false;
   loadError = '';
 
@@ -46,7 +33,7 @@ export class StatusComponent implements OnInit {
     {
       key: 'scheduled',
       label: 'Scheduled',
-      description: 'Appointment confirmed with assigned mobile service crew.',
+      description: 'Your selected arrival window has been recorded.',
     },
     {
       key: 'en_route',
@@ -63,7 +50,7 @@ export class StatusComponent implements OnInit {
     {
       key: 'completed',
       label: 'Completed',
-      description: 'Service completed, final quality inspection signed off.',
+      description: 'The team marked this service complete.',
     },
   ];
 
@@ -74,7 +61,6 @@ export class StatusComponent implements OnInit {
 
   loadJob(): void {
     this.job = null;
-    this.technicianInputNotes = '';
     this.loadError = '';
     this.isLoading = true;
 
@@ -86,7 +72,6 @@ export class StatusComponent implements OnInit {
     this.apiService.getJobStatus(this.jobId).subscribe({
       next: (jobData) => {
         this.job = jobData;
-        this.technicianInputNotes = jobData.technicianNotes || '';
         this.isLoading = false;
       },
       error: () => {
@@ -108,19 +93,5 @@ export class StatusComponent implements OnInit {
     const currentIndex = order.indexOf(this.job.status);
     const stepIndex = order.indexOf(step);
     return stepIndex <= currentIndex;
-  }
-
-  saveTechnicianNotes(): void {
-    if (!this.job) return;
-    this.job.technicianNotes = this.technicianInputNotes;
-    void this.syncService.saveTechnicianNotes(
-      this.job.id,
-      this.technicianInputNotes,
-      []
-    );
-  }
-
-  toggleTechnicianConsole(): void {
-    this.showTechnicianConsole = !this.showTechnicianConsole;
   }
 }

@@ -274,6 +274,7 @@ export type PermissionsCacheConfig = {
 };
 
 export type ContactLeadRoutingEntry = {
+  notificationEmail?: string;
   profileId?: string;
   sourceLabel?: string;
 };

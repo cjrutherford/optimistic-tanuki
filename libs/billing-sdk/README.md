@@ -4,23 +4,21 @@ Small provider-neutral helpers for clients that call Optimistic Tanuki billing s
 
 This package is intended for browser or server runtimes. Transport adapters should stay outside this package.
 
-## Install
+## Workspace usage
 
-```bash
-npm install @optimistic-tanuki/billing-sdk @optimistic-tanuki/billing-contracts
-```
-
-## Usage
+The example uses workspace packages. Public installation is pending package publication. Run it in a TypeScript project in this workspace.
 
 ```ts
 import { buildBatchRecordUsagePayload } from '@optimistic-tanuki/billing-sdk';
 
 const payload = buildBatchRecordUsagePayload([
   {
-    accountId: 'acct_123',
+    tenantId: 'demo-tenant',
+    appScope: 'demo-app',
+    eventKey: 'demo-request-001',
     meterId: 'api-requests',
     quantity: 1,
-    timestamp: new Date().toISOString(),
+    occurredAt: new Date(),
   },
 ]);
 
@@ -51,7 +49,7 @@ This package is intended for browser or Node.js consumers. It keeps transport de
 
 ## Source And Releases
 
-Source development happens in the internal Optimistic Tanuki monorepo. Public package releases are mirrored into a package-only repository for distribution.
+Source development happens in the internal Optimistic Tanuki monorepo. Verify both packages and their supported versions in the public registry before documenting external installation.
 
 ## Repo Role
 

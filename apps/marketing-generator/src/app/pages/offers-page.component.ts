@@ -1,65 +1,24 @@
 import { CommonModule } from '@angular/common';
 import { Component, computed, inject } from '@angular/core';
 import { RouterLink } from '@angular/router';
-import {
-  MetricTileComponent,
-  SectionHeadingComponent,
-} from '@optimistic-tanuki/common-ui';
+import { StateMessageComponent } from '@optimistic-tanuki/common-ui';
 import { MarketingStateService } from '../services/marketing-state.service';
 
 @Component({
   selector: 'app-offers-page',
-  imports: [
-    CommonModule,
-    RouterLink,
-    MetricTileComponent,
-    SectionHeadingComponent,
-  ],
+  imports: [CommonModule, RouterLink, StateMessageComponent],
   template: `
     <section class="offers-shell">
       <article class="hero-card">
-        <span class="eyebrow">Offer workspaces</span>
-        <h1>Generate coordinated asset bundles around a single offer.</h1>
-        <p>
-          Each workspace keeps the offer brief, generated bundle directions,
-          saved versions, and export-ready assets together. Start from a preset
-          offer or define a custom one, then move into a dedicated bundle
-          workspace.
-        </p>
+        <h1>Saved campaigns</h1>
+        <p>Open a campaign to edit its drafts or restore a saved version.</p>
         <div class="hero-actions">
-          <a class="cta primary" routerLink="/offers/new"
-            >Start a new offer brief</a
-          >
-          <a class="cta secondary" routerLink="/"
-            >Review the product overview</a
-          >
+          <a class="cta primary" routerLink="/offers/new">Create a campaign</a>
+          <a class="cta secondary" routerLink="/">Home</a>
         </div>
       </article>
 
-      <section class="metric-strip">
-        <otui-metric-tile
-          label="Offer Workspaces"
-          [value]="workspaceStatus().workspaceCount"
-          caption="saved offer contexts"
-        ></otui-metric-tile>
-        <otui-metric-tile
-          label="Saved Versions"
-          [value]="workspaceStatus().currentVersionCount"
-          caption="in the active workspace"
-        ></otui-metric-tile>
-        <otui-metric-tile
-          label="Bundle Directions"
-          [value]="workspaceStatus().conceptCount"
-          caption="available in the active workspace"
-        ></otui-metric-tile>
-      </section>
-
       <section class="workspace-stack">
-        <otui-section-heading
-          eyebrow="Saved work"
-          heading="Open an offer workspace or launch a new bundle brief."
-        ></otui-section-heading>
-
         <div
           class="workspace-grid"
           *ngIf="workspaces().length; else emptyState"
@@ -71,7 +30,7 @@ import { MarketingStateService } from '../services/marketing-state.service';
           >
             <div class="card-head">
               <div>
-                <span class="eyebrow">Offer workspace</span>
+                <span class="eyebrow">Campaign</span>
                 <h2>{{ workspace.name }}</h2>
               </div>
               <span
@@ -82,7 +41,7 @@ import { MarketingStateService } from '../services/marketing-state.service';
             </div>
             <dl class="workspace-meta">
               <div>
-                <dt>Bundle directions</dt>
+                <dt>Drafts</dt>
                 <dd>{{ workspace.concepts.length }}</dd>
               </div>
               <div>
@@ -96,22 +55,14 @@ import { MarketingStateService } from '../services/marketing-state.service';
             </dl>
             <div class="workspace-actions">
               <a class="cta primary" [routerLink]="['/offers', workspace.id]"
-                >Open bundle workspace</a
+                >Open campaign</a
               >
             </div>
           </article>
         </div>
 
         <ng-template #emptyState>
-          <article class="empty-card">
-            <h2>No offer workspaces yet.</h2>
-            <p>
-              Start a brief to generate your first coordinated asset bundle.
-            </p>
-            <a class="cta primary" routerLink="/offers/new"
-              >Start a new offer brief</a
-            >
-          </article>
+          <otui-state-message headline="No saved campaigns yet" />
         </ng-template>
       </section>
     </section>
@@ -168,7 +119,7 @@ import { MarketingStateService } from '../services/marketing-state.service';
       .eyebrow {
         text-transform: uppercase;
         letter-spacing: 0.18em;
-        color: var(--primary, #d97706);
+        color: var(--foreground);
         font-size: 0.72rem;
       }
 
@@ -223,7 +174,7 @@ import { MarketingStateService } from '../services/marketing-state.service';
           var(--primary, #d97706) 16%,
           transparent
         );
-        color: var(--primary, #d97706);
+        color: var(--foreground, #fff);
       }
 
       .workspace-meta {
@@ -281,7 +232,9 @@ export class OffersPageComponent {
 
   protected readonly workspaces = computed(() =>
     typeof (this.state as { workspaces?: unknown }).workspaces === 'function'
-      ? (this.state as { workspaces: () => Array<any> }).workspaces()
+      ? (this.state as { workspaces: () => Array<any> })
+          .workspaces()
+          .filter((w) => w.concepts.length)
       : []
   );
   protected readonly currentWorkspaceId = computed(() =>
@@ -291,23 +244,5 @@ export class OffersPageComponent {
           this.state as { currentWorkspaceId: () => string }
         ).currentWorkspaceId()
       : ''
-  );
-  protected readonly workspaceStatus = computed(() =>
-    typeof (this.state as { workspaceStatus?: unknown }).workspaceStatus ===
-    'function'
-      ? (
-          this.state as {
-            workspaceStatus: () => {
-              workspaceCount: number;
-              currentVersionCount: number;
-              conceptCount: number;
-            };
-          }
-        ).workspaceStatus()
-      : {
-          workspaceCount: this.workspaces().length,
-          currentVersionCount: 0,
-          conceptCount: 0,
-        }
   );
 }

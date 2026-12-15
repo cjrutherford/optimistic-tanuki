@@ -10,6 +10,7 @@ import * as os from 'node:os';
 import * as path from 'node:path';
 
 describe('VideoProcessingService', () => {
+  afterEach(() => jest.restoreAllMocks());
   const createService = (assetStorageRoot = '/asset-root') => {
     const videoRepository = {
       find: jest.fn(),
@@ -29,6 +30,8 @@ describe('VideoProcessingService', () => {
       transcodeClient as never,
       {
         assetStorageRoot,
+        mediaUrl: 'http://assets:3006',
+        mediaToken: 'test-only',
       }
     );
     Object.defineProperty(service, 'deletionFence', {
@@ -59,13 +62,16 @@ describe('VideoProcessingService', () => {
     ] as Video[]);
 
     await service.onApplicationBootstrap();
+    service.onModuleDestroy();
 
     expect(videoRepository.find).toHaveBeenCalledWith({
       where: [
         { processingStatus: 'pending' },
         { processingStatus: 'processing' },
       ],
-      order: { updatedAt: 'ASC' },
+      select: { id: true },
+      take: 33,
+      order: { id: 'ASC' },
     });
     expect(service.processVideo).toHaveBeenCalledTimes(2);
     expect(service.getQueueMetrics()).toEqual({
@@ -79,6 +85,68 @@ describe('VideoProcessingService', () => {
     }
     await new Promise((resolve) => setImmediate(resolve));
     expect(service.processVideo).toHaveBeenCalledTimes(3);
+  });
+
+  it('drains an oversized legacy backlog in bounded batches', async () => {
+    const { service, videoRepository } = createService();
+    const processJob = jest
+      .spyOn(service, 'processVideo')
+      .mockResolvedValue(undefined);
+    const rows = Array.from(
+      { length: 33 },
+      (_, i) => ({ id: String(i) } as Video)
+    );
+    videoRepository.find
+      .mockResolvedValueOnce(rows)
+      .mockResolvedValueOnce(rows.slice(32));
+    await service.onApplicationBootstrap();
+    service.onModuleDestroy();
+    await new Promise((resolve) => setImmediate(resolve));
+    expect(processJob).toHaveBeenCalledTimes(33);
+    expect(videoRepository.find).toHaveBeenCalledTimes(2);
+  });
+  it('prunes only stale plaintext directories after obtaining the job lock', async () => {
+    const root = await fs.mkdtemp(path.join(os.tmpdir(), 'v4-staging-'));
+    try {
+      const { service, videoRepository } = createService(root);
+      const dir = path.join(
+        root,
+        '.video-processing-imports',
+        '00000000-0000-4000-8000-000000000001'
+      );
+      await fs.mkdir(path.join(dir, 'source-123abc'), { recursive: true });
+      const query = jest
+        .fn()
+        .mockResolvedValueOnce([{ acquired: false }])
+        .mockResolvedValue([{ acquired: true }]);
+      Object.defineProperty(videoRepository, 'manager', {
+        value: {
+          transaction: (
+            work: (manager: { query: typeof query }) => Promise<void>
+          ) => work({ query }),
+        },
+      });
+      await service.pruneStaging(Date.now() - 3600000);
+      expect(query).not.toHaveBeenCalled();
+      await service.pruneStaging(Date.now() + 1000);
+      await expect(fs.stat(dir)).resolves.toBeDefined();
+      await service.pruneStaging(Date.now() + 1000);
+      await expect(fs.stat(dir)).rejects.toMatchObject({ code: 'ENOENT' });
+    } finally {
+      await fs.rm(root, { recursive: true, force: true });
+    }
+  });
+
+  it('ignores duplicate work after a video reaches a terminal state', async () => {
+    const { service, videoRepository, assetsClient, transcodeClient } =
+      createService();
+    for (const processingStatus of ['ready', 'failed'] as const) {
+      videoRepository.findOne.mockResolvedValue({ processingStatus } as Video);
+      await service.processVideo('a7f11775-b96d-4fc3-848d-86bd37d88488');
+    }
+    expect(videoRepository.update).not.toHaveBeenCalled();
+    expect(assetsClient.send).not.toHaveBeenCalled();
+    expect(transcodeClient.transcode).not.toHaveBeenCalled();
   });
 
   it('transcodes a source asset and persists mp4 plus hls playback assets', async () => {
@@ -103,6 +171,7 @@ describe('VideoProcessingService', () => {
     videoRepository.findOne.mockResolvedValue({
       id: 'a7f11775-b96d-4fc3-848d-86bd37d88488',
       title: 'Demo',
+      processingStatus: 'pending',
       assetId: 'source-asset',
       sourceAssetId: 'source-asset',
     } as Video);
@@ -117,7 +186,7 @@ describe('VideoProcessingService', () => {
           });
         }
 
-        if (pattern.cmd === AssetCommands.CREATE) {
+        if (pattern.cmd === AssetCommands.CREATE_VIDEO_MEDIA) {
           return of({
             id: `created-${(payload as { name: string }).name}`,
           });
@@ -126,23 +195,43 @@ describe('VideoProcessingService', () => {
         throw new Error(`Unexpected asset command ${pattern.cmd}`);
       }
     );
-    transcodeClient.transcode.mockResolvedValue({
-      playbackPath,
-      hlsManifestPath: manifestPath,
-      hlsSegmentPaths: [segmentPath],
-      durationSeconds: 95,
-      resolution: '1920x1080',
-      encoding: 'h264+aac',
+    const fetchSource = jest
+      .spyOn(global, 'fetch')
+      .mockResolvedValue(new Response('clear media'));
+    transcodeClient.transcode.mockImplementation(async ({ sourcePath }) => {
+      expect(await fs.readFile(sourcePath, 'utf8')).toBe('clear media');
+      return {
+        playbackPath,
+        hlsManifestPath: manifestPath,
+        hlsSegmentPaths: [segmentPath],
+        durationSeconds: 95,
+        resolution: '1920x1080',
+        encoding: 'h264+aac',
+      };
     });
 
     await service.processVideo('a7f11775-b96d-4fc3-848d-86bd37d88488');
 
+    expect(fetchSource).toHaveBeenCalledWith(
+      new URL('http://assets:3006/internal/media/source-asset'),
+      expect.objectContaining({
+        headers: expect.objectContaining({
+          'X-Internal-Media-Token': 'test-only',
+          'X-Internal-Media-Viewer': 'profile-1',
+          'X-Internal-Media-Signature': expect.any(String),
+        }),
+        redirect: 'error',
+      })
+    );
+    await expect(
+      fs.stat(transcodeClient.transcode.mock.calls[0][0].sourcePath)
+    ).rejects.toMatchObject({ code: 'ENOENT' });
     expect(transcodeClient.transcode).toHaveBeenCalledWith({
       videoId: 'a7f11775-b96d-4fc3-848d-86bd37d88488',
-      sourcePath: path.join(assetStorageRoot, 'assets/source-asset/upload.mkv'),
+      sourcePath: expect.stringContaining('.video-processing-imports'),
     });
     expect(assetsClient.send).toHaveBeenCalledWith(
-      { cmd: AssetCommands.CREATE },
+      { cmd: AssetCommands.CREATE_VIDEO_MEDIA },
       expect.objectContaining({
         name: 'playback.mp4',
         type: 'video',
@@ -154,14 +243,14 @@ describe('VideoProcessingService', () => {
       })
     );
     expect(assetsClient.send).toHaveBeenCalledWith(
-      { cmd: AssetCommands.CREATE },
+      { cmd: AssetCommands.CREATE_VIDEO_MEDIA },
       expect.not.objectContaining({
         name: 'playback.mp4',
         content: expect.any(String),
       })
     );
     expect(assetsClient.send).toHaveBeenCalledWith(
-      { cmd: AssetCommands.CREATE },
+      { cmd: AssetCommands.CREATE_VIDEO_MEDIA },
       expect.objectContaining({
         name: 'stream.m3u8',
         type: 'video',
@@ -176,14 +265,49 @@ describe('VideoProcessingService', () => {
         processingStatus: 'ready',
       })
     );
+    await fs.rm(workingDir, { recursive: true, force: true });
+  });
+
+  it('does not hand a rejected media response to the worker', async () => {
+    const root = await fs.mkdtemp(path.join(os.tmpdir(), 'video-rejected-'));
+    const { service, videoRepository, assetsClient, transcodeClient } =
+      createService(root);
+    const id = 'a7f11775-b96d-4fc3-848d-86bd37d88488';
+    videoRepository.findOne.mockResolvedValue({
+      id,
+      processingStatus: 'pending',
+      assetId: 'source',
+    } as Video);
+    assetsClient.send.mockReturnValue(
+      of({ id: 'source', profileId: 'profile-1' })
+    );
+    jest
+      .spyOn(global, 'fetch')
+      .mockResolvedValue(new Response('denied', { status: 403 }));
+    await service.processVideo(id);
+    expect(transcodeClient.transcode).not.toHaveBeenCalled();
+    expect(videoRepository.update).toHaveBeenLastCalledWith(
+      id,
+      expect.objectContaining({
+        processingStatus: 'failed',
+        processingError: 'VIDEO_SOURCE_UNAVAILABLE',
+      })
+    );
+    expect(
+      await fs.readdir(path.join(root, '.video-processing-imports', id))
+    ).toEqual([]);
+    await fs.rm(root, { recursive: true, force: true });
   });
 
   it('marks the video as failed when the worker errors', async () => {
+    const root = await fs.mkdtemp(path.join(os.tmpdir(), 'video-failure-'));
     const { service, videoRepository, assetsClient, transcodeClient } =
-      createService();
+      createService(root);
+    jest.spyOn(global, 'fetch').mockResolvedValue(new Response('clear media'));
 
     videoRepository.findOne.mockResolvedValue({
       id: 'a7f11775-b96d-4fc3-848d-86bd37d88488',
+      processingStatus: 'pending',
       assetId: 'source-asset',
       sourceAssetId: 'source-asset',
     } as Video);
@@ -199,6 +323,10 @@ describe('VideoProcessingService', () => {
 
     await service.processVideo('a7f11775-b96d-4fc3-848d-86bd37d88488');
 
+    await expect(
+      fs.stat(transcodeClient.transcode.mock.calls[0][0].sourcePath)
+    ).rejects.toMatchObject({ code: 'ENOENT' });
+    await fs.rm(root, { recursive: true, force: true });
     expect(videoRepository.update).toHaveBeenCalledWith(
       'a7f11775-b96d-4fc3-848d-86bd37d88488',
       expect.objectContaining({

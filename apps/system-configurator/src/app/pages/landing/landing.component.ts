@@ -21,9 +21,8 @@ import { ConfiguratorStateService } from '../../state/configurator-state.service
             Purpose-built systems for teams that need calm, durable compute.
           </h1>
           <p class="lede">
-            Hovering Alien Invaders Computers designs integration-ready
-            workstations, storage nodes, and deployment platforms with a tighter
-            handoff from planning to purchase.
+            Plan a workstation, storage server or private cloud. Compare parts,
+            save a build summary and ask HAI to review your choices.
           </p>
 
           <div class="hero-actions">
@@ -35,9 +34,9 @@ import { ConfiguratorStateService } from '../../state/configurator-state.service
               Start a configuration
             </button>
             <div class="trust-strip">
-              <span>Thermal-vetted chassis</span>
-              <span>Field deployment guidance</span>
-              <span>Assisted payment fulfillment</span>
+              <span>Chassis options</span>
+              <span>Component compatibility</span>
+              <span>Planning estimates</span>
             </div>
           </div>
         </div>
@@ -46,18 +45,18 @@ import { ConfiguratorStateService } from '../../state/configurator-state.service
           <div class="hero-stack">
             <article>
               <span>Signal</span>
-              <strong>HAI Build Queue</strong>
+              <strong>System catalog</strong>
               <small>{{ chassisList().length }} active chassis families</small>
             </article>
             <article>
-              <span>Orientation</span>
-              <strong>Industrial teal identity</strong>
-              <small>Fixed HAI personality with guided procurement flow</small>
+              <span>Your build</span>
+              <strong>Saved in this browser</strong>
+              <small>Download a summary to keep a copy.</small>
             </article>
             <article>
-              <span>Checkout model</span>
-              <strong>Public configure, authenticated purchase</strong>
-              <small>Inline profile gate before payment confirmation</small>
+              <span>Availability</span>
+              <strong>Preview only</strong>
+              <small>Orders and payments are closed.</small>
             </article>
           </div>
         </div>
@@ -67,12 +66,12 @@ import { ConfiguratorStateService } from '../../state/configurator-state.service
         <div class="section-header">
           <div>
             <p class="eyebrow">HAI system tiers</p>
-            <h2 id="tier-heading">Start with a proven build</h2>
+            <h2 id="tier-heading">Start with a suggested build</h2>
           </div>
           <p class="section-copy">
-            Explore a tier, then configure the build around your workload. A HAI
-            owner checks verified distributor offers and confirms pricing in a
-            written quote valid for 30 days.
+            Explore a tier, then configure the build around your workload.
+            Prices are planning estimates. Supplier availability and firm quotes
+            are pending.
           </p>
         </div>
 
@@ -129,8 +128,7 @@ import { ConfiguratorStateService } from '../../state/configurator-state.service
               </div>
             </dl>
             <p class="quote-note">
-              Firm pricing is confirmed by a HAI owner in a written 30-day
-              quote.
+              Preview configuration. Supplier stock is unconfirmed.
             </p>
             <button
               type="button"
@@ -238,7 +236,7 @@ import { ConfiguratorStateService } from '../../state/configurator-state.service
 
             <div class="card-footer">
               <div>
-                <span class="price-label">Starting at</span>
+                <span class="price-label">Chassis estimate</span>
                 <strong>\${{ chassis.basePrice }}</strong>
               </div>
               <span class="card-cta">Configure</span>

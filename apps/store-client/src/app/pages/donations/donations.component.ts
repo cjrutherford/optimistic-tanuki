@@ -1,51 +1,28 @@
-import { Component } from '@angular/core';
-import { CommonModule } from '@angular/common';
+import { Component, inject } from '@angular/core';
 import {
-  DonationComponent,
-  DonationRequest,
-} from '@optimistic-tanuki/store-ui';
-import { StoreService } from '../../services/store.service';
+  ButtonComponent,
+  StateMessageComponent,
+} from '@optimistic-tanuki/common-ui';
+import { TextInputComponent } from '@optimistic-tanuki/form-ui';
+import { CheckoutService } from '../../services/checkout.service';
 
 @Component({
   selector: 'store-donations',
   standalone: true,
-  imports: [CommonModule, DonationComponent],
+  imports: [ButtonComponent, StateMessageComponent, TextInputComponent],
   templateUrl: './donations.component.html',
   styleUrls: ['./donations.component.scss'],
 })
 export class DonationsComponent {
-  loading = false;
-  error: string | null = null;
-  success: string | null = null;
-  disabled = false;
-
-  constructor(private storeService: StoreService) {}
-
-  onDonate(donation: DonationRequest): void {
-    this.loading = true;
-    this.error = null;
-    this.success = null;
-
-    // The donation form collects a dollar amount; convert to integer cents
-    // before it hits the backend, which stores donation.amountCents.
-    this.storeService
-      .createDonation({
-        amountCents: Math.round(donation.amount * 100),
-        message: donation.message,
-        anonymous: donation.anonymous,
-      })
-      .subscribe({
-        next: () => {
-          this.success = `Thank you for your donation of $${donation.amount.toFixed(
-            2
-          )}!`;
-          this.loading = false;
-        },
-        error: (err) => {
-          console.error('Error creating donation:', err);
-          this.error = 'Failed to process donation. Please try again.';
-          this.loading = false;
-        },
-      });
+  readonly checkout = inject(CheckoutService);
+  amount = '';
+  get cents() {
+    return /^\d{1,6}(\.\d{1,2})?$/.test(this.amount)
+      ? Math.round(Number(this.amount) * 100)
+      : 0;
+  }
+  review() {
+    if (this.cents >= 50)
+      this.checkout.review({ kind: 'donation', amountCents: this.cents });
   }
 }

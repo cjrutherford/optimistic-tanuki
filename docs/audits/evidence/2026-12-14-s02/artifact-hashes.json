@@ -1,0 +1,10 @@
+{
+  "dist/apps/setup-console/server/server.mjs": "bd1fd33f89c191e1bf2377b743d6c15a6681cf1ca9bb6a8e403cc70155c7d7a7",
+  "dist/apps/admin-api/main.js": "6c43015d8655fdbd29480cee40dea839d9c79d69d3dadea3c70066e0ccd795df",
+  "dist/apps/gateway/main.js": "f6f8044f0268b6a5399805656e4cff3443e30954986a83a58b077089f723bfa5",
+  "dist/apps/authentication/main.js": "ea18e34c4594a84bf0fbb5ed98d358b2c0b67d1b087aee4e38e8a612466bdf90",
+  "dist/apps/permissions/main.js": "672ef1fa9d64af9fb7a16a66d949d07792f41bcaf4f980d6041a39cad1f0d899",
+  "dist/apps/profile/main.js": "c18fd784e0655893e757e1b58940187d76c9ee6261ce6e922d1a609e04bd580d",
+  "dist/apps/owner-console/server/server.mjs": "2f1eeb019afdf156fa4ac4799072838efd417a4ecb394b97ee02f7691f82f73c",
+  "admin-env": "4aea195f04fbd5d6f04a26008cac6402703e886cd329127acfae5a750828d82d"
+}

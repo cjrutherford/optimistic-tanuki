@@ -58,12 +58,6 @@ import { RouterModule } from '@angular/router';
             WISP compliance ledger
           </a>
         </nav>
-
-        <div class="compliance-badge" aria-label="Applicable standards">
-          <span class="statutory-pill">FTC 16 CFR Part 314</span>
-          <span class="statutory-pill">IRS Pub 4557</span>
-          <span class="statutory-pill">ALTA Pillar 3</span>
-        </div>
       </div>
     </header>
   `,

@@ -5,6 +5,7 @@ import { EMPTY, Observable, catchError, map, of, tap } from 'rxjs';
 import { OptomisitcTanukiAPIService } from '@optimistic-tanuki/learning-ui-data-access';
 
 export interface SignedInPerson {
+  profileId?: string;
   name: string;
 }
 
@@ -91,9 +92,15 @@ export class LearningAuthService {
    */
   me(): Observable<SignedInPerson | null> {
     if (!this.isBrowser) return EMPTY;
-    return this.learning.learningControllerGetMe<{ name?: string }>().pipe(
-      map((profile) => (profile?.name ? { name: profile.name } : null)),
-      catchError(() => of(null))
-    );
+    return this.learning
+      .learningControllerGetMe<{ name?: string; profileId?: string }>()
+      .pipe(
+        map((profile) =>
+          profile?.name
+            ? { name: profile.name, profileId: profile.profileId }
+            : null
+        ),
+        catchError(() => of(null))
+      );
   }
 }

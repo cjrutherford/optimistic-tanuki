@@ -153,6 +153,168 @@ describe('MarketingEnrichmentServer', () => {
     },
   ];
 
+  it('corrects invalid copy once without repeating rejected text or losing usage', async () => {
+    const response = (body: string) => ({
+      ok: true,
+      json: async () => ({
+        prompt_eval_count: 10,
+        eval_count: 5,
+        total_duration: 1000000,
+        message: { content: JSON.stringify({ headline: 'First cut', body }) },
+      }),
+    });
+    const send = jest
+      .fn()
+      .mockResolvedValueOnce(response('private 934%'))
+      .mockResolvedValue(response('Edit your clips.'));
+    const server = new MarketingEnrichmentServer({ fetchImpl: send });
+    const result = await server.writeCampaign(
+      { ...request, studioFormat: 'flyer' },
+      concepts
+    );
+    expect(send).toHaveBeenCalledTimes(2);
+    expect(result.applied).toBe(true);
+    expect(result.usage?.promptTokens).toBe(20);
+    expect(send.mock.calls[1][1].body).toContain(
+      'body uses a number absent from the brief'
+    );
+    expect(send.mock.calls[1][1].body).not.toContain('private 934%');
+    expect(result.copyIssue).not.toContain('private');
+  });
+  it('keeps the draft after two malformed responses and never retries a transport failure', async () => {
+    const send = jest.fn().mockResolvedValue({
+      ok: true,
+      json: async () => ({ message: { content: 'raw private response' } }),
+    });
+    const server = new MarketingEnrichmentServer({ fetchImpl: send });
+    const result = await server.writeCampaign(
+      { ...request, studioFormat: 'ad' },
+      concepts
+    );
+    expect(send).toHaveBeenCalledTimes(2);
+    expect(result.concepts).toBe(concepts);
+    expect(result.copyIssue).toMatch(/valid JSON/);
+    send.mockClear().mockRejectedValue(new Error('offline'));
+    expect(
+      (await server.writeCampaign({ ...request, studioFormat: 'ad' }, concepts))
+        .failureReason
+    ).toBe('unavailable');
+    expect(send).toHaveBeenCalledTimes(1);
+  });
+  it('asks the writer to replace a promised outcome with a possibility', async () => {
+    const reply = (body: string) => ({
+      ok: true,
+      json: async () => ({
+        message: { content: JSON.stringify({ headline: 'Order entry', body }) },
+      }),
+    });
+    const send = jest
+      .fn()
+      .mockResolvedValueOnce(reply('We can ensure every order arrives.'))
+      .mockResolvedValue(reply('Your apps could share an order.'));
+    const result = await new MarketingEnrichmentServer({
+      fetchImpl: send,
+    }).writeCampaign({ ...request, studioFormat: 'flyer' }, concepts);
+    expect(send).toHaveBeenCalledTimes(2);
+    expect(result.copyIssue).toMatch(/promises a result/);
+    expect(result.applied).toBe(true);
+  });
+  it('does not turn a free call into a risk-free service', async () => {
+    const send = jest.fn().mockResolvedValue({
+      ok: true,
+      json: async () => ({
+        message: {
+          content: JSON.stringify({
+            headline: 'Web apps',
+            body: 'Try our service risk-free.',
+          }),
+        },
+      }),
+    });
+    const result = await new MarketingEnrichmentServer({
+      fetchImpl: send,
+    }).writeCampaign(
+      { ...request, studioFormat: 'flyer', promotion: 'Free call.' },
+      concepts
+    );
+    expect(result.applied).toBe(false);
+    expect(result.copyIssue).toContain('unsupported offer');
+  });
+  it('returns distinct brochure fields while keeping the original call to action', async () => {
+    const panels = {
+      insideLeft: 'Planning your next edit?',
+      insideCenter: 'Organize clips and create a first cut.',
+      insideRight: 'Bring your clips.',
+    };
+    const send = jest.fn().mockResolvedValue({
+      ok: true,
+      json: async () => ({
+        message: {
+          content: JSON.stringify({
+            ...panels,
+            headline: 'Your next edit',
+            body: 'Get started.',
+          }),
+        },
+      }),
+    });
+    const result = await new MarketingEnrichmentServer({
+      fetchImpl: send,
+    }).writeCampaign({ ...request, studioFormat: 'brochure' }, concepts);
+    expect(result.applied).toBe(true);
+    expect(result.concepts[0].brochureCopy).toEqual(panels);
+    expect(result.concepts[0].cta).toBe(concepts[0].cta);
+  });
+  it('writes customer copy for the lead direction without changing the alternatives or its CTA', async () => {
+    const copy = {
+      headline: 'Make your first cut count',
+      body: 'Stream your latest edits.',
+      web: 'Share your next edit with your audience.',
+    };
+    const send = jest.fn().mockResolvedValue({
+      ok: true,
+      json: async () => ({ message: { content: JSON.stringify(copy) } }),
+    });
+    const server = new MarketingEnrichmentServer({ fetchImpl: send });
+    const result = await server.writeCampaign(request, [
+      concepts[0],
+      { ...concepts[0], id: 'second' },
+    ]);
+    expect(result.applied).toBe(true);
+    expect(result.concepts[0].channelOutputs[0].blocks[1].value).toBe(copy.web);
+    expect(
+      result.concepts[0].materialOutputs[0].surfaces[0].textBlocks[1].value
+    ).toBe(copy.body);
+    expect(result.concepts[0].cta).toBe(concepts[0].cta);
+    expect(result.concepts[1].headline).toBe(concepts[0].headline);
+    expect(JSON.parse(send.mock.calls[0][1].body).format.required).toEqual([
+      'headline',
+      'body',
+      'web',
+    ]);
+  });
+  it.each(['<b>Sale</b>', 'Save 90% today', ''])(
+    'rejects unusable campaign copy %s',
+    async (body) => {
+      const send = jest.fn().mockResolvedValue({
+        ok: true,
+        json: async () => ({
+          message: {
+            content: JSON.stringify({
+              headline: 'Headline',
+              body,
+              web: 'Web copy',
+            }),
+          },
+        }),
+      });
+      const result = await new MarketingEnrichmentServer({
+        fetchImpl: send,
+      }).writeCampaign(request, concepts);
+      expect(result.applied).toBe(false);
+      expect(result.concepts).toBe(concepts);
+    }
+  );
   const enrichmentPayloadResponse = {
     ok: true,
     json: async () => ({
@@ -215,6 +377,77 @@ describe('MarketingEnrichmentServer', () => {
       },
     }),
   };
+
+  it('applies distinct grounded leads only and retains the template structure', async () => {
+    const first = concepts[0];
+    const drafts = [
+      first,
+      { ...first, id: 'second' },
+      { ...first, id: 'third' },
+      { ...first, id: 'fourth' },
+    ];
+    const copy = {
+      headline: 'Video for creators',
+      subheadline: 'Stream your work',
+    };
+    const fetchImpl = jest.fn().mockResolvedValue({
+      ok: true,
+      json: async () => ({
+        message: {
+          content: JSON.stringify({
+            [first.id]: copy,
+            second: copy,
+            third: { ...copy, headline: 'Video with 99% more fans' },
+            fourth: { headline: 'Juggling', subheadline: 'Clowns on parade' },
+          }),
+        },
+      }),
+    });
+    const result = await new MarketingEnrichmentServer({ fetchImpl }).generate(
+      request,
+      drafts
+    );
+    expect(result.applied).toBe(true);
+    expect(result.concepts[0].generationMode).toBe('hybrid');
+    expect(result.concepts[0].subheadline).toBe(first.subheadline);
+    expect(result.concepts[0].channelOutputs[0].blocks[1]).toEqual(
+      first.channelOutputs[0].blocks[1]
+    );
+    expect(result.concepts[0].channelOutputs[0].blocks[0].value).toBe(
+      copy.headline
+    );
+    expect(
+      result.concepts[0].materialOutputs[0].surfaces[0].textBlocks[0].value
+    ).toBe(copy.headline);
+    expect(result.concepts.slice(1)).toEqual(drafts.slice(1));
+    const call = JSON.parse(fetchImpl.mock.calls[0][1].body);
+    expect(call.format.required).toEqual(drafts.map((d) => d.id));
+    expect(call.messages[1].content).not.toContain('Base web headline');
+  });
+
+  it('aborts a stalled model and retains the complete template set', async () => {
+    jest.useFakeTimers();
+    try {
+      const server = new MarketingEnrichmentServer({
+        timeoutMs: 100,
+        fetchImpl: (_url, init) =>
+          new Promise((_resolve, reject) => {
+            init?.signal?.addEventListener('abort', () =>
+              reject(new Error('timed out'))
+            );
+          }),
+      });
+      const pending = server.generate(request, concepts);
+      jest.advanceTimersByTime(100);
+      expect(await pending).toMatchObject({
+        applied: false,
+        concepts,
+        usage: null,
+      });
+    } finally {
+      jest.useRealTimers();
+    }
+  });
 
   it('returns deterministic concepts and no usage when the model endpoint is unavailable', async () => {
     const server = new MarketingEnrichmentServer({

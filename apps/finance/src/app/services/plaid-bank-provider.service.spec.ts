@@ -13,6 +13,9 @@ describe('PlaidBankProviderService', () => {
   const build = (env: Record<string, string | undefined> = {}) => {
     process.env = {
       ...originalEnv,
+      FINANCE_BANKING_MODE: 'sandbox',
+      FINANCE_BANK_ACTIVE_KEY: 'A',
+      FINANCE_BANK_KEY_A: 'af'.repeat(32),
       PLAID_CLIENT_ID: 'client-1',
       PLAID_SECRET: 'secret-1',
       PLAID_ENV: 'sandbox',
@@ -71,29 +74,19 @@ describe('PlaidBankProviderService', () => {
       );
     });
 
-    it('targets the development host', async () => {
-      const service = build({ PLAID_ENV: 'development' });
-      respondWith({ link_token: 'tok' });
-
-      await service.createLinkToken({ userId: 'u', profileId: 'p' } as never);
-
-      expect(fetchMock.mock.calls[0][0]).toContain(
-        'https://development.plaid.com'
-      );
+    it.each([
+      { PLAID_ENV: 'production' },
+      { PLAID_ENV: 'development' },
+      { FINANCE_BANKING_MODE: '' },
+      { FINANCE_BANK_KEY_A: 'bad' },
+    ])('fails closed when configuration is unsafe', async (env) => {
+      await expect(
+        build(env).createLinkToken({ userId: 'u', profileId: 'p' } as never)
+      ).rejects.toThrow('disabled');
+      expect(fetchMock).not.toHaveBeenCalled();
     });
 
-    it('targets the production host', async () => {
-      const service = build({ PLAID_ENV: 'production' });
-      respondWith({ link_token: 'tok' });
-
-      await service.createLinkToken({ userId: 'u', profileId: 'p' } as never);
-
-      expect(fetchMock.mock.calls[0][0]).toContain(
-        'https://production.plaid.com'
-      );
-    });
-
-    it('surfaces a failed Plaid response with its status and body', async () => {
+    it('surfaces a failed Plaid response without exposing the response body', async () => {
       const service = build();
       fetchMock.mockResolvedValueOnce({
         ok: false,
@@ -103,7 +96,7 @@ describe('PlaidBankProviderService', () => {
 
       await expect(
         service.createLinkToken({ userId: 'u', profileId: 'p' } as never)
-      ).rejects.toThrow(/400 INVALID_REQUEST/);
+      ).rejects.toThrow(/^Plaid request failed: 400$/);
     });
 
     it('sends the credentials in every request body', async () => {
@@ -138,8 +131,8 @@ describe('PlaidBankProviderService', () => {
         country_codes: ['US'],
         products: ['transactions'],
         user: { client_user_id: 'user-1:profile-1' },
-        redirect_uri: 'https://app.example/return',
       });
+      expect(body.redirect_uri).toBeUndefined();
       expect(result).toEqual({
         provider: 'plaid',
         linkToken: 'tok-1',
@@ -157,7 +150,7 @@ describe('PlaidBankProviderService', () => {
           accounts: [
             {
               account_id: 'acc-1',
-              balances: { current: 250.5 },
+              balances: { current: 250.5, iso_currency_code: 'EUR' },
               mask: '1234',
               name: 'Checking',
               subtype: 'checking',
@@ -190,13 +183,13 @@ describe('PlaidBankProviderService', () => {
             subtype: 'checking',
             type: 'depository',
             balance: 250.5,
-            currency: 'USD',
+            currency: 'EUR',
           },
         ],
       });
     });
 
-    it('treats a null balance as zero', async () => {
+    it('rejects a missing balance and revokes the incomplete link', async () => {
       const service = build();
       respondWith(
         { access_token: 'access-1', item_id: 'item-1' },
@@ -204,22 +197,49 @@ describe('PlaidBankProviderService', () => {
           accounts: [
             {
               account_id: 'acc-1',
-              balances: { current: null },
+              balances: { current: null, iso_currency_code: 'USD' },
               name: 'Savings',
             },
           ],
         }
       );
 
-      const result = await service.exchangePublicToken({
-        publicToken: 'public-1',
-      } as never);
-
-      expect(result.accounts[0].balance).toBe(0);
+      respondWith({ removed: true });
+      await expect(
+        service.exchangePublicToken({ publicToken: 'public-1' } as never)
+      ).rejects.toThrow('unavailable');
+      expect(fetchMock.mock.calls[2][0]).toContain('/item/remove');
     });
   });
 
   describe('syncTransactions', () => {
+    it('returns provider corrections and removals and rejects stalled pagination', async () => {
+      const service = build();
+      respondWith({
+        added: [],
+        modified: [
+          {
+            transaction_id: 'changed',
+            account_id: 'a',
+            amount: 2,
+            date: '2026-12-12',
+            name: 'Bill',
+          },
+        ],
+        removed: [{ transaction_id: 'gone' }],
+        has_more: false,
+        next_cursor: 'next',
+      });
+      expect(await service.syncTransactions('fixture')).toMatchObject({
+        removedIds: ['gone'],
+        transactions: [{ externalTransactionId: 'changed', amount: 2 }],
+      });
+      respondWith({ added: [], has_more: true, next_cursor: 'same' });
+      await expect(service.syncTransactions('fixture', 'same')).rejects.toThrow(
+        'cursor did not advance'
+      );
+    });
+
     it('pages until has_more is false and returns the final cursor', async () => {
       const service = build();
       respondWith(
@@ -369,7 +389,7 @@ describe('PlaidBankProviderService', () => {
         BankConnectionStatus.SYNC_ERROR
       );
       expect(service.mapWebhookStatus('LOGIN_REPAIRED')).toBe(
-        BankConnectionStatus.SYNC_ERROR
+        BankConnectionStatus.HEALTHY
       );
     });
 

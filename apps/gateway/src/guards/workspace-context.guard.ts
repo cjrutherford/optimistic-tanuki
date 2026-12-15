@@ -34,15 +34,22 @@ export class WorkspaceContextGuard implements CanActivate {
     if (!requirement) return true;
 
     const request = context.switchToHttp().getRequest();
-    const slug = request[requirement.source]?.[requirement.path]?.trim();
+    const raw = request[requirement.source]?.[requirement.path];
+    if (raw != null && typeof raw !== 'string')
+      throw new BadRequestException('Invalid workspace selector');
+    const slug = raw?.trim();
     if (!slug) {
       if (requirement.optional) return true;
       throw new BadRequestException('Workspace selector is required');
     }
     const appScopeHeader = request.headers['x-ot-appscope'];
-    const appScope = Array.isArray(appScopeHeader)
+    const callerScope = Array.isArray(appScopeHeader)
       ? appScopeHeader[0]
       : appScopeHeader;
+    const appScope =
+      callerScope === 'owner-console' && requirement.ownerConsoleScope
+        ? requirement.ownerConsoleScope
+        : callerScope;
     if (!appScope) throw new BadRequestException('App scope is required');
 
     const sourceId = requirement.resource
@@ -67,6 +74,19 @@ export class WorkspaceContextGuard implements CanActivate {
       (requirement.kind ? [requirement.kind] : []);
     if (kinds.length === 0) {
       throw new BadRequestException('Workspace kind policy is required');
+    }
+
+    if (callerScope === 'owner-console' && requirement.ownerConsoleOwned) {
+      request.workspaceContext = {
+        ...(await this.resolver.resolveOwnedContext(
+          request.user,
+          kinds,
+          sourceId,
+          requirement.sourceService
+        )),
+        strict: true,
+      };
+      return true;
     }
 
     let resolved: Awaited<

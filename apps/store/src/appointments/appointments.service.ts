@@ -4,7 +4,15 @@ import {
   Injectable,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { LessThanOrEqual, MoreThanOrEqual, Repository } from 'typeorm';
+import {
+  In,
+  Not,
+  EntityManager,
+  IsNull,
+  LessThan,
+  MoreThan,
+  Repository,
+} from 'typeorm';
 import {
   AvailabilityOverrideMode,
   CreateAppointmentDto,
@@ -36,17 +44,32 @@ export class AppointmentsService {
   async create(
     createAppointmentDto: CreateAppointmentDto
   ): Promise<AppointmentEntity> {
-    await this.assertAvailableWindow(createAppointmentDto);
-
-    const appointment = this.appointmentRepository.create({
-      ...createAppointmentDto,
-      status: 'pending',
-    });
-    return this.appointmentRepository.save(appointment);
+    return this.appointmentRepository.manager.transaction(
+      'READ COMMITTED',
+      async (manager) => {
+        await this.lockWindow(createAppointmentDto, manager);
+        const repo = manager.getRepository(AppointmentEntity);
+        return repo.save(
+          repo.create({ ...createAppointmentDto, status: 'pending' })
+        );
+      }
+    );
   }
 
+  async lockWindow(
+    createAppointmentDto: CreateAppointmentDto,
+    manager: EntityManager
+  ) {
+    // Lock before reading availability so a waiting writer sees the previous commit.
+    await manager.query(
+      "SELECT pg_advisory_xact_lock(hashtextextended('store-booking:' || $1,0))",
+      [createAppointmentDto.ownerId?.toLowerCase() || 'unassigned']
+    );
+    await this.assertAvailableWindow(createAppointmentDto, manager);
+  }
   private async assertAvailableWindow(
-    createAppointmentDto: CreateAppointmentDto
+    createAppointmentDto: CreateAppointmentDto,
+    manager: EntityManager
   ): Promise<void> {
     const start = new Date(createAppointmentDto.startTime);
     const end = new Date(createAppointmentDto.endTime);
@@ -59,15 +82,17 @@ export class AppointmentsService {
       throw new BadRequestException('Booking window is invalid.');
     }
 
-    const overrides = await this.availabilityOverrideRepository.find({
-      where: {
-        ownerId: createAppointmentDto.ownerId ?? null,
-        isActive: true,
-        startTime: LessThanOrEqual(end),
-        endTime: MoreThanOrEqual(start),
-      },
-      order: { startTime: 'ASC' },
-    });
+    const overrides = await manager
+      .getRepository(AvailabilityOverrideEntity)
+      .find({
+        where: {
+          ownerId: createAppointmentDto.ownerId ?? IsNull(),
+          isActive: true,
+          startTime: LessThan(end),
+          endTime: MoreThan(start),
+        },
+        order: { startTime: 'ASC' },
+      });
 
     const blockingOverride = overrides.find(
       (entry) => entry.mode === AvailabilityOverrideMode.BLOCKED
@@ -77,44 +102,57 @@ export class AppointmentsService {
     }
 
     const openingOverride = overrides.find(
-      (entry) => entry.mode === AvailabilityOverrideMode.AVAILABLE
+      (entry) =>
+        entry.mode === AvailabilityOverrideMode.AVAILABLE &&
+        new Date(entry.startTime) <= start &&
+        new Date(entry.endTime) >= end
     );
-    if (openingOverride) {
-      return;
-    }
+    if (!openingOverride) {
+      const dayOfWeek = this.getDayOfWeekInBookingTimeZone(start);
+      const matchingAvailabilities = await manager
+        .getRepository(AvailabilityEntity)
+        .find({
+          where: {
+            ownerId: createAppointmentDto.ownerId ?? IsNull(),
+            dayOfWeek,
+            isActive: true,
+          },
+          order: { startTime: 'ASC' },
+        });
 
-    const dayOfWeek = this.getDayOfWeekInBookingTimeZone(start);
-    const matchingAvailabilities = await this.availabilityRepository.find({
-      where: {
-        ownerId: createAppointmentDto.ownerId ?? null,
-        dayOfWeek,
-        isActive: true,
-      },
-      order: { startTime: 'ASC' },
-    });
-
-    const startClock = this.toTimeStringInBookingTimeZone(start);
-    const endClock = this.toTimeStringInBookingTimeZone(end);
-    const match = matchingAvailabilities.find(
-      (entry) => entry.startTime <= startClock && entry.endTime >= endClock
-    );
-
-    if (!match) {
-      throw new BadRequestException(
-        'Selected time is outside the published availability.'
+      const startClock = this.toTimeStringInBookingTimeZone(start);
+      const endClock = this.toTimeStringInBookingTimeZone(end);
+      const match = matchingAvailabilities.find(
+        (entry) => entry.startTime <= startClock && entry.endTime >= endClock
       );
-    }
 
-    const conflictingAppointments = await this.appointmentRepository.find({
-      where: {
-        ownerId: createAppointmentDto.ownerId ?? null,
-        startTime: LessThanOrEqual(end),
-        endTime: MoreThanOrEqual(start),
-      } as never,
-    });
+      if (
+        !match ||
+        endClock <= startClock ||
+        end.getTime() - start.getTime() >= 86400000
+      ) {
+        throw new BadRequestException(
+          'Selected time is outside the published availability.'
+        );
+      }
+    }
+    const conflictingAppointments = await manager
+      .getRepository(AppointmentEntity)
+      .find({
+        where: {
+          ownerId: createAppointmentDto.ownerId ?? IsNull(),
+          ...(!createAppointmentDto.ownerId && createAppointmentDto.resourceId
+            ? { resourceId: createAppointmentDto.resourceId }
+            : {}),
+          startTime: LessThan(end),
+          endTime: MoreThan(start),
+        } as never,
+      });
     const hasConflict = conflictingAppointments.some((appointment) => {
       if (
         appointment.status === 'cancelled' ||
+        appointment.status === 'released' ||
+        appointment.status === 'refunded' ||
         appointment.status === 'denied'
       ) {
         return false;
@@ -238,11 +276,27 @@ export class AppointmentsService {
     });
   }
 
+  private async updateLegacy(id: string, changes: Partial<AppointmentEntity>) {
+    const result = await this.appointmentRepository.update(
+      {
+        id,
+        status: Not(
+          In(['reserved', 'paid', 'fulfilled', 'refunded', 'released'])
+        ),
+      },
+      changes
+    );
+    if (result?.affected === 0)
+      throw new BadRequestException(
+        'Checkout bookings must be managed through their receipt.'
+      );
+  }
+
   async update(
     id: string,
     updateAppointmentDto: UpdateAppointmentDto
   ): Promise<AppointmentEntity> {
-    await this.appointmentRepository.update(id, updateAppointmentDto);
+    await this.updateLegacy(id, updateAppointmentDto);
     return this.findOne(id);
   }
 
@@ -289,7 +343,7 @@ export class AppointmentsService {
       totalCost = hourlyRate * durationHours;
     }
 
-    await this.appointmentRepository.update(id, {
+    await this.updateLegacy(id, {
       status: 'approved',
       hourlyRate,
       totalCost,
@@ -303,7 +357,7 @@ export class AppointmentsService {
     id: string,
     denyDto: DenyAppointmentDto
   ): Promise<AppointmentEntity> {
-    await this.appointmentRepository.update(id, {
+    await this.updateLegacy(id, {
       status: 'denied',
       denialReason: denyDto.denialReason,
     });
@@ -311,7 +365,7 @@ export class AppointmentsService {
   }
 
   async cancel(id: string): Promise<AppointmentEntity> {
-    await this.appointmentRepository.update(id, { status: 'cancelled' });
+    await this.updateLegacy(id, { status: 'cancelled' });
     return this.findOne(id);
   }
 
@@ -323,7 +377,7 @@ export class AppointmentsService {
       const appointment = await this.findOne(id);
       this.assertOwnership(appointment?.ownerId, requesterOwnerId);
     }
-    await this.appointmentRepository.update(id, { status: 'completed' });
+    await this.updateLegacy(id, { status: 'completed' });
     return this.findOne(id);
   }
 

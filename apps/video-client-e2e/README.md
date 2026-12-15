@@ -1,4 +1,4 @@
-# Video Client E2E Tests
+# Signal House E2E Tests
 
 End-to-end tests for the video streaming platform using Playwright.
 
@@ -7,7 +7,51 @@ End-to-end tests for the video streaming platform using Playwright.
 - validates end-to-end video platform behavior across frontend and backend services
 - expects Docker-backed real services for its main workflow
 
-## Running The Suite
+## Release check for upload and playback
+
+Use a fresh, isolated Compose project. This needs Docker Compose with support for `!override`, system Chrome, and FFmpeg with libx264. Run from the repository root with localhost port 8093 free. This test creates a synthetic account and uploads a generated clip. Use only the local stack.
+
+```bash
+export NX_DAEMON=false NX_ISOLATE_PLUGINS=false NX_NO_CLOUD=true
+export E2E_IMAGE_TAG="video-journey-$$"
+video_stack() {
+  docker compose -p "$E2E_IMAGE_TAG" -f e2e/docker-compose.e2e-stack.yaml -f e2e/video-journey.yaml "$@"
+}
+video_stack up -d --build video-client
+curl --retry-all-errors --retry 30 --retry-delay 1 -fsS -o /dev/null http://localhost:8093/api/videos/channels
+pnpm nx run video-client-e2e:e2e:journey
+pnpm nx run video-client-e2e:e2e:visibility
+# Only in this disposable project. The recovery suite interrupts running containers.
+SIGNAL_HOUSE_RECOVERY_PROJECT="$E2E_IMAGE_TAG" pnpm nx run video-client-e2e:e2e:recovery
+# Uses the isolated Videos container to run the operator CLI against test reports.
+SIGNAL_HOUSE_RECOVERY_PROJECT="$E2E_IMAGE_TAG" pnpm nx run video-client-e2e:e2e:operations
+# After collecting results, discard only the disposable project created above.
+video_stack down --volumes
+```
+
+The journey requires successful browser registration, cookie login, channel creation, upload, processing, automatic watch navigation, decoded playback, seeking, reload, anonymous viewing and exact view-count readback. It uses no mocks or conditional skips. The separate `e2e:playback` configuration supplies simulated HTTP responses for isolated player tests.
+
+The visibility suite uses two fresh accounts and a guest. It verifies original and processed files, all HLS segments, listings, scheduling and owner-only changes through deletion.
+
+The capacity case in the recovery suite requires the video-journey project name above. It uses the two-job test ceiling, pauses the worker and starts a temporary second Videos process using the project Compose files. It verifies admission, PostgreSQL lock contention, asset counts and playback. Keep the project isolated and run the suite serially.
+
+The recovery suite pauses, stops and starts the video worker and videos service. Run it serially on an isolated local project with the generated name and the video journey overlay. It checks retry authorization, competing retries, automatic recovery, staging cleanup, upload limits and invalid input. The dropped-transfer test aborts one browser request and retries with the same file. It does not test byte-offset resume.
+
+## Viewing and keyboard checks
+
+The journey target also registers an independent viewer. At 375 pixels wide it checks the homepage, watch page, channel and history. It exercises subscriptions, owner analytics, history opt-in and clearing, and denied requests for another profile.
+
+Run the following from the repository root with system Chrome, Playwright Firefox and WebKit, FFmpeg, and working H.264 codecs for each engine. Linux WebKit needs the GStreamer libav and video parser plugins. The playback suite serves a generated clip and the built browser app through Playwright request interception. It does not need Docker.
+
+```bash
+export NX_DAEMON=false NX_ISOLATE_PLUGINS=false NX_NO_CLOUD=true
+pnpm nx build video-client --configuration=development
+pnpm nx run video-client-e2e:e2e:playback
+```
+
+## Legacy suite
+
+The following older configuration uses a different stack. It can skip downstream scenarios and cannot establish release acceptance.
 
 ### Quick Start
 

@@ -50,3 +50,15 @@ export function moneyAtLeastPercent(
     denominator > ZERO && cents(amount) * SCALE >= denominator * BigInt(percent)
   );
 }
+
+export function moneyCents(value: unknown): number {
+  const result = Number(cents(value));
+  if (!Number.isSafeInteger(result))
+    throw new RangeError('Unsafe money amount.');
+  return result;
+}
+
+export function currencyCode(value: unknown): string | null {
+  const code = typeof value === 'string' ? value.trim().toUpperCase() : '';
+  return /^[A-Z]{3}$/.test(code) ? code : null;
+}

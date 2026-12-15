@@ -15,6 +15,7 @@ jest.mock('node:net', () => ({
 class FakeSocket extends EventEmitter {
   readonly setEncoding = jest.fn();
   readonly write = jest.fn();
+  readonly destroy = jest.fn();
   readonly end = jest.fn();
 }
 
@@ -80,6 +81,17 @@ describe('VideoTranscodeClientService', () => {
     return new VideoTranscodeClientService();
   };
 
+  it('closes a silent worker after the five minute deadline and transport grace', async () => {
+    jest.useFakeTimers();
+    try {
+      const pending = createService().transcode(request);
+      jest.advanceTimersByTime(310000);
+      await expect(pending).rejects.toThrow('VIDEO_TRANSCODER_TIMEOUT');
+      expect(socket.destroy).toHaveBeenCalledTimes(1);
+    } finally {
+      jest.useRealTimers();
+    }
+  });
   it('sends a newline delimited transcode command to the configured worker', async () => {
     const service = createService('transcoder.internal', '4321');
 

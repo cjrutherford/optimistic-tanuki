@@ -2,6 +2,12 @@
 
 Goroutines are lightweight threads managed by the Go runtime. They're the foundation of concurrent programming in Go.
 
+## Read the syntax
+
+Read `go sayHello(name)` as evaluate the function and arguments now, then run the call in a new goroutine. The runtime schedules it. Source order alone cannot tell you when its output will appear.
+
+In `go func() { ... }()`, the first parentheses declare parameters and the final pair invokes the function. Removing that final pair leaves a function value where the go statement requires a call.
+
 ## Starting a Goroutine
 
 ```go

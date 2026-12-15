@@ -33,6 +33,7 @@ type Response struct {
 }
 
 type TranscodeResult struct {
+	ThumbnailPath   string   `json:"thumbnailPath"`
 	PlaybackPath    string   `json:"playbackPath"`
 	HLSManifestPath string   `json:"hlsManifestPath"`
 	HLSSegmentPaths []string `json:"hlsSegmentPaths"`

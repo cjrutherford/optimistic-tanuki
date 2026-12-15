@@ -1,0 +1,1125 @@
+<div class="studio">
+  <header>
+    <otui-button
+      [useGradient]="false"
+      tone="neutral"
+      (action)="home()"
+      [disabled]="!!busy"
+      >Signal Foundry</otui-button
+    >
+    @if(project){<otui-button
+      [useGradient]="false"
+      tone="neutral"
+      (action)="home()"
+      [disabled]="!!busy"
+      >All designs</otui-button
+    >} @else{
+    <nav>
+      <a routerLink="/offers">Saved campaigns</a
+      ><a routerLink="/offers/new">Advanced campaign tools</a>
+    </nav>
+    }
+  </header>
+  @if(storage){<otui-state-message tone="warning" [headline]="storage" />}
+  @if(localWarning){<otui-state-message
+    tone="warning"
+    [headline]="localWarning"
+  />} @if(restoring){<otui-state-message
+    kind="loading"
+    headline="Opening your studio…"
+  />} @else if(!project){ @if(notice){<otui-state-message
+    [headline]="notice"
+  />}
+  <section class="home">
+    <p class="kicker">Design studio</p>
+    <h1>What are you making?</h1>
+    <p>Choose one or more formats. Use one brief for the entire campaign.</p>
+    <div class="gallery">
+      @for(k of keys;track k){
+      <article [class.chosen]="chosen.includes(k)">
+        <figure [class]="k" (click)="choose(k, !chosen.includes(k))">
+          @if(examples[k]){<img
+            [src]="examples[k]"
+            [alt]="formats[k].label + ' example'"
+          />}
+        </figure>
+        <lib-checkbox
+          [label]="formats[k].label"
+          [name]="k"
+          [ngModel]="chosen.includes(k)"
+          (ngModelChange)="choose(k, $event)"
+        />
+        <small>{{ formats[k].size }}</small>
+      </article>
+      }
+    </div>
+    <div class="pickbar">
+      <strong>{{ chosen.length }} selected</strong>
+      @if(chosen.length){<otui-button
+        tone="neutral"
+        [useGradient]="false"
+        (action)="reset()"
+        >Reset</otui-button
+      >} @for(k of chosen;track k){<span>{{ formats[k].label }}</span
+      >}
+      <otui-button
+        [useGradient]="false"
+        [disabled]="!chosen.length"
+        (action)="start(chosen[0])"
+        >Continue</otui-button
+      >
+    </div>
+    @if(recent.length){
+    <h2>Recent designs</h2>
+    <p>
+      Browser storage only. Clearing site data removes these projects and
+      brands.
+    </p>
+    <div class="row">
+      @for(r of recent;track r.id){
+      <otui-button [useGradient]="false" tone="neutral" (action)="open(r)"
+        >{{ r.pieces[r.index].name || 'Untitled' }} ·
+        {{ formats[r.pieces[r.index].format].label
+        }}{{
+          r.draft ? ' · Brief' : r.approvedAt ? ' · Approved' : ''
+        }}</otui-button
+      >
+      }
+    </div>
+    }@else{<otui-state-message
+      headline="Browser storage only. Your designs and brand kits stay on this device."
+    />}
+  </section>
+  }@else{
+  <input
+    hidden
+    type="file"
+    accept="image/jpeg,image/png,image/webp"
+    #file
+    (change)="upload(file)"
+  />
+  <input
+    hidden
+    type="file"
+    accept="image/jpeg,image/png,image/webp"
+    #logo
+    (change)="upload(logo, true)"
+  />
+  <div class="activity">
+    <div class="summary">
+      <strong>{{
+        project.draft
+          ? 'Brief · ' + chosen.length + ' selected'
+          : readyCount + ' of ' + project.pieces.length + ' ready'
+      }}</strong>
+      <span class="save" role="status">{{ saved }}</span>
+      @if(!project.draft && !busy && (project.approvedAt ||
+      state(p)!=='Ready')){<span>{{
+        project.approvedAt ? 'Approved' : state(p)
+      }}</span
+      >}
+      <otui-button
+        [useGradient]="false"
+        tone="neutral"
+        [disabled]="!!busy || exporting"
+        (action)="confirming = !confirming"
+        >{{ confirming ? 'Cancel' : 'Reset' }}</otui-button
+      >
+    </div>
+    @if(confirming){
+    <div class="row">
+      <otui-state-message
+        headline="Start over?"
+        body="Clear the active selection and return to the gallery. Saved designs and brand kits will remain on this device."
+      />
+      <otui-button
+        [useGradient]="false"
+        [disabled]="!!busy || exporting"
+        (action)="reset()"
+        >Confirm reset</otui-button
+      >
+    </div>
+    } @if(busy){
+    <div class="working">
+      <div role="status">
+        <strong
+          >{{
+            job && !busy.startsWith('Waiting')
+              ? 'Task ' + job + ' of ' + jobCount + ' · '
+              : ''
+          }}{{ busy }}</strong
+        >
+      </div>
+      @if(status()){<small>{{
+        busy.startsWith('Waiting')
+          ? 'Pausing for the request limit'
+          : elapsed + 's elapsed'
+      }}</small>
+      <otui-button [useGradient]="false" tone="neutral" (action)="stopWaiting()"
+        >Stop waiting</otui-button
+      >}
+    </div>
+    } @if(exporting){<otui-state-message
+      kind="loading"
+      headline="Preparing files…"
+    />}
+  </div>
+  @if(error){<otui-state-message
+    [hideIcon]="true"
+    tone="warning"
+    [headline]="error"
+  />} @if(notice){<otui-state-message [hideIcon]="true" [headline]="notice" />}
+  <ng-template #eventFields>
+    <lib-text-input
+      name="eventDate"
+      label="Date and time"
+      [ngModel]="p.eventDate"
+      (ngModelChange)="patch({ eventDate: $event })"
+    />
+    <lib-text-input
+      name="venue"
+      label="Venue"
+      [ngModel]="p.venue"
+      (ngModelChange)="patch({ venue: $event })"
+    />
+  </ng-template>
+  <ng-template #cardFields>
+    @for(k of contactKeys;track k){<lib-text-input
+      [name]="k"
+      [label]="contacts[k]"
+      [ngModel]="p[k]"
+      (ngModelChange)="changeText(k, $event)"
+    />}
+    <lib-checkbox
+      label="Include QR code for website or action link"
+      name="qr"
+      [ngModel]="p.qr"
+      (ngModelChange)="patch({ qr: $event })"
+    />
+  </ng-template>
+  <ng-template #mailFields>
+    @for(k of mailKeys;track k){<lib-text-input
+      [name]="k"
+      [label]="mailing[k]"
+      [ngModel]="p[k]"
+      (ngModelChange)="changeText(k, $event)"
+    />}
+    <lib-text-input
+      name="ctaLink"
+      label="Email action link"
+      [ngModel]="p.link"
+      (ngModelChange)="patch({ link: $event })"
+    />
+  </ng-template>
+  <ng-template #palette
+    ><div class="row">
+      @for(t of styles;track t[0]){<otui-button
+        tone="neutral"
+        [attr.aria-current]="p.style === $index ? true : null"
+        (action)="theme($index)"
+        >{{ t[0] }}</otui-button
+      >}
+    </div></ng-template
+  >
+  @if(project.draft){
+  <section class="brief">
+    <aside>
+      <p class="kicker">One brief · {{ chosen.length }} selected</p>
+      <h1>
+        {{ chosen.length === 1 ? formats[p.format].label : 'Your campaign' }}
+      </h1>
+      <div class="format-list">
+        @for(k of keys;track k){<lib-checkbox
+          [label]="formats[k].label"
+          [name]="k"
+          [ngModel]="chosen.includes(k)"
+          (ngModelChange)="choose(k, $event)"
+        />}
+      </div>
+      <div class="mini">
+        @for(k of chosen;track k){
+        <figure>
+          <img
+            [src]="draftThumbs[k] || examples[k]"
+            [alt]="formats[k].label + ' preview'"
+          />
+        </figure>
+        }
+      </div>
+      <p>
+        {{
+          p.brief
+            ? 'Layout previews. Check the final text and crops after generation.'
+            : 'Example layouts. Add your own offer to preview your campaign.'
+        }}
+      </p>
+    </aside>
+    <section class="fields">
+      @if(brands.length){
+      <div class="row">
+        @for(b of brands;track b.name){<otui-button
+          [useGradient]="false"
+          tone="neutral"
+          (action)="patch(b)"
+          >Use {{ b.name }}</otui-button
+        >}
+      </div>
+      }
+      <lib-text-area
+        label="What are you promoting?"
+        name="brief"
+        placeholder="Same-day bicycle repairs in Tifton. Walk-ins welcome until 5 pm."
+        [maxlength]="500"
+        [ngModel]="p.brief"
+        (ngModelChange)="patch({ brief: $event })"
+      />
+      @if(facts.name||facts.action){
+      <otui-button [useGradient]="false" tone="neutral" (action)="useFacts()"
+        >Use details from the brief · {{ facts.name }} {{ facts.action }}
+        {{ facts.link }}</otui-button
+      >
+      }
+      <lib-text-input
+        label="Business or event name"
+        name="business"
+        [maxlength]="100"
+        [ngModel]="p.name"
+        (ngModelChange)="patch({ name: $event })"
+      />
+      <lib-text-input
+        label="What should people do next?"
+        name="action"
+        placeholder="Call 555-0142 to book a repair"
+        [maxlength]="150"
+        [ngModel]="p.action"
+        (ngModelChange)="patch({ action: $event })"
+      />
+      <details>
+        <summary>Audience and destination link</summary>
+        <lib-text-input
+          label="Who is this for?"
+          name="audience"
+          [ngModel]="p.audience"
+          (ngModelChange)="patch({ audience: $event })"
+        />
+        @if(!chosen.includes('email')){<lib-text-input
+          label="Destination link"
+          name="link"
+          placeholder="https://"
+          [ngModel]="p.link"
+          (ngModelChange)="patch({ link: $event })"
+        />}
+      </details>
+      <lib-checkbox
+        name="event"
+        label="This is an event"
+        [ngModel]="p.event"
+        (ngModelChange)="patch({ event: $event })"
+      />
+      @if(p.event){<ng-container *ngTemplateOutlet="eventFields" />}
+      @if(chosen.includes('card')){
+      <details open>
+        <summary>Business card details</summary>
+        <ng-container *ngTemplateOutlet="cardFields" />
+      </details>
+      } @if(chosen.includes('email')){
+      <details open>
+        <summary>Email delivery details</summary>
+        <ng-container *ngTemplateOutlet="mailFields" />
+      </details>
+      } @if(chosen.includes('brochure')){
+      <details open>
+        <summary>Brochure content</summary>
+        <p>These details also guide the writer across your campaign.</p>
+        <lib-text-area
+          label="Inside left · customer need"
+          name="need"
+          [ngModel]="p.insideLeft"
+          (ngModelChange)="patch({ insideLeft: $event })"
+        />
+        <lib-text-area
+          label="Inside right · next steps"
+          name="nextSteps"
+          [ngModel]="p.insideRight"
+          (ngModelChange)="patch({ insideRight: $event })"
+        />
+      </details>
+      }
+      <details>
+        <summary>Shared look and colors · {{ styles[p.style][0] }}</summary>
+        <p>
+          Blueprint combines midnight blue and mint with layouts designed for
+          technical services. Choosing a look replaces the three colors below.
+        </p>
+        <ng-container *ngTemplateOutlet="palette" />
+        @for(k of colors;track k){<lib-text-input
+          [colorPicker]="true"
+          [label]="k"
+          [name]="k"
+          [ngModel]="p[k]"
+          (ngModelChange)="color(k, $event)"
+        />}
+        <otui-button tone="neutral" (action)="logo.click()"
+          >Upload logo</otui-button
+        >
+      </details>
+      @if(api.enabled()||write){<lib-checkbox
+        label="Write copy with AI using my brief and contact details"
+        name="write"
+        [ngModel]="write"
+        (ngModelChange)="write = $event; save()"
+      />}
+      <lib-select
+        name="picture"
+        label="Artwork"
+        [options]="pictureChoices()"
+        [ngModel]="picture"
+        (ngModelChange)="picture = $event; save(); updateDraft()"
+      />
+      @if(picture==='upload'){<otui-button
+        [useGradient]="false"
+        tone="neutral"
+        (action)="file.click()"
+        >{{ p.photo ? 'Replace photo' : 'Choose a photo' }}</otui-button
+      >} @if(picture==='generate'){
+      <lib-checkbox
+        label="Miniature studio series for software and digital products"
+        name="miniatureSeries"
+        [ngModel]="p.miniatureSeries"
+        (ngModelChange)="patch({ miniatureSeries: $event })"
+      />
+      @if(p.miniatureSeries){
+      <p>
+        The offer and customer problem guide each miniature scene. Use the
+        description for lighting, materials and colors.
+      </p>
+      }
+      <lib-text-area
+        name="prompt"
+        label="Describe the image (optional)"
+        [rows]="2"
+        placeholder="An orange bicycle outside a repair shop"
+        [ngModel]="p.prompt"
+        (ngModelChange)="patch({ prompt: $event })"
+      />} @if(write||picture==='generate'){
+      <p>
+        Selected AI services receive your brief for copy. Artwork uses your
+        description, or the offer and customer problem. They may retain these
+        details.
+      </p>
+      @if(api.campaignQueue()){
+      <p>
+        Campaign generation continues when this tab closes. Reopen in this
+        browser to collect it. The server keeps the brief and results for up to
+        24 hours and removes them after collection.
+      </p>
+      @if(write){
+      <p>
+        The writer plans the campaign and reviews the drafts together before
+        saving them.
+      </p>
+      } @if(picture==='generate' && api.visionReview()){
+      <lib-checkbox
+        label="Review generated images with the vision model and retry weak images once"
+        name="reviewImages"
+        [ngModel]="reviewImages"
+        (ngModelChange)="reviewImages = $event; save()"
+      />
+      <small
+        >The vision model receives each generated image and its prompt. Review
+        can take several more minutes.</small
+      >
+      } } } @if(chosen.includes('brochure') && picture==='generate'){
+      <p>
+        Brochure artwork includes five images. The cover, fold-in flap and three
+        inside panels each get a separate request. The back stays clear for
+        contact details. The renderer receives the offer and relevant panel
+        text.
+      </p>
+      } @if(missing){
+      <p role="status">Still needed · {{ missing }}</p>
+      }
+      @if((write&&!api.enabled())||(picture==='generate'&&!api.imagesEnabled())){<otui-state-message
+        tone="warning"
+        headline="Selected AI service unavailable. Wait for it to reconnect or change your selection."
+      />}
+      <otui-button
+        [useGradient]="false"
+        [disabled]="!canCreate || !!busy"
+        (action)="create()"
+        >{{
+          chosen.length > 1 ? 'Create campaign' : 'Create my design'
+        }}</otui-button
+      >
+    </section>
+  </section>
+  }@else{
+  <div class="tools">
+    <strong>{{ formats[p.format].label }} · {{ p.name }}</strong>
+    <otui-button
+      [useGradient]="false"
+      tone="neutral"
+      [disabled]="!past.length || !!busy"
+      (action)="travel(true)"
+      >Undo</otui-button
+    >
+    <otui-button
+      [useGradient]="false"
+      tone="neutral"
+      [disabled]="!future.length || !!busy"
+      (action)="travel(false)"
+      >Redo</otui-button
+    >
+    @if(p.format!=='email'){<otui-button
+      [useGradient]="false"
+      tone="neutral"
+      (action)="zoom = !zoom; persist()"
+      >{{ zoom ? 'Fit page' : 'Zoom in' }}</otui-button
+    >}
+    <otui-button
+      class="download-tool"
+      [disabled]="locked"
+      [useGradient]="false"
+      (action)="select('download')"
+      >Download</otui-button
+    >
+  </div>
+  @if(project.jobKey&&!busy){
+  <div class="row">
+    <otui-button (action)="reconnect()">Reconnect to campaign</otui-button
+    ><otui-button tone="neutral" (action)="cancelJob()"
+      >Cancel job and discard server results</otui-button
+    >
+  </div>
+  } @if(project.review;as review){
+  <details>
+    <summary>
+      Campaign direction and review · {{ review.notes.length }} notes
+    </summary>
+    @if(review.direction;as plan){
+    <h3>{{ plan.concept }}</h3>
+    <p>{{ plan.message }}</p>
+    <p>{{ plan.visual }}</p>
+    } @for(note of review.notes;track $index){
+    <p>{{ note }}</p>
+    } @if(review.images.length){
+    <details>
+      <summary>Generation prompts</summary>
+      @for(image of review.images;track $index){
+      <p>
+        <strong
+          >{{ formats[image.format].label }} ·
+          {{ panelLabel(image.task) }}</strong
+        >
+        {{ image.prompt }}
+      </p>
+      }
+    </details>
+    }
+  </details>
+  } @if(p.pending&&!busy&&!project.jobKey){
+  <div class="row">
+    <otui-state-message
+      tone="warning"
+      [headline]="'Unfinished work · ' + pendingLabel(p)"
+    />
+    <otui-button [useGradient]="false" (action)="run()"
+      >Retry unfinished work</otui-button
+    ><otui-button [useGradient]="false" tone="neutral" (action)="dismiss()"
+      >Keep current version</otui-button
+    >
+  </div>
+  } @if(project.pieces.length>1){
+  <section class="overview" aria-label="Campaign overview">
+    @for(v of project.pieces;track $index){
+    <article [class.current]="project.index === $index">
+      @if(thumbs.get(v)&&v.format!=='email'){<img
+        [src]="thumbs.get(v)"
+        alt=""
+      />}
+      <div>
+        <otui-button
+          [useGradient]="false"
+          tone="neutral"
+          (action)="setup($index)"
+          >{{ formats[v.format].label }} ·
+          {{ generating === $index ? 'Generating' : state(v) }}</otui-button
+        >
+        @if(v.pending){<small
+          >Copy {{ v.pending.includes('copy') ? 'pending' : 'ready' }} · Artwork
+          {{
+            v.pending.split(' ').some(isArtTask) ? 'pending' : 'ready'
+          }}</small
+        >} @if(problems(v).length){<small>{{ problems(v)[0] }}</small
+        >}
+      </div>
+    </article>
+    }
+  </section>
+  }
+  <div class="desk">
+    <div class="mobile-controls">
+      @if(project.pieces.length>1){<lib-select
+        label="Current piece"
+        name="currentPiece"
+        [disabled]="!!busy && generating < 0"
+        [options]="mobilePieces"
+        [ngModel]="project.index.toString()"
+        (ngModelChange)="switchTo(+$event)"
+      />}
+      <lib-select
+        label="Editing tool"
+        name="editingTool"
+        [disabled]="locked"
+        [options]="mobileTools"
+        [ngModel]="panel"
+        (ngModelChange)="select($event)"
+      />
+    </div>
+    <nav aria-label="Edit design">
+      @for(v of project.pieces;track $index){<otui-button
+        [useGradient]="false"
+        [tone]="project.index === $index ? 'brand' : 'neutral'"
+        (action)="switchTo($index)"
+        >{{ $index + 1 }} · {{ formats[v.format].label }}</otui-button
+      >}
+      <hr />
+      <otui-button [useGradient]="false" (action)="select('setup')"
+        >Asset setup</otui-button
+      >
+      @for(k of visibleFields;track k){<otui-button
+        [useGradient]="false"
+        tone="neutral"
+        (action)="select(k)"
+        >{{ labels[k] }}</otui-button
+      >}
+      <otui-button
+        [useGradient]="false"
+        tone="neutral"
+        (action)="select('photo')"
+        >Picture</otui-button
+      >
+      <otui-button
+        [useGradient]="false"
+        tone="neutral"
+        (action)="select('design')"
+        >Layout &amp; type</otui-button
+      >
+      <otui-button
+        [useGradient]="false"
+        tone="neutral"
+        (action)="select('brand')"
+        >Brand kit</otui-button
+      >
+      <otui-button
+        [useGradient]="false"
+        tone="neutral"
+        (action)="select('brief')"
+        >Creative brief</otui-button
+      >
+      <otui-button
+        [useGradient]="false"
+        tone="neutral"
+        (action)="select('match')"
+        >Matching pieces</otui-button
+      >
+    </nav>
+    <div class="stage" [class.zoom]="zoom">
+      @if(!preview && !error && p.format!=='email'){<otui-state-message
+        kind="loading"
+        headline="Rendering preview…"
+      />} @if(p.format==='email'){
+      <article class="mail">
+        <strong>Subject · {{ p.headline }}</strong>
+        <p>{{ p.preheader }}</p>
+        <iframe sandbox title="Email preview" [srcdoc]="emailPreview"></iframe>
+      </article>
+      } @else if(preview){<img
+        [src]="preview"
+        [alt]="p.name + ' — ' + p.headline + ' — ' + p.body + ' — ' + p.action"
+        (click)="hit($event)"
+      />} @if((p.format==='brochure'||p.format==='card')&&insidePreview){
+      <small>{{
+        p.format === 'card'
+          ? 'Front above · Back below'
+          : 'Outside above · Inside below'
+      }}</small>
+      <img
+        [src]="insidePreview"
+        [alt]="
+          p.format === 'card'
+            ? p.contact + ' ' + p.phone + ' ' + p.email
+            : p.insideLeft + ' ' + p.insideCenter + ' ' + p.insideRight
+        "
+        (click)="insideHit($event)"
+      />
+      }
+      <small
+        >{{ dimensions(p).label }} ·
+        {{
+          p.format === 'email' ? 'Email draft' : 'Select an element to edit it'
+        }}</small
+      >
+    </div>
+    <section id="inspector" class="fields" [attr.inert]="locked ? '' : null">
+      @if(proof){@for(e of proof.errors;track e){<otui-state-message
+        tone="warning"
+        [headline]="e"
+      /><otui-button
+        tone="neutral"
+        [useGradient]="false"
+        (action)="resolveProblem(e)"
+        >Review issue {{ $index + 1 }}</otui-button
+      >}} @if(panel==='setup'){
+      <h2>{{ formats[p.format].label }} setup</h2>
+      @if(options.length>1){<lib-select
+        label="Size and orientation"
+        name="size"
+        [options]="options"
+        [ngModel]="p.variant.toString()"
+        (ngModelChange)="resize($event)"
+      />} @if(printFormat(p.format)){<lib-checkbox
+        name="bleed"
+        label="Add ⅛ inch paper-color bleed to the PDF"
+        [ngModel]="p.bleed"
+        (ngModelChange)="patch({ bleed: $event })"
+      />} @if(p.event){<ng-container *ngTemplateOutlet="eventFields" />}
+      @if(p.format==='flyer'||p.format==='poster'){
+      <lib-text-input
+        label="Booking or contact link"
+        name="printLink"
+        [ngModel]="p.link"
+        (ngModelChange)="patch({ link: $event })"
+      />
+      <lib-checkbox
+        label="Print a QR code for this link"
+        name="printQR"
+        [ngModel]="p.qr"
+        (ngModelChange)="patch({ qr: $event })"
+      />
+      } @if(p.format==='card'){<ng-container *ngTemplateOutlet="cardFields" />}
+      @if(p.format==='email'){<ng-container *ngTemplateOutlet="mailFields" />}
+      @if(p.format==='ad'){<lib-text-input
+        name="maxKB"
+        label="Maximum PNG size in KB (optional)"
+        [ngModel]="p.maxKB"
+        (ngModelChange)="patch({ maxKB: $event })"
+      />} @if(p.format==='social'){
+      <lib-text-area
+        label="Social caption"
+        name="socialCopy"
+        [ngModel]="p.caption"
+        (ngModelChange)="patch({ caption: $event, customCaption: true })"
+      />
+      <lib-text-input
+        label="Hashtags"
+        name="hashtags"
+        [ngModel]="p.hashtags"
+        (ngModelChange)="patch({ hashtags: $event })"
+      />
+      } @if(p.format==='brochure'){ @if(api.imagesEnabled() &&
+      missingPanels(p).length && !p.pending){
+      <p>
+        Generate {{ missingPanels(p).length }} panel images using your offer and
+        panel text. Existing pictures and text-only choices are preserved.
+      </p>
+      <otui-button [disabled]="!!busy" (action)="generatePanels()"
+        >Generate missing panel images</otui-button
+      >
+      }
+      <div class="row">
+        @for(v of panels;track v.key){<otui-button
+          [useGradient]="false"
+          [tone]="panelKey === $index ? 'brand' : 'neutral'"
+          (action)="panelKey = $index; persist()"
+          >{{ v.label }}</otui-button
+        >}
+      </div>
+      <lib-text-area
+        [name]="currentPanel.key"
+        [label]="currentPanel.label + ' text'"
+        [placeholder]="currentPanel.hint"
+        [ngModel]="p[currentPanel.key]"
+        (ngModelChange)="changeText(currentPanel.key, $event)"
+      />
+      <lib-select
+        name="placement"
+        label="Panel layout"
+        [options]="layoutOptions"
+        [ngModel]="placement"
+        (ngModelChange)="place($event)"
+      />
+      <input
+        hidden
+        type="file"
+        accept="image/jpeg,image/png,image/webp"
+        #panelFile
+        (change)="panelPhoto(panelFile)"
+      />
+      <otui-button tone="neutral" (action)="panelFile.click()"
+        >Choose panel picture</otui-button
+      >
+      @if(p.panelPhotos[currentPanel.key]){<otui-button
+        tone="neutral"
+        (action)="useCampaignArt()"
+        >Use campaign artwork</otui-button
+      >} }
+      <p>{{ state(p) }} · Review wording, contact details and cropping.</p>
+      <otui-button tone="neutral" (action)="select('headline')"
+        >Edit headline</otui-button
+      >
+      } @if(field;as key){
+      <h2>{{ labels[key] }}</h2>
+      <lib-text-area
+        name="editText"
+        [label]="
+          p.format === 'email' && key === 'headline' ? 'Subject' : labels[key]
+        "
+        [ngModel]="p[key]"
+        (ngModelChange)="edit(key, $event)"
+      />
+      @if(key==='action'){<lib-text-input
+        name="destination"
+        label="Destination link"
+        [ngModel]="p.link"
+        (ngModelChange)="patch({ link: $event })"
+      />} @if((key==='headline'||key==='body')&&api.enabled()){
+      <p>
+        Send the brief and contact details to the writer. Review the suggestion
+        before applying it.
+      </p>
+      <otui-button [useGradient]="false" tone="neutral" (action)="run('copy')"
+        >Suggest another version</otui-button
+      >
+      <otui-button
+        [useGradient]="false"
+        tone="neutral"
+        (action)="run('copy', true)"
+        >Try a shorter version</otui-button
+      >} @if(p.format==='social'){<lib-text-area
+        name="caption"
+        label="Post caption"
+        [ngModel]="p.caption"
+        (ngModelChange)="patch({ caption: $event, customCaption: true })"
+      />} } @if(panel==='brief'){
+      <h2>Creative brief</h2>
+      <lib-text-area
+        name="revisedBrief"
+        label="Brief for future suggestions"
+        [maxlength]="500"
+        [ngModel]="p.brief"
+        (ngModelChange)="patch({ brief: $event })"
+      />
+      <p>Changes here leave the current design intact.</p>
+      <p>{{ p.audience }}</p>
+      <p>{{ p.written ? 'AI-assisted copy' : 'Your own copy' }}</p>
+      <p>{{ p.source }}</p>
+      @if(api.enabled()){
+      <lib-text-area
+        label="Customer problem for the writer"
+        name="customerProblem"
+        [ngModel]="p.insideLeft"
+        (ngModelChange)="patch({ insideLeft: $event })"
+      />
+      @if(p.format==='brochure'){<small
+        >This also updates the inside left panel.</small
+      >}
+      <p>
+        The writer will receive this brief, the customer problem and the next
+        step. Review the proposed copy before applying it.
+      </p>
+      <otui-button
+        [disabled]="!!busy"
+        [useGradient]="false"
+        (action)="run('copy')"
+        >Suggest copy for this piece</otui-button
+      >
+      } } @if(panel==='photo'){
+      <h2>Picture</h2>
+      <p>
+        {{
+          p.photo
+            ? 'Current image · ' + (p.source || 'Saved photo')
+            : p.illustrate
+            ? 'Built-in illustration'
+            : 'No image applied'
+        }}
+      </p>
+      @if(api.imagesEnabled()){
+      <lib-checkbox
+        label="Miniature studio series for software and digital products"
+        name="pieceSeries"
+        [ngModel]="p.miniatureSeries"
+        (ngModelChange)="patch({ miniatureSeries: $event })"
+      />
+      }
+      <otui-button [useGradient]="false" tone="neutral" (action)="file.click()"
+        >Upload photo</otui-button
+      >
+      @if(api.imagesEnabled()){
+      <lib-text-area
+        label="Image description"
+        name="image"
+        [ngModel]="p.prompt"
+        (ngModelChange)="patch({ prompt: $event })"
+      />
+      <details>
+        <summary>What the image generator will receive</summary>
+        <p>{{ artPrompt(p) }}</p>
+        @if(p.format==='brochure'){ @for(key of panelTasks;track key){
+        <p>
+          <strong>{{ panelLabel(key) }}</strong> · {{ artPrompt(p, key) }}
+        </p>
+        } }
+      </details>
+      <otui-button [useGradient]="false" (action)="run('picture')"
+        >Generate picture</otui-button
+      >}
+      <div class="row">
+        <otui-button
+          [useGradient]="false"
+          tone="neutral"
+          (action)="crop(-0.1, 0, 0)"
+          >Left</otui-button
+        ><otui-button
+          [useGradient]="false"
+          tone="neutral"
+          (action)="crop(0.1, 0, 0)"
+          >Right</otui-button
+        >
+        <otui-button
+          [useGradient]="false"
+          tone="neutral"
+          (action)="crop(0, -0.1, 0)"
+          >Up</otui-button
+        ><otui-button
+          [useGradient]="false"
+          tone="neutral"
+          (action)="crop(0, 0.1, 0)"
+          >Down</otui-button
+        >
+        <otui-button
+          [useGradient]="false"
+          tone="neutral"
+          (action)="crop(0, 0, 0.2)"
+          >Enlarge</otui-button
+        ><otui-button
+          [useGradient]="false"
+          tone="neutral"
+          (action)="crop(0, 0, -0.2)"
+          >Reduce</otui-button
+        >
+      </div>
+      <otui-button
+        [useGradient]="false"
+        tone="neutral"
+        (action)="patch({ photo: '', source: '', illustrate: true })"
+        >Use illustration</otui-button
+      >
+      <otui-button
+        [useGradient]="false"
+        tone="neutral"
+        (action)="patch({ photo: '', source: '', illustrate: false })"
+        >Remove picture</otui-button
+      >
+      } @if(suggestion;as s){@if(s.photo){<img
+        [src]="s.photo"
+        alt="Suggested picture"
+      />}@else{ @if(s.headline){<strong>{{ s.headline }}</strong
+      >} @if(s.body && p.format!=='card'){
+      <p>{{ s.body }}</p>
+      } @if(s.caption){
+      <p>{{ s.caption }}</p>
+      } @if(s.insideCenter){
+      <p>{{ s.insideCenter }}</p>
+      } }
+      <otui-button [useGradient]="false" (action)="patch(s)"
+        >Apply suggestion</otui-button
+      ><otui-button
+        [useGradient]="false"
+        tone="neutral"
+        (action)="suggestion = undefined"
+        >Discard</otui-button
+      >} @if(panel==='design'){
+      <h2>Layout &amp; type</h2>
+      <p>Each layout includes a palette. Undo restores your previous colors.</p>
+      <div class="row">
+        @for(t of styles;track t[0]){<otui-button
+          [useGradient]="false"
+          tone="neutral"
+          (action)="theme($index)"
+          ><span class="swatch" [style.background]="t[1]" [style.color]="t[2]"
+            >Aa</span
+          >{{ t[0] }}</otui-button
+        >}
+      </div>
+      <lib-select
+        label="Headline typeface"
+        name="font"
+        [options]="faces"
+        [ngModel]="p.font"
+        (ngModelChange)="patch({ font: $event })"
+      />
+      <div class="row">
+        <otui-button
+          [useGradient]="false"
+          tone="neutral"
+          [disabled]="p.size <= 0.6"
+          (action)="patch({ size: p.size - 0.1 })"
+          >Smaller</otui-button
+        >
+        <otui-button
+          [useGradient]="false"
+          tone="neutral"
+          [disabled]="p.size >= 1.5"
+          (action)="patch({ size: p.size + 0.1 })"
+          >Larger</otui-button
+        >
+      </div>
+      } @if(panel==='brand'){
+      <h2>Brand kit</h2>
+      @for(k of colors;track k){<lib-text-input
+        [colorPicker]="true"
+        [name]="k"
+        [label]="k === 'ink' ? 'Text' : k === 'paper' ? 'Paper' : 'Accent'"
+        [ngModel]="p[k]"
+        (ngModelChange)="color(k, $event)"
+      />}
+      <otui-button [useGradient]="false" tone="neutral" (action)="logo.click()"
+        >Upload logo</otui-button
+      >
+      @if(p.logo){<otui-button
+        [useGradient]="false"
+        tone="neutral"
+        (action)="patch({ logo: '' })"
+        >Remove logo</otui-button
+      >}
+      <p>
+        Save this name, logo, style, colors, contact action and link for future
+        designs. Replaces a kit with the same name.
+      </p>
+      <otui-button
+        [useGradient]="false"
+        [disabled]="!p.name.trim()"
+        (action)="saveBrand()"
+        >Save brand kit</otui-button
+      >} @if(panel==='match'){
+      <h2>Matching pieces</h2>
+      <p>
+        Create a separate version with the same details. Edit each piece
+        independently.
+      </p>
+      @for(k of keys;track k){<otui-button
+        [useGradient]="false"
+        tone="neutral"
+        (action)="add(k)"
+        >Add {{ formats[k].label }}</otui-button
+      >} @if(project.pieces.length>1){
+      <h3>Update selected pieces</h3>
+      <ng-container *ngTemplateOutlet="selection" />
+      <lib-text-input
+        name="old"
+        label="Exact text to find"
+        [(ngModel)]="oldFact"
+      /><lib-text-input
+        name="next"
+        label="Replace with"
+        [(ngModel)]="newFact"
+      />
+      <otui-button
+        [useGradient]="false"
+        [disabled]="
+          !!busy || !selected.length || !oldFact.trim() || !newFact.trim()
+        "
+        (action)="replace()"
+        >Replace in selected pieces</otui-button
+      >}} @if(panel==='download'){
+      <h2>Download</h2>
+      @if(reviewNotes.length){
+      <details open>
+        <summary>Copy review · {{ reviewNotes.length }} suggestions</summary>
+        <ul>
+          @for(note of reviewNotes;track $index){
+          <li>{{ note }}</li>
+          }
+        </ul>
+      </details>
+      } @if(p.format==='email'){<otui-button
+        [disabled]="!ready"
+        (action)="download('html')"
+        >Download HTML email</otui-button
+      >} @if(p.format==='card'){<otui-button
+        [disabled]="!ready"
+        (action)="download('pdf', 'front')"
+        >Front PDF</otui-button
+      ><otui-button [disabled]="!ready" (action)="download('pdf', 'back')"
+        >Back PDF</otui-button
+      >}
+      <p>Check names, dates and contact information against your brief.</p>
+      <p>{{ p.brief }}</p>
+      @for(w of proof?.warnings;track w){<otui-state-message
+        tone="warning"
+        [headline]="w"
+      />} @if(p.format==='email'){<otui-button
+        [useGradient]="false"
+        [disabled]="!ready"
+        (action)="download('eml')"
+        >Download email draft</otui-button
+      >} @else{
+      <otui-button
+        [useGradient]="false"
+        [disabled]="!ready"
+        (action)="download('pdf')"
+        >Download PDF</otui-button
+      >
+      @if(p.format!=='brochure'){<otui-button
+        [useGradient]="false"
+        tone="neutral"
+        [disabled]="!ready"
+        (action)="download('png')"
+        >Download PNG</otui-button
+      >} @if(p.format==='social'){<otui-button
+        [useGradient]="false"
+        tone="neutral"
+        [disabled]="!p.caption.trim() || !ready"
+        (action)="download('txt')"
+        >Download caption</otui-button
+      >}} @if(project.pieces.length>1){
+      <h3>Campaign ZIP</h3>
+      <p>{{ selected.length }} selected. Only ready pieces can be packaged.</p>
+      <otui-button tone="neutral" (action)="selectReady()"
+        >Select ready pieces</otui-button
+      >
+      <ng-container *ngTemplateOutlet="selection" /><otui-button
+        [useGradient]="false"
+        [disabled]="!canZip || exporting"
+        (action)="download('zip')"
+        >Download selected pieces</otui-button
+      >}
+      <otui-button
+        [useGradient]="false"
+        tone="neutral"
+        (action)="select('match')"
+        >Make a matching piece</otui-button
+      >
+      @if(!project.approvedAt){
+      <otui-button [disabled]="!canApprove" (action)="approve()"
+        >Approve campaign</otui-button
+      >
+      <small
+        >Approval closes this campaign and keeps it in Recent designs. All
+        pieces must be ready. Downloads keep your campaign open.</small
+      >
+      } }
+      <ng-template #selection
+        >@for(v of project.pieces;track $index){<lib-checkbox
+          [name]="'piece' + $index"
+          [label]="$index + 1 + ' · ' + formats[v.format].label"
+          [ngModel]="selected.includes($index)"
+          (ngModelChange)="toggle($index, $event)"
+        />}</ng-template
+      >
+    </section>
+  </div>
+  } }
+</div>

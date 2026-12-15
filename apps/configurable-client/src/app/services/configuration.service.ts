@@ -97,6 +97,10 @@ export class ConfigurationService {
     return this.configuration;
   }
 
+  clearConfiguration(): void {
+    this.configuration = null;
+  }
+
   private protectedRequestOptions(workspaceSlug?: string) {
     return {
       withCredentials: true,

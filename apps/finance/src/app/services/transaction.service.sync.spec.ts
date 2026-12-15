@@ -54,6 +54,15 @@ describe('TransactionService remove and bank sync', () => {
 
     service = module.get(TransactionService);
     repo = module.get(getRepositoryToken(Transaction));
+    Object.assign(accountService, { forManager: () => accountService });
+    Object.assign(repo, {
+      query: jest.fn(),
+      manager: {
+        transaction: jest.fn(async (callback) =>
+          callback({ getRepository: () => repo })
+        ),
+      },
+    });
   });
 
   describe('remove', () => {
@@ -128,8 +137,11 @@ describe('TransactionService remove and bank sync', () => {
       ]);
 
       expect(result).toMatchObject({ added: 0, modified: 1 });
-      // An existing row is merged, not re-balanced.
-      expect(accountService.updateBalance).not.toHaveBeenCalled();
+      expect(accountService.updateBalance).toHaveBeenCalledWith(
+        'acc-1',
+        40,
+        scope
+      );
     });
 
     it('scopes the dedupe lookup by owner', async () => {
@@ -150,8 +162,10 @@ describe('TransactionService remove and bank sync', () => {
       );
 
       expect(repo.findOne).toHaveBeenCalledWith({
+        lock: { mode: 'pessimistic_write' },
         where: {
           externalTransactionId: 'ext-1',
+          sourceType: 'bank-sync',
           userId: 'user-1',
           profileId: 'profile-1',
           appScope: 'fin',
@@ -174,6 +188,7 @@ describe('TransactionService remove and bank sync', () => {
       ]);
 
       expect(repo.findOne).toHaveBeenCalledWith({
+        lock: { mode: 'pessimistic_write' },
         where: expect.not.objectContaining({ tenantId: expect.anything() }),
       });
     });
@@ -202,7 +217,7 @@ describe('TransactionService remove and bank sync', () => {
       );
     });
 
-    it('saves everything collected in one write', async () => {
+    it('commits the entire feed in one transaction', async () => {
       repo.findOne.mockResolvedValue(null);
       repo.save.mockResolvedValue([] as never);
 
@@ -221,8 +236,8 @@ describe('TransactionService remove and bank sync', () => {
         } as never,
       ]);
 
-      expect(repo.save).toHaveBeenCalledTimes(1);
-      expect(repo.save.mock.calls[0][0]).toHaveLength(2);
+      expect(repo.manager.transaction).toHaveBeenCalledTimes(1);
+      expect(repo.save).toHaveBeenCalledTimes(2);
     });
   });
 });

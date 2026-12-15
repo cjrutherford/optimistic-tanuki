@@ -1,4 +1,8 @@
 import {
+  ButtonComponent,
+  StateMessageComponent,
+} from '@optimistic-tanuki/common-ui';
+import {
   Component,
   Input,
   AfterViewInit,
@@ -17,7 +21,7 @@ import { Subscription } from 'rxjs';
 @Component({
   selector: 'video-player',
   standalone: true,
-  imports: [CommonModule],
+  imports: [CommonModule, ButtonComponent, StateMessageComponent],
   template: `
     <div class="video-player-container">
       <div class="ambient-glow"></div>
@@ -25,6 +29,15 @@ import { Subscription } from 'rxjs';
         #videoElement
         class="video-element"
         [controls]="true"
+        playsinline
+        tabindex="0"
+        [attr.aria-label]="title || 'Video player'"
+        aria-keyshortcuts="K J L M"
+        (keydown)="shortcut($event)"
+        (waiting)="buffering = true"
+        (playing)="buffering = false; playing.emit()"
+        (canplay)="buffering = false"
+        (error)="mediaError()"
         [autoplay]="autoplay"
         (play)="onPlay()"
         (pause)="onPause()"
@@ -32,8 +45,27 @@ import { Subscription } from 'rxjs';
         (timeupdate)="onTimeUpdate()"
       ></video>
 
+      <otui-state-message
+        *ngIf="failed"
+        kind="error"
+        headline="Playback interrupted"
+        body="Check your connection and try again."
+      >
+        <otui-button slot="actions" (action)="retry()"
+          >Retry playback</otui-button
+        >
+      </otui-state-message>
+      <otui-state-message
+        *ngIf="buffering && !failed"
+        kind="loading"
+        headline="Buffering video…"
+      />
       <div class="video-info" *ngIf="title">
         <h2>{{ title }}</h2>
+        <p class="shortcuts">
+          With the player focused, press K to play or pause, J or L to skip 5
+          seconds, and M to mute.
+        </p>
         <p *ngIf="description">{{ description }}</p>
       </div>
     </div>
@@ -81,6 +113,21 @@ import { Subscription } from 'rxjs';
         display: block;
       }
 
+      .video-element:focus-visible {
+        outline: 3px solid var(--focus-ring, var(--accent, Highlight));
+        outline-offset: -4px;
+      }
+      .video-info {
+        overflow-wrap: anywhere;
+      }
+      .video-info .shortcuts {
+        font-size: 0.85rem;
+      }
+      @media (prefers-reduced-motion: reduce) {
+        .video-player-container {
+          animation: none;
+        }
+      }
       .video-info {
         padding: 1.5rem;
         backdrop-filter: blur(16px);
@@ -118,6 +165,7 @@ export class VideoPlayerComponent implements AfterViewInit, OnInit, OnDestroy {
   @Input() description?: string;
   @Input() autoplay = false;
 
+  @Output() playing = new EventEmitter<void>();
   @Output() play = new EventEmitter<void>();
   @Output() pause = new EventEmitter<void>();
   @Output() ended = new EventEmitter<void>();
@@ -133,6 +181,70 @@ export class VideoPlayerComponent implements AfterViewInit, OnInit, OnDestroy {
     );
   }
 
+  failed = false;
+  buffering = false;
+  private usingHls = false;
+
+  shortcut(event: KeyboardEvent) {
+    if (
+      event.altKey ||
+      event.ctrlKey ||
+      event.metaKey ||
+      event.shiftKey ||
+      event.defaultPrevented
+    )
+      return;
+    const video = this.videoElement.nativeElement;
+    switch (event.key.toLowerCase()) {
+      case 'k':
+        if (!event.repeat) {
+          if (video.paused) this.resume();
+          else video.pause();
+        }
+        break;
+      case 'm':
+        if (!event.repeat) video.muted = !video.muted;
+        break;
+      case 'j':
+      case 'l':
+        if (Number.isFinite(video.duration))
+          video.currentTime = Math.max(
+            0,
+            Math.min(
+              video.duration,
+              video.currentTime + (event.key === 'j' ? -5 : 5)
+            )
+          );
+        break;
+      default:
+        return;
+    }
+    event.preventDefault();
+  }
+
+  private resume() {
+    void this.videoElement.nativeElement.play().catch((error) => {
+      if (error.name !== 'AbortError') this.mediaError();
+    });
+  }
+
+  mediaError() {
+    const video = this.videoElement.nativeElement;
+    if (this.usingHls && this.videoUrl) {
+      this.usingHls = false;
+      video.src = this.videoUrl;
+      return;
+    }
+    this.buffering = false;
+    this.failed = true;
+  }
+  retry() {
+    this.failed = false;
+    this.buffering = true;
+    this.videoElement.nativeElement.load();
+    this.resume();
+  }
+
   ngAfterViewInit() {
     const video = this.videoElement.nativeElement;
     const canPlayHls =
@@ -140,6 +252,7 @@ export class VideoPlayerComponent implements AfterViewInit, OnInit, OnDestroy {
       typeof video.canPlayType === 'function' &&
       video.canPlayType('application/vnd.apple.mpegurl') !== '';
 
+    this.usingHls = canPlayHls;
     video.src = canPlayHls ? this.hlsUrl! : this.videoUrl;
   }
 

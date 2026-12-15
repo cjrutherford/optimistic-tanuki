@@ -225,6 +225,7 @@ describe('HardwareCatalogService', () => {
     const compatible = await service.getCompatibleComponents('xs-cloud');
 
     expect(compatible.cpu).toHaveLength(1);
+    expect(compatible.cpu[0].inStock).toBe(false);
     expect(compatible.ram).toHaveLength(1);
     expect(compatible.storage).toHaveLength(1);
     expect(compatible.gpu).toHaveLength(1);
@@ -313,7 +314,11 @@ describe('HardwareCatalogService', () => {
     const tier1 = tiers[0];
     expect(tier1.name).toBe('Compact Edge Appliance');
     expect(tier1.targetUsers).toBe('10 to 50 users');
-    expect(tier1.inStock).toBe(true);
+    expect(
+      tiers.every(
+        (t) => !t.inStock && t.stockStatus === 'Supplier stock unconfirmed'
+      )
+    ).toBe(true);
 
     const tier2 = tiers[1];
     expect(tier2.name).toBe('Workstation Tower Appliance');

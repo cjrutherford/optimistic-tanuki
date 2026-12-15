@@ -18,7 +18,11 @@ import {
 import { ClientProxy } from '@nestjs/microservices';
 import { AuthGuard } from '../../../auth/auth.guard';
 import { User, UserDetails } from '../../../decorators/user.decorator';
-import { AppScope } from '../../../decorators/appscope.decorator';
+import {
+  AppScope,
+  OperatorReview,
+  ReviewScope,
+} from '../../../decorators/appscope.decorator';
 import { firstValueFrom } from 'rxjs';
 import { ApiTags, ApiOperation, ApiResponse } from '@nestjs/swagger';
 import {
@@ -26,6 +30,7 @@ import {
   CommunityCommands,
   PostCommands,
   PrivacyCommands,
+  VideoCommands,
   ClassifiedCommands,
   ProfileCommands,
   ServiceTokens,
@@ -60,6 +65,7 @@ export interface ReportContentDto {
     | 'profile'
     | 'community'
     | 'message'
+    | 'video'
     | 'classified'
     | 'seller';
   contentId: string;
@@ -95,6 +101,7 @@ const REPORT_CONTENT_TYPES = new Set([
   'community',
   'message',
   'classified',
+  'video',
   'seller',
 ]);
 const REPORT_REASONS = new Set([
@@ -136,7 +143,10 @@ export class PrivacyController {
     private readonly classifiedsClient?: ClientProxy,
     @Optional()
     @Inject(ServiceTokens.PROFILE_SERVICE)
-    private readonly profileClient?: ClientProxy
+    private readonly profileClient?: ClientProxy,
+    @Optional()
+    @Inject(ServiceTokens.VIDEOS_SERVICE)
+    private readonly videosClient?: ClientProxy
   ) {}
 
   private invalidateSocialContent(): void {
@@ -410,7 +420,8 @@ export class PrivacyController {
       typeof dto.contentId !== 'string' ||
       dto.contentId.trim().length === 0 ||
       !REPORT_REASONS.has(dto.reason) ||
-      (dto.description !== undefined && dto.description.length > 2000)
+      (dto.description !== undefined &&
+        (typeof dto.description !== 'string' || dto.description.length > 2000))
     ) {
       throw new BadRequestException('Invalid content report request.');
     }
@@ -418,6 +429,27 @@ export class PrivacyController {
       throw new BadRequestException(
         'Message reports are unavailable until conversation access can be verified.'
       );
+    }
+    if (dto.contentType === 'video') {
+      if (
+        !user.profileId ||
+        user.appId !== 'video-platform' ||
+        appScope !== 'video-client' ||
+        !this.videosClient ||
+        !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/.test(
+          dto.contentId
+        ) ||
+        (dto.description !== undefined && typeof dto.description !== 'string')
+      )
+        throw new BadRequestException('Invalid video report');
+      const video = await firstValueFrom(
+        this.videosClient.send(
+          { cmd: VideoCommands.FIND_ONE_VIDEO },
+          { id: dto.contentId, viewerProfileId: user.profileId }
+        )
+      );
+      if (!video || video.id !== dto.contentId)
+        throw new NotFoundException('Video not found');
     }
     const workspaceId = await this.resolveReportWorkspaceId(
       dto,
@@ -462,6 +494,7 @@ export class PrivacyController {
     kind: 'community',
     source: 'query',
     path: 'communityId',
+    ownerConsoleOwned: true,
     sourceService: 'social',
     strict: true,
   })
@@ -477,7 +510,10 @@ export class PrivacyController {
         { cmd: PrivacyCommands.GET_ALL_REPORTS },
         {
           workspaceId: request.workspaceContext.workspace.workspaceId,
-          appScope,
+          appScope:
+            appScope === 'owner-console'
+              ? request.workspaceContext.workspace.appScope
+              : appScope,
         }
       )
     );
@@ -485,26 +521,31 @@ export class PrivacyController {
 
   @Get('operator/reports')
   @UseGuards(AuthGuard, PermissionsGuard)
+  @OperatorReview()
   @RequirePermissions('content.report.review')
-  @ApiOperation({ summary: 'List all reports within the authorized app scope' })
-  async getOperatorReports(@AppScope() appScope: string): Promise<any[]> {
+  @ApiOperation({
+    summary: 'List workspace-free reports for the authorized app',
+  })
+  async getOperatorReports(@ReviewScope() appScope: string): Promise<any[]> {
     return await firstValueFrom(
       this.socialClient.send(
         { cmd: PrivacyCommands.GET_ALL_REPORTS },
-        { appScope }
+        // Undefined includes every workspace. Null selects only app-level reports.
+        { appScope, workspaceId: null }
       )
     );
   }
 
   @Put('operator/reports/:id')
   @UseGuards(AuthGuard, PermissionsGuard)
+  @OperatorReview()
   @RequirePermissions('content.report.review')
   @ApiOperation({ summary: 'Resolve a report within the authorized app scope' })
   async updateOperatorReportStatus(
     @Param('id') id: string,
     @Body() dto: UpdateReportStatusDto,
     @User() user: UserDetails,
-    @AppScope() appScope: string
+    @ReviewScope() appScope: string
   ): Promise<any> {
     if (!REPORT_STATUSES.has(dto.status)) {
       throw new BadRequestException('Unsupported report status.');
@@ -517,6 +558,7 @@ export class PrivacyController {
           status: dto.status,
           adminNotes: dto.adminNotes,
           appScope,
+          workspaceId: null,
           moderatedBy: user.profileId,
         }
       )
@@ -532,6 +574,7 @@ export class PrivacyController {
     kind: 'community',
     source: 'query',
     path: 'communityId',
+    ownerConsoleOwned: true,
     sourceService: 'social',
     strict: true,
   })
@@ -557,7 +600,10 @@ export class PrivacyController {
           status: dto.status,
           adminNotes: dto.adminNotes,
           workspaceId: request.workspaceContext.workspace.workspaceId,
-          appScope,
+          appScope:
+            appScope === 'owner-console'
+              ? request.workspaceContext.workspace.appScope
+              : appScope,
           moderatedBy: user.profileId,
         }
       )
@@ -575,6 +621,7 @@ export class PrivacyController {
     kind: 'community',
     source: 'query',
     path: 'communityId',
+    ownerConsoleOwned: true,
     sourceService: 'social',
     strict: true,
   })
@@ -605,7 +652,10 @@ export class PrivacyController {
           adminNotes: dto.adminNotes,
           moderatedBy: user.profileId,
           workspaceId: request.workspaceContext.workspace.workspaceId,
-          appScope,
+          appScope:
+            appScope === 'owner-console'
+              ? request.workspaceContext.workspace.appScope
+              : appScope,
         }
       )
     );

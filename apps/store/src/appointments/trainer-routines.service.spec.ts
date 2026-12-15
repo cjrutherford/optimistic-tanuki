@@ -53,11 +53,16 @@ describe('TrainerRoutinesService', () => {
       status: 'completed',
     } as unknown as TrainerRoutineAssignmentEntity);
 
-    await service.completeRoutine('routine-1', 'owner-user-handyman');
+    await service.completeRoutine(
+      'routine-1',
+      'client-1',
+      'owner-user-handyman'
+    );
 
     expect(routineRepository.update).toHaveBeenCalledWith(
       {
         id: 'routine-1',
+        clientId: 'client-1',
         ownerId: 'owner-user-handyman',
       },
       expect.objectContaining({ status: 'completed' })
@@ -65,6 +70,7 @@ describe('TrainerRoutinesService', () => {
     expect(routineRepository.findOne).toHaveBeenCalledWith({
       where: {
         id: 'routine-1',
+        clientId: 'client-1',
         ownerId: 'owner-user-handyman',
       },
     });

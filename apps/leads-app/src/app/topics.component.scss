@@ -230,7 +230,7 @@
   padding: 0.3rem 0.6rem;
   border-radius: 999px;
   background: color-mix(in srgb, var(--app-primary) 12%, transparent);
-  color: var(--app-primary);
+  color: var(--app-foreground);
   font-size: 0.72rem;
   font-weight: 700;
   text-transform: uppercase;
@@ -632,7 +632,6 @@
   }
 
   &.disabled {
-    opacity: 0.6;
     border-left: 3px solid var(--app-foreground-secondary);
   }
 }

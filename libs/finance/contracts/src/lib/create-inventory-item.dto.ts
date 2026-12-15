@@ -1,6 +1,7 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { Type } from 'class-transformer';
 import {
+  Matches,
   IsString,
   IsNumber,
   IsNotEmpty,
@@ -10,6 +11,14 @@ import {
 import { FinanceWorkspace } from './finance-workspace.type';
 
 export class CreateInventoryItemDto {
+  @ApiPropertyOptional({
+    description: 'Currency code; legacy amounts are USD',
+    default: 'USD',
+  })
+  @IsOptional()
+  @Matches(/^[A-Z]{3}$/)
+  currency?: string;
+
   @ApiProperty({ description: 'The name of the inventory item' })
   @IsString()
   @IsNotEmpty()

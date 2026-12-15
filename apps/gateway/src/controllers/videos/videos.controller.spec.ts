@@ -22,6 +22,19 @@ describe('VideosController', () => {
       controllers: [VideosController],
       providers: [
         {
+          provide: ServiceTokens.ASSETS_SERVICE,
+          useValue: {
+            send: jest.fn(() =>
+              of({
+                type: 'video',
+                profileId: 'profile',
+                originKind: 'ordinary',
+                audienceRestrictions: [{ type: 'video', profileId: 'profile' }],
+              })
+            ),
+          },
+        },
+        {
           provide: ServiceTokens.VIDEOS_SERVICE,
           useValue: videosService,
         },
@@ -34,6 +47,47 @@ describe('VideosController', () => {
       .compile();
 
     controller = module.get<VideosController>(VideosController);
+  });
+
+  it('rejects a different creator for channel creation and upload', async () => {
+    const req = { user: { profileId: 'own', userId: 'user' } };
+    await expect(
+      controller.createChannel(
+        { name: 'other', profileId: 'other', userId: 'user' },
+        req
+      )
+    ).rejects.toThrow('signed-in profile');
+    videosService.send.mockReturnValueOnce(
+      of({ profileId: 'other', userId: 'user' })
+    );
+    await expect(
+      controller.createVideo(
+        { title: 'video', channelId: 'channel', assetId: 'asset' },
+        req
+      )
+    ).rejects.toThrow('signed-in profile');
+    expect(videosService.send).toHaveBeenCalledTimes(1);
+  });
+
+  it('queues the uploaded source regardless of client processing fields', async () => {
+    const user = { profileId: 'profile', userId: 'user' };
+    videosService.send.mockReturnValueOnce(of({ ...user, id: 'channel' }));
+    await controller.createVideo(
+      {
+        title: 'video',
+        channelId: 'channel',
+        assetId: 'asset',
+        sourceAssetId: 'different',
+        processingStatus: VideoProcessingStatus.READY,
+      },
+      { user }
+    );
+    const payload = videosService.send.mock.calls[1][1];
+    expect(payload).toMatchObject({
+      assetId: 'asset',
+      processingStatus: 'pending',
+    });
+    expect(payload).not.toHaveProperty('sourceAssetId');
   });
 
   it('sends a defined payload for recommended videos when limit is omitted', async () => {
@@ -79,7 +133,17 @@ describe('VideosController', () => {
   it('forwards the guard-verified viewer profile id on single-video lookup', async () => {
     const req = { user: { profileId: 'viewer-9' } } as any;
 
-    await expect(controller.findOneVideo(req, 'video-1')).resolves.toEqual([]);
+    videosService.send.mockReturnValueOnce(
+      of({
+        id: 'video-1',
+        sourceAssetId: 'original',
+        processingError: 'internal',
+        views: [{}],
+      })
+    );
+    await expect(controller.findOneVideo(req, 'video-1')).resolves.toEqual({
+      id: 'video-1',
+    });
 
     expect(videosService.send).toHaveBeenCalledWith(
       { cmd: VideoCommands.FIND_ONE_VIDEO },
@@ -90,7 +154,17 @@ describe('VideosController', () => {
   it('forwards an undefined viewer id for anonymous single-video lookup', async () => {
     const req = {} as any;
 
-    await expect(controller.findOneVideo(req, 'video-1')).resolves.toEqual([]);
+    videosService.send.mockReturnValueOnce(
+      of({
+        id: 'video-1',
+        sourceAssetId: 'original',
+        processingError: 'internal',
+        views: [{}],
+      })
+    );
+    await expect(controller.findOneVideo(req, 'video-1')).resolves.toEqual({
+      id: 'video-1',
+    });
 
     expect(videosService.send).toHaveBeenCalledWith(
       { cmd: VideoCommands.FIND_ONE_VIDEO },
@@ -106,57 +180,47 @@ describe('VideosController', () => {
     ).rejects.toBeInstanceOf(NotFoundException);
   });
 
+  const creator = { user: { profileId: 'mine' } };
+  it('requires a profile for processing requests', async () => {
+    await expect(controller.retryProcessing('video-1', {})).rejects.toThrow(
+      'creator profile'
+    );
+    expect(videosService.send).not.toHaveBeenCalled();
+  });
   it('forwards processing overview requests to the videos service', async () => {
-    await expect(controller.getProcessingOverview()).resolves.toEqual([]);
+    await expect(controller.getProcessingOverview(creator)).resolves.toEqual(
+      []
+    );
 
     expect(videosService.send).toHaveBeenCalledWith(
       { cmd: VideoCommands.GET_VIDEO_PROCESSING_OVERVIEW },
-      {}
+      { profileId: 'mine' }
     );
   });
 
   it('forwards an individual processing retry to the videos service', async () => {
-    await expect(controller.retryProcessing('video-1')).resolves.toEqual([]);
+    await expect(
+      controller.retryProcessing('video-1', creator)
+    ).resolves.toEqual([]);
 
     expect(videosService.send).toHaveBeenCalledWith(
       { cmd: VideoCommands.RETRY_VIDEO_PROCESSING },
-      'video-1'
+      { id: 'video-1', profileId: 'mine' }
     );
   });
 
   it('forwards retrying all failed processing jobs to the videos service', async () => {
-    await expect(controller.retryFailedProcessing()).resolves.toEqual([]);
+    await expect(controller.retryFailedProcessing(creator)).resolves.toEqual(
+      []
+    );
 
     expect(videosService.send).toHaveBeenCalledWith(
       { cmd: VideoCommands.RETRY_FAILED_VIDEO_PROCESSING },
-      {}
+      { profileId: 'mine' }
     );
   });
 
-  it('forwards processing-complete updates for internal worker callbacks', async () => {
-    await expect(
-      controller.completeVideoProcessing('video-1', {
-        playbackAssetId: 'asset-mp4',
-        hlsManifestAssetId: 'asset-hls',
-        durationSeconds: 90,
-        resolution: '1280x720',
-        encoding: 'h264+aac',
-      } as any)
-    ).resolves.toEqual([]);
-
-    expect(videosService.send).toHaveBeenCalledWith(
-      { cmd: VideoCommands.COMPLETE_VIDEO_PROCESSING },
-      {
-        id: 'video-1',
-        result: {
-          playbackAssetId: 'asset-mp4',
-          hlsManifestAssetId: 'asset-hls',
-          durationSeconds: 90,
-          resolution: '1280x720',
-          encoding: 'h264+aac',
-          processingStatus: VideoProcessingStatus.READY,
-        },
-      }
-    );
+  it('does not expose a client-controlled completion callback', () => {
+    expect(controller).not.toHaveProperty('completeVideoProcessing');
   });
 });

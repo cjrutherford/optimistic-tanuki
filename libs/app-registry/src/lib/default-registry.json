@@ -240,7 +240,7 @@
     },
     {
       "appId": "video-platform",
-      "name": "Video Platform",
+      "name": "Signal House",
       "domain": "localhost",
       "uiBaseUrl": "http://localhost:8093",
       "apiBaseUrl": "http://localhost:3300",
@@ -253,6 +253,17 @@
         "enabled": true,
         "from": "no-reply@christopherrutherford.net"
       }
+    },
+    {
+      "appId": "marketing-generator",
+      "name": "Signal Foundry",
+      "domain": "localhost",
+      "uiBaseUrl": "http://localhost:8092",
+      "apiBaseUrl": "http://localhost:8092/api",
+      "appType": "client",
+      "visibility": "internal",
+      "description": "Create campaign copy, artwork and coordinated marketing assets.",
+      "sortOrder": 24
     },
     {
       "appId": "statocyst",

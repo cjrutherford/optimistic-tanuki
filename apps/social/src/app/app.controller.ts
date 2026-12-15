@@ -2021,6 +2021,7 @@ export class AppController {
         | 'profile'
         | 'community'
         | 'message'
+        | 'video'
         | 'classified'
         | 'seller';
       contentId: string;

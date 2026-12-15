@@ -146,6 +146,7 @@ describe('LeadsController', () => {
     expect(service.create).toHaveBeenCalledWith(
       { name: 'Lead', source: LeadSource.REFERRAL },
       context,
+      undefined,
       undefined
     );
   });

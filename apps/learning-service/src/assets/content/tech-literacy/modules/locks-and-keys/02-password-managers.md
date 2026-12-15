@@ -113,3 +113,14 @@ strong, carefully protected password manager.
 2. Choose a master password you put real effort into and will reliably remember, since nothing else stores it for you.
 3. Set up account recovery for the password manager before you need it, not after.
 4. Add a second layer of protection to the password manager account itself, given how much depends on it.
+
+## Check your understanding
+
+Why generate a different password for each account if the manager remembers them all?
+
+<details>
+<summary>Compare your answer</summary>
+
+A password exposed by one service will not also be the password to the others. The manager handles remembering the distinct values.
+
+</details>

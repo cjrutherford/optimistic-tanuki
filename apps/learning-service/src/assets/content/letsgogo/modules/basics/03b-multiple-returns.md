@@ -89,3 +89,14 @@ func main() {
 2. Use `nil` for error when no error occurred
 3. Don't overuse named returns
 4. Always handle errors, even if just logging
+
+## Check your understanding
+
+A lookup returns a count and an error. Is zero enough to tell you the lookup failed?
+
+<details>
+<summary>Compare your answer</summary>
+
+No. A successful count can be zero. Bind both results, check err first and use the count only on success.
+
+</details>

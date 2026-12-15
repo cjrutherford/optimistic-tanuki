@@ -2,6 +2,12 @@
 
 TypeScript's type system integrates seamlessly with JavaScript's asynchronous patterns. This lesson covers how to type Promises and handle async operations safely.
 
+## Read the syntax
+
+The angle brackets in `Promise<string>` describe the successful result. The promise object exists before the string may be ready. Inside an async function, await suspends that function until the operation settles and lets other work proceed.
+
+Rejection still needs a handler. The string annotation describes fulfillment only. Follow both paths, including what a caller awaiting the surrounding async function will observe.
+
 ## Typing Promises
 
 ```typescript

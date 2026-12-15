@@ -157,7 +157,11 @@ export interface AnswerMark {
         }
       </div>
       } } @else {
-      <p class="hint">This one is handed in outside the site.</p>
+      <p class="hint">
+        Keep your work in your own notes. If you have an instructor, follow
+        their hand-in instructions. This site does not collect or grade the
+        project.
+      </p>
       } @if (canAnswer()) {
       <div class="actions">
         <otui-button
@@ -487,7 +491,7 @@ export class ActivityAnswerComponent {
       ? 'Written response'
       : this.activity().type === 'code.run'
       ? 'Code exercise'
-      : 'Project submission'
+      : 'Independent project'
   );
 
   protected value(event: Event): string {

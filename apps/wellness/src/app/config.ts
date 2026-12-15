@@ -19,7 +19,6 @@ const loadConfig = () => {
   const configPath = path.resolve(__dirname, './assets/config.yaml');
   const configFile = fs.readFileSync(configPath, 'utf8');
   const configData = yaml.load(configFile) as WellnessConfigType;
-  console.log('🚀 ~ loadConfig ~ configData:', configData);
   return configData;
 };
 

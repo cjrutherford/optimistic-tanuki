@@ -2,6 +2,12 @@
 
 Go's standard library includes everything you need to build web servers. Let's explore the fundamentals.
 
+## Read the syntax
+
+A handler receives a ResponseWriter interface and a pointer to a Request. A common signature is `func hello(w http.ResponseWriter, r *http.Request)`. The caller supplies w, which is where the response goes. Printing to the terminal does not send the response.
+
+Passing hello to a router registers a function value. Adding parentheses would call the function immediately. The server later supplies a new request for each call.
+
 ## Simple HTTP Server
 
 ```go

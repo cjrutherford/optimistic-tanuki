@@ -213,4 +213,11 @@ describe('BudgetService', () => {
       expect(budgetRepo.update).toHaveBeenCalledWith('bud-1', { spent: 25 });
     });
   });
+  it('persists an explicit currency change without converting the limit', async () => {
+    budgetRepo.findOne.mockResolvedValue(budget());
+    await service.update('bud-1', { currency: 'EUR' });
+    expect(budgetRepo.update).toHaveBeenCalledWith('bud-1', {
+      currency: 'EUR',
+    });
+  });
 });

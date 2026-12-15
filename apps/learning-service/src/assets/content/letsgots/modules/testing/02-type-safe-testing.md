@@ -65,3 +65,14 @@ describe('fetchUser', () => {
 ## Summary
 
 Type-safe tests catch more bugs and are easier to maintain. Using TypeScript in tests gives you the same safety as in production code.
+
+## Practice · Separate fixtures from input
+
+A parser accepts an unknown value and produces a user with a numeric id. Write one valid fixture using satisfies and one invalid value with the text "7" as its id. How can the invalid case compile without lying about the type?
+
+<details>
+<summary>Walk through the result</summary>
+
+Use `const valid = { id: 7 } satisfies User` and `const raw: unknown = { id: "7" }`. Pass raw through the parser and assert rejection. Casting the bad value to User would let a test bypass the very check the production path depends on.
+
+</details>

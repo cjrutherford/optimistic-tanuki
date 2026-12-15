@@ -111,6 +111,9 @@ export class AssessmentFormComponent {
   }
 
   submit(): void {
+    const { name, email } = this.form.controls;
+    name.setValue(name.value.trim());
+    email.setValue(email.value.trim());
     this.submitted = true;
     this.form.markAllAsTouched();
     this.errors = this.collectErrors();
@@ -159,10 +162,20 @@ export class AssessmentFormComponent {
         id: 'assessment-audience-home',
         message: 'Choose home or organization.',
       });
+    if (this.isOrganization && c.organization.invalid)
+      errors.push({
+        id: 'assessment-organization',
+        message: 'Keep the organization name to 120 characters or fewer.',
+      });
+    if (c.currentSpend.invalid)
+      errors.push({
+        id: 'assessment-spend',
+        message: 'Keep current spending to 200 characters or fewer.',
+      });
     if (c.name.invalid)
       errors.push({
         id: 'assessment-name',
-        message: 'Enter your name (at least 2 characters).',
+        message: 'Enter your name (2 to 100 characters).',
       });
     if (c.email.invalid)
       errors.push({

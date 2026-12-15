@@ -4,7 +4,7 @@ import { Observable } from 'rxjs';
 
 export interface DailyFourEntry {
   id: string;
-  userId: string;
+  profileId: string;
   affirmation: string;
   mindfulActivity: string;
   gratitude: string;
@@ -32,17 +32,12 @@ export class DailyFourService {
     return this.http.post<DailyFourEntry>(this.baseUrl, dto);
   }
 
-  getByUserId(userId: string): Observable<DailyFourEntry[]> {
-    const params = new HttpParams().set('userId', userId);
-    return this.http.get<DailyFourEntry[]>(this.baseUrl, { params });
-  }
-
-  getAll(): Observable<DailyFourEntry[]> {
+  getMine(): Observable<DailyFourEntry[]> {
     return this.http.get<DailyFourEntry[]>(this.baseUrl);
   }
 
   getPublic(): Observable<DailyFourEntry[]> {
-    const params = new HttpParams().set('public', 'true');
+    const params = new HttpParams().set('publicOnly', 'true');
     return this.http.get<DailyFourEntry[]>(this.baseUrl, { params });
   }
 

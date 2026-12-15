@@ -1,18 +1,33 @@
-import { Inject, Injectable, NotFoundException } from '@nestjs/common';
+import { createHash } from 'node:crypto';
+import {
+  BadRequestException,
+  Inject,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
 import { getRepositoryToken } from '@nestjs/typeorm';
 import { Transaction } from '../../entities/transaction.entity';
-import { Repository, FindOneOptions, FindManyOptions } from 'typeorm';
+import {
+  EntityManager,
+  In,
+  Repository,
+  FindOneOptions,
+  FindManyOptions,
+} from 'typeorm';
 import {
   BankSyncResultDto,
   BankSyncSourceType,
   BankTransactionReviewStatus,
   CreateTransactionDto,
+  ImportTransactionsDto,
   UpdateTransactionDto,
 } from '@optimistic-tanuki/models';
 import { AccountService } from './account.service';
+import { currencyCode, sumMoney } from './exact-money';
 import DOMPurify from 'isomorphic-dompurify';
 import {
   FinanceScope,
+  withScopeWhere,
   withScopedFindManyOptions,
   withScopedFindOneOptions,
 } from './finance-scope';
@@ -24,6 +39,21 @@ export class TransactionService {
     private readonly transactionRepo: Repository<Transaction>,
     private readonly accountService: AccountService
   ) {}
+
+  forManager(manager: EntityManager) {
+    return new TransactionService(
+      manager.getRepository(Transaction),
+      this.accountService.forManager(manager)
+    );
+  }
+
+  private write<T>(
+    operation: (ledger: TransactionService) => Promise<T>
+  ): Promise<T> {
+    return this.transactionRepo.manager.transaction((manager) =>
+      operation(this.forManager(manager))
+    );
+  }
 
   private sanitizeContent(content: string): string {
     return DOMPurify.sanitize(content, {
@@ -49,14 +79,40 @@ export class TransactionService {
   }
 
   private signedAmount(amount: number, type: string): number {
-    return type === 'credit' ? Number(amount) : -Number(amount);
+    const exact = sumMoney([amount]);
+    if (exact < 0 || (type !== 'credit' && type !== 'debit')) {
+      throw new BadRequestException(
+        'Use a nonnegative amount and a credit or debit direction.'
+      );
+    }
+    return type === 'credit' ? exact : -exact;
   }
 
   async create(
     createTransactionDto: CreateTransactionDto
   ): Promise<Transaction> {
+    return this.write((ledger) => ledger.insertEntry(createTransactionDto));
+  }
+
+  private async insertEntry(
+    createTransactionDto: CreateTransactionDto,
+    snapshot = false
+  ): Promise<Transaction> {
+    const amount = this.signedAmount(
+      createTransactionDto.amount,
+      createTransactionDto.type
+    );
     const transaction = this.transactionRepo.create({
-      ...createTransactionDto,
+      ...this.toScope(createTransactionDto),
+      accountId: createTransactionDto.accountId,
+      amount: createTransactionDto.amount,
+      type: createTransactionDto.type,
+      workspace: createTransactionDto.workspace,
+      transactionDate: createTransactionDto.transactionDate,
+      isRecurring: createTransactionDto.isRecurring,
+      reference: createTransactionDto.reference
+        ? this.sanitizeContent(createTransactionDto.reference)
+        : undefined,
       description: createTransactionDto.description
         ? this.sanitizeContent(createTransactionDto.description)
         : undefined,
@@ -77,20 +133,14 @@ export class TransactionService {
         BankTransactionReviewStatus.NEEDS_REVIEW,
     });
 
-    const savedTransaction = await this.transactionRepo.save(transaction);
+    if (!snapshot)
+      await this.accountService.updateBalance(
+        createTransactionDto.accountId,
+        amount,
+        this.toScope(createTransactionDto)
+      );
 
-    // Update account balance
-    const amount = this.signedAmount(
-      createTransactionDto.amount,
-      createTransactionDto.type
-    );
-    await this.accountService.updateBalance(
-      createTransactionDto.accountId,
-      amount,
-      this.toScope(createTransactionDto)
-    );
-
-    return savedTransaction;
+    return this.transactionRepo.save(transaction);
   }
 
   async findAll(
@@ -117,11 +167,50 @@ export class TransactionService {
     updateTransactionDto: UpdateTransactionDto,
     scope?: FinanceScope
   ): Promise<Transaction> {
-    const transaction = await this.findOne(id, scope);
+    return this.write((ledger) =>
+      ledger.editEntry(id, updateTransactionDto, scope)
+    );
+  }
+
+  private async editEntry(
+    id: string,
+    updateTransactionDto: UpdateTransactionDto,
+    scope?: FinanceScope,
+    mode: 'manual' | 'feed' | 'snapshot' = 'manual'
+  ): Promise<Transaction> {
+    const transaction = await this.findOne(id, scope, {
+      lock: { mode: 'pessimistic_write' },
+    });
     if (!transaction) {
       throw new NotFoundException(`Transaction with ID ${id} not found`);
     }
 
+    if (
+      mode === 'manual' &&
+      transaction.sourceType === BankSyncSourceType.BANK_SYNC
+    ) {
+      const immutable = [
+        'accountId',
+        'type',
+        'externalTransactionId',
+        'sourceType',
+        'sourceProvider',
+        'workspace',
+      ] as const;
+      if (
+        immutable.some(
+          (key) =>
+            updateTransactionDto[key] !== undefined &&
+            updateTransactionDto[key] !== transaction[key]
+        ) ||
+        (updateTransactionDto.amount !== undefined &&
+          Number(updateTransactionDto.amount) !== Number(transaction.amount))
+      ) {
+        throw new BadRequestException(
+          'Provider transaction values are read-only.'
+        );
+      }
+    }
     const updatedData: Partial<Transaction> = {};
     if (updateTransactionDto.amount !== undefined) {
       updatedData.amount = updateTransactionDto.amount;
@@ -190,21 +279,24 @@ export class TransactionService {
     );
     const nextSignedAmount = this.signedAmount(nextAmount, nextType);
 
-    if (transaction.accountId !== nextAccountId) {
+    if (mode !== 'snapshot' && transaction.accountId !== nextAccountId) {
+      // Opposite moves must take account locks in the same order.
+      const changes: [string, number][] = [
+        [transaction.accountId, -previousSignedAmount],
+        [nextAccountId, nextSignedAmount],
+      ];
+      for (const [accountId, delta] of changes.sort(([a], [b]) =>
+        a.localeCompare(b)
+      )) {
+        await this.accountService.updateBalance(accountId, delta, scope);
+      }
+    } else if (
+      mode !== 'snapshot' &&
+      previousSignedAmount !== nextSignedAmount
+    ) {
       await this.accountService.updateBalance(
         transaction.accountId,
-        -previousSignedAmount,
-        scope
-      );
-      await this.accountService.updateBalance(
-        nextAccountId,
-        nextSignedAmount,
-        scope
-      );
-    } else if (previousSignedAmount !== nextSignedAmount) {
-      await this.accountService.updateBalance(
-        transaction.accountId,
-        nextSignedAmount - previousSignedAmount,
+        sumMoney([nextSignedAmount, -previousSignedAmount]),
         scope
       );
     }
@@ -214,7 +306,17 @@ export class TransactionService {
   }
 
   async remove(id: string, scope?: FinanceScope): Promise<void> {
-    const transaction = await this.findOne(id, scope);
+    return this.write((ledger) => ledger.deleteEntry(id, scope));
+  }
+
+  private async deleteEntry(
+    id: string,
+    scope?: FinanceScope,
+    snapshot = false
+  ): Promise<void> {
+    const transaction = await this.findOne(id, scope, {
+      lock: { mode: 'pessimistic_write' },
+    });
     if (!transaction) {
       throw new NotFoundException(`Transaction with ID ${id} not found`);
     }
@@ -223,80 +325,189 @@ export class TransactionService {
       Number(transaction.amount),
       transaction.type
     );
-    await this.accountService.updateBalance(
-      transaction.accountId,
-      amount,
-      scope
-    );
+    if (!snapshot)
+      await this.accountService.updateBalance(
+        transaction.accountId,
+        amount,
+        scope
+      );
 
     await this.transactionRepo.delete(id);
+  }
+
+  async importTransactions(
+    batch: ImportTransactionsDto,
+    scope: FinanceScope
+  ): Promise<BankSyncResultDto> {
+    const rows = batch.transactions;
+    if (
+      !scope.profileId ||
+      !scope.userId ||
+      !scope.tenantId ||
+      !rows?.length ||
+      rows.length > 500 ||
+      !rows[0].accountId
+    ) {
+      throw new BadRequestException(
+        'Select one account and import between 1 and 500 transactions.'
+      );
+    }
+    return this.write(async (ledger) => {
+      // Lock before checking fingerprints so simultaneous retries cannot both insert.
+      const account = await ledger.accountService.findOne(
+        rows[0].accountId,
+        scope,
+        { lock: { mode: 'pessimistic_write' } }
+      );
+      if (!account?.isActive) throw new NotFoundException();
+      if (
+        !currencyCode(account.currency) ||
+        currencyCode(account.currency) !== batch.currency
+      ) {
+        throw new BadRequestException(
+          'The selected account currency has changed. Review the statement again.'
+        );
+      }
+      const entries = rows.map((row) => {
+        const date = new Date(row.transactionDate);
+        if (
+          row.accountId !== account.id ||
+          row.workspace !== account.workspace ||
+          !Number.isFinite(date.getTime()) ||
+          !Number.isFinite(row.amount) ||
+          row.amount < 0 ||
+          !['credit', 'debit'].includes(row.type) ||
+          !row.description?.trim()
+        ) {
+          throw new BadRequestException(
+            'Invalid statement row or account. Review the statement again.'
+          );
+        }
+        return {
+          accountId: account.id,
+          workspace: account.workspace,
+          amount: sumMoney([row.amount]),
+          type: row.type,
+          category: row.category,
+          description: row.description.trim(),
+          payeeOrVendor: row.payeeOrVendor,
+          transactionDate: date,
+          isRecurring: false,
+        };
+      });
+      // Include the row position so identical purchases within one statement survive.
+      const digest = createHash('sha256')
+        .update(JSON.stringify(entries))
+        .digest('hex');
+      const ids = entries.map((_, i) => 'csv:' + digest + ':' + i);
+      const existing = await ledger.transactionRepo.find({
+        select: { externalTransactionId: true },
+        where: withScopeWhere<Transaction>(
+          {
+            accountId: account.id,
+            sourceType: BankSyncSourceType.IMPORT,
+            externalTransactionId: In(ids),
+          },
+          scope
+        ),
+      });
+      const seen = new Set(existing.map((row) => row.externalTransactionId));
+      let added = 0;
+      for (const [index, entry] of entries.entries()) {
+        if (seen.has(ids[index])) continue;
+        await ledger.insertEntry({
+          ...entry,
+          ...ledger.toScope(scope),
+          sourceType: BankSyncSourceType.IMPORT,
+          sourceProvider: 'csv',
+          externalTransactionId: ids[index],
+        });
+        added++;
+      }
+      return { added, modified: 0, removed: 0 };
+    });
   }
 
   async syncBankFeed(
     _connectionId: string,
     scope: FinanceScope,
-    transactions: CreateTransactionDto[]
+    transactions: CreateTransactionDto[],
+    changes?: {
+      accountIds: string[];
+      removedIds: string[];
+      useProviderBalances?: boolean;
+    }
   ): Promise<BankSyncResultDto> {
-    let added = 0;
-    let modified = 0;
-
-    const toSave: Transaction[] = [];
-    for (const transactionInput of transactions) {
-      if (!transactionInput.externalTransactionId) {
-        const created = await this.create({
-          ...transactionInput,
-          sourceType:
-            transactionInput.sourceType ?? BankSyncSourceType.BANK_SYNC,
-        });
-        toSave.push(created);
-        added += 1;
-        continue;
-      }
-
-      const existing = await this.transactionRepo.findOne({
-        where: {
-          externalTransactionId: transactionInput.externalTransactionId,
-          userId: scope.userId,
-          profileId: scope.profileId,
-          appScope: scope.appScope,
-          ...(scope.tenantId ? { tenantId: scope.tenantId } : {}),
-        },
-      });
-
-      if (existing) {
-        toSave.push(
-          this.transactionRepo.create({
-            ...existing,
-            ...transactionInput,
-            sourceType:
-              transactionInput.sourceType ?? BankSyncSourceType.BANK_SYNC,
-          })
-        );
-        modified += 1;
-        continue;
-      }
-
-      const created = this.transactionRepo.create({
-        ...transactionInput,
-        sourceType: transactionInput.sourceType ?? BankSyncSourceType.BANK_SYNC,
-        pending: transactionInput.pending ?? false,
-        reviewStatus:
-          transactionInput.reviewStatus ??
-          BankTransactionReviewStatus.NEEDS_REVIEW,
-      });
-      toSave.push(created);
-      added += 1;
-      await this.accountService.updateBalance(
-        transactionInput.accountId,
-        this.signedAmount(transactionInput.amount, transactionInput.type),
-        scope
+    if (!transactions.length && !changes?.removedIds.length)
+      return { added: 0, modified: 0, removed: 0 };
+    return this.write(async (ledger) => {
+      // Existing rows have no unique external-ID constraint. Serialize feed
+      // replays for this ledger, including the first insert of an unseen ID.
+      const key = JSON.stringify([
+        scope.tenantId,
+        scope.appScope ?? 'finance',
+        scope.userId,
+        scope.profileId,
+      ]);
+      await ledger.transactionRepo.query(
+        'SELECT pg_advisory_xact_lock(hashtextextended($1, 0))',
+        [key]
       );
-    }
-
-    if (toSave.length) {
-      await this.transactionRepo.save(toSave);
-    }
-
-    return { added, modified, removed: 0 };
+      let added = 0;
+      let modified = 0;
+      let removed = 0;
+      const feedScope = withScopeWhere<Transaction>(
+        {
+          sourceType: BankSyncSourceType.BANK_SYNC,
+          ...(changes ? { accountId: In(changes.accountIds) } : {}),
+        },
+        { ...scope, appScope: scope.appScope ?? 'finance' }
+      );
+      for (const input of transactions) {
+        const entry = {
+          ...input,
+          ...this.toScope(scope),
+          sourceType: BankSyncSourceType.BANK_SYNC,
+        };
+        const existing =
+          input.externalTransactionId &&
+          (await ledger.transactionRepo.findOne({
+            where: {
+              ...feedScope,
+              externalTransactionId: input.externalTransactionId,
+            },
+            lock: { mode: 'pessimistic_write' },
+          }));
+        if (existing) {
+          await ledger.editEntry(
+            existing.id,
+            entry,
+            scope,
+            changes?.useProviderBalances ? 'snapshot' : 'feed'
+          );
+          modified++;
+        } else {
+          await ledger.insertEntry(entry, changes?.useProviderBalances);
+          added++;
+        }
+      }
+      for (const externalTransactionId of changes?.removedIds ?? []) {
+        if (!externalTransactionId)
+          throw new BadRequestException('Missing removed transaction ID.');
+        const existing = await ledger.transactionRepo.findOne({
+          where: { ...feedScope, externalTransactionId },
+          lock: { mode: 'pessimistic_write' },
+        });
+        if (existing) {
+          await ledger.deleteEntry(
+            existing.id,
+            scope,
+            changes?.useProviderBalances
+          );
+          removed++;
+        }
+      }
+      return { added, modified, removed };
+    });
   }
 }

@@ -41,7 +41,7 @@ export class AuthStateService {
       this.http.post<LoginResponse>('/api/authentication/login', loginRequest, {
         headers: {
           'x-ot-app-id': 'video-platform',
-          'x-ot-appscope': 'video-platform',
+          'x-ot-appscope': 'video-client',
           'X-ot-session-mode': 'cookie',
         },
         withCredentials: true,

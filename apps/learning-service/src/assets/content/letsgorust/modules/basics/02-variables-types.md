@@ -66,3 +66,14 @@ let z: i32 = 3.9_f64 as i32;  // truncates to 3
 ```
 
 > **Challenge**: Declare a mutable variable and modify it.
+
+## Practice · Reassign or rebind
+
+Start with the text " 42 ". Trim it, then parse the result as an integer. Can one mutable binding hold all three values? Compare reassigning and introducing a second let with the same name.
+
+<details>
+<summary>Walk through the result</summary>
+
+The parsed integer has a different type. Shadowing introduces a new binding and allows the type to change. Mutation preserves the type. Handle the parse result before doing arithmetic and try a nonnumeric input.
+
+</details>

@@ -57,6 +57,6 @@ export class CostComparisonPageComponent {
 
   sendComparison(message: string): void {
     this.contact.setPrefill(message);
-    void this.router.navigateByUrl('/contact');
+    void this.router.navigateByUrl('/contact?subject=infrastructure');
   }
 }

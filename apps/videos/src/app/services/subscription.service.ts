@@ -14,19 +14,37 @@ export class SubscriptionService {
   async subscribe(
     createSubscriptionDto: CreateChannelSubscriptionDto
   ): Promise<ChannelSubscription> {
-    const subscription = this.subscriptionRepository.create(
-      createSubscriptionDto
-    );
-    return this.subscriptionRepository.save(subscription);
+    const { channelId, userId, profileId } = createSubscriptionDto;
+    if (!channelId || !userId || !profileId)
+      throw new Error('Missing subscription identity');
+    return this.subscriptionRepository.manager.transaction(async (manager) => {
+      const where = { channelId, userId, profileId };
+      await manager.query(
+        'SELECT pg_advisory_xact_lock(hashtextextended($1,0))',
+        ['video-subscription:' + channelId + ':' + profileId]
+      );
+      const repo = manager.getRepository(ChannelSubscription);
+      return (await repo.findOne({ where })) ?? repo.save(repo.create(where));
+    });
   }
 
-  async unsubscribe(channelId: string, userId: string): Promise<void> {
-    await this.subscriptionRepository.delete({ channelId, userId });
+  async unsubscribe(
+    channelId: string,
+    userId: string,
+    profileId: string
+  ): Promise<void> {
+    if (!channelId || !profileId || !userId)
+      throw new Error('Missing subscription identity');
+    await this.subscriptionRepository.delete({ channelId, userId, profileId });
   }
 
-  async findUserSubscriptions(userId: string): Promise<ChannelSubscription[]> {
+  async findUserSubscriptions(
+    userId: string,
+    profileId: string
+  ): Promise<ChannelSubscription[]> {
+    if (!profileId || !userId) return [];
     return this.subscriptionRepository.find({
-      where: { userId },
+      where: { userId, profileId },
       relations: ['channel'],
     });
   }

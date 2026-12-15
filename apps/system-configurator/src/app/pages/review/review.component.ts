@@ -1,3 +1,7 @@
+import {
+  ButtonComponent,
+  StateMessageComponent,
+} from '@optimistic-tanuki/common-ui';
 import { CommonModule } from '@angular/common';
 import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { Router } from '@angular/router';
@@ -13,7 +17,7 @@ import { ConfiguratorStateService } from '../../state/configurator-state.service
 @Component({
   selector: 'app-review',
   standalone: true,
-  imports: [CommonModule],
+  imports: [CommonModule, ButtonComponent, StateMessageComponent],
   template: `
     <section class="review-shell" *ngIf="draft() as build; else missingDraft">
       <header class="review-header">
@@ -23,15 +27,29 @@ import { ConfiguratorStateService } from '../../state/configurator-state.service
         <div class="review-headline">
           <div>
             <p class="eyebrow">HAI Preflight</p>
-            <h1>Review your system before checkout</h1>
+            <h1>Review your build</h1>
           </div>
           <p>
-            This is the handoff view the HAI team uses before the order enters
-            payment orchestration and profile-linked fulfillment.
+            Preview only. The catalog estimate includes an assembly allowance.
+            Supplier stock, freight and tax are unconfirmed. Orders and payments
+            are closed.
           </p>
         </div>
       </header>
 
+      @if(errorMessage()){
+      <otui-state-message
+        tone="danger"
+        headline="Build preview unavailable"
+        [body]="errorMessage()"
+      />
+      <otui-button (action)="goBack()">Edit selection</otui-button>
+      } @else if(!chassis() || !compatible() || !price()){
+      <otui-state-message
+        kind="loading"
+        headline="Checking the build estimate"
+      />
+      } @else {
       <div class="review-layout" *ngIf="chassis() && compatible()">
         <div class="overview-stack">
           <section class="overview-card">
@@ -75,8 +93,8 @@ import { ConfiguratorStateService } from '../../state/configurator-state.service
         </div>
 
         <aside class="price-card" *ngIf="price() as totals">
-          <p class="eyebrow">Costed summary</p>
-          <h2>Estimated order total</h2>
+          <p class="eyebrow">Planning preview</p>
+          <h2>Estimated build cost</h2>
 
           <div class="price-row">
             <span>Chassis</span>
@@ -99,23 +117,38 @@ import { ConfiguratorStateService } from '../../state/configurator-state.service
             <strong>\${{ totals.gpuPrice }}</strong>
           </div>
           <div class="price-row">
-            <span>Assembly</span>
+            <span>Assembly allowance</span>
             <strong>\${{ totals.assemblyFee }}</strong>
           </div>
+          @if(totals.accessoriesPrice){
+          <div class="price-row">
+            <span>Accessories</span
+            ><strong>{{ totals.accessoriesPrice | currency : 'USD' }}</strong>
+          </div>
+          } @if(totals.casePrice){
+          <div class="price-row">
+            <span>Case</span
+            ><strong>{{ totals.casePrice | currency : 'USD' }}</strong>
+          </div>
+          }
           <div class="price-row total">
             <span>Total</span>
             <strong>\${{ totals.totalPrice }}</strong>
           </div>
 
-          <button
-            type="button"
-            class="checkout-action"
-            (click)="goToCheckout()"
-          >
-            Continue to checkout
-          </button>
+          <div class="preview-actions">
+            <otui-button (action)="download()"
+              >Download build summary</otui-button
+            >
+            <a [href]="inquiry()">Email Chris about this build</a>
+            <p>
+              Opens your email app with the build details. Review the message
+              before sending it to {{ inbox }}.
+            </p>
+          </div>
         </aside>
       </div>
+      }
     </section>
 
     <ng-template #missingDraft>
@@ -270,18 +303,19 @@ import { ConfiguratorStateService } from '../../state/configurator-state.service
         color: #79f0e0;
       }
 
-      .checkout-action {
-        width: 100%;
+      .preview-actions {
+        display: grid;
+        gap: 1rem;
         margin-top: 1rem;
-        border: 0;
-        border-radius: 999px;
-        padding: 1rem 1.2rem;
-        background: linear-gradient(135deg, #79f0e0, #2dd4bf);
-        color: #031011;
-        font-weight: 700;
-        cursor: pointer;
+        overflow-wrap: anywhere;
       }
-
+      .preview-actions a {
+        color: inherit;
+        text-decoration: underline;
+      }
+      .review-layout > * {
+        min-width: 0;
+      }
       @media (max-width: 980px) {
         .review-headline,
         .review-layout,
@@ -308,9 +342,7 @@ export class ReviewComponent implements OnInit {
   private readonly configuratorState = inject(ConfiguratorStateService);
 
   readonly draft = computed(() => this.configuratorState.draft());
-  readonly price = signal<PriceBreakdown | null>(
-    this.configuratorState.priceBreakdown()
-  );
+  readonly price = signal<PriceBreakdown | null>(null);
   readonly chassis = signal<Chassis | null>(null);
   readonly compatible = signal<CompatibleComponents | null>(null);
   readonly errorMessage = signal('');
@@ -325,7 +357,6 @@ export class ReviewComponent implements OnInit {
     this.hardwareService.getChassisById(draft.chassisId).subscribe({
       next: (chassis) => {
         this.chassis.set(chassis);
-        this.errorMessage.set('');
       },
       error: () =>
         this.errorMessage.set(
@@ -341,18 +372,16 @@ export class ReviewComponent implements OnInit {
         ),
     });
 
-    if (!this.price()) {
-      this.hardwareService.calculatePrice(draft).subscribe({
-        next: (price) => {
-          this.price.set(price);
-          this.configuratorState.setPriceBreakdown(price);
-        },
-        error: () =>
-          this.errorMessage.set(
-            'Live pricing could not be refreshed for this build.'
-          ),
-      });
-    }
+    this.hardwareService.calculatePrice(draft).subscribe({
+      next: (price) => {
+        this.price.set(price);
+        this.configuratorState.setPriceBreakdown(price);
+      },
+      error: () =>
+        this.errorMessage.set(
+          'The catalog estimate could not be refreshed. Review your choices and try again.'
+        ),
+    });
   }
 
   goBack(): void {
@@ -360,11 +389,63 @@ export class ReviewComponent implements OnInit {
     this.router.navigate(chassisId ? ['/configure', chassisId] : ['/']);
   }
 
-  goToCheckout(): void {
-    if (!this.price()) {
-      return;
-    }
-    this.router.navigate(['/checkout']);
+  readonly inbox = 'chris@christopherrutherford.net';
+  readonly summary = computed(() => {
+    const draft = this.draft(),
+      parts = this.compatible(),
+      price = this.price(),
+      chassis = this.chassis();
+    if (!draft || !parts || !price || !chassis || this.errorMessage())
+      return '';
+    const usd = (amount: number) =>
+      new Intl.NumberFormat('en-US', {
+        currency: 'USD',
+        style: 'currency',
+      }).format(amount);
+    return [
+      'HAI Computer · Build preview',
+      'Chassis — ' + chassis.name + ' · ' + usd(price.chassisPrice),
+      'Processor — ' +
+        this.selectedName(parts.cpu, draft.cpuId) +
+        ' · ' +
+        usd(price.cpuPrice),
+      'Memory — ' +
+        this.selectedName(parts.ram, draft.ramId) +
+        ' · ' +
+        usd(price.ramPrice),
+      'Storage — ' + this.storageNames() + ' · ' + usd(price.storagePrice),
+      'Graphics — ' +
+        (this.selectedName(parts.gpu, draft.gpuId || '') ||
+          'Integrated / none') +
+        ' · ' +
+        usd(price.gpuPrice),
+      'Case and accessories — ' + usd(price.casePrice + price.accessoriesPrice),
+      'Assembly allowance — ' + usd(price.assemblyFee),
+      'Estimated build cost — ' + usd(price.totalPrice),
+      'Planning only. Availability, freight and tax are unconfirmed. No quote, order or payment has been created.',
+    ].join('\n');
+  });
+  readonly inquiry = computed(
+    () =>
+      'mailto:' +
+      this.inbox +
+      '?subject=' +
+      encodeURIComponent('HAI Computer build inquiry') +
+      '&body=' +
+      encodeURIComponent(
+        'Hello Chris, please review this configuration.\n\n' + this.summary()
+      )
+  );
+  download() {
+    const text = this.summary();
+    if (!text) return;
+    const link = document.createElement('a');
+    link.href = URL.createObjectURL(
+      new Blob([text], { type: 'text/plain;charset=utf-8' })
+    );
+    link.download = 'hai-computer-build.txt';
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(link.href), 1000);
   }
 
   selectedName(items: HardwareComponent[], id: string): string {

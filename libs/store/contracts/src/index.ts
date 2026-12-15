@@ -11,3 +11,4 @@ export * from './lib/catalog';
 export * from './lib/queries';
 export * from './lib/store-commands';
 export * from './lib/appointment-commands';
+export * from './lib/checkout';

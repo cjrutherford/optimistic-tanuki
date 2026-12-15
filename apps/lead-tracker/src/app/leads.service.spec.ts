@@ -3,6 +3,7 @@ import { getRepositoryToken } from '@nestjs/typeorm';
 import { EmailService } from '@optimistic-tanuki/email';
 import {
   Lead,
+  LeadApplicationRecord,
   LeadFlag,
   LeadQualification,
   LeadTopic,
@@ -104,6 +105,7 @@ describe('LeadsService', () => {
   let mockFlagRepository: any;
   let mockTopicRepository: any;
   let transactionalLeadRepository: any;
+  const deleteApplications = jest.fn();
   let notificationOutboxRepository: any;
   let dataSource: { transaction: jest.Mock };
   let storedNotificationRows: any[];
@@ -186,10 +188,13 @@ describe('LeadsService', () => {
         }
       }),
     };
+    deleteApplications.mockClear();
     const transactionManager = {
       getRepository: jest.fn((entity) =>
         entity === Lead
           ? transactionalLeadRepository
+          : entity === LeadApplicationRecord
+          ? { delete: deleteApplications }
           : notificationOutboxRepository
       ),
     };
@@ -495,7 +500,7 @@ describe('LeadsService', () => {
         expect.objectContaining({
           status: 'pending',
           attempts: 1,
-          lastError: 'SMTP unavailable',
+          lastError: 'Email delivery failed',
         })
       );
       intakeEvent.nextAttemptAt = new Date(Date.now() - 1);
@@ -1101,10 +1106,22 @@ describe('LeadsService', () => {
         profileId: 'test-profile',
         appScope: Not('hai'),
       });
+      expect(deleteApplications).toHaveBeenCalledWith({
+        leadId: mockLead.id,
+        profileId: 'test-profile',
+      });
       expect(notificationOutboxRepository.update).toHaveBeenCalledWith(
         { leadId: mockLead.id, status: 'pending' },
         { status: 'suppressed' }
       );
+    });
+
+    it('keeps documents intact when the caller does not own the lead', async () => {
+      transactionalLeadRepository.delete.mockResolvedValueOnce({ affected: 0 });
+      expect(await service.delete(mockLead.id, 'other')).toEqual({
+        deleted: 0,
+      });
+      expect(deleteApplications).not.toHaveBeenCalled();
     });
 
     it('should delete a topic', async () => {

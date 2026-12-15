@@ -11,7 +11,7 @@ describe('learning appRoutes', () => {
     );
   });
 
-  it.each(['sign-in', 'about', 'docs'])(
+  it.each(['sign-in', 'about', 'docs', 'author/:offeringId'])(
     'lazy loads the Section 7 route: %s',
     (path) => {
       const route = appRoutes.find((candidate) => candidate.path === path);
@@ -21,7 +21,7 @@ describe('learning appRoutes', () => {
     }
   );
 
-  it.each(['sign-in', 'about', 'docs'])(
+  it.each(['sign-in', 'about', 'docs', 'author/:offeringId'])(
     'resolves the %s route component through its lazy loader',
     async (path) => {
       const route = appRoutes.find((candidate) => candidate.path === path);

@@ -22,6 +22,7 @@ import { ConfigService } from '@nestjs/config';
 import { ClientProxy } from '@nestjs/microservices';
 import {
   AssetCommands,
+  VideoCommands,
   AuthCommands,
   ClassifiedCommands,
   CommunityCommands,
@@ -77,7 +78,10 @@ export class AssetController {
     private readonly authenticationService?: ClientProxy,
     @Optional()
     @Inject(GATEWAY_APP_REGISTRY)
-    private readonly appRegistry?: AppRegistry
+    private readonly appRegistry?: AppRegistry,
+    @Optional()
+    @Inject(ServiceTokens.VIDEOS_SERVICE)
+    private readonly videos?: ClientProxy
   ) {}
 
   private toHttpException(
@@ -152,6 +156,33 @@ export class AssetController {
           classifiedAdId: undefined,
         };
       }
+      const videoUpload =
+        ['video-client', 'video-platform'].includes(profile?.appScope ?? '') ||
+        appScope === 'video-client' ||
+        user.appId === 'video-platform';
+      if (videoUpload) {
+        if (
+          asset.profileId !== user.profileId ||
+          asset.audienceRestrictions?.length ||
+          asset.communityId
+        )
+          throw new ForbiddenException(
+            'Video uploads require the active creator profile'
+          );
+        // Public JSON must not supply a derivative binding.
+        return await firstValueFrom(
+          this.assetService.send(
+            { cmd: AssetCommands.CREATE_VIDEO_MEDIA },
+            {
+              profileId: user.profileId,
+              name: asset.name,
+              type: asset.type,
+              content: asset.content,
+              fileExtension: asset.fileExtension,
+            }
+          )
+        );
+      }
       return await firstValueFrom(
         this.assetService.send({ cmd: AssetCommands.CREATE }, asset)
       );
@@ -223,12 +254,56 @@ export class AssetController {
           .pipe(timeout({ first: 5000 }))
       )) as {
         profileId?: string;
+        type?: AssetType;
         originKind?: 'ordinary' | 'guardian-staged';
         originProfileId?: string | null;
         originAppId?: string | null;
         audienceCommunityIds?: string[];
         audienceRestrictions?: AssetAudienceRestriction[];
       };
+      const binding = asset.audienceRestrictions?.find(
+        (r) => r.type === 'video'
+      );
+      // Pre-binding uploads must also be checked, even on anonymous requests
+      // without an app header. Derive that scope from the stored profile.
+      let videoMedia = !!binding;
+      if (
+        !videoMedia &&
+        asset.originKind === 'ordinary' &&
+        asset.profileId &&
+        (asset.type === AssetType.VIDEO || asset.type === AssetType.IMAGE)
+      ) {
+        const profile = await firstValueFrom(
+          this.assetProfileRequest(asset.profileId)
+        );
+        if (!profile) throw new NotFoundException('Asset not found');
+        videoMedia = ['video-client', 'video-platform'].includes(
+          profile.appScope ?? ''
+        );
+      }
+      if (videoMedia) {
+        if (
+          !this.videos ||
+          !asset.profileId ||
+          (binding && binding.profileId !== asset.profileId)
+        )
+          throw new NotFoundException('Asset not found');
+        const allowed = await firstValueFrom(
+          this.videos
+            .send(
+              { cmd: VideoCommands.AUTHORIZE_MEDIA },
+              {
+                assetId: id,
+                profileId: asset.profileId,
+                viewerProfileId: user?.profileId,
+                videoId: binding?.videoId,
+                segmentOf: binding?.segmentOf,
+              }
+            )
+            .pipe(timeout({ first: 5000 }))
+        );
+        if (allowed !== true) throw new NotFoundException('Asset not found');
+      }
       const trustedAppId = this.trustedRequestAppId(request, user);
       const legacyReferences = await this.getLegacyAssetAudienceReferences(
         id,
@@ -257,9 +332,13 @@ export class AssetController {
       if (
         storedRestrictions.some(
           (restriction) =>
-            !['owner', 'followers', 'community', 'guardian-staged'].includes(
-              restriction.type
-            ) ||
+            ![
+              'owner',
+              'followers',
+              'community',
+              'guardian-staged',
+              'video',
+            ].includes(restriction.type) ||
             !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(
               restriction.profileId
             ) ||
@@ -371,7 +450,8 @@ export class AssetController {
         ? await this.assertGuardianAssetRead(asset.profileId, user)
         : undefined;
       const ordinaryRestrictions = restrictions.filter(
-        (restriction) => restriction.type !== 'guardian-staged'
+        (restriction) =>
+          restriction.type !== 'guardian-staged' && restriction.type !== 'video'
       );
       if (restrictedCommunityIds.size > 0 || ordinaryRestrictions.length > 0) {
         if (!user?.userId || !user.profileId) {
@@ -669,7 +749,7 @@ export class AssetController {
       throw new BadGatewayException('Profile ownership cannot be verified');
     }
     return this.profileService
-      .send<{ userId?: string }>(
+      .send<{ userId?: string; appScope?: string }>(
         { cmd: ProfileCommands.Get },
         { id: profileId }
       )

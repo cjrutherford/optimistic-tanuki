@@ -20,6 +20,13 @@ describe('StoreService', () => {
     httpMock = TestBed.inject(HttpTestingController);
   });
 
+  it('requests the private workspace inventory, including unpublished products', () => {
+    service.getWorkspaceProducts('north').subscribe();
+    httpMock
+      .expectOne('/api/store/products/owner/me?workspaceSlug=north')
+      .flush([]);
+  });
+
   afterEach(() => {
     httpMock.verify();
   });
@@ -95,9 +102,9 @@ describe('StoreService', () => {
 
     it('deletes a product', () => {
       const { req } = expectCall(
-        () => service.deleteProduct('p1').subscribe(),
+        () => service.deleteProduct('p1', 'north').subscribe(),
         'DELETE',
-        '/api/store/products/p1'
+        '/api/store/products/p1?workspaceSlug=north'
       );
       req.flush(null);
     });

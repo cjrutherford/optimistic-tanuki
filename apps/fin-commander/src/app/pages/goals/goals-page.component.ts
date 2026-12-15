@@ -79,7 +79,9 @@ function dollarsToCents(dollars: number): number {
           <div class="field">
             <label class="field-label" for="targetAmount">Target amount</label>
             <div class="input-prefix-wrap">
-              <span class="input-prefix">$</span>
+              <span class="input-prefix">{{
+                accountCurrency(draft.fundingAccountId) || '—'
+              }}</span>
               <input
                 id="targetAmount"
                 class="field-input has-prefix"
@@ -97,7 +99,9 @@ function dollarsToCents(dollars: number): number {
               >Current amount</label
             >
             <div class="input-prefix-wrap">
-              <span class="input-prefix">$</span>
+              <span class="input-prefix">{{
+                accountCurrency(draft.fundingAccountId) || '—'
+              }}</span>
               <input
                 id="currentAmount"
                 class="field-input has-prefix"
@@ -139,7 +143,8 @@ function dollarsToCents(dollars: number): number {
               </option>
               @for (account of fundingAccounts(); track account.id) {
               <option [value]="account.id">
-                {{ account.name }} · {{ formatAccountBalance(account.balance) }}
+                {{ account.name }} ·
+                {{ formatAccountBalance(account.balance, account.id) }}
               </option>
               }
             </select>
@@ -152,7 +157,7 @@ function dollarsToCents(dollars: number): number {
               [(ngModel)]="draft.strategy"
               (ngModelChange)="onDraftChange()"
               name="strategy"
-              placeholder="Auto-transfer $500/month from checking"
+              placeholder="Save monthly from checking"
               required
             />
           </div>
@@ -216,14 +221,14 @@ function dollarsToCents(dollars: number): number {
               <div class="amount-current">
                 <span class="amount-label">Current</span>
                 <span class="amount-value current">{{
-                  formatCurrency(goal.currentAmountCents)
+                  formatCurrency(goal.currentAmountCents, goal.fundingAccountId)
                 }}</span>
               </div>
               <div class="amount-sep">of</div>
               <div class="amount-target">
                 <span class="amount-label">Target</span>
                 <span class="amount-value">{{
-                  formatCurrency(goal.targetAmountCents)
+                  formatCurrency(goal.targetAmountCents, goal.fundingAccountId)
                 }}</span>
               </div>
             </div>
@@ -236,19 +241,39 @@ function dollarsToCents(dollars: number): number {
               <strong
                 >Fund monthly:
                 {{
-                  formatCurrency(directive.requiredMonthlyContributionCents)
+                  formatCurrency(
+                    directive.requiredMonthlyContributionCents,
+                    directive.fundingAccountId
+                  )
                 }}</strong
               >
               <span>
                 {{ directive.fundingAccountName }} holds
-                {{ formatCurrency(directive.fundingAccountBalanceCents) }} ·
-                {{ formatCurrency(directive.remainingAmountCents) }} remaining ·
-                {{ directive.monthsRemaining }} months remaining
+                {{
+                  formatCurrency(
+                    directive.fundingAccountBalanceCents,
+                    directive.fundingAccountId
+                  )
+                }}
+                ·
+                {{
+                  formatCurrency(
+                    directive.remainingAmountCents,
+                    directive.fundingAccountId
+                  )
+                }}
+                remaining · {{ directive.monthsRemaining }} months remaining
               </span>
               @if (previewFor(goal.id); as preview) {
               <div class="approval-preview" role="status">
                 <strong
-                  >Ready to schedule {{ formatCurrency(preview.amountCents) }}
+                  >Ready to schedule
+                  {{
+                    formatCurrency(
+                      preview.amountCents,
+                      preview.fundingAccountId
+                    )
+                  }}
                   {{ preview.cadence }}</strong
                 >
                 <span
@@ -453,7 +478,7 @@ function dollarsToCents(dollars: number): number {
         }
 
         &.has-prefix {
-          padding-left: 2rem;
+          padding-left: 3.5rem;
         }
       }
 
@@ -916,14 +941,28 @@ export class GoalsPageComponent {
     );
   }
 
-  /** Formats an integer-cents amount as USD with two decimals. */
-  formatCurrency(amountCents: number): string {
+  accountCurrency(id?: string | null): string | null {
+    const code = this.fundingAccounts()
+      .find((a) => a.id === id)
+      ?.currency?.trim()
+      .toUpperCase();
+    return code && /^[A-Z]{3}$/.test(code) ? code : null;
+  }
+
+  formatCurrency(amountCents: number, id?: string | null): string {
+    return this.formatAccountBalance(Number(amountCents) / 100, id);
+  }
+
+  formatAccountBalance(balance: number, id?: string | null): string {
+    const currency = this.accountCurrency(id);
+    if (!Number.isFinite(Number(balance))) return '—';
+    if (!currency) return Number(balance).toFixed(2) + ' (currency unknown)';
     return new Intl.NumberFormat('en-US', {
       style: 'currency',
-      currency: 'USD',
+      currency,
       minimumFractionDigits: 2,
       maximumFractionDigits: 2,
-    }).format((Number(amountCents) || 0) / 100);
+    }).format(Number(balance));
   }
 
   formatDate(dateStr: string): string {
@@ -932,15 +971,6 @@ export class GoalsPageComponent {
       day: 'numeric',
       year: 'numeric',
     });
-  }
-
-  formatAccountBalance(balance: number): string {
-    return new Intl.NumberFormat('en-US', {
-      style: 'currency',
-      currency: 'USD',
-      minimumFractionDigits: 2,
-      maximumFractionDigits: 2,
-    }).format(Number(balance) || 0);
   }
 
   async saveGoal(): Promise<void> {
@@ -1003,7 +1033,8 @@ export class GoalsPageComponent {
       const directive = await this.store.approveFundingDirective(goalId);
       this.statusMessage.set(
         `Funding instruction approved. ${this.formatCurrency(
-          directive.amountCents
+          directive.amountCents,
+          directive.fundingAccountId
         )} is forecast monthly; no money was moved.`
       );
       this.fundingPreview.set(null);

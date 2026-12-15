@@ -11,9 +11,9 @@ import { RegistryManagementService } from '../services/registry-management.servi
 describe('RegistryManagementComponent', () => {
   let confirmStub: OwnerConfirmStub;
   let registryService: {
-    getRegistry: jest.Mock;
+    getWorking: jest.Mock;
     updateRegistry: jest.Mock;
-    getLinks: jest.Mock;
+
     updateLinks: jest.Mock;
     getAuditLog: jest.Mock;
     publishRegistry: jest.Mock;
@@ -24,35 +24,47 @@ describe('RegistryManagementComponent', () => {
 
   beforeEach(async () => {
     registryService = {
-      getRegistry: jest.fn().mockReturnValue(
+      getWorking: jest.fn().mockReturnValue(
         of({
           success: true,
           data: {
-            version: '1.0.0',
-            generatedAt: '2026-04-22T00:00:00Z',
-            apps: [
+            links: [
               {
-                appId: 'hai',
-                name: 'HAI',
-                domain: 'haidev.com',
-                uiBaseUrl: 'https://haidev.com',
-                apiBaseUrl: 'https://api.haidev.com',
-                iconUrl: 'https://haidev.com/assets/logo.png',
-                appType: 'client',
-                visibility: 'public',
-              },
-              {
-                appId: 'store',
-                name: 'Store',
-                domain: 'haidev.com',
-                subdomain: 'store',
-                uiBaseUrl: 'https://store.haidev.com',
-                apiBaseUrl: 'https://api.haidev.com',
-                iconUrl: 'https://store.haidev.com/assets/store-icon.png',
-                appType: 'client',
-                visibility: 'public',
+                linkId: 'hai-to-store',
+                sourceAppId: 'hai',
+                targetAppId: 'store',
+                type: 'footer',
+                label: 'Store',
               },
             ],
+            release: { status: 'draft', history: [] },
+            registry: {
+              version: '1.0.0',
+              generatedAt: '2026-04-22T00:00:00Z',
+              apps: [
+                {
+                  appId: 'hai',
+                  name: 'HAI',
+                  domain: 'haidev.com',
+                  uiBaseUrl: 'https://haidev.com',
+                  apiBaseUrl: 'https://api.haidev.com',
+                  iconUrl: 'https://haidev.com/assets/logo.png',
+                  appType: 'client',
+                  visibility: 'public',
+                },
+                {
+                  appId: 'store',
+                  name: 'Store',
+                  domain: 'haidev.com',
+                  subdomain: 'store',
+                  uiBaseUrl: 'https://store.haidev.com',
+                  apiBaseUrl: 'https://api.haidev.com',
+                  iconUrl: 'https://store.haidev.com/assets/store-icon.png',
+                  appType: 'client',
+                  visibility: 'public',
+                },
+              ],
+            },
           },
         })
       ),
@@ -73,20 +85,6 @@ describe('RegistryManagementComponent', () => {
             changeSummary: 'Initial public routing set.',
             history: [],
           },
-        })
-      ),
-      getLinks: jest.fn().mockReturnValue(
-        of({
-          success: true,
-          data: [
-            {
-              linkId: 'hai-to-store',
-              sourceAppId: 'hai',
-              targetAppId: 'store',
-              type: 'footer',
-              label: 'Store',
-            },
-          ],
         })
       ),
       updateLinks: jest.fn().mockReturnValue(of({ success: true, data: [] })),
@@ -223,6 +221,41 @@ describe('RegistryManagementComponent', () => {
     expect(component.releaseStatusLabel()).toBe('Draft');
   });
 
+  it('stages reviewed labels separately without saving, changing routes or applying stale suggestions', async () => {
+    const fixture = TestBed.createComponent(RegistryManagementComponent);
+    fixture.detectChanges();
+    const editor = fixture.componentInstance;
+    const app = {
+      ...editor.registry.apps[0],
+      appId: 'business-site',
+      name: 'Signal Foundry',
+    };
+    const link = {
+      ...editor.links[0],
+      targetAppId: app.appId,
+      label: 'Business Shell',
+    };
+    editor.registry.apps.push(app);
+    editor.links = [link];
+    fixture.detectChanges();
+    expect(fixture.nativeElement.textContent).toContain(
+      'Use Open for Business'
+    );
+    const [name, label] = editor.labelSuggestions;
+    editor.stageLabel(name);
+    expect(app.name).toBe('Open for Business');
+    expect(link.label).toBe('Business Shell');
+    link.label = 'Customer portal';
+    editor.stageLabel(label);
+    expect(link.label).toBe('Customer portal');
+    editor.releaseNotes = 'Test review';
+    await editor.publishRegistry();
+    expect(editor.error).toContain('Save the pending');
+    expect(registryService.updateRegistry).not.toHaveBeenCalled();
+    expect(registryService.updateLinks).not.toHaveBeenCalled();
+    expect(registryService.publishRegistry).not.toHaveBeenCalled();
+  });
+
   it('removes links that reference a deleted app', async () => {
     const fixture = TestBed.createComponent(RegistryManagementComponent);
     fixture.detectChanges();
@@ -305,8 +338,8 @@ describe('RegistryManagementComponent', () => {
     expect(el.querySelector('.registry-hero')).toBeNull();
   });
 
-  it('shows an error with Retry when the registry fails to load, not an empty editor', () => {
-    registryService.getRegistry.mockReturnValue(
+  it('shows an error with Retry when the registry fails to load, not an empty editor', async () => {
+    registryService.getWorking.mockReturnValue(
       throwError(() => ({ message: 'boom' }))
     );
     const fixture = TestBed.createComponent(RegistryManagementComponent);
@@ -316,9 +349,18 @@ describe('RegistryManagementComponent', () => {
     expect(el.querySelector('ot-owner-state[kind="error"]')).not.toBeNull();
     expect(el.querySelector('.app-editor')).toBeNull();
     expect(el.textContent).toContain('Failed to load registry: boom');
+    await fixture.componentInstance.saveLinks();
+    expect(registryService.updateLinks).not.toHaveBeenCalled();
 
-    registryService.getRegistry.mockReturnValue(
-      of({ success: true, data: { version: '1', generatedAt: '', apps: [] } })
+    registryService.getWorking.mockReturnValue(
+      of({
+        success: true,
+        data: {
+          registry: { version: '1', generatedAt: '', apps: [] },
+          links: [],
+          release: { status: 'draft', history: [] },
+        },
+      })
     );
     (
       el.querySelector('ot-owner-state[kind="error"] button') as HTMLElement

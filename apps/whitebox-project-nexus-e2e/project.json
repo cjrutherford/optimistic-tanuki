@@ -5,6 +5,17 @@
   "sourceRoot": "apps/whitebox-project-nexus-e2e/src",
   "implicitDependencies": ["whitebox-project-nexus"],
   "targets": {
+    "chatham-trial": {
+      "executor": "nx:run-commands",
+      "cache": false,
+      "dependsOn": ["^build"],
+      "options": {
+        "command": "node -r ts-node/register/transpile-only -r tsconfig-paths/register apps/whitebox-project-nexus-e2e/trial/run.ts",
+        "env": {
+          "TS_NODE_PROJECT": "apps/whitebox-project-nexus-e2e/trial/tsconfig.json"
+        }
+      }
+    },
     "e2e": {
       "executor": "@nx/playwright:playwright",
       "options": {

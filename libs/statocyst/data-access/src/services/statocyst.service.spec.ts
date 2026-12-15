@@ -35,10 +35,11 @@ describe('StatocystService', () => {
   });
 
   it('passes the sync cursor as since', async () => {
-    const p = service.listLibraries('2026-01-01T00:00:00.000Z');
+    const p = service.listLibraries('2026-01-01T00:00:00.000Z', 'dev-1');
     const req = http.expectOne(
       '/api/statocyst/libraries?since=2026-01-01T00:00:00.000Z'
     );
+    expect(req.request.headers.get('x-statocyst-device')).toBe('dev-1');
     req.flush({ items: [], cursor: null });
     await expect(p).resolves.toEqual({ items: [], cursor: null });
   });

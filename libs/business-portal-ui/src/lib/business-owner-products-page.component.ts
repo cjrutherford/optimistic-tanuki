@@ -370,7 +370,7 @@ export class BusinessOwnerProductsPageComponent {
     toObservable(this.ownerId).pipe(
       switchMap((ownerId) =>
         ownerId
-          ? this.api.getOwnerProducts(ownerId)
+          ? this.api.getOwnerProducts(ownerId, this.siteSlug())
           : this.api.getStoreProducts()
       )
     ),

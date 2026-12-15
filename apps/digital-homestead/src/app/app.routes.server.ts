@@ -11,7 +11,7 @@ export const serverRoutes: ServerRoute[] = [
   },
   {
     path: 'blog/:id',
-    renderMode: RenderMode.Client,
+    renderMode: RenderMode.Server,
   },
   {
     path: 'forum/topic/:topicId',
@@ -22,7 +22,9 @@ export const serverRoutes: ServerRoute[] = [
     renderMode: RenderMode.Client,
   },
   {
-    path: '**',
-    renderMode: RenderMode.Prerender,
+    path: 'blog',
+    renderMode: RenderMode.Server,
   },
+  { path: '', renderMode: RenderMode.Server },
+  { path: '**', renderMode: RenderMode.Client },
 ];

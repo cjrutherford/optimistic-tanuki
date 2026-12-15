@@ -120,3 +120,14 @@ involves, for the next time you do one.
 3. Turn on two-factor authentication wherever it's offered.
 4. Go through connected apps, recent activity, backups, and updates for everything on your list, not just a sample.
 5. Decide deliberately what happens to devices and accounts you no longer use, rather than leaving them unattended.
+
+## Check your understanding
+
+Choose one account without writing down any secrets. What three things would you check today?
+
+<details>
+<summary>Compare your answer</summary>
+
+Check that recovery details are current, review signed-in devices and confirm an additional sign-in factor is available. Record only the next action you need.
+
+</details>

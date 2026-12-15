@@ -13,22 +13,7 @@ export const VAULT_DOCUMENT_KINDS: readonly VaultDocumentKind[] = [
   'other',
 ];
 
-/**
- * The text of one confidential practice document, keyed to the tenant that
- * owns it.
- *
- * This table exists because the vault drop used to hash the upload, seal the
- * hash in the audit chain, and throw the bytes away. Nothing downstream could
- * then read the document it had just been asked about, so the copilot could only
- * ever answer from the question it was given.
- *
- * `(tenantId, documentId)` is unique so a re-drop replaces the text rather than
- * accumulating copies, and the pair is the only key the retrieval path accepts:
- * a lookup always carries the tenant, so a document id on its own addresses
- * nothing. Row level security is added in the migration, matching
- * `compliance_audit_logs`, so a query that forgets the tenant predicate reads
- * no rows rather than another tenant's.
- */
+/** One immutable archive per tenant and document ID. Retrieval always requires both. */
 @Index('IDX_vault_documents_tenant_document', ['tenantId', 'documentId'], {
   unique: true,
 })
@@ -60,12 +45,8 @@ export class VaultDocumentEntity {
   @Column({ type: 'varchar', length: 64 })
   documentHash: string;
 
-  /**
-   * Extracted plain text, empty when the upload was a format this service
-   * cannot read without a document-conversion dependency. Empty is recorded as
-   * empty: retrieval reports such a document as having no readable text, which
-   * is the truth, rather than answering from nothing.
-   */
+  /** Versioned authenticated ciphertext for the original bytes and derived text.
+   * Legacy text-only rows have no original and require separate reconciliation. */
   @Column({ type: 'text', default: '' })
   contentText: string;
 

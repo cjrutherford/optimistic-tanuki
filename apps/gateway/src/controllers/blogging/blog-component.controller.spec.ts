@@ -101,6 +101,21 @@ describe('BlogComponentController', () => {
     expect(controller).toBeDefined();
   });
 
+  const published = of({ authorId: mockUser.profileId, isDraft: false });
+  it('hides private component data and rejects foreign writes', async () => {
+    clientProxy.send.mockReturnValue(
+      of({ authorId: 'someone-else', isDraft: true })
+    );
+    await expect(controller.getBlogComponents('post-1')).rejects.toMatchObject({
+      status: 404,
+    });
+    await expect(
+      controller.deleteComponentsByPost('post-1', mockUser)
+    ).rejects.toMatchObject({ status: 404 });
+    await expect(controller.findComponentsByQuery({})).rejects.toMatchObject({
+      status: 400,
+    });
+  });
   describe('createBlogComponent', () => {
     it('should create a blog component', async () => {
       const createDto: CreateBlogComponentDto = {
@@ -111,7 +126,9 @@ describe('BlogComponentController', () => {
         position: 0,
       };
 
-      clientProxy.send.mockReturnValue(of(mockComponent));
+      clientProxy.send
+        .mockReturnValueOnce(published)
+        .mockReturnValue(of(mockComponent));
 
       const result = await controller.createBlogComponent(createDto, mockUser);
 
@@ -125,7 +142,9 @@ describe('BlogComponentController', () => {
 
   describe('getBlogComponents', () => {
     it('should get components for a post', async () => {
-      clientProxy.send.mockReturnValue(of([mockComponent]));
+      clientProxy.send
+        .mockReturnValueOnce(published)
+        .mockReturnValue(of([mockComponent]));
 
       const result = await controller.getBlogComponents('post-1');
 
@@ -139,7 +158,10 @@ describe('BlogComponentController', () => {
 
   describe('getBlogComponent', () => {
     it('should get a single blog component', async () => {
-      clientProxy.send.mockReturnValue(of(mockComponent));
+      clientProxy.send
+        .mockReturnValueOnce(of(mockComponent))
+        .mockReturnValueOnce(published)
+        .mockReturnValue(of(mockComponent));
 
       const result = await controller.getBlogComponent('component-1');
 
@@ -159,7 +181,10 @@ describe('BlogComponentController', () => {
       };
 
       const updatedComponent = { ...mockComponent, ...updateDto };
-      clientProxy.send.mockReturnValue(of(updatedComponent));
+      clientProxy.send
+        .mockReturnValueOnce(of(mockComponent))
+        .mockReturnValueOnce(published)
+        .mockReturnValue(of(updatedComponent));
 
       const result = await controller.updateBlogComponent(
         'component-1',
@@ -177,7 +202,10 @@ describe('BlogComponentController', () => {
 
   describe('deleteBlogComponent', () => {
     it('should delete a blog component', async () => {
-      clientProxy.send.mockReturnValue(of(undefined));
+      clientProxy.send
+        .mockReturnValueOnce(of(mockComponent))
+        .mockReturnValueOnce(published)
+        .mockReturnValue(of(undefined));
 
       const result = await controller.deleteBlogComponent(
         'component-1',
@@ -194,7 +222,9 @@ describe('BlogComponentController', () => {
 
   describe('deleteComponentsByPost', () => {
     it('should delete all components for a post', async () => {
-      clientProxy.send.mockReturnValue(of(undefined));
+      clientProxy.send
+        .mockReturnValueOnce(published)
+        .mockReturnValue(of(undefined));
 
       const result = await controller.deleteComponentsByPost(
         'post-1',
@@ -216,7 +246,9 @@ describe('BlogComponentController', () => {
         componentType: 'author-profile',
       };
 
-      clientProxy.send.mockReturnValue(of([mockComponent]));
+      clientProxy.send
+        .mockReturnValueOnce(published)
+        .mockReturnValue(of([mockComponent]));
 
       const result = await controller.findComponentsByQuery(query);
 

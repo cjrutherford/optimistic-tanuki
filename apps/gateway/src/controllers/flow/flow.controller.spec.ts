@@ -11,10 +11,9 @@ import { ClientProxy } from '@nestjs/microservices';
 import {
   FLOW_CALCULATE_ESTIMATE,
   FLOW_CREATE_BOOKING,
-  FLOW_PROCESS_DEPOSIT,
   FLOW_GET_STATUS,
   FLOW_GET_AVAILABILITY,
-  FlowCommands,
+  FLOW_SYNC,
   ServiceTokens,
 } from '@optimistic-tanuki/constants';
 import {
@@ -29,6 +28,7 @@ import {
   TenantContextGuard,
   TenantResolverService,
 } from '../../guards/tenant-context.guard';
+import { AuthGuard } from '../../auth/auth.guard';
 import { FlowController } from './flow.controller';
 
 type HttpTestResponse = {
@@ -119,6 +119,7 @@ function injectHttpRequest(
 
 describe('FlowController', () => {
   const requestContext = {
+    user: { userId: 'customer-1' },
     tenantId: 'wirepro-electrical',
     tenantContext: {
       tenantId: 'wirepro-electrical',
@@ -160,7 +161,10 @@ describe('FlowController', () => {
           useValue: paymentsClient,
         },
       ],
-    }).compile();
+    })
+      .overrideGuard(AuthGuard)
+      .useValue({ canActivate: () => true })
+      .compile();
 
     controller = module.get<FlowController>(FlowController);
   });
@@ -238,30 +242,20 @@ describe('FlowController', () => {
   });
 
   describe('processDeposit', () => {
-    it('should dispatch deposit payment intent to payments service', async () => {
-      const dto: DepositPaymentDto = {
-        bookingId: 'lead-booking-uuid',
-        idempotencyKey: 'deposit-key-1',
-      };
-      const expectedPayment = {
-        success: true,
-        paymentIntentId: 'pi_test_123',
-        status: 'succeeded',
-        smsConfirmation: { dispatched: true, sid: 'SM123' },
-      };
-
-      paymentsClient.send.mockReturnValue(of(expectedPayment));
-
-      const result = await controller.processDeposit(dto, requestContext);
-      expect(paymentsClient.send).toHaveBeenCalledWith(
-        FLOW_PROCESS_DEPOSIT,
-        expect.objectContaining({
-          ...dto,
-          tenantId: requestContext.tenantId,
-          tenantContext: requestContext.tenantContext,
-        })
-      );
-      expect(result).toEqual(expectedPayment);
+    it('holds deposits without calling the payment provider', async () => {
+      await expect(
+        controller.processDeposit(
+          { bookingId: 'b', idempotencyKey: 'k' },
+          requestContext
+        )
+      ).rejects.toMatchObject({ status: 503 });
+      expect(paymentsClient.send).not.toHaveBeenCalled();
+    });
+    it('requires an authenticated customer for status', async () => {
+      await expect(
+        controller.getStatus('b', { ...requestContext, user: undefined })
+      ).rejects.toMatchObject({ status: 401 });
+      expect(leadTrackerClient.send).not.toHaveBeenCalled();
     });
   });
 
@@ -287,7 +281,7 @@ describe('FlowController', () => {
 
       expect(leadTrackerClient.send).toHaveBeenCalledTimes(1);
       expect(leadTrackerClient.send).toHaveBeenCalledWith(
-        FlowCommands.SYNC,
+        FLOW_SYNC,
         expect.objectContaining({
           ...dto,
           tenantId: requestContext.tenantId,
@@ -435,7 +429,10 @@ describe('FlowController', () => {
           TenantResolverService,
           TenantContextGuard,
         ],
-      }).compile();
+      })
+        .overrideGuard(AuthGuard)
+        .useValue({ canActivate: () => true })
+        .compile();
 
       app = moduleRef.createNestApplication();
       app.setGlobalPrefix('api');

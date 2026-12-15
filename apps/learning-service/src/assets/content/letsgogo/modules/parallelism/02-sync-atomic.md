@@ -107,6 +107,17 @@ func IsRunning() bool {
 | Performance     | Faster | Slower |
 | Complexity      | Lower  | Higher |
 
+## Practice · Choose the right boundary
+
+Two workers each check that one seat remains before decrementing the counter. Both the load and the decrement are atomic. Can the count still go below zero?
+
+<details>
+<summary>Walk through the result</summary>
+
+Both loads may read one. The decrements then take the count to zero and minus one. Protect the entire check and update with one mutex, or retry a compare-and-swap after a changed value. Test that exactly one worker succeeds.
+
+</details>
+
 ## Code Playground
 
 Experiment with atomic operations!

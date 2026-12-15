@@ -5,6 +5,30 @@ import { SeedData, validateSeedData } from './seed-permissions';
 const seedData = require('../assets/default-permissions.json') as SeedData;
 
 describe('permissions seed integrity', () => {
+  it('keeps intake and resource management grants on the two owner roles', () => {
+    for (const permission of [
+      'contact-leads.read',
+      'contact-leads.update',
+      'contact-leads.respond',
+      'store.resource.create',
+      'store.resource.update',
+      'store.resource.delete',
+    ]) {
+      expect(seedData.permissions).toContainEqual(
+        expect.objectContaining({ name: permission, appScope: 'owner-console' })
+      );
+      const roles = seedData.role_permissions
+        .filter(
+          (grant) =>
+            grant.permission === permission &&
+            grant.permissionAppScope === 'owner-console'
+        )
+        .map((grant) => grant.role)
+        .sort();
+      expect(roles).toEqual(['owner', 'owner_console_owner']);
+    }
+  });
+
   it('seeds the directory operator permissions for the owner-console owner roles', () => {
     for (const name of [
       'directory.review',
@@ -298,6 +322,36 @@ describe('permissions seed integrity', () => {
         permissionAppScope: 'business-site',
       })
     );
+  });
+
+  it('grants tenant Blog publication only to the business owner in both seeds', () => {
+    const permission = 'blog.post.publish';
+    expect(seedData.permissions).toContainEqual(
+      expect.objectContaining({
+        name: permission,
+        appScope: 'business-site',
+        action: 'publish',
+      })
+    );
+    expect(
+      seedData.role_permissions
+        .filter(
+          (entry) =>
+            entry.permission === permission &&
+            entry.permissionAppScope === 'business-site'
+        )
+        .map((entry) => entry.role)
+    ).toEqual(['business_site_owner']);
+    const shell = fs.readFileSync(
+      path.resolve(__dirname, '../../../../scripts/seed-permissions.sh'),
+      'utf8'
+    );
+    expect(shell).toContain(
+      "('blog.post.publish', 'Publish workspace Blog posts'"
+    );
+    expect(shell).toContain(`'blog.post.publish'
+) AND p."appScopeId" = (SELECT id FROM app_scope WHERE name='business-site')
+WHERE r.name = 'business_site_owner'`);
   });
 
   it('keeps the shell seed aligned with the configurable-client blog contract', () => {

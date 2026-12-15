@@ -117,9 +117,22 @@ export class TenantThemeService {
     return this.apply(undefined);
   }
 
+  private generation = 0;
+  private readonly overrides = new Map<string, string>();
+
   async apply(theme: ThemeConfig | undefined | null): Promise<void> {
     if (!isPlatformBrowser(this.platformId)) return;
 
+    const generation = ++this.generation;
+    const root = this.document.documentElement;
+    for (const [key, previous] of this.overrides)
+      root.style.setProperty(key, previous);
+    this.overrides.clear();
+    const oldStyle = this.document.getElementById(CUSTOM_CSS_STYLE_ID);
+    if (oldStyle) {
+      if (theme?.customCss) oldStyle.textContent = '';
+      else oldStyle.remove();
+    }
     const mode =
       theme?.mode === 'light' || theme?.mode === 'dark'
         ? theme.mode
@@ -135,23 +148,27 @@ export class TenantThemeService {
     // explicit overrides below; otherwise the awaited microtask would
     // overwrite them after the fact (see class-level comment).
     await this.themeService.setPersonality(personalityId);
+    if (generation !== this.generation) return;
 
     this.themeService.setPrimaryColor(primaryColor);
 
     if (!theme) return;
 
-    const root = this.document.documentElement;
+    const override = (key: string, value: string) => {
+      this.overrides.set(key, root.style.getPropertyValue(key));
+      root.style.setProperty(key, value);
+    };
     if (theme.secondaryColor) {
-      root.style.setProperty('--secondary', theme.secondaryColor);
+      override('--secondary', theme.secondaryColor);
     }
     if (theme.backgroundColor) {
-      root.style.setProperty('--background', theme.backgroundColor);
+      override('--background', theme.backgroundColor);
     }
     if (theme.textColor) {
-      root.style.setProperty('--foreground', theme.textColor);
+      override('--foreground', theme.textColor);
     }
     if (theme.fontFamily) {
-      root.style.setProperty('--font-body', theme.fontFamily);
+      override('--font-body', theme.fontFamily);
     }
 
     if (theme.customCss !== undefined) {

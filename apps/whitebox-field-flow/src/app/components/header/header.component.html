@@ -33,9 +33,6 @@
         <a routerLink="/book" routerLinkActive="active" class="nav-link"
           >Schedule</a
         >
-        <a routerLink="/deposit" routerLinkActive="active" class="nav-link"
-          >Deposit</a
-        >
         @if (auth.currentUser(); as user) {
         <span class="user-greeting" title="{{ user.email }}">{{
           user.name
@@ -76,14 +73,6 @@
       (click)="closeMenu()"
     >
       Schedule arrival
-    </a>
-    <a
-      routerLink="/deposit"
-      routerLinkActive="active"
-      class="mobile-nav-link"
-      (click)="closeMenu()"
-    >
-      Pay deposit
     </a>
     @if (auth.currentUser(); as user) {
     <div class="mobile-nav-user">

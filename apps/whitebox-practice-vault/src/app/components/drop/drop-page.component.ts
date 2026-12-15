@@ -15,26 +15,23 @@ import { DocumentAuditResponseDto } from '@optimistic-tanuki/models';
       <div class="page-header">
         <h1 class="page-title">Client document drop</h1>
         <p class="page-lead">
-          Encrypted portal for tax, payroll, and civil litigation documents.
-          Files stream directly to the on-premises ClamAV daemon and are sealed
-          into the immutable WISP compliance ledger.
+          Use the account your practice invited. We scan the file and encrypt
+          the original before issuing a receipt. Each invitation accepts one
+          file.
         </p>
-        <div class="statutory-callout">
-          <span class="shield-badge">FTC 16 CFR Part 314</span>
-          <span class="shield-badge">IRS Pub 4557</span>
-          <span class="shield-badge">Zero cloud leakage</span>
-        </div>
       </div>
 
       <div class="drop-card">
         <div class="drop-meta-row">
           <div>
-            <span class="meta-label">Secure session token</span>
-            <span class="meta-value">{{ token }}</span>
+            <span class="meta-label">Invitation</span>
+            <span class="meta-value">{{
+              token ? 'Link received' : 'Link required'
+            }}</span>
           </div>
           <div>
-            <span class="meta-label">Retention protocol</span>
-            <span class="meta-value">7-year statutory retention</span>
+            <span class="meta-label">Storage policy</span>
+            <span class="meta-value">Original preserved</span>
           </div>
         </div>
 
@@ -44,7 +41,7 @@ import { DocumentAuditResponseDto } from '@optimistic-tanuki/models';
           [scanning]="isScanning"
           [scanStatus]="scanStatus"
           [chainedHash]="auditResult?.chainedHash"
-          [disabled]="!token || isScanning"
+          [disabled]="!token || isScanning || !!auditResult"
           (fileSelected)="onFileSelected($event)"
         ></otui-document-drop-zone>
 
@@ -103,7 +100,7 @@ import { DocumentAuditResponseDto } from '@optimistic-tanuki/models';
               }}</span>
             </div>
             <div class="receipt-item">
-              <span class="item-label">Statutory mandate</span>
+              <span class="item-label">Record type</span>
               <span class="item-value">{{
                 auditResult.complianceStandard
               }}</span>
@@ -114,12 +111,6 @@ import { DocumentAuditResponseDto } from '@optimistic-tanuki/models';
                 auditResult.timestamp | date : 'medium'
               }}</span>
             </div>
-          </div>
-
-          <div class="receipt-actions">
-            <a routerLink="/admin/compliance" class="btn-view-ledger">
-              View WISP compliance ledger
-            </a>
           </div>
         </div>
       </div>
@@ -336,7 +327,7 @@ export class DropPageComponent implements OnInit {
       }
 
       this.scanStatus =
-        'Uploading document for antivirus scanning and immutable audit...';
+        'Uploading document for antivirus scanning and audit logging...';
       this.api
         .uploadDocument(this.token, {
           token: this.token,

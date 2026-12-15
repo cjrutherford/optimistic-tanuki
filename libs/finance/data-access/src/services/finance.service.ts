@@ -141,6 +141,19 @@ export class FinanceService {
     );
   }
 
+  async importTransactions(currency: string, rows: CreateTransaction[]) {
+    return firstValueFrom(
+      this.finance.financeControllerImportTransactions({
+        currency,
+        transactions: rows.map((row) => ({
+          ...row,
+          transactionDate: this.wireDate(row.transactionDate as Date),
+          isRecurring: false,
+        })),
+      })
+    );
+  }
+
   async getTransaction(id: string): Promise<Transaction> {
     return firstValueFrom(
       this.finance.financeControllerGetTransaction<Transaction>(id)
@@ -222,7 +235,15 @@ export class FinanceService {
     );
   }
 
+  async bankSandboxEnabled(): Promise<boolean> {
+    const result = await firstValueFrom(
+      this.finance.financeControllerBankCapabilities<{ sandbox: boolean }>()
+    );
+    return result.sandbox === true;
+  }
+
   async createBankLinkToken(input: {
+    connectionId?: string;
     provider: string;
     redirectUri?: string;
   }): Promise<BankLinkTokenResponse> {

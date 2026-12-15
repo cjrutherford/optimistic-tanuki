@@ -161,7 +161,7 @@ export const VERTICAL_SOLUTIONS: SolutionVertical[] = [
     targetIndustry:
       'Commercial general contractors, civil engineers, and municipal government departments',
     summary:
-      'Processes heavy engineering drawings, manages multi-phase permits, and indexes ordinances locally with private AI inference on enterprise rackmount hardware.',
+      'Project Nexus tracks construction work and records approvals. Local AI requires separate configuration and has not been verified for this workflow.',
     hardwareTier:
       'Tier 3 Enterprise 2U Rackmount (Supermicro EPYC / RTX 4060 Ti) + CyberPower Online UPS',
     hardwareDetails:
@@ -172,9 +172,9 @@ export const VERTICAL_SOLUTIONS: SolutionVertical[] = [
         path: 'apps/whitebox-project-nexus',
         demoRoute: '/project-nexus/demo',
         features: [
-          'Submittal tracking and plan revision change management',
-          'Subcontractor drawing distribution and RFIs',
-          'On-site photo documentation linked directly to drawing sheets',
+          'Milestone updates and PDF drawing revision history',
+          'Inspection photos with file hashes and scan results',
+          'Change orders with two signature pads and owner approval',
         ],
       },
       {

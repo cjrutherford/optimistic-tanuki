@@ -33,7 +33,18 @@ export class AssetAudienceRestrictionDto {
   communityId?: string;
 }
 
+// Created only by the internal video media command, never by a public DTO.
+export type VideoMediaRestriction = {
+  type: 'video';
+  profileId: string;
+  videoId?: string;
+  segmentOf?: string;
+  /** Decoded bytes measured by Assets for creator uploads only. */
+  uploadBytes?: number;
+};
+
 export type AssetAudienceRestriction =
+  | VideoMediaRestriction
   | { type: 'owner' | 'followers'; profileId: string }
   | { type: 'community'; profileId: string; communityId: string }
   /** Reserved for Assets GUARDIAN_CREATE. Generic callers must reject it. */

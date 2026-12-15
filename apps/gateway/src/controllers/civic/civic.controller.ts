@@ -1,5 +1,8 @@
 import {
   BadRequestException,
+  CanActivate,
+  ExecutionContext,
+  ForbiddenException,
   Controller,
   Get,
   Post,
@@ -56,6 +59,26 @@ type CivicRequest = {
   tenantContext?: unknown;
 };
 
+// A platform permission by itself does not grant publishing rights in every town.
+export class CivicStaffGuard implements CanActivate {
+  canActivate(context: ExecutionContext): boolean {
+    const req = context.switchToHttp().getRequest();
+    const staff = req.tenant?.metadata?.civicStaffUserIds;
+    const id = req.user?.userId;
+    if (
+      !id ||
+      !req.tenantId ||
+      req.tenant?.tenantId !== req.tenantId ||
+      !Array.isArray(staff) ||
+      !staff.includes(id)
+    )
+      throw new ForbiddenException(
+        'Civic staff access is required for this locality.'
+      );
+    return true;
+  }
+}
+
 const CIVIC_STAFF_PERMISSION = 'civic.content.publish';
 const BROADCAST_POLL_MS = 15000;
 
@@ -93,7 +116,7 @@ export class CivicController {
     );
   }
 
-  @UseGuards(AuthGuard, PermissionsGuard)
+  @UseGuards(AuthGuard, PermissionsGuard, CivicStaffGuard)
   @RequirePermissions(CIVIC_STAFF_PERMISSION)
   @Post('agendas/ingest')
   @HttpCode(HttpStatus.CREATED)
@@ -109,18 +132,18 @@ export class CivicController {
   ): Promise<CivicAgendaDto> {
     return firstValueFrom(
       this.civicClient.send<CivicAgendaDto>(CIVIC_INGEST_AGENDA, {
-        tenantId: this.requireTenantId(req),
         ...(dto ?? {}),
+        tenantId: this.requireTenantId(req),
       })
     );
   }
 
-  @UseGuards(AuthGuard, PermissionsGuard)
+  @UseGuards(AuthGuard, PermissionsGuard, CivicStaffGuard)
   @RequirePermissions(CIVIC_STAFF_PERMISSION)
   @Post('agendas/import-source')
   @HttpCode(HttpStatus.CREATED)
   @ApiOperation({
-    summary: 'Import an agenda PDF from a configured official source URL',
+    summary: 'Import a configured official agenda for this locality',
   })
   @ApiResponse({ status: 201, description: 'Imported agenda' })
   async importAgendaSource(
@@ -129,8 +152,8 @@ export class CivicController {
   ): Promise<CivicAgendaDto> {
     return firstValueFrom(
       this.civicClient.send<CivicAgendaDto>(CIVIC_IMPORT_AGENDA_SOURCE, {
-        tenantId: this.requireTenantId(req),
         ...(dto ?? {}),
+        tenantId: this.requireTenantId(req),
       })
     );
   }
@@ -175,7 +198,7 @@ export class CivicController {
     );
   }
 
-  @UseGuards(AuthGuard, PermissionsGuard)
+  @UseGuards(AuthGuard, PermissionsGuard, CivicStaffGuard)
   @RequirePermissions(CIVIC_STAFF_PERMISSION)
   @Post('tip-projects')
   @HttpCode(HttpStatus.CREATED)
@@ -191,13 +214,13 @@ export class CivicController {
   ): Promise<TipProjectSpatialDto> {
     return firstValueFrom(
       this.civicClient.send<TipProjectSpatialDto>(CIVIC_REGISTER_TIP_PROJECT, {
-        tenantId: this.requireTenantId(req),
         ...(dto ?? {}),
+        tenantId: this.requireTenantId(req),
       })
     );
   }
 
-  @UseGuards(AuthGuard, PermissionsGuard)
+  @UseGuards(AuthGuard, PermissionsGuard, CivicStaffGuard)
   @RequirePermissions(CIVIC_STAFF_PERMISSION)
   @Post('broadcasts')
   @HttpCode(HttpStatus.CREATED)
@@ -213,8 +236,8 @@ export class CivicController {
   ): Promise<EmergencyBroadcastDto> {
     return firstValueFrom(
       this.civicClient.send<EmergencyBroadcastDto>(CIVIC_BROADCAST_ALERT, {
-        tenantId: this.requireTenantId(req),
         ...(dto ?? {}),
+        tenantId: this.requireTenantId(req),
       })
     );
   }

@@ -38,31 +38,19 @@ Turn a structured brief into strategy directions, coordinated channel drafts, ma
 
 ## Generation Modes
 
-Every concept starts from a deterministic six-angle template scaffold — the structure (ids,
-sections, channel blocks, material surfaces) that previews and exports depend on. An optional
-AI pass can then operate at one of two levels:
+The wizard builds six editable directions. On enabled hosts, users can ask Ollama to write the lead direction’s headline, front-facing material copy, and selected web, email and social copy. The remaining five alternatives use local templates. The call to action stays as supplied. If the model fails, the user can retry or choose templates.
 
-- **AI authorship** — an LLM writes the creative copy (headline, subheadline, section bodies,
-  channel output blocks, material text, image prompts) directly from the brief into the
-  scaffold. Labeled `AI-generated` in the UI.
-- **AI enrichment** — a lighter LLM pass polishes the template output without full authorship.
-  Labeled `AI-enriched`.
-
-Every LLM response is schema-validated (zod) before it is merged into a concept. If the model
-is unreachable or returns an invalid payload, generation falls back to the template scaffold
-and is labeled honestly as `AI-fallback` rather than silently pretending the AI pass ran.
-Token usage (prompt and completion counts) is captured for every LLM call, aggregated per
-process, and surfaced in the UI and at `GET /api/marketing-generator/usage`.
+Design and Review both include an editable picture description and a separate generation action. On configured hosts, Fooocus or ComfyUI can supply the first picture for each design in the lead direction. The results editor also supports local illustrations, uploads and individual picture replacement.
 
 ## Proof
 
-- six-step brief covering offer, audience, strategy, outputs, brand, and review
+- five-step brief covering the offer, audience, formats, design and review
 - concept gallery with shortlist, compare, and winner-selection workflow
 - coordinated bundles across web, email, and social channels
 - editable flyer, brochure, business-card, and web-ad materials with export support
 - workspace history, restore points, and local-first refinement telemetry
-- schema-validated AI authorship and enrichment passes with honest fallback labeling and
-  visible token-usage reporting
+- a ZIP containing printable PDFs, page PNGs, HTML, plain text and an unsent email draft when email is selected
+- opt-in copywriting and image generation with separate controls
 
 ## Deployment Posture
 

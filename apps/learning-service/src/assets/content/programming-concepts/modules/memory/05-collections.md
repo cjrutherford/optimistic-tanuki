@@ -153,3 +153,14 @@ to know about when to reach for it.
 4. Remember that "amortized constant time" (growable arrays appending) and
    "constant time" (hash lookup) are both averages, not guarantees on every
    single call
+
+## Check your understanding
+
+You need fast lookup by an unpredictable customer ID. How would you choose between a list and a hash map?
+
+<details>
+<summary>Compare your answer</summary>
+
+A hash map can locate a key in expected constant time. An unsorted list may require a full scan, though it can be simpler for very small collections.
+
+</details>

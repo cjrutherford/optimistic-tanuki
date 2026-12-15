@@ -67,8 +67,11 @@ export class ProfileService {
 
   getCurrentUserProfile(): ProfileDto | null {
     let currentProfile = this.currentUserProfile();
-    if (!currentProfile) {
+    const userId = this.authState.user()?.userId;
+    if (!userId) return null;
+    if (!currentProfile || currentProfile.userId !== userId) {
       currentProfile = this.authState.getPersistedSelectedProfile();
+      if (currentProfile?.userId !== userId) return null;
       if (currentProfile) {
         this.currentUserProfile.set(currentProfile);
       }
@@ -91,12 +94,9 @@ export class ProfileService {
   }
 
   async getProfileById(id: string): Promise<ProfileDto> {
-    const profile = await firstValueFrom(
+    return firstValueFrom(
       this.http.get<ProfileDto>(`${this.apiBaseUrl}/profile/${id}`)
     );
-    this.currentUserProfile.set(profile);
-    this.authState.persistSelectedProfile(profile);
-    return profile;
   }
 
   async createProfile(profile: CreateProfileDto): Promise<ProfileDto> {

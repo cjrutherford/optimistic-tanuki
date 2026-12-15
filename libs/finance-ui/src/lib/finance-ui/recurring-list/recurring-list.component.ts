@@ -1,8 +1,11 @@
+import { accountMoney } from '../account-money';
+import { SelectComponent } from '@optimistic-tanuki/form-ui';
 import { CommonModule } from '@angular/common';
 import { Component, OnInit, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute } from '@angular/router';
 import {
+  Account,
   CreateRecurringItem,
   FinanceWorkspace,
   RecurringItem,
@@ -13,7 +16,7 @@ import { isAbortLikeHttpError } from '@optimistic-tanuki/finance-data-access';
 @Component({
   selector: 'ot-recurring-list',
   standalone: true,
-  imports: [CommonModule, FormsModule],
+  imports: [CommonModule, FormsModule, SelectComponent],
   template: `
     <section class="recurring">
       <header>
@@ -34,6 +37,12 @@ import { isAbortLikeHttpError } from '@optimistic-tanuki/finance-data-access';
           type="number"
           placeholder="Amount"
           required
+        />
+        <lib-select
+          label="Account and currency"
+          name="accountId"
+          [(ngModel)]="draft.accountId"
+          [options]="accountOptions"
         />
         <select [(ngModel)]="draft.type" name="type">
           <option value="debit">Debit</option>
@@ -71,7 +80,7 @@ import { isAbortLikeHttpError } from '@optimistic-tanuki/finance-data-access';
               {{ item.nextDueDate | date : 'mediumDate' }}</span
             >
           </div>
-          <p>\${{ item.amount }}</p>
+          <p>{{ accountMoney(accounts(), item.accountId, item.amount) }}</p>
           <div class="actions">
             <button type="button" (click)="editItem(item)">Edit</button>
             <button type="button" (click)="deleteItem(item.id)">Delete</button>
@@ -151,6 +160,9 @@ export class RecurringListComponent implements OnInit {
   private readonly financeService = inject(FinanceService);
   private readonly route = inject(ActivatedRoute);
 
+  readonly accountMoney = accountMoney;
+  readonly accounts = signal<Account[]>([]);
+  accountOptions: Array<{ value: string; label: string }> = [];
   readonly items = signal<RecurringItem[]>([]);
   readonly workspace = signal<FinanceWorkspace>('personal');
   readonly editingId = signal<string | null>(null);
@@ -179,9 +191,18 @@ export class RecurringListComponent implements OnInit {
 
   async loadItems() {
     try {
-      this.items.set(
-        await this.financeService.getRecurringItems(this.workspace())
-      );
+      const [items, accounts] = await Promise.all([
+        this.financeService.getRecurringItems(this.workspace()),
+        this.financeService.getAccounts(this.workspace()),
+      ]);
+      this.accounts.set(accounts);
+      this.accountOptions = [
+        { value: '', label: 'Unassigned (excluded from forecast)' },
+        ...accounts
+          .filter((a) => a.isActive)
+          .map((a) => ({ value: a.id, label: a.name + ' · ' + a.currency })),
+      ];
+      this.items.set(items);
     } catch (error) {
       if (isAbortLikeHttpError(error)) {
         return;
@@ -202,6 +223,7 @@ export class RecurringListComponent implements OnInit {
   async saveItem() {
     const payload: CreateRecurringItem = {
       ...this.draft,
+      accountId: this.draft.accountId || null,
       nextDueDate: new Date(this.draft.nextDueDate),
       workspace: this.workspace(),
     };

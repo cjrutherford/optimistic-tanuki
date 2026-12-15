@@ -158,7 +158,10 @@ export function verdict(result, expectedOutput, validationPattern) {
   if (expectedOutput && result.output.trim() !== expectedOutput.trim()) {
     return false;
   }
-  if (validationPattern && !new RegExp(validationPattern).test(result.output)) {
+  if (
+    validationPattern &&
+    !new RegExp(validationPattern).test(result.output.trim())
+  ) {
     return false;
   }
   return true;

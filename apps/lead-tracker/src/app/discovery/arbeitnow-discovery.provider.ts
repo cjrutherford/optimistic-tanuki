@@ -1,3 +1,4 @@
+import { discoveryFetch } from './discovery-http';
 import { Injectable, Logger } from '@nestjs/common';
 import { LeadTopic } from '@optimistic-tanuki/models/leads-entities';
 import {
@@ -16,10 +17,12 @@ import {
   normalizeExcludedTerms,
   normalizeTopicKeywords,
   stripHtml,
+  isRecentPublication,
 } from './source-provider.util';
 
 /** Arbeitnow's public job board feed. No key, no documented quota. */
 type ArbeitnowJob = {
+  created_at?: string | number;
   slug?: string;
   company_name?: string;
   title?: string;
@@ -42,7 +45,7 @@ export class ArbeitnowDiscoveryProvider implements TopicDiscoveryProvider {
     const queryUrl = 'https://www.arbeitnow.com/api/job-board-api';
 
     try {
-      const response = await fetch(queryUrl, {
+      const response = await discoveryFetch(this.providerName, queryUrl, {
         headers: { accept: 'application/json' },
       });
       const payloadResult = await readJsonResponse<{ data?: ArbeitnowJob[] }>(
@@ -63,6 +66,7 @@ export class ArbeitnowDiscoveryProvider implements TopicDiscoveryProvider {
       let excludedCount = 0;
 
       const candidates = jobs
+        .filter((job) => isRecentPublication(job.created_at))
         .map((job) => {
           const text = stripHtml(
             `${job.title || ''} ${job.company_name || ''} ${

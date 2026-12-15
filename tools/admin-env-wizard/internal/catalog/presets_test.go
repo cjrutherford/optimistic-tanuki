@@ -52,7 +52,7 @@ func TestCatalogIncludesInfraPresets(t *testing.T) {
 func TestCatalogIncludesServicePresets(t *testing.T) {
 	catalog := DefaultCatalog()
 
-	tests := []string{"gateway", "authentication", "profile", "app-configurator", "system-configurator-api", "finance", "statocyst", "sanctuary-sync"}
+	tests := []string{"gateway", "authentication", "profile", "app-configurator", "system-configurator-api", "finance", "compliance-audit", "statocyst", "sanctuary-sync"}
 
 	for _, id := range tests {
 		t.Run(id, func(t *testing.T) {

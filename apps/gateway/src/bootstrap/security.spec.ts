@@ -345,6 +345,30 @@ describe('gateway security helpers', () => {
     ).toBe(true);
   });
 
+  it('refuses an untrusted OAuth preflight and passes trusted origins to CORS', () => {
+    const status = jest.fn().mockReturnThis();
+    const json = jest.fn();
+    const next = jest.fn();
+    for (const origin of [
+      'https://other.example.test',
+      'https://trusted.example.test',
+    ]) {
+      enforceTrustedBrowserOrigins(
+        createRequest({
+          method: 'OPTIONS',
+          path: '/api/oauth/playlists',
+          headers: { origin },
+        }),
+        { status, json } as never,
+        next,
+        ['https://trusted.example.test']
+      );
+    }
+    expect(status).toHaveBeenCalledWith(403);
+    expect(status).toHaveBeenCalledTimes(1);
+    expect(next).toHaveBeenCalledTimes(1);
+  });
+
   it('blocks rejected browser mutations', () => {
     const status = jest.fn().mockReturnThis();
     const json = jest.fn();

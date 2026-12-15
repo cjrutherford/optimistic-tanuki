@@ -123,3 +123,14 @@ limitation directly when a private window is opened.
 4. A padlock icon and "https" mean the connection is encrypted; they do not mean the page or its operator is legitimate, since certificates are free and automatic to obtain.
 5. The domain in the address bar, checked character by character, is the detail that actually identifies who operates a page.
 6. Private or incognito browsing stops local history from being saved on your device; it does nothing to hide your activity from the sites you visit, your network, or your internet provider.
+
+## Check your understanding
+
+A caller asks you to read out a sign-in code. What could you do instead?
+
+<details>
+<summary>Compare your answer</summary>
+
+End the call, keep the code private and contact the organization using its usual app or a number you already know.
+
+</details>

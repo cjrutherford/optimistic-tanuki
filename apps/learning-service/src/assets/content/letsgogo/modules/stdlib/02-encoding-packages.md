@@ -126,6 +126,17 @@ func readCSV() {
 4. Use `Encoder`/`Decoder` for streams for memory efficiency
 5. Use `json.Number` for large integers
 
+## Practice · Distinguish omitted from false
+
+Decode an empty JSON object and one with active set to false into a new struct containing a bool. Can the receiving code tell which request supplied a value?
+
+<details>
+<summary>Walk through the result</summary>
+
+Both result in false. A pointer to bool can distinguish an omitted field from an explicit false in a fresh struct. An explicit null still becomes nil. If all three states matter, record presence separately.
+
+</details>
+
 ## Code Playground
 
 Try encoding and decoding JSON!

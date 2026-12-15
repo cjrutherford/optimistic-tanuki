@@ -64,3 +64,25 @@ type CreateUserInput = z.infer<typeof createUserSchema>;
 ## Summary
 
 A type-safe API means bugs are caught at compile time, not at 3 AM in production. Share types between your server and client to eliminate an entire class of integration errors.
+
+## Practice · Distinguish a missing field from a cleared one
+
+A PATCH operation can keep a display name, replace it, or clear it. Design JSON inputs for all three. Compare the effect of sending an empty object and sending null as the field value.
+
+<details>
+<summary>Walk through the result</summary>
+
+An omitted field preserves the old value, a supplied string replaces it, and an explicit null can mean clear if the contract allows it. Check field presence before testing its value. Document what an empty string means and test that the client serializes each choice distinctly.
+
+</details>
+
+## Check your understanding
+
+A client requests one book. How should it distinguish a missing book from an empty library?
+
+<details>
+<summary>Compare your answer</summary>
+
+Return 404 for a missing book by ID. A successful collection request can return 200 with an empty array. The client can now show the right message for each case.
+
+</details>

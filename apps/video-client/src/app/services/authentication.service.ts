@@ -13,7 +13,7 @@ export class AuthenticationService {
     return this.http.post('/api/authentication/register', registerRequest, {
       headers: {
         'x-ot-app-id': 'video-platform',
-        'x-ot-appscope': 'video-platform',
+        'x-ot-appscope': 'video-client',
         'X-ot-session-mode': 'cookie',
       },
       withCredentials: true,

@@ -1,3 +1,5 @@
+import { finalize } from 'rxjs';
+import { OwnerAccessService } from '../services/owner-access.service';
 import { CommonModule } from '@angular/common';
 import { Component, OnInit, inject } from '@angular/core';
 import { FormsModule } from '@angular/forms';
@@ -68,6 +70,8 @@ const CRM_VIEW_STORAGE_KEY = 'owner-console.crm-workspace.view';
 export class ContactLeadsManagementComponent implements OnInit {
   private readonly leadsService = inject(ContactLeadsService);
   private readonly operatorQueueService = inject(OperatorQueueService);
+  readonly access = inject(OwnerAccessService);
+  busy = false;
   private readonly confirmService = inject(OwnerConfirmService);
 
   leads: Lead[] = [];
@@ -341,69 +345,77 @@ export class ContactLeadsManagementComponent implements OnInit {
       nextFollowUp: this.toDateInputValue(lead.nextFollowUp),
     };
     this.responseStatus = null;
+    this.saveStatus = null;
   }
 
   async saveLead(): Promise<void> {
-    if (!this.selectedLead) {
+    const selected = this.selectedLead;
+    if (!selected || this.busy || !this.access.can('contact-leads.update')) {
       return;
     }
+    this.busy = true;
     const { confirmed } = await this.confirmService.confirm({
       level: 'plain',
       title: 'Save lead changes',
-      body: `Update ${this.selectedLead.name}. You can edit it again later.`,
+      body: `Update ${selected.name}. You can edit it again later.`,
       confirmLabel: 'Save changes',
     });
-    if (!confirmed || !this.selectedLead) return;
+    if (!confirmed || selected !== this.selectedLead) {
+      this.busy = false;
+      return;
+    }
     this.saveStatus = null;
     this.leadsService
-      .updateLead(
-        this.selectedLead.id,
-        this.editModel,
-        this.selectedLead.appScope
-      )
+      .updateLead(selected.id, this.editModel, selected.appScope)
+      .pipe(finalize(() => (this.busy = false)))
       .subscribe({
         next: (lead) => {
-          this.selectedLead = lead;
+          if (selected !== this.selectedLead) return;
           this.selectLead(lead);
           this.loadLeads();
         },
         error: (error) => {
+          if (selected !== this.selectedLead) return;
           this.saveStatus = error?.error?.message || 'Failed to save the lead.';
         },
       });
   }
 
   async respondToLead(): Promise<void> {
-    if (!this.selectedLead) {
+    const selected = this.selectedLead;
+    if (!selected || this.busy || !this.access.can('contact-leads.respond')) {
       return;
     }
     // An email cannot be recalled, but sending replies is routine work, so
     // this is a plain confirmation rather than a typed one.
+    this.busy = true;
     const { confirmed } = await this.confirmService.confirm({
       level: 'plain',
       title: 'Send reply',
       body: `Email ${
-        this.selectedLead.email || this.selectedLead.name
+        selected.email || selected.name
       } now. A sent email cannot be recalled.`,
       confirmLabel: 'Send reply',
     });
-    if (!confirmed || !this.selectedLead) return;
+    if (!confirmed || selected !== this.selectedLead) {
+      this.busy = false;
+      return;
+    }
     this.leadsService
-      .respondToLead(
-        this.selectedLead.id,
-        this.responseModel,
-        this.selectedLead.appScope
-      )
+      .respondToLead(selected.id, this.responseModel, selected.appScope)
+      .pipe(finalize(() => (this.busy = false)))
       .subscribe({
         next: (result) => {
-          this.selectedLead = result.lead;
-          this.responseStatus = 'Response sent successfully.';
+          if (selected !== this.selectedLead) return;
           this.selectLead(result.lead);
+          this.responseStatus = 'Response sent successfully.';
           this.loadLeads();
         },
         error: (error) => {
+          if (selected !== this.selectedLead) return;
           this.responseStatus =
-            error?.error?.message || 'Failed to send the response.';
+            error?.error?.message ||
+            'Delivery could not be confirmed. Check the lead history before sending again.';
         },
       });
   }

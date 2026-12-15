@@ -104,6 +104,13 @@ export class StoreService {
     });
   }
 
+  getWorkspaceProducts(workspaceSlug: string): Observable<Product[]> {
+    // The gateway derives ownership from the resolved site, never this path segment.
+    return this.store.storeControllerFindOwnerProducts<Product[]>('me', {
+      params: { workspaceSlug },
+    });
+  }
+
   getMyCatalogs(workspaceSlug: string): Observable<StoreCatalog[]> {
     return this.store.storeControllerFindMyCatalogs<StoreCatalog[]>({
       params: { workspaceSlug },
@@ -143,8 +150,10 @@ export class StoreService {
     );
   }
 
-  deleteProduct(id: string): Observable<void> {
-    return this.store.storeControllerRemoveProduct<void>(id);
+  deleteProduct(id: string, workspaceSlug: string): Observable<void> {
+    return this.store.storeControllerRemoveProduct<void>(id, {
+      params: { workspaceSlug },
+    });
   }
 
   // Order management

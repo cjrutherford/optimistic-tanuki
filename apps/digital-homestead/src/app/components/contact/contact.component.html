@@ -7,34 +7,24 @@
     ></otui-heading>
     <p>We'd love to hear from you! Fill out the form below to reach out.</p>
   </div>
+  @if(status() !== "success"){
   <lib-contact-form
+    [subjects]="subjects"
+    [initialSubject]="subjects[0].value"
+    [disabled]="status() === 'pending'"
     [title]="'Contact Us'"
     [buttonText]="'Send Message'"
     [bannerImage]="'assets/contact-kitchen-table.webp'"
     (formSubmit)="onContactFormSubmit($event)"
-  ></lib-contact-form>
-  <!-- <form [formGroup]="contactForm">
-    <div class="row">
-      <div class="form-group">
-        <label for="name">Name</label>
-        <input type="text" id="name" formControlName="name" required />
-        </div>
-        <div class="form-group">
-          <label for="email">Email</label>
-          <input type="email" id="email" formControlName="email" required />
-        </div>
-      </div>
-    <div class="form-group">
-      <label for="message">Message</label>
-      <textarea
-        id="message"
-        formControlName="message"
-        rows="4"
-        required
-      ></textarea>
-    </div>
-    <div class="action">
-        <otui-button (click)="onSubmit()">Send Message</otui-button>
-    </div>
-  </form> -->
+  ></lib-contact-form
+  >}
+  <p role="status">
+    @if(validation()){ {{ validation() }} } @else { @switch(status()){
+    @case('pending'){Sending your inquiry…} @case('success'){Thanks. Your
+    inquiry is queued for Digital Grange.} @case('error'){We couldn’t confirm
+    receipt. Retry or email
+    <a href="mailto:chris@christopherrutherford.net"
+      >chris&#64;christopherrutherford.net</a
+    >.} }}
+  </p>
 </div>

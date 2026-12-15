@@ -57,7 +57,13 @@ export class BlogComponentService {
         return this.mapToDto(savedExisting);
       }
 
-      const component = this.blogComponentRepository.create(createComponentDto);
+      const component = this.blogComponentRepository.create({
+        blogPostId: createComponentDto.blogPostId,
+        componentType: createComponentDto.componentType,
+        instanceId: createComponentDto.instanceId,
+        componentData: createComponentDto.componentData,
+        position: createComponentDto.position,
+      });
       const savedComponent = await this.blogComponentRepository.save(component);
       return this.mapToDto(savedComponent);
     } catch (error) {
@@ -128,7 +134,10 @@ export class BlogComponentService {
       }
 
       // Merge the update data
-      Object.assign(component, updateComponentDto);
+      if (updateComponentDto.componentData !== undefined)
+        component.componentData = updateComponentDto.componentData;
+      if (updateComponentDto.position !== undefined)
+        component.position = updateComponentDto.position;
 
       const savedComponent = await this.blogComponentRepository.save(component);
       return this.mapToDto(savedComponent);

@@ -1,3 +1,4 @@
+import { ActivatedRoute, convertToParamMap } from '@angular/router';
 import { TestBed } from '@angular/core/testing';
 import {
   HttpClientTestingModule,
@@ -25,7 +26,19 @@ describe('AttentionService', () => {
   let http: HttpTestingController;
 
   beforeEach(() => {
-    TestBed.configureTestingModule({ imports: [HttpClientTestingModule] });
+    TestBed.configureTestingModule({
+      imports: [HttpClientTestingModule],
+      providers: [
+        {
+          provide: ActivatedRoute,
+          useValue: {
+            snapshot: {
+              queryParamMap: convertToParamMap({ slug: 'my-business' }),
+            },
+          },
+        },
+      ],
+    });
     service = TestBed.inject(AttentionService);
     http = TestBed.inject(HttpTestingController);
   });
@@ -36,7 +49,7 @@ describe('AttentionService', () => {
     configs: unknown[] | 'fail'
   ) => {
     http.expectOne('/api/owner/attention').flush(report);
-    const req = http.expectOne('/api/app-config');
+    const req = http.expectOne('/api/app-config?workspaceSlug=my-business');
     if (configs === 'fail') {
       req.flush('nope', { status: 500, statusText: 'err' });
     } else {
@@ -109,7 +122,7 @@ describe('AttentionService', () => {
 
   it('load() records an error when the gateway fails', () => {
     service.load();
-    http.expectOne('/api/app-config').flush([]);
+    http.expectOne('/api/app-config?workspaceSlug=my-business').flush([]);
     http
       .expectOne('/api/owner/attention')
       .flush('x', { status: 403, statusText: 'Forbidden' });

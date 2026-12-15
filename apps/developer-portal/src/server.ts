@@ -4,7 +4,7 @@ import {
   isMainModule,
   writeResponseToNodeResponse,
 } from '@angular/ssr/node';
-import { createProxyMiddleware } from 'http-proxy-middleware';
+import { registerDocumentation } from './documentation';
 import express from 'express';
 import { oauthCallbackReferrerPolicy } from '@optimistic-tanuki/auth-ui';
 import { dirname, resolve } from 'node:path';
@@ -69,6 +69,13 @@ const applyPublicAppSecurityHeaders: express.RequestHandler = (
 
 app.disable('x-powered-by');
 app.use(applyPublicAppSecurityHeaders);
+// The guide is the root component. Angular's only registered routes are
+// OAuth callbacks, so the SSR router otherwise returns no response for /.
+app.get('/', (_req, res) => {
+  res
+    .set('Cache-Control', 'no-cache')
+    .sendFile(resolve(browserDistFolder, 'index.csr.html'));
+});
 app.use(
   express.static(browserDistFolder, {
     maxAge: '1y',
@@ -77,14 +84,7 @@ app.use(
   })
 );
 
-app.use(
-  ['/api', '/api-docs'],
-  createProxyMiddleware({
-    target: gatewayUrl,
-    ws: true,
-    changeOrigin: true,
-  })
-);
+registerDocumentation(app, gatewayUrl);
 
 app.use('/**', (req, res, next) => {
   angularApp

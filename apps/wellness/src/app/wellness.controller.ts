@@ -1,4 +1,4 @@
-import { Controller, Logger } from '@nestjs/common';
+import { Controller } from '@nestjs/common';
 import { MessagePattern, Payload } from '@nestjs/microservices';
 import {
   DailyFourService,
@@ -10,12 +10,10 @@ import {
   CreateDailySixDto,
   UpdateDailySixDto,
 } from './services/daily-six.service';
-import { WellnessCommands } from './wellness.commands';
+import { WellnessCommands } from '@optimistic-tanuki/constants';
 
 @Controller()
 export class WellnessController {
-  private readonly logger = new Logger(WellnessController.name);
-
   constructor(
     private readonly dailyFourService: DailyFourService,
     private readonly dailySixService: DailySixService
@@ -25,7 +23,6 @@ export class WellnessController {
   async createDailyFour(
     @Payload() data: { profileId: string; dto: CreateDailyFourDto }
   ) {
-    this.logger.log(`Creating DailyFour for profile ${data.profileId}`);
     return this.dailyFourService.create(data.profileId, data.dto);
   }
 
@@ -35,8 +32,8 @@ export class WellnessController {
   }
 
   @MessagePattern({ cmd: WellnessCommands.GET_DAILY_FOUR_ALL })
-  async getAllDailyFour(@Payload('publicOnly') publicOnly?: boolean) {
-    return this.dailyFourService.findAll(publicOnly);
+  async getAllDailyFour() {
+    return this.dailyFourService.findPublic();
   }
 
   @MessagePattern({ cmd: WellnessCommands.UPDATE_DAILY_FOUR })
@@ -48,14 +45,14 @@ export class WellnessController {
 
   @MessagePattern({ cmd: WellnessCommands.DELETE_DAILY_FOUR })
   async deleteDailyFour(@Payload() data: { id: string; profileId: string }) {
-    return this.dailyFourService.delete(data.id, data.profileId);
+    await this.dailyFourService.delete(data.id, data.profileId);
+    return { deleted: true };
   }
 
   @MessagePattern({ cmd: WellnessCommands.CREATE_DAILY_SIX })
   async createDailySix(
     @Payload() data: { profileId: string; dto: CreateDailySixDto }
   ) {
-    this.logger.log(`Creating DailySix for profile ${data.profileId}`);
     return this.dailySixService.create(data.profileId, data.dto);
   }
 
@@ -65,8 +62,8 @@ export class WellnessController {
   }
 
   @MessagePattern({ cmd: WellnessCommands.GET_DAILY_SIX_ALL })
-  async getAllDailySix(@Payload('publicOnly') publicOnly?: boolean) {
-    return this.dailySixService.findAll(publicOnly);
+  async getAllDailySix() {
+    return this.dailySixService.findPublic();
   }
 
   @MessagePattern({ cmd: WellnessCommands.UPDATE_DAILY_SIX })
@@ -78,6 +75,7 @@ export class WellnessController {
 
   @MessagePattern({ cmd: WellnessCommands.DELETE_DAILY_SIX })
   async deleteDailySix(@Payload() data: { id: string; profileId: string }) {
-    return this.dailySixService.delete(data.id, data.profileId);
+    await this.dailySixService.delete(data.id, data.profileId);
+    return { deleted: true };
   }
 }

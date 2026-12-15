@@ -48,6 +48,35 @@ function validConfiguration(overrides: Record<string, unknown> = {}) {
 }
 
 describe('AppResolverComponent auth/public boundary', () => {
+  it('discards a protected configuration when the owner session expires', async () => {
+    const states = new Subject<{ status: string }>();
+    const config = {
+      getConfigurationByName: jest
+        .fn()
+        .mockReturnValue(of(validConfiguration())),
+      setProtectedConfiguration: jest.fn(),
+      clearConfiguration: jest.fn(),
+    };
+    const theme = themeService();
+    const navigate = jest.fn();
+    const component = new AppResolverComponent(
+      config as any,
+      theme as any,
+      routeFor({ appName: 'orchard', workspaceSlug: 'orchard' }),
+      'browser',
+      { status: 'signed-in', sessionState$: states } as any,
+      { url: '/app/orchard', navigate } as unknown as Router
+    );
+    component.ngOnInit();
+    await Promise.resolve();
+    expect(component.outcome).toBe('resolved');
+    config.clearConfiguration.mockClear();
+    states.next({ status: 'expired' });
+    expect(config.clearConfiguration).toHaveBeenCalledTimes(1);
+    expect(component.outcome).toBe('auth-required');
+    expect(navigate).toHaveBeenCalled();
+  });
+
   it('uses the published resolver for a direct client-app route', async () => {
     const config = {
       getPublishedConfiguration: jest.fn().mockReturnValue(

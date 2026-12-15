@@ -1,4 +1,8 @@
-import { Controller, NotFoundException } from '@nestjs/common';
+import {
+  BadRequestException,
+  Controller,
+  NotFoundException,
+} from '@nestjs/common';
 import { MessagePattern, Payload, RpcException } from '@nestjs/microservices';
 import {
   AccountCommands,
@@ -51,6 +55,7 @@ import {
   CreateAccountDto,
   UpdateAccountDto,
   CreateTransactionDto,
+  ImportTransactionsDto,
   UpdateTransactionDto,
   CreateInventoryItemDto,
   UpdateInventoryItemDto,
@@ -85,6 +90,7 @@ import {
 import { extractFinanceScope, FinanceScope } from './services/finance-scope';
 import { RecurringItemService } from './services/recurring-item.service';
 import { FinanceTenantService } from './services/finance-tenant.service';
+import { bankEnabled } from './services/bank-token';
 import { BankConnectionService } from './services/bank-connection.service';
 import { FinancialUtilitiesService } from './services/financial-utilities.service';
 import { FinCommanderPlanService } from './services/fin-commander-plan.service';
@@ -206,16 +212,22 @@ export class AppController {
   }
 
   // Account endpoints
-  private async accountOperation<T>(work: () => Promise<T>): Promise<T> {
+  private async ledgerOperation<T>(work: () => Promise<T>): Promise<T> {
     try {
       const result = await work();
       if (result === null) throw new NotFoundException();
       return result;
     } catch (error) {
+      if (error instanceof BadRequestException)
+        throw new RpcException({
+          statusCode: 400,
+          message: error.message,
+          error: 'Bad Request',
+        });
       if (error instanceof NotFoundException)
         throw new RpcException({
           statusCode: 404,
-          message: 'Account not found',
+          message: 'Ledger record not found',
           error: 'Not Found',
         });
       throw error;
@@ -241,7 +253,7 @@ export class AppController {
 
   @MessagePattern({ cmd: AccountCommands.FIND })
   async findOneAccount(@Payload() payload: { id: string } & FinanceScope) {
-    return this.accountOperation(async () =>
+    return this.ledgerOperation(async () =>
       this.accountService.findOne(
         payload.id,
         await this.resolveScope(payload as Record<string, unknown>)
@@ -253,7 +265,7 @@ export class AppController {
   async updateAccount(
     @Payload() payload: { id: string; data: UpdateAccountDto } & FinanceScope
   ) {
-    return this.accountOperation(async () =>
+    return this.ledgerOperation(async () =>
       this.accountService.update(
         payload.id,
         payload.data,
@@ -264,7 +276,7 @@ export class AppController {
 
   @MessagePattern({ cmd: AccountCommands.DELETE })
   async removeAccount(@Payload() payload: { id: string } & FinanceScope) {
-    return this.accountOperation(async () =>
+    return this.ledgerOperation(async () =>
       this.accountService.remove(
         payload.id,
         await this.resolveScope(payload as Record<string, unknown>)
@@ -272,11 +284,24 @@ export class AppController {
     );
   }
 
+  @MessagePattern({ cmd: TransactionCommands.IMPORT })
+  async importTransactions(
+    @Payload() data: ImportTransactionsDto & FinanceScope
+  ) {
+    return this.ledgerOperation(async () => {
+      const resolved = await this.withResolvedTenant(data);
+      return this.transactionService.importTransactions(
+        data,
+        extractFinanceScope(resolved as unknown as Record<string, unknown>)!
+      );
+    });
+  }
+
   // Transaction endpoints
   @MessagePattern({ cmd: TransactionCommands.CREATE })
   async createTransaction(@Payload() data: CreateTransactionDto) {
-    return await this.transactionService.create(
-      await this.withResolvedTenant(data)
+    return this.ledgerOperation(async () =>
+      this.transactionService.create(await this.withResolvedTenant(data))
     );
   }
 
@@ -292,9 +317,11 @@ export class AppController {
 
   @MessagePattern({ cmd: TransactionCommands.FIND })
   async findOneTransaction(@Payload() payload: { id: string } & FinanceScope) {
-    return await this.transactionService.findOne(
-      payload.id,
-      await this.resolveScope(payload as Record<string, unknown>)
+    return this.ledgerOperation(async () =>
+      this.transactionService.findOne(
+        payload.id,
+        await this.resolveScope(payload as Record<string, unknown>)
+      )
     );
   }
 
@@ -303,19 +330,28 @@ export class AppController {
     @Payload()
     payload: { id: string; data: UpdateTransactionDto } & FinanceScope
   ) {
-    return await this.transactionService.update(
-      payload.id,
-      payload.data,
-      await this.resolveScope(payload as Record<string, unknown>)
+    return this.ledgerOperation(async () =>
+      this.transactionService.update(
+        payload.id,
+        payload.data,
+        await this.resolveScope(payload as Record<string, unknown>)
+      )
     );
   }
 
   @MessagePattern({ cmd: TransactionCommands.DELETE })
   async removeTransaction(@Payload() payload: { id: string } & FinanceScope) {
-    return await this.transactionService.remove(
-      payload.id,
-      await this.resolveScope(payload as Record<string, unknown>)
+    return this.ledgerOperation(async () =>
+      this.transactionService.remove(
+        payload.id,
+        await this.resolveScope(payload as Record<string, unknown>)
+      )
     );
+  }
+
+  @MessagePattern({ cmd: FinanceBankingCommands.CAPABILITIES })
+  bankCapabilities() {
+    return { sandbox: bankEnabled() };
   }
 
   @MessagePattern({ cmd: FinanceBankingCommands.CREATE_CONNECTION })
@@ -489,8 +525,8 @@ export class AppController {
   // Inventory Item endpoints
   @MessagePattern({ cmd: InventoryItemCommands.CREATE })
   async createInventoryItem(@Payload() data: CreateInventoryItemDto) {
-    return await this.inventoryItemService.create(
-      await this.withResolvedTenant(data)
+    return this.ledgerOperation(async () =>
+      this.inventoryItemService.create(await this.withResolvedTenant(data))
     );
   }
 
@@ -508,9 +544,11 @@ export class AppController {
   async findOneInventoryItem(
     @Payload() payload: { id: string } & FinanceScope
   ) {
-    return await this.inventoryItemService.findOne(
-      payload.id,
-      await this.resolveScope(payload as Record<string, unknown>)
+    return this.ledgerOperation(async () =>
+      this.inventoryItemService.findOne(
+        payload.id,
+        await this.resolveScope(payload as Record<string, unknown>)
+      )
     );
   }
 
@@ -519,18 +557,22 @@ export class AppController {
     @Payload()
     payload: { id: string; data: UpdateInventoryItemDto } & FinanceScope
   ) {
-    return await this.inventoryItemService.update(
-      payload.id,
-      payload.data,
-      await this.resolveScope(payload as Record<string, unknown>)
+    return this.ledgerOperation(async () =>
+      this.inventoryItemService.update(
+        payload.id,
+        payload.data,
+        await this.resolveScope(payload as Record<string, unknown>)
+      )
     );
   }
 
   @MessagePattern({ cmd: InventoryItemCommands.DELETE })
   async removeInventoryItem(@Payload() payload: { id: string } & FinanceScope) {
-    return await this.inventoryItemService.remove(
-      payload.id,
-      await this.resolveScope(payload as Record<string, unknown>)
+    return this.ledgerOperation(async () =>
+      this.inventoryItemService.remove(
+        payload.id,
+        await this.resolveScope(payload as Record<string, unknown>)
+      )
     );
   }
 
@@ -552,9 +594,11 @@ export class AppController {
 
   @MessagePattern({ cmd: BudgetCommands.FIND })
   async findOneBudget(@Payload() payload: { id: string } & FinanceScope) {
-    return await this.budgetService.findOne(
-      payload.id,
-      await this.resolveScope(payload as Record<string, unknown>)
+    return this.ledgerOperation(async () =>
+      this.budgetService.findOne(
+        payload.id,
+        await this.resolveScope(payload as Record<string, unknown>)
+      )
     );
   }
 
@@ -562,25 +606,29 @@ export class AppController {
   async updateBudget(
     @Payload() payload: { id: string; data: UpdateBudgetDto } & FinanceScope
   ) {
-    return await this.budgetService.update(
-      payload.id,
-      payload.data,
-      await this.resolveScope(payload as Record<string, unknown>)
+    return this.ledgerOperation(async () =>
+      this.budgetService.update(
+        payload.id,
+        payload.data,
+        await this.resolveScope(payload as Record<string, unknown>)
+      )
     );
   }
 
   @MessagePattern({ cmd: BudgetCommands.DELETE })
   async removeBudget(@Payload() payload: { id: string } & FinanceScope) {
-    return await this.budgetService.remove(
-      payload.id,
-      await this.resolveScope(payload as Record<string, unknown>)
+    return this.ledgerOperation(async () =>
+      this.budgetService.remove(
+        payload.id,
+        await this.resolveScope(payload as Record<string, unknown>)
+      )
     );
   }
 
   @MessagePattern({ cmd: RecurringItemCommands.CREATE })
   async createRecurringItem(@Payload() data: CreateRecurringItemDto) {
-    return await this.recurringItemService.create(
-      await this.withResolvedTenant(data)
+    return this.ledgerOperation(async () =>
+      this.recurringItemService.create(await this.withResolvedTenant(data))
     );
   }
 
@@ -598,9 +646,11 @@ export class AppController {
   async findOneRecurringItem(
     @Payload() payload: { id: string } & FinanceScope
   ) {
-    return await this.recurringItemService.findOne(
-      payload.id,
-      await this.resolveScope(payload as Record<string, unknown>)
+    return this.ledgerOperation(async () =>
+      this.recurringItemService.findOne(
+        payload.id,
+        await this.resolveScope(payload as Record<string, unknown>)
+      )
     );
   }
 
@@ -609,18 +659,22 @@ export class AppController {
     @Payload()
     payload: { id: string; data: UpdateRecurringItemDto } & FinanceScope
   ) {
-    return await this.recurringItemService.update(
-      payload.id,
-      payload.data,
-      await this.resolveScope(payload as Record<string, unknown>)
+    return this.ledgerOperation(async () =>
+      this.recurringItemService.update(
+        payload.id,
+        payload.data,
+        await this.resolveScope(payload as Record<string, unknown>)
+      )
     );
   }
 
   @MessagePattern({ cmd: RecurringItemCommands.DELETE })
   async removeRecurringItem(@Payload() payload: { id: string } & FinanceScope) {
-    return await this.recurringItemService.remove(
-      payload.id,
-      await this.resolveScope(payload as Record<string, unknown>)
+    return this.ledgerOperation(async () =>
+      this.recurringItemService.remove(
+        payload.id,
+        await this.resolveScope(payload as Record<string, unknown>)
+      )
     );
   }
 
@@ -1003,12 +1057,15 @@ export class AppController {
 
   @MessagePattern(VAULT_REVOKE_TOKEN)
   async revokeVaultToken(
-    @Payload() payload: { token: string }
+    @Payload() payload: { token: string; expectedTenantId?: string }
   ): Promise<VaultTokenClaims> {
     if (!this.vaultTokenService) {
       throw new Error('VaultTokenService is not configured');
     }
-    return await this.vaultTokenService.revoke(payload?.token);
+    return await this.vaultTokenService.revoke(
+      payload?.token,
+      payload?.expectedTenantId
+    );
   }
 
   @MessagePattern(VAULT_REGISTER_ESCROW)
@@ -1030,18 +1087,9 @@ export class AppController {
 
   @MessagePattern(VAULT_REQUEST_WIRE_SMS_OTP)
   async requestWireSmsOtp(
-    @Payload() payload: WireSmsOtpRequest
+    @Payload() _payload: WireSmsOtpRequest
   ): Promise<WireSmsOtpResult> {
-    if (!this.vaultEscrowService) {
-      throw new Error('VaultEscrowService is not configured');
-    }
-    const issued = await this.vaultEscrowService.requestWireSmsOtp(
-      (payload ?? {}) as WireSmsOtpRequest
-    );
-    return {
-      expiresAt: issued.expiresAt.toISOString(),
-      messageId: issued.messageId,
-    };
+    throw new Error('Escrow SMS delivery is disabled.');
   }
 
   @MessagePattern(VAULT_VERIFY_TWILIO_PROVIDER)

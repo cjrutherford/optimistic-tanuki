@@ -211,7 +211,7 @@ apps:
     sortOrder: 21
 
   - appId: video-platform
-    name: Video Platform
+    name: Signal House
     domain: localhost
     uiBaseUrl: http://localhost:8093
     apiBaseUrl: http://localhost:3300
@@ -237,6 +237,16 @@ apps:
     description: A learning platform for any subject, with courses anyone can write.
     iconUrl: http://localhost:8099/favicon.ico
     sortOrder: 23
+
+  - appId: marketing-generator
+    name: Signal Foundry
+    domain: localhost
+    uiBaseUrl: http://localhost:8092
+    apiBaseUrl: http://localhost:8092/api
+    appType: client
+    visibility: internal
+    description: Create campaign copy, artwork and coordinated marketing assets.
+    sortOrder: 24
 
   - appId: statocyst
     name: Statocyst

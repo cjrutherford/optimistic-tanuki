@@ -169,6 +169,9 @@ describe('compileClientDeploymentArtifacts', () => {
     expect(compose.services.permissions.environment).toMatchObject({
       OT_RUN_MIGRATIONS_ON_START: 'true',
     });
+    expect(compose.services['database-bootstrap'].command).toEqual([
+      expect.stringMatching(/^for db in .*; done$/),
+    ]);
     expect(compose.services.permissions.command).toEqual([
       'sh',
       '-ec',
@@ -276,6 +279,12 @@ describe('compileClientDeploymentArtifacts', () => {
   });
 
   it.each([
+    [
+      'floating production tag',
+      (input: ClientDeploymentArtifactInput) => {
+        input.deployment.imageTag = 'stable';
+      },
+    ],
     [
       'bad image tag',
       (input: ClientDeploymentArtifactInput) => {

@@ -30,8 +30,8 @@ import { ReturnIntentService } from '../../state/return-intent.service';
           <p class="eyebrow">HAI Identity Link</p>
           <h1>Finish your integrator profile</h1>
           <p>
-            Orders and post-purchase support are attached to a HAI profile.
-            Choose an existing profile or create a dedicated system profile.
+            Choose the profile to use with HAI Computer. Choose an existing
+            profile or create a dedicated system profile.
           </p>
         </div>
 
@@ -222,7 +222,7 @@ export class ProfileGateComponent {
     });
 
     this.messageService.addMessage({
-      content: `Profile ${profile.profileName} is ready for checkout.`,
+      content: `Profile ${profile.profileName} is ready.`,
       type: 'success',
     });
 
@@ -230,7 +230,7 @@ export class ProfileGateComponent {
   }
 
   private goToReturnIntent(): void {
-    const destination = this.returnIntent.consume() || '/checkout';
+    const destination = this.returnIntent.consume() || '/review';
     this.router.navigate([destination]);
   }
 }

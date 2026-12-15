@@ -136,7 +136,7 @@ describe('statocyst services', () => {
       const acc = await accounts.ensure(actorFor('u1'));
       const d = await devices.register(acc.id, device);
       await devices.revoke(acc.id, d.id);
-      const body = await rpcBody(devices.resolveForWrite(acc.id, 'key-1'));
+      const body = await rpcBody(devices.resolveForSync(acc.id, 'key-1'));
       expect(body.statusCode).toBe(403);
     });
 

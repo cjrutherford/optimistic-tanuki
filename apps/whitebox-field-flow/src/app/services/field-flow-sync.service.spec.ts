@@ -70,6 +70,18 @@ describe('FieldFlowSyncService', () => {
     httpMock.verify();
   });
 
+  it('isolates saved jobs and queued requests across customers and businesses', async () => {
+    service.setCustomer('apex-detailing', 'one');
+    await service.cacheAppointment({ ...cachedJob, id: 'private' });
+    await service.enqueueOfflineAction('booking', {
+      request: { estimateId: 'trial' },
+    });
+    service.setCustomer('apex-detailing', 'two');
+    expect(await service.getCachedAppointment('private')).toBeUndefined();
+    expect(await service.updatePendingCount()).toBe(0);
+    service.setCustomer('coastal-pressure-wash', 'one');
+    expect(await service.getCachedAppointment('private')).toBeUndefined();
+  });
   it('reports browser and memory queue state without crashing on SSR-safe paths', () => {
     expect(typeof service.isOnline()).toBe('boolean');
     expect(service.pendingSyncCount()).toBe(0);

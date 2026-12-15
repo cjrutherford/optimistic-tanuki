@@ -182,6 +182,17 @@ export class LeadsService {
     );
   }
 
+  exportApplication(
+    leadId: string,
+    kind: 'resume' | 'cover-letter',
+    format: 'odt' | 'docx'
+  ): Observable<Blob> {
+    // Direct links bypass the interceptor that supplies the authenticated app scope.
+    return this.http.get(this.applicationExportUrl(leadId, kind, format), {
+      responseType: 'blob',
+    });
+  }
+
   applicationExportUrl(
     leadId: string,
     kind: 'resume' | 'cover-letter',

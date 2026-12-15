@@ -132,3 +132,14 @@ function, that stays inert until something finally pulls a value through it.
 4. The same suspended-computation idea appears as generators, channels, and
    iterator-pair ranges elsewhere: different vocabulary, same underlying
    question of when work actually happens.
+
+## Check your understanding
+
+You need the first matching line of a large file. When can an iterator stop reading?
+
+<details>
+<summary>Compare your answer</summary>
+
+As soon as a matching line is produced. A lazy source can leave the remainder unread, while building a full list would already have read it.
+
+</details>

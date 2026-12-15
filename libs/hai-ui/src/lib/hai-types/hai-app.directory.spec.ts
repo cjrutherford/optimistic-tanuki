@@ -15,7 +15,7 @@ describe('HAI app directory', () => {
       'Opportunity Compass',
       'Developer Portal',
       'Store',
-      'Video Platform',
+      'Signal House',
       'Homestead',
       'Statocyst',
     ]);
@@ -114,7 +114,7 @@ describe('HAI app directory', () => {
       },
       {
         appId: 'video-platform',
-        name: 'Video Platform',
+        name: 'Signal House',
         domain: 'localhost',
         uiBaseUrl: 'https://video.example.com',
         apiBaseUrl: 'https://api.example.com',

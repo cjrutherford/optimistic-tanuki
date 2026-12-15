@@ -2,6 +2,12 @@
 
 Rust's ownership system makes safe concurrency a core feature.
 
+## Read the syntax
+
+In `thread::spawn(move || { ... })`, the double colon selects a function in a module. The two bars enclose an empty parameter list for a closure. The move keyword captures values by value so an owned input can travel into the thread.
+
+The returned handle represents the running thread. Calling join waits and produces a Result. A worker panic can therefore be observed by the caller. Moving a reference alone does not extend the life of what it references.
+
 ## Creating Threads
 
 ```rust

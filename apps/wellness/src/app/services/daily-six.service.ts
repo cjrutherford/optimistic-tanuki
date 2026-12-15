@@ -1,11 +1,23 @@
-import { Inject, Injectable, Logger } from '@nestjs/common';
+import { Inject, Injectable } from '@nestjs/common';
 import { getRepositoryToken } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { DailySixEntity } from '../entities/daily-six.entity';
 import { RpcException } from '@nestjs/microservices';
 
+import { journalFields, requireProfile } from './journal-fields';
+
+const fields = [
+  'affirmation',
+  'plannedPleasurable',
+  'judgement',
+  'nonJudgement',
+  'mindfulActivity',
+  'gratitude',
+];
+
 export interface CreateDailySixDto {
   affirmation: string;
+  plannedPleasurable: string;
   judgement: string;
   nonJudgement: string;
   mindfulActivity: string;
@@ -17,8 +29,6 @@ export type UpdateDailySixDto = Partial<CreateDailySixDto>;
 
 @Injectable()
 export class DailySixService {
-  private readonly logger = new Logger(DailySixService.name);
-
   constructor(
     @Inject(getRepositoryToken(DailySixEntity))
     private readonly repository: Repository<DailySixEntity>
@@ -28,10 +38,10 @@ export class DailySixService {
     profileId: string,
     dto: CreateDailySixDto
   ): Promise<DailySixEntity> {
-    this.logger.log(`Creating DailySix for profile ${profileId}`);
+    requireProfile(profileId);
 
     const entry = this.repository.create({
-      ...dto,
+      ...journalFields(dto, fields, true),
       profileId,
       public: dto.public ?? false,
     });
@@ -40,20 +50,19 @@ export class DailySixService {
   }
 
   async findByProfileId(profileId: string): Promise<DailySixEntity[]> {
+    requireProfile(profileId);
     return this.repository.find({
       where: { profileId },
       order: { createdAt: 'DESC' },
     });
   }
 
-  async findAll(publicOnly?: boolean): Promise<DailySixEntity[]> {
+  async findPublic(): Promise<DailySixEntity[]> {
     const query = this.repository
       .createQueryBuilder('entry')
       .orderBy('entry.createdAt', 'DESC');
 
-    if (publicOnly) {
-      query.where('entry.public = :public', { public: true });
-    }
+    query.where('entry.public = :public', { public: true });
 
     return query.getMany();
   }
@@ -63,6 +72,8 @@ export class DailySixService {
     profileId: string,
     dto: UpdateDailySixDto
   ): Promise<DailySixEntity> {
+    requireProfile(profileId);
+    if (!id) throw new RpcException('Invalid journal entry');
     const entry = await this.repository.findOne({ where: { id } });
 
     if (!entry) {
@@ -73,11 +84,13 @@ export class DailySixService {
       throw new RpcException('Not authorized to update this entry');
     }
 
-    Object.assign(entry, dto);
+    Object.assign(entry, journalFields(dto, fields));
     return this.repository.save(entry);
   }
 
   async delete(id: string, profileId: string): Promise<void> {
+    requireProfile(profileId);
+    if (!id) throw new RpcException('Invalid journal entry');
     const entry = await this.repository.findOne({ where: { id } });
 
     if (!entry) {

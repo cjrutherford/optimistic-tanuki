@@ -36,3 +36,5 @@ export const VAULT_INGEST_DOCUMENT = 'vault.ingest_document';
 export const VAULT_SEARCH_DOCUMENTS = 'vault.search_documents';
 export const VAULT_PARSE_TRANSCRIPT = 'vault.parse_transcript';
 export const VAULT_PARSE_TAX_SCHEDULE = 'vault.parse_tax_schedule';
+
+export const VAULT_READ_ORIGINAL = 'vault.read_original';

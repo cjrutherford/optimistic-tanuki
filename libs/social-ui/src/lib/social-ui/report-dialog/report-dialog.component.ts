@@ -240,7 +240,8 @@ export class ReportDialogComponent {
     | 'comment'
     | 'profile'
     | 'community'
-    | 'message' = 'post';
+    | 'message'
+    | 'video' = 'post';
   @Input() contentId!: string;
   @Output() closeDialog = new EventEmitter<void>();
   @Output() reportSubmitted = new EventEmitter<void>();

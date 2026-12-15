@@ -177,3 +177,14 @@ even though both compile and both work.
    choose the mechanism (Rust's `T: Trait` versus `dyn Trait`), the
    performance difference between the two choices is real, not cosmetic:
    check which one you actually reached for.
+
+## Check your understanding
+
+Compare a function that returns the first item of any list with a drawing method implemented by different shapes. What varies?
+
+<details>
+<summary>Compare your answer</summary>
+
+The first function uses one algorithm across element types. Drawing chooses behavior supplied by the particular shape.
+
+</details>

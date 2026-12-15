@@ -46,17 +46,21 @@ import { tenantAccountsRoute, tenantPlansRoute } from '../../tenant-routes';
 
         <article class="card">
           <h2>Finance health</h2>
-          @if (summary()) {
+          @if (summary()) { @for (total of summary()?.currencyTotals ?? [];
+          track total.currency) {
           <div class="metric-pair">
-            <span>Total balance</span>
+            <span>{{ total.currency || 'Unresolved currency' }} balance</span>
             <strong>{{
-              formatCurrency(summary()?.metrics?.totalBalance)
+              formatCurrency(total.totalBalance, total.currency)
             }}</strong>
           </div>
           <div class="metric-pair">
-            <span>Net worth</span>
-            <strong>{{ formatCurrency(summary()?.metrics?.netWorth) }}</strong>
+            <span>{{ total.currency || 'Unresolved currency' }} net worth</span>
+            <strong>{{
+              formatCurrency(total.netWorth, total.currency)
+            }}</strong>
           </div>
+          }
           <div class="metric-pair">
             <span>Budgets at risk</span>
             <strong>{{ summary()?.metrics?.budgetsAtRiskCount ?? 0 }}</strong>
@@ -201,11 +205,6 @@ export class AccountPageComponent implements OnInit {
   private readonly route = inject(ActivatedRoute);
   readonly summary = signal<FinanceWorkspaceSummary | null>(null);
   readonly loadError = signal<string>('');
-  private readonly currencyFormatter = new Intl.NumberFormat(undefined, {
-    style: 'currency',
-    currency: 'USD',
-    maximumFractionDigits: 0,
-  });
   readonly tenantName = computed(
     () => this.tenantContext.activeTenant()?.name ?? 'Active account'
   );
@@ -217,8 +216,18 @@ export class AccountPageComponent implements OnInit {
     await this.reloadSummary();
   }
 
-  formatCurrency(value: number | undefined | null): string {
-    return this.currencyFormatter.format(value ?? 0);
+  formatCurrency(
+    value: number | undefined | null,
+    currency: string | null = 'USD'
+  ): string {
+    if (value == null) return '—';
+    currency = currency?.trim().toUpperCase() ?? null;
+    if (!currency || !/^[A-Z]{3}$/.test(currency))
+      return value.toFixed(2) + ' (currency unresolved)';
+    return new Intl.NumberFormat('en-US', {
+      style: 'currency',
+      currency,
+    }).format(value);
   }
 
   async reloadSummary(): Promise<void> {

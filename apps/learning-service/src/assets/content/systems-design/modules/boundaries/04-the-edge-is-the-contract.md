@@ -96,3 +96,14 @@ actual payload is.
 3. When a value is unexpectedly missing across a boundary, check the field
    name against the other service's actual code before checking anything
    else.
+
+## Check your understanding
+
+Your database renames a column. What test would show whether clients can keep working?
+
+<details>
+<summary>Compare your answer</summary>
+
+Send a representative request and assert the public response fields, types and status. The internal column may change while the external contract stays the same.
+
+</details>

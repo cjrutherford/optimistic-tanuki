@@ -104,3 +104,14 @@ if x > 10 {
 1. Use initialization form for error handling
 2. Keep conditions simple
 3. Don't overuse else if - consider switch
+
+## Practice · Keep an error near its use
+
+Parse an integer inside the initializer of an if statement. Print the error on failure or the integer on success. Move the integer print below the statement. Why does compilation fail?
+
+<details>
+<summary>Walk through the result</summary>
+
+The names declared in the initializer are scoped to the statement, including its else branch. Keep both paths inside it, or bind the result before the if when later work needs the number.
+
+</details>

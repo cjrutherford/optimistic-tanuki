@@ -70,12 +70,12 @@ describe('HardwareCatalogComponent', () => {
     expect(text).toContain('Actual cost of the parts above, no markup');
     expect(text).toContain('Actual amounts on the order');
     expect(text).toContain('$65 per hour');
-    expect(text).toContain('Available on request through a third-party lender');
+    expect(text).toContain('No lender is currently confirmed');
     expect(text).not.toMatch(/margin|\$705|\$522|\/mo/);
 
     const button = tier1Card.querySelector('a.portal-btn');
     expect(button.getAttribute('href')).toContain('preset=tier1');
-    expect(button.textContent.trim()).toBe('Customize in Appliance Portal');
+    expect(button.textContent.trim()).toBe('Preview in HAI Computer');
   });
 
   it('renders exact hardware specifications for Tier 2: Workstation Tower Appliance', () => {
@@ -149,7 +149,7 @@ describe('HardwareCatalogComponent', () => {
     expect(element.textContent).not.toContain('&mdash;');
 
     const h2 = element.querySelector('h2');
-    expect(h2?.textContent?.trim()).toBe('Turn-key hardware appliances');
+    expect(h2?.textContent?.trim()).toBe('Hardware planning previews');
   });
 
   it('states the pass-through pricing structure', () => {

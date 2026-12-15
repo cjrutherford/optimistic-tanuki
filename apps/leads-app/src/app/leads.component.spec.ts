@@ -1,6 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
-import { of, throwError } from 'rxjs';
+import { of, Subject, throwError } from 'rxjs';
 import { LeadsComponent } from './leads.component';
 import { LeadsService } from './leads.service';
 import { Lead, LeadSource, LeadStatus } from './leads.types';
@@ -85,6 +85,90 @@ describe('LeadsComponent', () => {
   it('creates the component', () => {
     const fixture = TestBed.createComponent(LeadsComponent);
     expect(fixture.componentInstance).toBeTruthy();
+  });
+
+  describe('application request ordering', () => {
+    const other = { ...mockLead, id: 'lead-2' };
+    const saved = { leadId: other.id, version: 1 };
+
+    for (const outcome of ['success', 'error']) {
+      it(`ignores a late generation ${outcome} for another opportunity`, () => {
+        const component =
+          TestBed.createComponent(LeadsComponent).componentInstance;
+        const pending = new Subject<unknown>();
+        leadsServiceStub.generateApplication.mockReturnValueOnce(pending);
+        component.viewLead(mockLead);
+        component.onGenerateApplication(mockLead.id);
+        leadsServiceStub.findApplication.mockReturnValueOnce(of(saved));
+        component.viewLead(other);
+        expect(component.applicationPending).toBe(false);
+        if (outcome === 'success')
+          pending.next({ leadId: mockLead.id, version: 2 });
+        else pending.error(new Error('offline'));
+        expect(component.viewedApplication).toEqual(saved);
+        expect(component.applicationError).toBe('');
+      });
+    }
+
+    it('ignores an earlier lookup after closing and reopening the same opportunity', () => {
+      const component =
+        TestBed.createComponent(LeadsComponent).componentInstance;
+      const stale = new Subject<unknown>();
+      leadsServiceStub.findApplication
+        .mockReturnValueOnce(stale)
+        .mockReturnValueOnce(of(saved));
+      component.viewLead(other);
+      component.closeLeadDetail();
+      component.viewLead(other);
+      stale.error(new Error('late lookup'));
+      expect(component.viewedApplication).toEqual(saved);
+    });
+
+    it('keeps a new draft when the older lookup finishes last', () => {
+      const component =
+        TestBed.createComponent(LeadsComponent).componentInstance;
+      const stale = new Subject<unknown>();
+      leadsServiceStub.findApplication.mockReturnValueOnce(stale);
+      leadsServiceStub.generateApplication.mockReturnValueOnce(
+        of({ ...saved, version: 2 })
+      );
+      component.viewLead(other);
+      component.onGenerateApplication(other.id);
+      stale.next(saved);
+      expect(component.viewedApplication?.version).toBe(2);
+    });
+
+    it('rejects mismatched documents and stale generation events', () => {
+      const component =
+        TestBed.createComponent(LeadsComponent).componentInstance;
+      leadsServiceStub.findApplication.mockReturnValueOnce(of(saved));
+      leadsServiceStub.generateApplication.mockReturnValueOnce(of(saved));
+      component.viewLead(mockLead);
+      expect(component.viewedApplication).toBeNull();
+      component.onGenerateApplication(other.id);
+      expect(leadsServiceStub.generateApplication).not.toHaveBeenCalled();
+      component.onGenerateApplication(mockLead.id);
+      expect(component.viewedApplication).toBeNull();
+      expect(component.applicationError).toContain('verify');
+      expect(component.applicationPending).toBe(false);
+    });
+
+    it('keeps only one generation running per opportunity across reopen', () => {
+      const component =
+        TestBed.createComponent(LeadsComponent).componentInstance;
+      const pending = new Subject<unknown>();
+      leadsServiceStub.generateApplication.mockReturnValueOnce(pending);
+      component.viewLead(other);
+      component.onGenerateApplication(other.id);
+      component.closeLeadDetail();
+      component.viewLead(other);
+      component.onGenerateApplication(other.id);
+      expect(leadsServiceStub.generateApplication).toHaveBeenCalledTimes(1);
+      pending.next(saved);
+      pending.complete();
+      expect(component.viewedApplication).toEqual(saved);
+      expect(component.applicationPending).toBe(false);
+    });
   });
 
   describe('create workflow', () => {

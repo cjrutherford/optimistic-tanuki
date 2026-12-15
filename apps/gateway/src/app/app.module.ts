@@ -148,6 +148,7 @@ import { LeadsController } from '../controllers/leads/leads.controller';
 import { HardwareController } from '../controllers/hardware/hardware.controller';
 import { TrainerController } from '../controllers/trainer/trainer.controller';
 import { FlowController } from '../controllers/flow/flow.controller';
+import { configureCivicLocalities } from '../controllers/civic/civic-localities';
 import { CivicController } from '../controllers/civic/civic.controller';
 import { EditionsController } from '../controllers/civic-briefing/editions.controller';
 import { CivicCommunityController } from '../controllers/civic-briefing/community.controller';
@@ -724,7 +725,15 @@ const realtimeProviderEntries: Array<ValueComposableEntry<any>> =
     },
     AuthGuard,
     SocketSessionAuthService,
-    TenantResolverService,
+    {
+      provide: TenantResolverService,
+      inject: [TENANT_HEADER_FALLBACK_CONFIG],
+      useFactory: (options: { allowHeaderFallback: boolean }) =>
+        configureCivicLocalities(
+          new TenantResolverService(undefined, undefined, options),
+          process.env.CIVIC_LOCALITIES
+        ),
+    },
     TenantContextGuard,
     {
       provide: TENANT_HEADER_FALLBACK_CONFIG,

@@ -1,6 +1,14 @@
 import { DOCUMENT, isPlatformBrowser } from '@angular/common';
 import { Injectable, PLATFORM_ID, inject } from '@angular/core';
 
+export function landingFragment(hash: string): string {
+  try {
+    return decodeURIComponent(hash.slice(1));
+  } catch {
+    return '';
+  }
+}
+
 /**
  * Scrolls a landing section into view. The page scrolls inside `body`, not
  * the window, so window-based scrolling (Router anchor scrolling,

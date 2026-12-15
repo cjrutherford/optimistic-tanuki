@@ -25,7 +25,7 @@ export class AppScopesService {
 
   getAppScopeByName(name: string): Observable<AppScopeDto> {
     return this.http.get<AppScopeDto>(
-      `${this.API_URL}/app-scope/by-name/${name}`
+      `${this.API_URL}/scope/${encodeURIComponent(name)}`
     );
   }
 
@@ -37,10 +37,10 @@ export class AppScopesService {
     id: string,
     appScope: UpdateAppScopeDto
   ): Observable<AppScopeDto> {
-    return this.http.put<AppScopeDto>(
-      `${this.API_URL}/app-scope/${id}`,
-      appScope
-    );
+    return this.http.put<AppScopeDto>(`${this.API_URL}/app-scope/${id}`, {
+      ...appScope,
+      id,
+    });
   }
 
   deleteAppScope(id: string): Observable<void> {

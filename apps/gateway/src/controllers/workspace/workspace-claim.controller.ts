@@ -46,6 +46,75 @@ export class WorkspaceClaimController {
     private readonly permissionsClient: ClientProxy
   ) {}
 
+  // A fixed, profile-backed publication, following the configurable-client
+  // source convention. Only an existing site publisher may initialize it.
+  @Post('digital-grange/provision')
+  async provisionDigitalGrange(
+    @User() user: UserDetails,
+    @AppScope() appScope: string
+  ) {
+    this.requireVerifiedEmail(user);
+    if (appScope !== 'digital-homestead' || !user.profileId || !user.userId)
+      throw new ForbiddenException('Digital Grange publisher required');
+    const roleName = 'digital_homesteader';
+    const assignments = await firstValueFrom(
+      this.permissionsClient.send(
+        { cmd: RoleCommands.GetUserRoles },
+        { profileId: user.profileId, appScope }
+      )
+    );
+    if (
+      !Array.isArray(assignments) ||
+      !assignments.some(
+        (row) =>
+          row.profileId === user.profileId &&
+          row.appScope?.name === appScope &&
+          row.role?.name === roleName &&
+          !row.targetId
+      )
+    ) {
+      throw new ForbiddenException('Digital Grange publisher required');
+    }
+    const source = { service: 'app-configurator', sourceId: user.profileId };
+    const identity = {
+      kind: 'business-site',
+      slug: 'digital-grange',
+      displayName: 'Digital Grange',
+      appScope,
+      ownerUserId: user.userId,
+      ownerProfileId: user.profileId,
+      source,
+    };
+    const workspace = await firstValueFrom(
+      this.workspaceClient.send(WorkspaceCommands.REGISTER, identity)
+    );
+    if (
+      !workspace?.workspaceId ||
+      workspace.ownerProfileId !== user.profileId ||
+      workspace.ownerUserId !== user.userId ||
+      workspace.appScope !== appScope ||
+      workspace.kind !== identity.kind ||
+      workspace.slug !== identity.slug ||
+      !['draft', 'active'].includes(workspace.status)
+    ) {
+      throw new ConflictException('Unable to initialize this publication');
+    }
+    await this.ensureWorkspaceOwnerAssignment(
+      workspace.workspaceId,
+      user.profileId,
+      { label: 'Digital Grange', roleName, appScope }
+    );
+    if (workspace.status === 'draft')
+      await firstValueFrom(
+        this.workspaceClient.send(WorkspaceCommands.ACTIVATE, {
+          workspaceId: workspace.workspaceId,
+          appScope,
+          source,
+        })
+      );
+    return { slug: identity.slug };
+  }
+
   @Post('business-sites/claim')
   async claimBusinessSite(
     @Body() body: { slug?: string; returnPath?: string },
@@ -199,7 +268,12 @@ export class WorkspaceClaimController {
         this.storeClient.send(TrainerConfigCommands.CREATE_CONFIG, {
           configKey: `business-site:${user.profileId}`,
           businessType: 'general',
-          site: { slug: `owner-${user.profileId}`, status: 'draft' },
+          site: {
+            slug: `owner-${user.profileId}`,
+            status: 'draft',
+            ownerUserId: user.userId,
+            ownerProfileId: user.profileId,
+          },
           leadContext: {
             profileId: user.profileId,
             appScope: 'business-site',

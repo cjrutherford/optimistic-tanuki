@@ -1,8 +1,17 @@
-import { Component } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import {
+  firstValueFrom,
+  retry,
+  throwError,
+  timer,
+  switchMap,
+  timeout,
+} from 'rxjs';
+import { Component, DestroyRef, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
-import { Router } from '@angular/router';
-import { HttpClient } from '@angular/common/http';
+import { Router, RouterLink } from '@angular/router';
+import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { VideoService } from '../../services/video.service';
 import { ProfileService } from '../../services/profile.service';
 import { CreateVideoDto } from '@optimistic-tanuki/ui-models';
@@ -11,7 +20,7 @@ import { PulseRingsComponent } from '@optimistic-tanuki/motion-ui';
 @Component({
   selector: 'video-upload',
   standalone: true,
-  imports: [CommonModule, FormsModule, PulseRingsComponent],
+  imports: [CommonModule, RouterLink, FormsModule, PulseRingsComponent],
   template: `
     <div class="upload-page">
       <div class="upload-container">
@@ -36,7 +45,10 @@ import { PulseRingsComponent } from '@optimistic-tanuki/motion-ui';
                 }}</span>
               </div>
             </div>
-            <small class="form-hint">Supported: MP4, WebM, MOV</small>
+            <small class="form-hint"
+              >MP4, WebM or MOV up to 25 MiB and 10 minutes. Each profile has 2
+              GB for original uploads and custom thumbnails.</small
+            >
           </div>
 
           <!-- Thumbnail -->
@@ -77,6 +89,11 @@ import { PulseRingsComponent } from '@optimistic-tanuki/motion-ui';
 
           <!-- Description -->
           <div class="form-group">
+            <p class="form-hint">
+              For speech and important sounds, include captions in the video
+              itself. Signal House does not generate captions or retain separate
+              subtitle tracks. You can also add a transcript below.
+            </p>
             <label for="description">Description</label>
             <textarea
               id="description"
@@ -131,13 +148,16 @@ import { PulseRingsComponent } from '@optimistic-tanuki/motion-ui';
           </div>
 
           <!-- Error Message -->
-          <div *ngIf="error" class="error-message">
+          <div *ngIf="error" class="error-message" role="alert">
             {{ error }}
+            <a *ngIf="savedUpload" routerLink="/my-channel"
+              >Check processing or retry on My Channel</a
+            >
           </div>
 
           <!-- Success Message -->
-          <div *ngIf="success" class="success-message">
-            Video uploaded successfully! Redirecting...
+          <div *ngIf="success" class="success-message" role="status">
+            Upload complete. Preparing your video for playback…
           </div>
 
           <!-- Action Buttons -->
@@ -153,7 +173,9 @@ import { PulseRingsComponent } from '@optimistic-tanuki/motion-ui';
             <button
               type="submit"
               class="btn btn-primary"
-              [disabled]="!uploadForm.valid || !videoFile || uploading"
+              [disabled]="
+                !uploadForm.valid || !videoFile || uploading || savedUpload
+              "
             >
               {{ uploading ? 'Uploading...' : 'Upload Video' }}
             </button>
@@ -424,13 +446,9 @@ import { PulseRingsComponent } from '@optimistic-tanuki/motion-ui';
   ],
 })
 export class UploadComponent {
-  /**
-   * Client-side upload ceiling. A guard here gives immediate feedback and
-   * avoids starting a doomed multi-hundred-megabyte upload; it is a UX
-   * convenience, not a security boundary (a server-side limit must still be
-   * enforced independently at the ingest path — see the video-domain audit).
-   */
-  static readonly MAX_VIDEO_FILE_SIZE_BYTES = 2 * 1024 * 1024 * 1024; // 2 GB
+  // Match the scanner limit in FileValidationService.
+  static readonly MAX_VIDEO_FILE_SIZE_BYTES = 25 * 1024 * 1024;
+  savedUpload = false;
 
   videoFile: File | null = null;
   thumbnailFile: File | null = null;
@@ -443,6 +461,7 @@ export class UploadComponent {
     visibility: 'public' as 'public' | 'unlisted' | 'private',
   };
 
+  private readonly destroyRef = inject(DestroyRef);
   uploading = false;
   uploadProgress = 0;
   error: string | null = null;
@@ -458,10 +477,13 @@ export class UploadComponent {
   }
 
   loadChannels() {
-    // In a real app, this would load user's channels
-    this.videoService.getChannels().subscribe({
+    const profile = this.profileService.getCurrentUserProfile();
+    if (!profile) return;
+    this.videoService.getUserChannels(profile.userId).subscribe({
       next: (channels) => {
-        this.channels = channels;
+        this.channels = channels.filter(
+          (channel) => channel.profileId === profile.id
+        );
       },
       error: (err) => {
         console.error('Failed to load channels:', err);
@@ -474,11 +496,10 @@ export class UploadComponent {
     if (file) {
       if (file.size > UploadComponent.MAX_VIDEO_FILE_SIZE_BYTES) {
         this.videoFile = null;
-        const limitGb =
-          UploadComponent.MAX_VIDEO_FILE_SIZE_BYTES / (1024 * 1024 * 1024);
-        this.error = `Video file is too large. The maximum size is ${limitGb} GB.`;
+        this.error = 'Video file is too large. The maximum size is 25 MiB.';
         return;
       }
+      this.savedUpload = false;
       this.videoFile = file;
       this.error = null;
     }
@@ -492,6 +513,7 @@ export class UploadComponent {
   }
 
   async onSubmit() {
+    if (this.uploading || this.savedUpload) return;
     if (!this.videoFile) {
       this.error = 'Please select a video file';
       return;
@@ -501,10 +523,11 @@ export class UploadComponent {
     this.error = null;
     this.uploadProgress = 0;
 
+    let videoAssetId: string | undefined;
     try {
       // Step 1: Upload video file to asset service
       this.uploadProgress = 10;
-      const videoAssetId = await this.uploadFile(this.videoFile, 'video');
+      videoAssetId = await this.uploadFile(this.videoFile, 'video');
 
       this.uploadProgress = 50;
 
@@ -528,26 +551,93 @@ export class UploadComponent {
 
       this.videoService.createVideo(createVideoDto).subscribe({
         next: (video) => {
+          this.savedUpload = true;
           this.uploadProgress = 100;
           this.success = true;
           this.uploading = false;
 
-          // Redirect to video page after 2 seconds
-          setTimeout(() => {
-            this.router.navigate(['/watch', video.id]);
-          }, 2000);
+          // Public reads return 404 until the processed asset is ready.
+          timer(2000)
+            .pipe(
+              switchMap(() =>
+                this.videoService.getVideo(video.id).pipe(
+                  retry({
+                    count: 29,
+                    delay: (error) =>
+                      error.status === 404
+                        ? this.videoService
+                            .getProcessingJobs()
+                            .pipe(
+                              switchMap(({ jobs }) =>
+                                jobs.some(
+                                  (job) =>
+                                    job.id === video.id &&
+                                    job.processingStatus === 'failed'
+                                )
+                                  ? throwError(
+                                      () => new Error('Processing failed')
+                                    )
+                                  : timer(2000)
+                              )
+                            )
+                        : throwError(() => error),
+                  })
+                )
+              ),
+              timeout(65000),
+              takeUntilDestroyed(this.destroyRef)
+            )
+            .subscribe({
+              next: (ready) => {
+                if (
+                  ready.processingStatus === 'ready' &&
+                  ready.playbackAssetId
+                ) {
+                  void this.router.navigate(['/watch', video.id]);
+                } else this.reportPendingUpload();
+              },
+              error: () => this.reportPendingUpload(),
+            });
         },
         error: (err) => {
-          this.error = 'Failed to create video record';
+          this.error =
+            err.status === 503
+              ? 'Processing is full. Wait a few minutes, then try again.'
+              : 'Failed to create video record';
           this.uploading = false;
           console.error('Error creating video:', err);
         },
       });
     } catch (err) {
-      this.error = 'Failed to upload file';
+      const overQuota =
+        err instanceof HttpErrorResponse &&
+        err.status === 413 &&
+        err.error?.message === 'Signal House upload storage limit reached';
+      this.error = overQuota
+        ? 'This upload would exceed your profile’s 2 GB storage limit. Original videos and custom thumbnails count toward this limit.'
+        : 'Failed to upload file';
+      // The thumbnail was refused before we submitted a video record.
+      if (overQuota && videoAssetId) {
+        try {
+          await firstValueFrom(
+            this.http
+              .delete('/api/asset/' + encodeURIComponent(videoAssetId))
+              .pipe(timeout(10000))
+          );
+        } catch {
+          this.error +=
+            ' The original file may still count toward your limit. Contact support before retrying.';
+        }
+      }
       this.uploading = false;
       console.error('Upload error:', err);
     }
+  }
+
+  private reportPendingUpload() {
+    this.success = false;
+    this.error =
+      'Your upload was saved, but playback is unavailable. Check your channel before uploading again.';
   }
 
   private async uploadFile(file: File, type: string): Promise<string> {

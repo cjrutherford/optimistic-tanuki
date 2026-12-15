@@ -2,6 +2,12 @@
 
 Migrating from JavaScript to TypeScript doesn't have to be scary. You can do it gradually — TypeScript is designed for incremental adoption. This lesson shows you the first steps.
 
+## Read the syntax
+
+In `const count: number = 3`, the colon constrains the binding and the equals sign supplies its value. In `const count = 3`, inference already gives the checker a precise type. Start by annotating a function’s inputs, especially where the caller comes from another file.
+
+In a migration, let inference carry information through local expressions. Use unknown at an untrusted boundary and narrow it before use. Using any there lets unchecked operations spread into otherwise checked code.
+
 ## The `allowJs` Strategy
 
 The easiest migration starts by enabling `allowJs` in your tsconfig:

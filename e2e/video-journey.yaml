@@ -1,0 +1,115 @@
+# Layer over docker-compose.e2e-stack.yaml in an isolated Compose project.
+services:
+  db:
+    ports: !reset []
+  db-setup:
+    environment:
+      ADDITIONAL_DBS: ot_authentication,ot_profile,ot_permissions,ot_assets,ot_videos,ot_social,ot_forum,ot_classifieds,classifieds_db
+  authentication:
+    ports: !reset []
+  profile:
+    ports: !reset []
+  permissions:
+    ports: !reset []
+  social:
+    ports: !reset []
+  forum:
+    ports: !reset []
+  classifieds:
+    ports: !reset []
+  clamav:
+    ports: !reset []
+  assets:
+    depends_on:
+      clamav:
+        condition: service_healthy
+    ports: !reset []
+    environment:
+      ASSETS_INTERNAL_MEDIA_TOKEN: e2e-only-video-media
+      LOCAL_STORAGE_PATH: /usr/src/app/storage
+    volumes:
+      - media:/usr/src/app/storage
+  video-transcoder-worker:
+    cpus: '2.0'
+    mem_limit: 1024m
+    pids_limit: 128
+    image: ot-video-v1-worker
+    build:
+      context: ..
+      dockerfile: apps/video-transcoder-worker/Dockerfile
+    environment:
+      PORT: 3023
+      HOST: 0.0.0.0
+      VIDEO_TRANSCODER_OUTPUT_ROOT: /tmp/video-processing
+    volumes:
+      - media:/usr/src/app/storage:ro
+      - processing:/tmp/video-processing
+  videos:
+    cpus: '1.0'
+    mem_limit: 768m
+    pids_limit: 128
+    image: cjrutherford/optimistic_tanuki_videos:${E2E_IMAGE_TAG:-latest}
+    build:
+      context: ..
+      dockerfile: apps/videos/Dockerfile
+    environment:
+      PORT: 3022
+      POSTGRES_HOST: db
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: ot_videos
+      ASSETS_HOST: assets
+      ASSETS_PORT: 3005
+      ASSETS_INTERNAL_MEDIA_TOKEN: e2e-only-video-media
+      LOCAL_STORAGE_PATH: /usr/src/app/storage
+      ASSETS_INTERNAL_MEDIA_URL: http://assets:3006
+      VIDEO_PROCESSING_CAPACITY: '2'
+      VIDEO_TRANSCODER_HOST: video-transcoder-worker
+      VIDEO_TRANSCODER_PORT: 3023
+    volumes:
+      - media:/usr/src/app/storage
+      - processing:/tmp/video-processing
+    depends_on:
+      assets:
+        condition: service_healthy
+      video-transcoder-worker:
+        condition: service_started
+  gateway:
+    ports: !reset []
+    environment:
+      ASSETS_INTERNAL_MEDIA_URL: http://assets:3006
+      ASSETS_INTERNAL_MEDIA_TOKEN: e2e-only-video-media
+      CORS_ALLOWED_ORIGINS: http://localhost:8093
+    depends_on: !override
+      social:
+        condition: service_healthy
+      forum:
+        condition: service_healthy
+      classifieds:
+        condition: service_healthy
+      authentication:
+        condition: service_healthy
+      permissions:
+        condition: service_healthy
+      permissions-seed:
+        condition: service_completed_successfully
+      profile:
+        condition: service_healthy
+      videos:
+        condition: service_started
+  video-client:
+    image: cjrutherford/optimistic_tanuki_video-client:${E2E_IMAGE_TAG:-latest}
+    build:
+      context: ..
+      dockerfile: apps/video-client/Dockerfile
+    environment:
+      GATEWAY_URL: http://gateway:3000
+      PORT: 4000
+    ports:
+      - '127.0.0.1:8093:4000'
+    depends_on:
+      gateway:
+        condition: service_started
+volumes:
+  media:
+  processing:

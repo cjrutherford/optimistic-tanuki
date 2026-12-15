@@ -73,6 +73,8 @@ export class InventoryItemService {
     }
 
     const updatedData: Partial<InventoryItem> = {};
+    if (updateInventoryItemDto.currency !== undefined)
+      updatedData.currency = updateInventoryItemDto.currency;
     if (updateInventoryItemDto.name) {
       updatedData.name = this.sanitizeContent(updateInventoryItemDto.name);
     }

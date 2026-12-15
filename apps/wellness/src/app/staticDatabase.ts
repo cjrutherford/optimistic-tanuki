@@ -25,15 +25,12 @@ const database = process.env['POSTGRES_DB'] || configDatabase || configName;
 
 const entities = [DailyFourEntity, DailySixEntity];
 
-console.log(
-  `Using database configuration: host=${host}, port=${port}, username=${username}, database=${database}`
-);
 const staticSource = new DataSource({
   type: 'postgres',
   host: host, // Use the potentially overridden host
-  port: Number(port),
-  username,
-  password,
+  port: Number(process.env['POSTGRES_PORT'] || port),
+  username: process.env['POSTGRES_USER'] || username,
+  password: process.env['POSTGRES_PASSWORD'] ?? password,
   database: database, // Use the potentially overridden database name
   entities,
   migrations: ['./migrations/*.ts'],

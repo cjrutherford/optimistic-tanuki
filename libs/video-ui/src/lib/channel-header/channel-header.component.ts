@@ -59,10 +59,11 @@ import { Subscription } from 'rxjs';
           </p>
         </div>
 
-        <div class="channel-actions">
+        <div class="channel-actions" *ngIf="showSubscription">
           <button
             class="subscribe-button"
             [class.subscribed]="isSubscribed"
+            [attr.aria-label]="isSubscribed ? 'Unsubscribe' : 'Subscribe'"
             (click)="onSubscribeClick()"
             [disabled]="subscribing"
           >
@@ -83,6 +84,17 @@ import { Subscription } from 'rxjs';
         }
       }
 
+      .channel-details {
+        min-width: 0;
+        overflow-wrap: anywhere;
+      }
+      @media (max-width: 480px) {
+        .channel-header .channel-info-container {
+          flex-wrap: wrap;
+          padding: 1rem;
+          gap: 1rem;
+        }
+      }
       :host {
         display: block;
       }
@@ -238,6 +250,7 @@ export class ChannelHeaderComponent implements OnInit, OnDestroy {
 
   @Input() channel!: ChannelDto;
   @Input() isSubscribed = false;
+  @Input() showSubscription = true;
   @Input() subscribing = false;
 
   @Output() subscribe = new EventEmitter<string>();

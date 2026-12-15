@@ -2,6 +2,12 @@
 
 Go has several popular web frameworks for building APIs and web applications.
 
+## Read the syntax
+
+In a route registration the path is a string and the handler is a function value. An inline `func(c *gin.Context) { ... }` is a function literal. The framework calls it later with the current request context.
+
+The import path names an external package. Adding a dependency changes your local module. The course runner stays offline, so its corresponding exercise teaches routing with the standard library. Compare what each handler receives and how it writes a status.
+
 ## gin (Most Popular)
 
 ```bash
@@ -121,6 +127,17 @@ func main() {
 - **chi** - When you need lightweight
 - **fiber** - Coming from Express.js
 - **echo** - When you need HTTP/2
+
+## Practice · Check a route without opening a socket
+
+Design a GET /ping test that would still catch a handler accidentally registered at the wrong path. Which object should receive the request?
+
+<details>
+<summary>Walk through the result</summary>
+
+Send a request made with httptest.NewRequest to the router’s ServeHTTP method and inspect a recorder. Calling the handler directly skips route selection. Check the successful response and an unknown path.
+
+</details>
 
 ## Code Playground
 

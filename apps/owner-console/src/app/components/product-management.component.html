@@ -8,7 +8,7 @@
       type="button"
       class="btn btn-primary"
       (click)="startCreate()"
-      [disabled]="loading || isCreating || isEditing"
+      [disabled]="!workspaceSlug || loading || isCreating || isEditing"
     >
       Add new product
     </button>
@@ -16,9 +16,15 @@
 
   <app-commerce-workspace-nav></app-commerce-workspace-nav>
 
-  @if (error) {
+  @if (!workspaceSlug) {
+  <ot-owner-state
+    kind="empty"
+    message="Choose a business site to manage its products."
+  />
+  <a routerLink="/dashboard/business-sites">Choose a business site</a>
+  } @else if (error) {
   <p class="message error" role="alert">{{ error }}</p>
-  } @if (loadError) {
+  } @if (workspaceSlug) { @if (loadError) {
   <ot-owner-state kind="error" [message]="loadError" (retry)="loadProducts()" />
   } @else if (loading && !products.length && !isCreating && !isEditing) {
   <ot-owner-state kind="loading" message="Loading products…" />
@@ -208,5 +214,5 @@
     />
     }
   </div>
-  } }
+  } } }
 </section>

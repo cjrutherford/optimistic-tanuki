@@ -185,8 +185,8 @@ describe('MarketingStateService', () => {
 
     expect(service.workspaces().length).toBe(1);
     expect(service.concepts()).toEqual([]);
-    expect(localStorage.getItem('signal-foundry-workspaces')).not.toBe('{');
-    expect(localStorage.getItem('signal-foundry-concepts')).toBeNull();
+    expect(localStorage.getItem('signal-foundry-workspaces')).toBe('{');
+    expect(localStorage.getItem('signal-foundry-concepts')).toBe('{');
   });
 
   it('exposes operator-facing workspace status for shell surfaces', () => {
@@ -202,5 +202,62 @@ describe('MarketingStateService', () => {
     expect(service.workspaceStatus().workspaceCount).toBeGreaterThan(0);
     expect(service.workspaceStatus().currentVersionCount).toBeGreaterThan(0);
     expect(service.workspaceStatus().lastSavedAt).toEqual(expect.any(String));
+  });
+
+  it('recovers a saved workspace even when the legacy request is corrupt', () => {
+    const first = TestBed.inject(MarketingStateService);
+    first.patchRequest({ visualDirection: 'recover this' });
+    localStorage.setItem('signal-foundry-request', '{');
+    TestBed.resetTestingModule();
+    const reopened = TestBed.inject(MarketingStateService);
+    expect(reopened.request().visualDirection).toBe('recover this');
+    expect(reopened.storageWarning()).toContain('unreadable');
+  });
+  it('keeps unsaved work downloadable when storage throws', () => {
+    const denied = jest
+      .spyOn(Storage.prototype, 'getItem')
+      .mockImplementation(() => {
+        throw new Error('blocked');
+      });
+    const full = jest
+      .spyOn(Storage.prototype, 'setItem')
+      .mockImplementation(() => {
+        throw new Error('full');
+      });
+    try {
+      const state = TestBed.inject(MarketingStateService);
+      state.patchRequest({ visualDirection: 'temporary' });
+      expect(state.exportProject()).toContain('temporary');
+      expect(state.storageWarning()).toContain('unsaved');
+      expect(state.lastSavedAt()).toBe('');
+    } finally {
+      denied.mockRestore();
+      full.mockRestore();
+    }
+  });
+  it('imports snapshots into a clean browser without adopting unrelated drafts', () => {
+    const state = TestBed.inject(MarketingStateService);
+    state.patchRequest({ visualDirection: 'unrelated' });
+    state.createWorkspace(
+      'Campaign',
+      { ...state.request(), visualDirection: 'first' },
+      []
+    );
+    state.patchRequest({ visualDirection: 'edited' });
+    const backup = state.exportProject();
+    expect(backup).not.toContain('unrelated');
+    localStorage.clear();
+    TestBed.resetTestingModule();
+    const fresh = TestBed.inject(MarketingStateService);
+    const id = fresh.importProject(backup);
+    expect(fresh.request().visualDirection).toBe('edited');
+    expect(fresh.workspaces()).toHaveLength(2);
+    fresh.restoreWorkspaceVersion(fresh.currentWorkspace()!.versions[0]!.id);
+    expect(fresh.request().visualDirection).toBe('first');
+    const bad = JSON.parse(backup);
+    bad.workspace.versions[0].concepts = [{}];
+    expect(() => fresh.importProject(JSON.stringify(bad))).toThrow();
+    expect(fresh.currentWorkspaceId()).toBe(id);
+    expect(fresh.workspaces()).toHaveLength(2);
   });
 });

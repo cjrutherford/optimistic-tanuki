@@ -96,9 +96,7 @@ describe('permissions, scopes, users and business site services', () => {
 
     it('reads an app scope by name', () => {
       service.getAppScopeByName('owner-console').subscribe();
-      const req = httpMock.expectOne(
-        '/api/permissions/app-scope/by-name/owner-console'
-      );
+      const req = httpMock.expectOne('/api/permissions/scope/owner-console');
       expect(req.request.method).toBe('GET');
       req.flush({ id: 's1' });
     });
@@ -117,7 +115,7 @@ describe('permissions, scopes, users and business site services', () => {
       service.updateAppScope('s1', dto).subscribe();
       const req = httpMock.expectOne('/api/permissions/app-scope/s1');
       expect(req.request.method).toBe('PUT');
-      expect(req.request.body).toEqual(dto);
+      expect(req.request.body).toEqual({ name: 'store-v2', id: 's1' });
       req.flush({ id: 's1' });
     });
 

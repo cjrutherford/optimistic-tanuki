@@ -1,3 +1,5 @@
+import { of } from 'rxjs';
+import { ProjectNexusApiService } from '../../services/project-nexus-api.service';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { PortalPageComponent } from './portal-page.component';
@@ -9,7 +11,13 @@ describe('PortalPageComponent', () => {
   beforeEach(async () => {
     await TestBed.configureTestingModule({
       imports: [PortalPageComponent],
-      providers: [provideRouter([])],
+      providers: [
+        provideRouter([]),
+        {
+          provide: ProjectNexusApiService,
+          useValue: { projects: () => of([{ name: 'Harbor', id: 'job' }]) },
+        },
+      ],
     }).compileComponents();
 
     fixture = TestBed.createComponent(PortalPageComponent);
@@ -24,18 +32,11 @@ describe('PortalPageComponent', () => {
     expect(fixture.nativeElement.textContent).not.toContain('demo-project');
   });
 
-  it('rejects an invalid project id without navigating', () => {
-    component.projectId = 'not-a-uuid';
-    component.openProject('milestones');
-    fixture.detectChanges();
-
-    expect(component.projectError).toContain('valid project ID');
-  });
-
-  it('accepts a UUID project id', () => {
-    expect(component.isProjectId('11111111-1111-4111-8111-111111111111')).toBe(
-      true
+  it('opens assigned work without asking for an identifier', () => {
+    expect(fixture.nativeElement.textContent).toContain('Harbor');
+    expect(fixture.nativeElement.querySelector('input')).toBeNull();
+    expect(fixture.nativeElement.querySelectorAll('otui-button')).toHaveLength(
+      4
     );
-    expect(component.isProjectId('demo-project')).toBe(false);
   });
 });

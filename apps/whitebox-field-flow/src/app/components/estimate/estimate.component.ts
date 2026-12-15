@@ -92,6 +92,9 @@ export class EstimateComponent implements OnInit {
     this.recalculate();
   }
 
+  get usesArea() {
+    return this.brandConfig.getResolvedBrand()?.id !== 'apex-detailing';
+  }
   onSqftChange(): void {
     this.recalculate();
   }
@@ -107,7 +110,7 @@ export class EstimateComponent implements OnInit {
       servicePackage: this.selectedPackage,
       size: this.selectedSize,
       condition: this.selectedCondition,
-      squareFootage: this.squareFootage,
+      squareFootage: this.usesArea ? this.squareFootage : undefined,
       tradeType: this.brandConfig.getResolvedBrand()?.tradeCategory ?? '',
     };
     this.calculation = this.apiService.calculateEstimate(params);
@@ -123,7 +126,7 @@ export class EstimateComponent implements OnInit {
       servicePackage: this.selectedPackage,
       size: this.selectedSize,
       condition: this.selectedCondition,
-      squareFootage: this.squareFootage,
+      squareFootage: this.usesArea ? this.squareFootage : undefined,
       tradeType: this.brandConfig.getResolvedBrand()?.tradeCategory ?? '',
     };
 

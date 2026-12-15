@@ -1,6 +1,14 @@
 import { Injectable } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
-import { Observable } from 'rxjs';
+export interface ForumReport {
+  id: string;
+  contentType: 'thread' | 'post';
+  contentId: string;
+  reason: string;
+  description?: string;
+  status: string;
+}
+import { firstValueFrom, Observable } from 'rxjs';
 import {
   TopicDto,
   ThreadDto,
@@ -18,6 +26,26 @@ export class ForumService {
 
   constructor(private http: HttpClient) {}
 
+  report(
+    target: Pick<
+      ForumReport,
+      'contentType' | 'contentId' | 'reason' | 'description'
+    >
+  ) {
+    return firstValueFrom(this.http.post(this.baseUrl + '/report', target));
+  }
+  reports() {
+    return firstValueFrom(
+      this.http.get<ForumReport[]>(this.baseUrl + '/admin/reports')
+    );
+  }
+  review(id: string, status: 'reviewed' | 'dismissed') {
+    return firstValueFrom(
+      this.http.put(this.baseUrl + '/admin/reports/' + encodeURIComponent(id), {
+        status,
+      })
+    );
+  }
   // Topic management
   getTopics(): Promise<TopicDto[]> {
     return this.http

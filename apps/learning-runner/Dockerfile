@@ -41,6 +41,10 @@ RUN set -eux; \
     rm "$CATCH2_DIR/catch_amalgamated.cpp"; \
     chmod -R a+rX "$CATCH2_DIR"
 
+# Seed only standard packages. The server links these read-only artifacts
+# into a fresh cache per submission, keeping learner builds private.
+RUN GOCACHE=/opt/go-cache go build net/http/httptest testing runtime/pprof encoding/json sync/atomic && chmod -R a+rX /opt/go-cache
+
 # Where submissions are compiled and run. It exists in the image so a plain
 # `docker run` works; production overlays an exec-capable tmpfs on top, because
 # the root filesystem there is read-only and /tmp is noexec.

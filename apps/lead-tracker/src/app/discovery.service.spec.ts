@@ -1,3 +1,4 @@
+import { DiscoveryQueue } from './discovery-queue';
 import { Test, TestingModule } from '@nestjs/testing';
 import { getRepositoryToken } from '@nestjs/typeorm';
 import {
@@ -33,6 +34,7 @@ import { LeadQualificationService } from './lead-qualification.service';
 describe('DiscoveryService', () => {
   const originalFetch = global.fetch;
   let service: DiscoveryService;
+  let jobs: jest.Mocked<DiscoveryQueue>;
   let leadRepository: jest.Mocked<Repository<Lead>>;
   let topicRepository: jest.Mocked<Repository<LeadTopic>>;
   let linkRepository: jest.Mocked<Repository<LeadTopicLink>>;
@@ -160,6 +162,14 @@ describe('DiscoveryService', () => {
       providers: [
         DiscoveryService,
         {
+          provide: DiscoveryQueue,
+          useValue: {
+            submit: jest.fn().mockResolvedValue(undefined),
+            pending: jest.fn().mockResolvedValue(true),
+            take: jest.fn().mockResolvedValue(false),
+          },
+        },
+        {
           provide: getRepositoryToken(Lead),
           useValue: mockLeadRepository,
         },
@@ -214,6 +224,7 @@ describe('DiscoveryService', () => {
     }).compile();
 
     service = module.get(DiscoveryService);
+    jobs = module.get(DiscoveryQueue);
     leadRepository = module.get(getRepositoryToken(Lead));
     topicRepository = module.get(getRepositoryToken(LeadTopic));
     linkRepository = module.get(getRepositoryToken(LeadTopicLink));
@@ -244,8 +255,85 @@ describe('DiscoveryService', () => {
   });
 
   afterEach(() => {
+    service.onModuleDestroy();
     global.fetch = originalFetch;
     jest.restoreAllMocks();
+  });
+
+  it('assigns independent posting IDs across profiles and retains edits on retry', async () => {
+    linkRepository.find.mockResolvedValue([]);
+    remoteOkProvider.search.mockResolvedValue({
+      candidates: [
+        {
+          lead: { ...matchingLead, isAutoDiscovered: true },
+          matchedKeywords: ['react'],
+          providerName: 'remoteok',
+        },
+      ],
+      warnings: [],
+      queries: [],
+    });
+    const run = async (profileId: string, existing: Lead[] = []) => {
+      topicRepository.findOneBy.mockResolvedValue({ ...topic, profileId });
+      leadRepository.findBy.mockResolvedValue(existing);
+      await service.runNow(topic.id);
+      const [saved] = leadRepository.save.mock.calls.at(-1)![0] as Lead[];
+      expect(linkRepository.save).toHaveBeenLastCalledWith([
+        expect.objectContaining({ leadId: saved.id }),
+      ]);
+      return saved;
+    };
+    const first = await run('first');
+    const second = await run('second');
+    expect(second.id).not.toBe(first.id);
+    const edited = {
+      ...first,
+      name: 'Saved title',
+      notes: 'Personal notes',
+      status: LeadStatus.QUALIFIED,
+    };
+    expect(await run('first', [edited])).toMatchObject({
+      id: first.id,
+      name: edited.name,
+      notes: edited.notes,
+      status: edited.status,
+    });
+  });
+
+  it('keeps historical links without calling retired providers or substituting defaults', async () => {
+    topicRepository.findOneBy.mockResolvedValue({
+      ...topic,
+      sources: [LeadDiscoverySource.THE_MUSE, LeadDiscoverySource.OVERPASS],
+    });
+    linkRepository.find.mockResolvedValue([
+      {
+        leadId: matchingLead.id,
+        topicId: topic.id,
+        linkType: 'auto',
+        sourceProvider: 'themuse',
+      } as LeadTopicLink,
+    ]);
+    await service.runNow(topic.id);
+    expect(theMuseProvider.search).not.toHaveBeenCalled();
+    expect(overpassProvider.search).not.toHaveBeenCalled();
+    expect(remoteOkProvider.search).not.toHaveBeenCalled();
+    expect(linkRepository.remove).not.toHaveBeenCalled();
+  });
+
+  it('keeps the last known links for a failed provider', async () => {
+    topicRepository.findOneBy.mockResolvedValue(topic);
+    linkRepository.find.mockResolvedValue([
+      {
+        leadId: matchingLead.id,
+        topicId: topic.id,
+        linkType: 'auto',
+        sourceProvider: 'remoteok',
+      } as LeadTopicLink,
+    ]);
+    remoteOkProvider.search.mockRejectedValue(new Error('offline'));
+    const result = await service.runNow(topic.id);
+    expect(linkRepository.remove).not.toHaveBeenCalled();
+    expect(result).toMatchObject({ linkedLeadCount: 1, removedCount: 0 });
   });
 
   it('creates links for newly matched leads', async () => {
@@ -419,11 +507,10 @@ describe('DiscoveryService', () => {
 
     const result = await service.runNow(topic.id);
 
-    expect(leadRepository.save).toHaveBeenCalledWith([
-      expect.objectContaining({ id: 'lead-local-1' }),
-    ]);
+    const [saved] = leadRepository.save.mock.calls[0][0] as Lead[];
+    expect(saved.id).not.toBe('lead-local-1');
     expect(linkRepository.save).toHaveBeenCalledWith([
-      expect.objectContaining({ leadId: 'lead-local-1' }),
+      expect.objectContaining({ leadId: saved.id }),
     ]);
     expect(result).toEqual(
       expect.objectContaining({
@@ -447,10 +534,59 @@ describe('DiscoveryService', () => {
     );
   });
 
+  it('does not acknowledge a job when the queue is unavailable', async () => {
+    topicRepository.findOneBy.mockResolvedValue(topic);
+    jobs.submit.mockRejectedValueOnce(new Error('offline'));
+    await expect(service.request(topic.id)).rejects.toThrow('offline');
+    expect(jobs.take).not.toHaveBeenCalled();
+  });
+
+  it('reports pending work after restart and drains it without a new submission', async () => {
+    topicRepository.findOneBy.mockResolvedValue(topic);
+    jobs.take.mockImplementationOnce(async (run) => {
+      await run({ topicId: topic.id, queuedAt: new Date(Date.now() - 61000) });
+      jobs.pending.mockResolvedValue(false);
+      return true;
+    });
+    const warn = jest.spyOn(service['logger'], 'warn');
+    expect((await service.getStatus(topic.id))?.status).toBe('queued');
+    service.onApplicationBootstrap();
+    await new Promise<void>((resolve) => setImmediate(resolve));
+    expect((await service.getStatus(topic.id))?.status).toBe('completed');
+    expect(jobs.submit).not.toHaveBeenCalled();
+    expect(warn).toHaveBeenCalledWith('oc_discovery_wait_over_60s');
+    expect(topicRepository.update).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps prior Maps links when paid discovery is disabled', async () => {
+    topicRepository.findOneBy.mockResolvedValue({
+      ...topic,
+      sources: [LeadDiscoverySource.GOOGLE_MAPS],
+    });
+    linkRepository.find.mockResolvedValue([
+      {
+        leadId: matchingLead.id,
+        topicId: topic.id,
+        linkType: 'auto',
+        sourceProvider: 'google-maps',
+      } as LeadTopicLink,
+    ]);
+    googleMapsProvider.search.mockResolvedValue({
+      candidates: [],
+      warnings: ['Google Maps discovery is disabled.'],
+      queries: [],
+    });
+    const result = await service.runNow(topic.id);
+    expect(result?.removedCount).toBe(0);
+    expect(linkRepository.remove).not.toHaveBeenCalled();
+  });
+
   it('returns queued status when discovery is requested', async () => {
     topicRepository.findOneBy.mockResolvedValue(topic);
 
     const result = await service.request(topic.id);
+    expect(await service.request(topic.id)).toBe(result);
+    expect(await service.getStatus(topic.id)).toBe(result);
 
     expect(result).toEqual(
       expect.objectContaining({

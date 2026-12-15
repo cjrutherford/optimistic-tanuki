@@ -1,0 +1,5 @@
+{
+  "extends": "../../apps/app-configurator/tsconfig.app.json",
+  "compilerOptions": { "noEmit": true, "moduleResolution": "node" },
+  "include": ["workspaces.ts"]
+}

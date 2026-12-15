@@ -2,6 +2,12 @@
 
 Vectors (`Vec<T>`) are Rust's growable, heap-allocated arrays.
 
+## Read the syntax
+
+The type `Vec<i32>` describes a growable sequence of signed integers. In `vec![1, 2]` the bang marks a macro that constructs the sequence. Square brackets after a variable instead index the existing vector.
+
+Iterating over &values borrows elements. Iterating by value normally consumes the vector. A push can relocate the underlying storage, which is why a reference used after a push can trigger a borrow-checking error.
+
 ## Creating Vectors
 
 ```rust
@@ -96,3 +102,14 @@ println!("{}", sum(&[4, 5, 6]));  // also works!
 ```
 
 > **Challenge**: Implement a function to sum all elements in a vector.
+
+## Practice · Trace removal by index
+
+Remove the second item from a three-element vector and then try to read index two. Explain what happens to the original last item. Compare get with indexing.
+
+<details>
+<summary>Walk through the result</summary>
+
+The last item shifts to index one. Index two is now out of range. get returns None where indexing would panic. For a queue with frequent removals at the front, consider a VecDeque and pop_front.
+
+</details>

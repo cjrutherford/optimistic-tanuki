@@ -1,3 +1,4 @@
+import { ActivatedRoute, convertToParamMap } from '@angular/router';
 import { TestBed } from '@angular/core/testing';
 import {
   HttpClientTestingModule,
@@ -14,6 +15,14 @@ describe('platform services', () => {
   beforeEach(() => {
     TestBed.configureTestingModule({
       imports: [HttpClientTestingModule],
+      providers: [
+        {
+          provide: ActivatedRoute,
+          useValue: {
+            snapshot: { queryParamMap: convertToParamMap({ slug: 'sample' }) },
+          },
+        },
+      ],
     });
     httpMock = TestBed.inject(HttpTestingController);
   });
@@ -107,30 +116,34 @@ describe('platform services', () => {
 
     it('lists configurations', () => {
       service.getConfigurations().subscribe();
-      const req = httpMock.expectOne('/api/app-config');
+      const req = httpMock.expectOne('/api/app-config?workspaceSlug=sample');
       expect(req.request.method).toBe('GET');
       req.flush([]);
     });
 
     it('reads a configuration by id', () => {
       service.getConfiguration('cfg1').subscribe();
-      httpMock.expectOne('/api/app-config/cfg1').flush({});
+      httpMock.expectOne('/api/app-config/cfg1?workspaceSlug=sample').flush({});
     });
 
     it('reads a configuration by name', () => {
       service.getConfigurationByName('business').subscribe();
-      httpMock.expectOne('/api/app-config/by-name/business').flush({});
+      httpMock
+        .expectOne('/api/app-config/by-name/business?workspaceSlug=sample')
+        .flush({});
     });
 
     it('reads a configuration by domain', () => {
       service.getConfigurationByDomain('example.com').subscribe();
-      httpMock.expectOne('/api/app-config/by-domain/example.com').flush({});
+      httpMock
+        .expectOne('/api/app-config/by-domain/example.com?workspaceSlug=sample')
+        .flush({});
     });
 
     it('creates a configuration', () => {
       const dto = { name: 'business' } as never;
       service.createConfiguration(dto).subscribe();
-      const req = httpMock.expectOne('/api/app-config');
+      const req = httpMock.expectOne('/api/app-config?workspaceSlug=sample');
       expect(req.request.method).toBe('POST');
       expect(req.request.body).toEqual(dto);
       req.flush({});
@@ -139,7 +152,9 @@ describe('platform services', () => {
     it('updates a configuration', () => {
       const dto = { name: 'business-2' } as never;
       service.updateConfiguration('cfg1', dto).subscribe();
-      const req = httpMock.expectOne('/api/app-config/cfg1');
+      const req = httpMock.expectOne(
+        '/api/app-config/cfg1?workspaceSlug=sample'
+      );
       expect(req.request.method).toBe('PUT');
       expect(req.request.body).toEqual(dto);
       req.flush({});
@@ -148,7 +163,9 @@ describe('platform services', () => {
     it('publishes a configuration', () => {
       const dto = { notes: 'go live' } as never;
       service.publishConfiguration('cfg1', dto).subscribe();
-      const req = httpMock.expectOne('/api/app-config/cfg1/publish');
+      const req = httpMock.expectOne(
+        '/api/app-config/cfg1/publish?workspaceSlug=sample'
+      );
       expect(req.request.method).toBe('POST');
       expect(req.request.body).toEqual(dto);
       req.flush({});
@@ -157,7 +174,9 @@ describe('platform services', () => {
     it('rolls back a configuration', () => {
       const dto = { version: 3 } as never;
       service.rollbackConfiguration('cfg1', dto).subscribe();
-      const req = httpMock.expectOne('/api/app-config/cfg1/rollback');
+      const req = httpMock.expectOne(
+        '/api/app-config/cfg1/rollback?workspaceSlug=sample'
+      );
       expect(req.request.method).toBe('POST');
       expect(req.request.body).toEqual(dto);
       req.flush({});
@@ -165,7 +184,9 @@ describe('platform services', () => {
 
     it('deletes a configuration', () => {
       service.deleteConfiguration('cfg1').subscribe();
-      const req = httpMock.expectOne('/api/app-config/cfg1');
+      const req = httpMock.expectOne(
+        '/api/app-config/cfg1?workspaceSlug=sample'
+      );
       expect(req.request.method).toBe('DELETE');
       req.flush(null);
     });

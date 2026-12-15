@@ -43,7 +43,8 @@
       </div>
       <h1>Job status tracker</h1>
       <p class="lede">
-        Real-time dispatch tracking for your scheduled service appointment.
+        Refresh this page for the latest update. Trial appointments do not
+        dispatch a crew or collect payment.
       </p>
     </header>
 
@@ -138,52 +139,6 @@
             </dd>
           </div>
         </dl>
-      </otui-card>
-
-      <!-- Technician Notes / Field Crew Console -->
-      <otui-card class="technician-card">
-        <div class="technician-header">
-          <h2>Technician log</h2>
-          <otui-button
-            [tone]="'neutral'"
-            [emphasis]="'outline'"
-            (action)="toggleTechnicianConsole()"
-          >
-            {{
-              showTechnicianConsole
-                ? 'Hide technician controls'
-                : 'Technician controls'
-            }}
-          </otui-button>
-        </div>
-
-        <div *ngIf="job.technicianNotes" class="logged-notes">
-          <p class="notes-body">{{ job.technicianNotes }}</p>
-        </div>
-        <p *ngIf="!job.technicianNotes" class="no-notes">
-          No technician notes logged yet.
-        </p>
-
-        <!-- Simulated Technician Controls (for field demo / testing) -->
-        <div *ngIf="showTechnicianConsole" class="technician-console">
-          <lib-text-area
-            label="Log completion notes (offline resilient)"
-            placeholder="Document service notes or surface condition before leaving site"
-            [rows]="3"
-            [(ngModel)]="technicianInputNotes"
-            name="technicianInputNotes"
-          ></lib-text-area>
-
-          <div class="save-notes-action">
-            <otui-button
-              [tone]="'brand'"
-              [emphasis]="'solid'"
-              (action)="saveTechnicianNotes()"
-            >
-              Save technician notes
-            </otui-button>
-          </div>
-        </div>
       </otui-card>
     </div>
   </div>

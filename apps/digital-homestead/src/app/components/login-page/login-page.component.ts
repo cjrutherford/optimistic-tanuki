@@ -1,7 +1,7 @@
 import { Component, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { HttpClient } from '@angular/common/http';
-import { Router, RouterModule } from '@angular/router';
+import { ActivatedRoute, Router, RouterModule } from '@angular/router';
 
 import {
   LoginBlockComponent,
@@ -90,6 +90,10 @@ const LOGIN_HERO_IMAGE = 'assets/digital-independence.png';
   ],
 })
 export class LoginPageComponent {
+  private readonly destination =
+    inject(ActivatedRoute).snapshot.queryParamMap.get('from') === 'forum'
+      ? '/forum'
+      : '/blog';
   private authState: AuthStateService = inject(AuthStateService);
   private http: HttpClient = inject(HttpClient);
   private router: Router = inject(Router);
@@ -130,8 +134,7 @@ export class LoginPageComponent {
         password: credentials.password,
       });
 
-      // Redirect to blog page after successful login
-      this.router.navigate(['/blog']);
+      this.router.navigate([this.destination]);
     } catch (err: any) {
       this.error =
         err?.message || 'Login failed. Please check your credentials.';
@@ -155,7 +158,7 @@ export class LoginPageComponent {
             'OAuth login could not restore your session. Please try again.';
           return;
         }
-        await this.router.navigate(['/blog']);
+        await this.router.navigate([this.destination]);
         return;
       }
 
@@ -173,7 +176,7 @@ export class LoginPageComponent {
         if (regResult.success) {
           if (regResult.token) this.authState.setToken(regResult.token);
           await this.authState.restoreSession();
-          await this.router.navigate(['/blog']);
+          await this.router.navigate([this.destination]);
           return;
         }
       }

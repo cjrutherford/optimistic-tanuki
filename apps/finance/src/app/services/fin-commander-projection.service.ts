@@ -10,6 +10,15 @@ import { RecurringItemService } from './recurring-item.service';
 import { FinCommanderGoalService } from './fin-commander-goal.service';
 import { FinCommanderPlanService } from './fin-commander-plan.service';
 
+import { currencyCode, moneyCents } from './exact-money';
+
+function addCents(a: number, b: number) {
+  const result = a + b;
+  if (!Number.isSafeInteger(result))
+    throw new RangeError('Unsafe projected amount.');
+  return result;
+}
+
 const HORIZON_DAYS = 90;
 
 @Injectable()
@@ -76,15 +85,35 @@ export class FinCommanderProjectionService {
     const workspaceAccounts = accounts.filter(
       (account) => account.isActive && account.workspace === workspace
     );
-    const openingBalanceCents = workspaceAccounts.reduce(
-      (sum, account) => sum + Math.round(Number(account.balance) * 100),
-      0
-    );
+    const currencyByAccount = new Map<string, string>();
+    const openings = new Map<string, number>();
+    let excludedInputs = 0;
+    for (const account of workspaceAccounts) {
+      const currency = currencyCode(account.currency);
+      if (!currency) {
+        excludedInputs++;
+        continue;
+      }
+      currencyByAccount.set(account.id, currency);
+      openings.set(
+        currency,
+        addCents(openings.get(currency) ?? 0, moneyCents(account.balance))
+      );
+    }
     const events: FinCommanderCashFlowEvent[] = [];
 
     for (const item of recurringItems.filter(
-      (item) => item.isActive && item.workspace === workspace
+      (item) =>
+        item.isActive &&
+        item.workspace === workspace &&
+        item.type !== 'goal-funding' &&
+        !item.fundingDirectiveId
     )) {
+      const currency = currencyByAccount.get(item.accountId);
+      if (!currency) {
+        excludedInputs++;
+        continue;
+      }
       let occurrence = this.utcDate(item.nextDueDate);
       while (occurrence < start) {
         const next = this.nextOccurrence(occurrence, item.cadence);
@@ -93,10 +122,10 @@ export class FinCommanderProjectionService {
       }
       while (occurrence <= end) {
         events.push({
+          currency,
           date: this.isoDate(occurrence),
           amountCents:
-            Math.round(Number(item.amount) * 100) *
-            (item.type === 'credit' ? 1 : -1),
+            moneyCents(item.amount) * (item.type === 'credit' ? 1 : -1),
           kind:
             item.type === 'credit' ? 'recurring-income' : 'recurring-expense',
           label: item.name,
@@ -109,6 +138,11 @@ export class FinCommanderProjectionService {
     }
 
     for (const goal of goals) {
+      const currency = currencyByAccount.get(goal.fundingAccountId ?? '');
+      if (!currency) {
+        excludedInputs++;
+        continue;
+      }
       const directive = await this.goals.getFundingDirective(
         goal,
         scope,
@@ -124,6 +158,7 @@ export class FinCommanderProjectionService {
         date.setUTCMonth(date.getUTCMonth() + 1)
       ) {
         events.push({
+          currency,
           date: this.isoDate(date),
           amountCents: -directive.requiredMonthlyContributionCents,
           kind: 'goal-funding',
@@ -135,26 +170,48 @@ export class FinCommanderProjectionService {
     events.sort(
       (a, b) => a.date.localeCompare(b.date) || a.label.localeCompare(b.label)
     );
-    const dailyEventTotals = events.reduce((totals, event) => {
-      totals.set(event.date, (totals.get(event.date) ?? 0) + event.amountCents);
-      return totals;
-    }, new Map<string, number>());
-    let balance = openingBalanceCents;
-    const dailyBalances = Array.from({ length: HORIZON_DAYS }, (_, offset) => {
-      const date = new Date(start);
-      date.setUTCDate(start.getUTCDate() + offset);
-      const dateString = this.isoDate(date);
-      balance += dailyEventTotals.get(dateString) ?? 0;
-      return { date: dateString, closingBalanceCents: balance };
-    });
+    const currencyProjections = Array.from(
+      openings,
+      ([currency, openingBalanceCents]) => {
+        const daily = new Map<string, number>();
+        for (const event of events) {
+          if (event.currency === currency)
+            daily.set(
+              event.date,
+              addCents(daily.get(event.date) ?? 0, event.amountCents)
+            );
+        }
+        let balance = openingBalanceCents;
+        const dailyBalances = Array.from(
+          { length: HORIZON_DAYS },
+          (_, offset) => {
+            const date = new Date(start);
+            date.setUTCDate(date.getUTCDate() + offset);
+            const day = this.isoDate(date);
+            balance = addCents(balance, daily.get(day) ?? 0);
+            return { date: day, closingBalanceCents: balance };
+          }
+        );
+        return {
+          currency,
+          openingBalanceCents,
+          projectedBalanceCents: balance,
+          dailyBalances,
+        };
+      }
+    ).sort((a, b) => a.currency.localeCompare(b.currency));
+    const single =
+      currencyProjections.length === 1 ? currencyProjections[0] : null;
     return {
       calculatedAt: asOf.toISOString(),
       workspace,
-      openingBalanceCents,
-      projectedBalanceCents: balance,
+      excludedInputs,
+      currencyProjections,
+      openingBalanceCents: single?.openingBalanceCents ?? null,
+      projectedBalanceCents: single?.projectedBalanceCents ?? null,
       horizonDays: HORIZON_DAYS,
       events,
-      dailyBalances,
+      dailyBalances: single?.dailyBalances ?? [],
     };
   }
 }

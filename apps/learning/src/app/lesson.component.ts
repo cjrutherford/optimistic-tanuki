@@ -1,18 +1,27 @@
-import { Component, inject } from '@angular/core';
+import { Component, inject, signal } from '@angular/core';
 import { AsyncPipe, NgIf } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { toSignal } from '@angular/core/rxjs-interop';
 import {
   BehaviorSubject,
+  catchError,
+  EMPTY,
+  of,
+  timeout,
   combineLatest,
   distinctUntilChanged,
+  defaultIfEmpty,
   map,
   shareReplay,
   switchMap,
   tap,
 } from 'rxjs';
-import { ButtonComponent, BadgeComponent } from '@optimistic-tanuki/common-ui';
+import {
+  ButtonComponent,
+  BadgeComponent,
+  StateMessageComponent,
+} from '@optimistic-tanuki/common-ui';
 import {
   ActivityAnswerComponent,
   AnswerMark,
@@ -24,6 +33,7 @@ import {
 import { LearningLayoutComponent } from './learning-layout.component';
 import { LessonMarkdownService } from './lesson-markdown.service';
 import { CodeEditorComponent } from './code-editor.component';
+import { LearningAuthService } from './learning-auth.service';
 import { CodeDraftStore } from './code-draft.store';
 import { addOfferingToLearningReturnTo } from './route-return';
 import { Diagnostic, parseCompilerErrors } from './code-diagnostics';
@@ -60,6 +70,7 @@ interface ExerciseOutcome {
     RouterLink,
     FormsModule,
     ButtonComponent,
+    StateMessageComponent,
     BadgeComponent,
     CodeEditorComponent,
     EnrolmentGateComponent,
@@ -70,7 +81,18 @@ interface ExerciseOutcome {
   template: `<learning-layout
     [trackId]="trackId()"
     [offeringId]="effectiveOfferingId()"
-    ><ng-container *ngIf="vm$ | async as vm"
+  >
+    @if(loadingLesson()){
+    <otui-state-message kind="loading" headline="Opening lesson" />
+    } @else if(loadFailed()){
+    <otui-state-message
+      kind="error"
+      headline="This lesson is unavailable"
+      body="Check your connection or return to the course list to find a published lesson."
+    />
+    <a routerLink="/courses">Browse courses</a>
+    } @else {
+    <ng-container *ngIf="vm$ | async as vm"
       ><a
         [routerLink]="['/module', trackId(), moduleId()]"
         [queryParams]="
@@ -80,10 +102,16 @@ interface ExerciseOutcome {
         >← Module</a
       >
       <header>
-        <small>Lesson</small>
+        <small
+          >Lesson @if(vm.lesson.navigation; as nav){ {{ nav.position }} of
+          {{ nav.total }} }</small
+        >
         <h1>{{ vm.lesson.lesson.title }}</h1>
       </header>
-      <div class="lesson-grid">
+      <div
+        class="lesson-grid"
+        [class.reading-only]="!vm.lesson.exercises.length"
+      >
         <article class="reading">
           <otlearn-lesson-prose [html]="vm.content"></otlearn-lesson-prose>
           <!--
@@ -143,7 +171,15 @@ interface ExerciseOutcome {
             [error]="markError"
             (toggle)="markRead(vm, $event)"
           ></otlearn-lesson-completion>
+          @if(markSignIn){
+          <a routerLink="/sign-in" [queryParams]="{ returnTo: markSignIn }"
+            >Sign in and return to this lesson</a
+          >
+          } @else if(markCourse){
+          <a [routerLink]="['/course', markCourse]">View course and enrol</a>
+          }
         </article>
+        @if(vm.lesson.exercises.length){
         <aside aria-label="Practice exercises">
           <div class="practice-head">
             <span>Practice</span>
@@ -165,6 +201,11 @@ interface ExerciseOutcome {
               <span class="counter-label">solved</span>
             </span>
           </div>
+          <p>
+            Run to try your code. Submit to check your answer and save a passing
+            result. @if(!draftOwner || !draftCourse){ Copy any unfinished code
+            before leaving this page. }
+          </p>
           @for (exercise of vm.lesson.exercises; track exercise.id) {
           <section class="exercise" [class.solved]="vm.solved.has(exercise.id)">
             <div class="exercise-head">
@@ -324,8 +365,38 @@ interface ExerciseOutcome {
           </section>
           }
         </aside>
-      </div></ng-container
-    ></learning-layout
+        }
+      </div>
+      @if(vm.lesson.navigation; as nav) {
+      <nav class="lesson-nav" aria-label="Course lessons">
+        @if(nav.previous; as previous){
+        <a
+          rel="prev"
+          [routerLink]="[
+            '/module',
+            trackId(),
+            previous.moduleId,
+            previous.lessonId
+          ]"
+          [queryParams]="{ offeringId: effectiveOfferingId() }"
+          >← Previous · {{ previous.title }}</a
+        >
+        } @if(nav.next; as next){
+        <a
+          rel="next"
+          [routerLink]="['/module', trackId(), next.moduleId, next.lessonId]"
+          [queryParams]="{ offeringId: effectiveOfferingId() }"
+          >Next · {{ next.title }} →</a
+        >
+        } @else {
+        <a [routerLink]="['/course', effectiveOfferingId()]"
+          >End of course · Review lessons →</a
+        >
+        }
+      </nav>
+      }
+    </ng-container>
+    }</learning-layout
   >`,
   styles: [
     `
@@ -354,6 +425,21 @@ interface ExerciseOutcome {
         letter-spacing: -0.06em;
         line-height: 0.92;
         text-wrap: balance;
+      }
+      .lesson-nav {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 1rem;
+        justify-content: space-between;
+        margin: 2rem 0;
+      }
+      .lesson-nav a {
+        color: var(--lx-accent);
+        padding-block: 0.75rem;
+        overflow-wrap: anywhere;
+      }
+      .lesson-grid.reading-only {
+        grid-template-columns: minmax(0, 76ch);
       }
       .lesson-grid {
         display: grid;
@@ -773,6 +859,11 @@ export class LessonComponent {
   private readonly router = inject(Router);
   private readonly markdown = inject(LessonMarkdownService);
   private readonly drafts = inject(CodeDraftStore);
+  protected readonly loadFailed = signal(false);
+  protected readonly loadingLesson = signal(true);
+  private readonly auth = inject(LearningAuthService);
+  protected draftOwner?: string;
+  protected draftCourse?: string;
 
   protected code: Record<string, string> = {};
   protected results: Record<string, ExerciseOutcome> = {};
@@ -818,24 +909,45 @@ export class LessonComponent {
   private readonly lesson$ = this.routeState$.pipe(
     switchMap((state) => {
       const generation = this.routeGeneration;
-      return this.data
-        .lesson(
+      return combineLatest([
+        this.data.lesson(
           state.trackId,
           state.lessonId,
           state.offeringId || undefined,
           state.moduleId || undefined
-        )
-        .pipe(
-          tap((lesson) => {
-            if (generation !== this.routeGeneration) return;
-            lesson.exercises.forEach((exercise) => {
-              // A saved draft wins over the starter, so navigating away and
-              // back does not throw away what the learner was writing.
-              this.code[exercise.id] ??=
-                this.drafts.read(exercise.id) ?? exercise.starterCode;
-            });
-          })
-        );
+        ),
+        this.auth
+          .me()
+          .pipe(
+            defaultIfEmpty(null),
+            timeout({ first: 2500, with: () => of(null) })
+          ),
+      ]).pipe(
+        catchError(() => {
+          this.loadingLesson.set(false);
+          this.loadFailed.set(true);
+          return EMPTY;
+        }),
+        map(([lesson, person]) => {
+          this.loadingLesson.set(false);
+          this.draftOwner = person?.profileId;
+          this.draftCourse = state.offeringId || lesson.offeringId;
+          return lesson;
+        }),
+        tap((lesson) => {
+          if (generation !== this.routeGeneration) return;
+          lesson.exercises.forEach((exercise) => {
+            // A saved draft wins over the starter, so navigating away and
+            // back does not throw away what the learner was writing.
+            this.code[exercise.id] ??=
+              this.drafts.read(
+                exercise.id,
+                this.draftOwner,
+                this.draftCourse
+              ) ?? exercise.starterCode;
+          });
+        })
+      );
     }),
     shareReplay({ bufferSize: 1, refCount: true })
   );
@@ -895,6 +1007,8 @@ export class LessonComponent {
 
   protected marking = false;
   protected markError = '';
+  protected markSignIn = '';
+  protected markCourse = '';
 
   /** Marks already returned, per activity. */
   protected marks: Record<string, AnswerMark> = {};
@@ -1096,6 +1210,8 @@ export class LessonComponent {
     const generation = this.routeGeneration;
     this.marking = true;
     this.markError = '';
+    this.markSignIn = '';
+    this.markCourse = '';
     const offeringId = this.effectiveOfferingId();
     const request = offeringId
       ? this.data.markLesson(vm.lesson.lesson.id, completed, offeringId)
@@ -1109,6 +1225,14 @@ export class LessonComponent {
       error: (failure: unknown) => {
         if (generation !== this.routeGeneration) return;
         this.marking = false;
+        if (failure instanceof NotSignedInError) {
+          this.markSignIn = addOfferingToLearningReturnTo(
+            this.router.url,
+            offeringId
+          );
+        } else if (failure instanceof NotEnrolledError) {
+          this.markCourse = failure.offeringId || offeringId;
+        }
         this.markError =
           failure instanceof NotSignedInError
             ? 'Sign in to keep your progress.'
@@ -1259,10 +1383,10 @@ export class LessonComponent {
   protected onCodeChange(exercise: Exercise, next: string): void {
     this.code[exercise.id] = next;
     if (next === exercise.starterCode) {
-      this.drafts.clear(exercise.id);
+      this.drafts.clear(exercise.id, this.draftOwner, this.draftCourse);
       return;
     }
-    this.drafts.write(exercise.id, next);
+    this.drafts.write(exercise.id, next, this.draftOwner, this.draftCourse);
   }
 
   protected isEdited(exercise: Exercise): boolean {
@@ -1271,7 +1395,7 @@ export class LessonComponent {
 
   protected resetCode(exercise: Exercise): void {
     this.code[exercise.id] = exercise.starterCode;
-    this.drafts.clear(exercise.id);
+    this.drafts.clear(exercise.id, this.draftOwner, this.draftCourse);
     this.diagnostics[exercise.id] = [];
   }
 
@@ -1313,6 +1437,8 @@ export class LessonComponent {
   }
 
   private resetRouteState(): void {
+    this.loadingLesson.set(true);
+    this.loadFailed.set(false);
     this.routeGeneration += 1;
     this.code = {};
     this.results = {};
@@ -1322,6 +1448,8 @@ export class LessonComponent {
     this.busy = {};
     this.marking = false;
     this.markError = '';
+    this.markSignIn = '';
+    this.markCourse = '';
     this.marks = {};
     this.answering = '';
     this.answerErrors = {};

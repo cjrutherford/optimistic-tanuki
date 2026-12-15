@@ -13,6 +13,7 @@ export declare type CivicConfigType = {
     meetingBody?: string;
     tenantId?: string;
     approvedHosts?: string[];
+    reviewedImage?: import('./app/civic/civic.service').AgendaSourceConfig['reviewedImage'];
   }>;
   database: {
     host: string;

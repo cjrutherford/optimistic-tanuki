@@ -12,6 +12,7 @@ describe('LlmOnboardingAnalysisService model fallback', () => {
   const buildConfig = (overrides: Record<string, unknown> = {}) => {
     const values: Record<string, unknown> = {
       ollama: {
+        enabled: true,
         host: 'ollama.test',
         port: 11434,
         model: 'primary-model',
@@ -25,6 +26,18 @@ describe('LlmOnboardingAnalysisService model fallback', () => {
     };
     return { get: (key: string) => values[key] } as unknown as ConfigService;
   };
+
+  it('does not initialize a client without explicit approval even if a host exists', async () => {
+    for (const enabled of [false, undefined]) {
+      const service = new LlmOnboardingAnalysisService(
+        buildConfig({ ollama: { enabled, host: 'ollama.test', port: 11434 } })
+      );
+      expect(service.isAvailable).toBe(false);
+      await expect(service.analyzeProfile({} as never)).rejects.toThrow(
+        'not available'
+      );
+    }
+  });
 
   /** Swaps both clients for stubs so no network call is made. */
   const withClients = (
@@ -81,6 +94,7 @@ describe('LlmOnboardingAnalysisService model fallback', () => {
     const service = new LlmOnboardingAnalysisService(
       buildConfig({
         ollama: {
+          enabled: true,
           host: 'ollama.test',
           port: 11434,
           model: 'primary-model',

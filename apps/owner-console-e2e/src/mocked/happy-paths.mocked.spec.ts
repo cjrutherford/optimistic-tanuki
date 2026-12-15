@@ -50,7 +50,9 @@ async function answer(
       : route.fallback()
   );
   const sent = page.waitForRequest(
-    (r) => r.method() === method && pathPattern.test(new URL(r.url()).pathname)
+    (r) =>
+      r.method() === method &&
+      (pathPattern.test(new URL(r.url()).pathname) || pathPattern.test(r.url()))
   );
   return { sent };
 }
@@ -134,19 +136,25 @@ test.describe('Owner console happy paths (mocked API)', () => {
   test('apps: config list, designer, save', async ({ page }) => {
     const config = DEMO_APP_CONFIGS[0];
     await open(page, '/dashboard/app-config');
-    await page.route(new RegExp(`/api/app-config/${config.id}$`), (route) =>
-      route.request().method() === 'GET'
-        ? route.fulfill({
-            status: 200,
-            contentType: 'application/json',
-            body: JSON.stringify(config),
-          })
-        : route.fallback()
+    await expect(
+      page.getByText('Choose workspace', { exact: true })
+    ).toBeVisible();
+    await page.goto('/dashboard/app-config?slug=hearth-bakery');
+    await page.route(
+      new RegExp(`/api/app-config/${config.id}[?]workspaceSlug=hearth-bakery$`),
+      (route) =>
+        route.request().method() === 'GET'
+          ? route.fulfill({
+              status: 200,
+              contentType: 'application/json',
+              body: JSON.stringify(config),
+            })
+          : route.fallback()
     );
     const { sent } = await answer(
       page,
       'PUT',
-      new RegExp(`/api/app-config/${config.id}$`),
+      new RegExp(`/api/app-config/${config.id}[?]workspaceSlug=hearth-bakery$`),
       { ...config, name: 'Maple Hollow Town Site (edited)' }
     );
 
@@ -176,7 +184,9 @@ test.describe('Owner console happy paths (mocked API)', () => {
       name: 'Maple Hollow Town Site (edited)',
       expectedRevision: config.revision,
     });
-    await expect(page).toHaveURL(/\/dashboard\/app-config$/);
+    await expect(page).toHaveURL(
+      /\/dashboard\/app-config[?]slug=hearth-bakery$/
+    );
     void name;
   });
 

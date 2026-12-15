@@ -930,6 +930,20 @@ describe('ResultsPageComponent behaviour', () => {
   });
 
   describe('regeneration', () => {
+    it('keeps an edit made while the local replacement is pending', async () => {
+      const { component, state, fixture } = await setup();
+      fixture.detectChanges();
+      const pending = component.regenerateSelectedChannelBlock(
+        'web-output',
+        'web-cta'
+      );
+      component.updateChannelBlock('web-output', 'web-cta', 'Later edit');
+      await pending;
+      expect(state.concepts()[0].channelOutputs[0].blocks[2].value).toBe(
+        'Later edit'
+      );
+    });
+
     it('regenerates a channel block and reports it', async () => {
       const { fixture, component, generator, state, insights } = await setup();
       fixture.detectChanges();
@@ -1130,11 +1144,15 @@ describe('ResultsPageComponent behaviour', () => {
         usage: { promptTokens: 320, completionTokens: 96, model: 'gemma3' },
       });
 
+      expect(component.useModel).toBe(false);
+      component.useModel = true;
       await component.regenerate();
+      expect(component.useModel).toBe(false);
 
       expect(enrichment.generateConcepts).toHaveBeenCalledWith(
         expect.objectContaining({ secondaryChannels: ['email'] }),
-        baseConcepts
+        baseConcepts,
+        true
       );
       expect(
         state.concepts().map((concept) => concept.generationProvenance)
@@ -1152,7 +1170,7 @@ describe('ResultsPageComponent behaviour', () => {
       );
     });
 
-    it('falls back to ai-fallback provenance when enrichment did not apply', async () => {
+    it('keeps the original drafts when requested copy is unavailable', async () => {
       const { component, generator, enrichment, state } = await setup({
         request: buildRequest({ includeAiPolish: true }),
       });
@@ -1163,11 +1181,13 @@ describe('ResultsPageComponent behaviour', () => {
         generationApplied: false,
       });
 
+      const original = state.concepts();
+      component.useModel = true;
       await component.regenerate();
-
-      expect(
-        state.concepts().map((concept) => concept.generationProvenance)
-      ).toEqual(['ai-fallback', 'ai-fallback']);
+      expect(state.concepts()).toBe(original);
+      expect(component['copiedMessage']()).toContain(
+        'existing campaign was kept'
+      );
     });
   });
 
@@ -1184,11 +1204,8 @@ describe('ResultsPageComponent behaviour', () => {
       expect(payload).toContain(
         'Keep execution and context in one operating surface.'
       );
-      expect(payload).toContain('Hero headline: Keep execution and context');
-      expect(payload).toContain('Layout: hero-focus');
-      expect(payload).toContain(
-        'Image: Operator console | complete | https://cdn.example.com/hero.png'
-      );
+      expect(payload).toContain('hello@forgeofwill.dev');
+      expect(payload).not.toContain('Prompt:');
       expect(feedbackText(fixture)).toContain(
         'Strategy and outputs copied to clipboard.'
       );
@@ -1205,11 +1222,7 @@ describe('ResultsPageComponent behaviour', () => {
       fixture.detectChanges();
 
       expect(writeText).toHaveBeenCalledWith(
-        [
-          'Email sequence draft',
-          'A supporting nurture sequence.',
-          'Email subject: Execution and context, in one surface.',
-        ].join('\n')
+        'Execution and context, in one surface.'
       );
       expect(insights.logEvent).toHaveBeenCalledWith(
         expect.objectContaining({
@@ -1230,7 +1243,7 @@ describe('ResultsPageComponent behaviour', () => {
       await component.copyMaterial(buildCardAsset());
 
       expect(writeText).toHaveBeenCalledWith(
-        expect.stringContaining('Contact: hello@forgeofwill.dev')
+        expect.stringContaining('hello@forgeofwill.dev')
       );
       expect(insights.logEvent).toHaveBeenCalledWith(
         expect.objectContaining({
@@ -1249,7 +1262,7 @@ describe('ResultsPageComponent behaviour', () => {
       await component.copyActiveSurface();
 
       expect(writeText).toHaveBeenCalledWith(
-        expect.stringContaining('Social hook: One operating surface.')
+        expect.stringContaining('One operating surface.')
       );
     });
 
@@ -1262,18 +1275,18 @@ describe('ResultsPageComponent behaviour', () => {
       await component.copyActiveSurface();
 
       expect(writeText).toHaveBeenCalledWith(
-        expect.stringContaining('Business Card')
+        expect.stringContaining('hello@forgeofwill.dev')
       );
     });
 
-    it('routes back to the generator when no clipboard is available', async () => {
+    it('keeps the current draft open when no clipboard is available', async () => {
       const { fixture, component, navigate } = await setup();
       fixture.detectChanges();
 
       await component.copyConcept();
       fixture.detectChanges();
 
-      expect(navigate).toHaveBeenCalledWith(['/offers/new']);
+      expect(navigate).not.toHaveBeenCalled();
       expect(feedbackText(fixture)).toContain('Clipboard unavailable here.');
     });
 
@@ -1295,6 +1308,33 @@ describe('ResultsPageComponent behaviour', () => {
   });
 
   describe('downloads', () => {
+    it('keeps markup inert and omits internal channel summaries with matching file paths', async () => {
+      const { component, state, fixture } = await setup();
+      fixture.detectChanges();
+      const concept = state.concepts()[0];
+      concept.headline = '<img src=x> [open](bad)';
+      concept.channelOutputs[0].blocks[0].value =
+        '<a href="javascript:bad()">bad</a><a href="https://example.org">safe</a>';
+      concept.materialOutputs.push({
+        ...concept.materialOutputs[0],
+        id: 'another',
+      });
+      const bundle = component.buildConceptExportBundle();
+      expect(bundle.markdown).not.toContain('<img');
+      expect(bundle.markdown).not.toContain('[open]');
+      const paths = bundle.json.files.map((f) => f.path);
+      expect(paths).toEqual(bundle.manifest.exportFiles.map((f) => f.path));
+      expect(new Set(paths).size).toBe(paths.length);
+      for (const channel of concept.channelOutputs) {
+        const html = bundle.json.files.find(
+          (f) => f.path === channel.id + '.html'
+        )!.content;
+        expect(html).not.toContain(channel.summary);
+        expect(html).not.toContain('javascript:');
+      }
+      expect(bundle.json.files[1].content).toContain('https://example.org');
+    });
+
     it('downloads the markdown bundle and logs the export format', async () => {
       const { fixture, component, insights } = await setup();
       fixture.detectChanges();
@@ -1381,14 +1421,14 @@ describe('ResultsPageComponent behaviour', () => {
       );
     });
 
-    it('renders social-campaign channel exports with the dark chrome', async () => {
+    it('renders social-campaign channel exports with the social hook', async () => {
       const { fixture, component } = await setup();
       fixture.detectChanges();
 
       component.downloadOutputHtml(buildChannelOutputs()[2]);
 
       await expect(readBlob(downloads[0].blob)).resolves.toContain(
-        'linear-gradient(155deg, #111827, #1f2937)'
+        '<h1>One operating surface.</h1>'
       );
     });
 
@@ -1401,11 +1441,11 @@ describe('ResultsPageComponent behaviour', () => {
       expect(downloads[0].filename).toBe('forgeofwill-flyer.html');
       const html = await readBlob(downloads[0].blob);
       expect(html).toContain('<img src="https://cdn.example.com/hero.png"');
-      // The relative URL and the malformed base64 payload must both degrade to
-      // the prompt placeholder rather than reaching the src attribute.
+      // The relative URL and the malformed base64 payload must be omitted.
       expect(html).not.toContain('/local/only.png');
       expect(html).not.toContain('not-base64');
-      expect(html).toContain('<strong>Wireframe grid</strong>');
+      expect(html).not.toContain('Wireframe grid');
+      expect(html).not.toContain('Prompt:');
       expect(insights.logEvent).toHaveBeenCalledWith(
         expect.objectContaining({
           type: 'material_downloaded',
@@ -1799,9 +1839,7 @@ describe('ResultsPageComponent behaviour', () => {
         fixture.nativeElement.querySelector('.empty-state')
       ).not.toBeNull();
       expect(fixture.nativeElement.querySelector('.results-layout')).toBeNull();
-      expect(fixture.nativeElement.textContent).toContain(
-        'Open an offer workspace first.'
-      );
+      expect(fixture.nativeElement.textContent).toContain('Choose a campaign.');
     });
   });
 });

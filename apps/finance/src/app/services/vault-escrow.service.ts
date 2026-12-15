@@ -1,5 +1,6 @@
 import {
   BadRequestException,
+  ConflictException,
   ForbiddenException,
   Inject,
   Injectable,
@@ -21,7 +22,6 @@ import {
   VAULT_APPEND_AUDIT_EVENT,
 } from '@optimistic-tanuki/constants';
 import {
-  OtpIssueResult,
   sanitizeTenantId,
   TimeLockedOtpService,
   withTenantRlsTransaction,
@@ -91,11 +91,14 @@ export class VaultEscrowService {
           VaultEscrowEntity
         );
         const existing = await repository.findOne({
-          where: { tenantId, token: params.token },
+          where: { tenantId, token },
         });
+        if (existing)
+          throw new ConflictException(
+            'Existing wire instructions cannot be replaced. Use a new reference and independent verification.'
+          );
         const entity = repository.create({
-          ...(existing ? { id: existing.id } : {}),
-          token: params.token,
+          token,
           tenantId,
           beneficiary: params.beneficiary,
           bankName: params.bankName,
@@ -135,43 +138,6 @@ export class VaultEscrowService {
       enrollmentUri: `otpauth://totp/${issuer}:${accountLabel}?secret=${totpSecret}&issuer=${issuer}&algorithm=SHA1&digits=6&period=30`,
       enrollmentExpiresAt: new Date(Date.now() + 15 * 60 * 1000),
     };
-  }
-
-  async requestWireSmsOtp(params: {
-    token: string;
-    tenantId: string;
-    phoneNumber: string;
-    validitySeconds?: number;
-  }): Promise<OtpIssueResult> {
-    const tenantId = this.requireTenantId(params.tenantId);
-    const token = this.requireToken(params.token);
-    const escrow = await this.findEscrow(token, tenantId);
-    if (!escrow || !escrow.active) {
-      throw new ForbiddenException(
-        'Escrow wire transaction not found or closed.'
-      );
-    }
-    return this.generateWireSmsOtp({
-      token,
-      tenantId,
-      phoneNumber: params.phoneNumber,
-      validitySeconds: params.validitySeconds,
-    });
-  }
-
-  async generateWireSmsOtp(params: {
-    token: string;
-    tenantId: string;
-    phoneNumber: string;
-    validitySeconds?: number;
-  }): Promise<OtpIssueResult> {
-    return this.otpService.generateOtp({
-      tokenId: params.token,
-      tenantId: this.requireTenantId(params.tenantId),
-      purpose: 'escrow-wire',
-      phoneNumber: params.phoneNumber,
-      validitySeconds: params.validitySeconds ?? 90,
-    });
   }
 
   async verifyTwilioProvider(): Promise<{
@@ -226,25 +192,14 @@ export class VaultEscrowService {
       escrow.totpSecretIv,
       escrow.totpSecretAuthTag
     );
-    const smsAccepted = await this.otpService.verifyOtp(
-      dto.token,
+    const authenticatorAccepted = await this.otpService.verifyRfc6238Totp(
+      totpSecret,
       dto.otpCode,
-      undefined,
-      30,
+      dto.token,
       { tenantId, purpose: 'escrow-wire' }
     );
-    const authenticatorAccepted =
-      !smsAccepted &&
-      (await this.otpService.verifyRfc6238Totp(
-        totpSecret,
-        dto.otpCode,
-        dto.token,
-        { tenantId, purpose: 'escrow-wire' }
-      ));
-    if (!smsAccepted && !authenticatorAccepted) {
-      this.logger.warn(
-        `Failed wire verification attempt for token ${dto.token}`
-      );
+    if (!authenticatorAccepted) {
+      this.logger.warn(`Failed escrow verification`);
       throw new UnauthorizedException(
         'Invalid or expired 6-digit rolling TOTP code. Access to wire instructions denied.'
       );
@@ -280,9 +235,7 @@ export class VaultEscrowService {
         'ALTA Pillar 3 Wire Fraud Defense, FTC 16 CFR Part 314',
     });
 
-    this.logger.log(
-      `Escrow wire decrypted successfully for token ${dto.token} under ALTA Pillar 3.`
-    );
+    this.logger.log(`Escrow verification completed.`);
 
     return {
       escrowId: escrow.token,
@@ -294,7 +247,7 @@ export class VaultEscrowService {
       verifiedAt,
       expiresAt,
       complianceNotice:
-        'Protected by ALTA Pillar 3 Wire Fraud Defense protocol. Confirm directly by telephone prior to transfer.',
+        'Confirm all details using a phone number you already trust.',
     };
   }
 

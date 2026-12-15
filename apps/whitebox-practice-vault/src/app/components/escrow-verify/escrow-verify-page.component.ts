@@ -1,4 +1,4 @@
-import { Component, OnInit } from '@angular/core';
+import { Component, OnInit, HostListener, OnDestroy } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { ActivatedRoute, RouterModule } from '@angular/router';
 import { FormsModule } from '@angular/forms';
@@ -20,15 +20,10 @@ import { WireInstructionResponseDto } from '@optimistic-tanuki/models';
       <div class="page-header">
         <h1 class="page-title">Escrow wire verification</h1>
         <p class="page-lead">
-          ALTA Pillar 3 Wire Fraud Defense protocol. Real estate closing wire
-          instructions remain AES-256-GCM encrypted until verified via a
-          time-locked rolling 6-digit TOTP security code.
+          Sign in with the account named by your closing team. Enter the
+          six-digit code from your enrolled authenticator. Details lock after
+          one minute or when you leave the tab.
         </p>
-        <div class="statutory-callout">
-          <span class="shield-badge">ALTA Pillar 3</span>
-          <span class="shield-badge">ABA Formal Opinion 483</span>
-          <span class="shield-badge">Time-locked TOTP</span>
-        </div>
       </div>
 
       <!-- Locked State Card -->
@@ -52,22 +47,12 @@ import { WireInstructionResponseDto } from '@optimistic-tanuki/models';
           </div>
           <h2 class="locked-title">Wire instructions encrypted</h2>
           <p class="locked-desc">
-            To prevent business email compromise (BEC) and escrow diversion
-            fraud, wire instructions require multi-factor rolling TOTP
-            authorization for token:
-            <strong class="token-highlight">{{ token }}</strong
-            >.
+            Your invitation works only with the intended account.
           </p>
         </div>
-
         <div class="verification-banner">
-          <strong>VERIFICATION REQUIRED:</strong> Wire instructions remain
-          encrypted and require a rolling 6-digit TOTP challenge (sent to your
-          registered device) before reveal. This protects against business email
-          compromise and escrow diversion fraud under ALTA Pillar 3 Wire Fraud
-          Defense protocol.
+          Open your authenticator and enter the current six-digit code (TOTP).
         </div>
-
         <div
           class="callback-banner"
           role="note"
@@ -118,34 +103,6 @@ import { WireInstructionResponseDto } from '@optimistic-tanuki/models';
           </div>
         </div>
 
-        <div class="manual-input-section sms-section">
-          <label class="input-label" for="smsPhone"
-            >No authenticator? Request a one-time SMS code</label
-          >
-          <div class="input-row">
-            <input
-              id="smsPhone"
-              type="tel"
-              class="otp-input sms-input"
-              placeholder="+1 912 555 0100"
-              [(ngModel)]="smsPhone"
-              [disabled]="!token || isRequestingSms"
-            />
-            <button
-              type="button"
-              class="btn-open-modal"
-              [disabled]="!token || !smsPhone.trim() || isRequestingSms"
-              (click)="requestSmsCode()"
-            >
-              <span *ngIf="!isRequestingSms">Text me a code</span>
-              <span *ngIf="isRequestingSms">Sending...</span>
-            </button>
-          </div>
-          <p *ngIf="smsStatus" class="sms-status" role="status">
-            {{ smsStatus }}
-          </p>
-        </div>
-
         <div *ngIf="errorMessage" class="error-banner" role="alert">
           {{ errorMessage }}
         </div>
@@ -173,7 +130,7 @@ import { WireInstructionResponseDto } from '@optimistic-tanuki/models';
           <div>
             <h2 class="revealed-title">Verified escrow wire instructions</h2>
             <p class="revealed-subtitle">
-              Decrypted via ALTA Pillar 3 time-locked rolling OTP verification.
+              Confirm the details by phone before sending money.
             </p>
           </div>
         </div>
@@ -229,7 +186,7 @@ import { WireInstructionResponseDto } from '@optimistic-tanuki/models';
       [isOpen]="isModalOpen"
       title="Escrow Wire Shield Verification"
       [beneficiary]="wireDetails?.beneficiary ?? ''"
-      [escrowReference]="wireDetails?.reference ?? token"
+      [escrowReference]="wireDetails?.reference ?? 'Pending verification'"
       [validating]="isValidating"
       [errorMessage]="errorMessage"
       (otpSubmitted)="submitOtp($event)"
@@ -531,14 +488,15 @@ import { WireInstructionResponseDto } from '@optimistic-tanuki/models';
     `,
   ],
 })
-export class EscrowVerifyPageComponent implements OnInit {
+export class EscrowVerifyPageComponent implements OnInit, OnDestroy {
+  private timer?: ReturnType<typeof setTimeout>;
+  private generation = 0;
   token = '';
   manualOtp = '';
-  smsPhone = '';
-  smsStatus = '';
+
   isModalOpen = false;
   isValidating = false;
-  isRequestingSms = false;
+
   errorMessage = '';
   wireDetails: WireInstructionResponseDto | null = null;
 
@@ -562,6 +520,8 @@ export class EscrowVerifyPageComponent implements OnInit {
       return;
     }
     this.errorMessage = '';
+    if (this.isValidating) return;
+    const generation = ++this.generation;
     this.isValidating = true;
 
     this.api
@@ -571,15 +531,19 @@ export class EscrowVerifyPageComponent implements OnInit {
       })
       .subscribe({
         next: (res) => {
+          if (generation !== this.generation) return;
+          this.manualOtp = '';
+          this.timer = setTimeout(() => this.lockWire(), 60000);
           this.isValidating = false;
           this.isModalOpen = false;
           this.wireDetails = res;
         },
         error: (err) => {
+          if (generation !== this.generation) return;
           this.isValidating = false;
           this.errorMessage =
             err?.error?.message ||
-            'Invalid rolling OTP code. Verification rejected under ALTA Pillar 3.';
+            'Verification failed. Check your account and authenticator code.';
         },
       });
   }
@@ -587,35 +551,17 @@ export class EscrowVerifyPageComponent implements OnInit {
   lockWire(): void {
     this.wireDetails = null;
     this.manualOtp = '';
-    this.smsStatus = '';
+    this.generation++;
+    this.isValidating = false;
+    clearTimeout(this.timer);
     this.errorMessage = '';
   }
 
-  requestSmsCode(): void {
-    if (!this.token) {
-      this.errorMessage = 'Escrow verification token is required.';
-      return;
-    }
-    if (!this.smsPhone.trim()) {
-      this.errorMessage = 'A destination phone number is required.';
-      return;
-    }
-    this.errorMessage = '';
-    this.smsStatus = '';
-    this.isRequestingSms = true;
-
-    this.api.requestEscrowSmsOtp(this.token, this.smsPhone.trim()).subscribe({
-      next: () => {
-        this.isRequestingSms = false;
-        this.smsStatus =
-          'A one-time code was dispatched. Enter it above within 90 seconds.';
-      },
-      error: (err) => {
-        this.isRequestingSms = false;
-        this.errorMessage =
-          err?.error?.message ||
-          'The SMS code could not be dispatched. No code was sent.';
-      },
-    });
+  @HostListener('document:visibilitychange')
+  onVisibilityChange() {
+    if (document.hidden) this.lockWire();
+  }
+  ngOnDestroy() {
+    this.lockWire();
   }
 }

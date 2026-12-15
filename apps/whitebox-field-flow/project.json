@@ -6,6 +6,17 @@
   "sourceRoot": "apps/whitebox-field-flow/src",
   "tags": ["type:app"],
   "targets": {
+    "local-trial": {
+      "executor": "nx:run-commands",
+      "cache": false,
+      "dependsOn": ["build"],
+      "options": {
+        "command": "node -r ts-node/register/transpile-only -r tsconfig-paths/register tools/field-flow/run.ts",
+        "env": {
+          "TS_NODE_PROJECT": "tools/field-flow/tsconfig.json"
+        }
+      }
+    },
     "build": {
       "executor": "@angular/build:application",
       "outputs": ["{options.outputPath}"],

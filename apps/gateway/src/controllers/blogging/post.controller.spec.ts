@@ -29,6 +29,17 @@ describe('PostController', () => {
     profileId: 'profile-1',
   };
 
+  it('forces public queries to published and hides drafts from other readers', async () => {
+    mockBlogService.send.mockReturnValue(of([]));
+    await controller.findAllPosts({ isDraft: true });
+    expect(mockBlogService.send).toHaveBeenCalledWith(expect.anything(), {
+      isDraft: false,
+    });
+    mockBlogService.send.mockReturnValue(of(mockPost));
+    await expect(
+      controller.getPost('post-1', { user: { profileId: 'other' } }, 'blogging')
+    ).rejects.toMatchObject({ status: 404 });
+  });
   const mockPost = {
     id: 'post-1',
     title: 'Test Post',
@@ -130,6 +141,41 @@ describe('PostController', () => {
   });
 
   describe('getPublishedPosts', () => {
+    it('uses the resolved workspace for public reading and rejects a different workspace', async () => {
+      const workspace = {
+        ownerProfileId: 'profile-1',
+        workspaceId: 'grange',
+        appScope: 'blogging',
+      };
+      const request = { workspaceContext: { workspace } };
+      mockBlogService.send.mockReturnValue(of([]));
+      await controller.getPublishedPosts('catalog', request);
+      expect(mockBlogService.send).toHaveBeenCalledWith(
+        { cmd: BlogPostCommands.FIND_PUBLISHED_SCOPED },
+        { catalogId: 'catalog', workspaceId: 'grange', appScope: 'blogging' }
+      );
+      await controller.getPublishedPosts(undefined, request);
+      expect(mockBlogService.send).toHaveBeenCalledWith(
+        { cmd: BlogPostCommands.FIND_PUBLISHED },
+        {
+          workspaceScope: {
+            ownerId: 'profile-1',
+            workspaceId: 'grange',
+            appScope: 'blogging',
+          },
+        }
+      );
+      mockBlogService.send.mockReturnValue(
+        of({
+          ...mockPublishedPost,
+          appScope: 'blogging',
+          workspaceId: 'another',
+        })
+      );
+      await expect(
+        controller.getPost('post-1', request, 'blogging')
+      ).rejects.toMatchObject({ status: 404 });
+    });
     it('should return published posts', async () => {
       mockBlogService.send.mockReturnValue(of([mockPublishedPost]));
 
@@ -404,6 +450,7 @@ describe('PostController', () => {
     mockBlogService.send.mockReturnValue(of(undefined));
 
     await controller.deletePost('post-1', {
+      user: mockUser,
       workspaceContext: {
         workspace: {
           ownerProfileId: 'profile-1',

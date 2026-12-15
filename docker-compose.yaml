@@ -203,6 +203,7 @@ services:
       - '${DIGITAL_HOMESTEAD_PORT:-8082}:4000'
     environment:
       <<: *gateway_client_env
+      DIGITAL_GRANGE_PUBLIC_URL: ${DIGITAL_GRANGE_PUBLIC_URL:-}
 
   hai-client-interface:
     restart: unless-stopped
@@ -244,7 +245,19 @@ services:
     environment:
       NODE_ENV: ${NODE_ENV:-production}
       PORT: 4000
+      SIGNAL_FOUNDRY_FOOOCUS_URL: ${SIGNAL_FOUNDRY_FOOOCUS_URL:-}
+      SIGNAL_FOUNDRY_COMFY_URL: ${SIGNAL_FOUNDRY_COMFY_URL:-}
+      SIGNAL_FOUNDRY_COMFY_CHECKPOINT: ${SIGNAL_FOUNDRY_COMFY_CHECKPOINT:-}
+      SIGNAL_FOUNDRY_AI_ENABLED: ${SIGNAL_FOUNDRY_AI_ENABLED:-false}
+      SIGNAL_FOUNDRY_QUEUE: ${SIGNAL_FOUNDRY_QUEUE:-true}
+      SIGNAL_FOUNDRY_VISION_MODEL: ${SIGNAL_FOUNDRY_VISION_MODEL-qwen3.5:4b-q8_0}
+      SIGNAL_FOUNDRY_JOB_DIR: /var/lib/signal-foundry/jobs
+      OLLAMA_BASE_URL: ${SIGNAL_FOUNDRY_OLLAMA_URL:-}
+      OLLAMA_MODEL: ${SIGNAL_FOUNDRY_MODEL:-}
+      OLLAMA_TEMPERATURE: ${SIGNAL_FOUNDRY_TEMPERATURE:-0}
       <<: *gateway_client_env
+    volumes:
+      - signal_foundry_jobs:/var/lib/signal-foundry/jobs
     depends_on:
       - gateway
 
@@ -418,6 +431,7 @@ services:
       dockerfile: ./apps/gateway/Dockerfile
     image: cjrutherford/optimistic_tanuki_gateway:${PRODUCTION_IMAGE_TAG:-latest}
     environment:
+      CLAMAV_HOST: ${CLAMAV_HOST:-clamav}
       DIRECTORY_INTERNAL_URL: ${DIRECTORY_INTERNAL_URL:-}
       DIRECTORY_ELIGIBILITY_SECRET: ${DIRECTORY_ELIGIBILITY_SECRET:-}
       DIRECTORY_BOUNDARY_REVIEW_SECRET: ${DIRECTORY_BOUNDARY_REVIEW_SECRET:-}
@@ -710,6 +724,9 @@ services:
       SMTP_USER: ${SMTP_USER:-}
       SMTP_PASS: ${SMTP_PASS:-}
       SMTP_FROM: ${SMTP_FROM:-no-reply@christopherrutherford.net}
+      LEAD_MAPS_DAILY_REQUEST_LIMIT: ${LEAD_MAPS_DAILY_REQUEST_LIMIT:-0}
+      LEAD_DISCOVERY_GOOGLE_MAPS_ENABLED: ${LEAD_DISCOVERY_GOOGLE_MAPS_ENABLED:-false}
+      LEAD_TRACKER_MODEL_ENABLED: ${LEAD_TRACKER_MODEL_ENABLED:-false}
       OLLAMA_HOST: ${OLLAMA_HOST:-prompt-proxy}
       OLLAMA_PORT: ${OLLAMA_PORT:-11434}
       OLLAMA_MODEL: ${OLLAMA_MODEL:-granite4:tiny-h}
@@ -865,6 +882,8 @@ services:
       - '${FINANCE_PORT:-3016}:3016'
     environment:
       <<: *service_db_env
+      VAULT_TOKEN_SECRET: ${VAULT_TOKEN_SECRET:-}
+      VAULT_ENCRYPTION_SECRET: ${VAULT_ENCRYPTION_SECRET:-}
       SERVICE_COMPLIANCE_AUDIT_HOST: ${SERVICE_COMPLIANCE_AUDIT_HOST:-compliance-audit}
       SERVICE_COMPLIANCE_AUDIT_PORT: ${SERVICE_COMPLIANCE_AUDIT_PORT:-3025}
     depends_on:
@@ -916,6 +935,7 @@ services:
     environment:
       <<: *service_db_env
       POSTGRES_DB: ot_compliance_audit
+      VAULT_DOCUMENT_KEY: ${VAULT_DOCUMENT_KEY:-}
       LISTEN_PORT: 3025
     depends_on:
       postgres:
@@ -1152,6 +1172,9 @@ services:
       - '127.0.0.1:${PROJECT_PLANNING_PORT:-3006}:3006'
     environment:
       <<: *service_db_env
+      CLAMAV_HOST: ${CLAMAV_HOST:-clamav}
+      VAULT_STORAGE_KEK: ${VAULT_STORAGE_KEK:-}
+      VAULT_STORAGE_KEK_ID: ${VAULT_STORAGE_KEK_ID:-}
       NEXUS_PHOTO_STORAGE_PATH: /var/lib/optimistic-tanuki/nexus-photos
       PROJECT_PLANNING_CUSTODY_PATH: /var/lib/optimistic-tanuki/nexus-photos
     volumes:
@@ -1335,6 +1358,9 @@ services:
       - gateway
 
   videos:
+    cpus: '1.0'
+    mem_limit: 768m
+    pids_limit: 128
     restart: unless-stopped
     container_name: ot_videos
     build:
@@ -1351,6 +1377,8 @@ services:
       ASSETS_HOST: ${ASSETS_HOST:-assets}
       ASSETS_PORT: ${ASSETS_PORT:-3005}
       LOCAL_STORAGE_PATH: /usr/src/app/storage
+      ASSETS_INTERNAL_MEDIA_URL: ${ASSETS_INTERNAL_MEDIA_URL:-http://assets:3006}
+      ASSETS_INTERNAL_MEDIA_TOKEN: ${ASSETS_INTERNAL_MEDIA_TOKEN:-}
       VIDEO_TRANSCODER_HOST: ${VIDEO_TRANSCODER_HOST:-video-transcoder-worker}
       VIDEO_TRANSCODER_PORT: ${VIDEO_TRANSCODER_PORT:-3023}
     volumes:
@@ -1368,6 +1396,9 @@ services:
         condition: service_started
 
   video-transcoder-worker:
+    cpus: '2.0'
+    mem_limit: 1024m
+    pids_limit: 128
     restart: unless-stopped
     container_name: ot_video_transcoder_worker
     build:
@@ -1498,6 +1529,7 @@ services:
       - learning-service
 
 volumes:
+  signal_foundry_jobs:
   postgres_data:
   project_planning_nexus_photos:
     name: ${PROJECT_PLANNING_NEXUS_PHOTO_VOLUME:-project_planning_nexus_photos}

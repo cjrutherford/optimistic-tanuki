@@ -1,3 +1,4 @@
+import { Subscription } from 'rxjs';
 import { CommonModule } from '@angular/common';
 import { Component, OnInit, inject } from '@angular/core';
 import { FormsModule } from '@angular/forms';
@@ -58,7 +59,8 @@ export class SocialGovernanceComponent implements OnInit {
     string,
     { status: ModerationReport['status']; adminNotes: string }
   > = {};
-  private operatorQueueAppScope: 'local-hub' | 'client-interface' | null = null;
+  protected operatorQueueAppScope: 'local-hub' | 'client-interface' | null =
+    null;
 
   get pendingCount(): number {
     return this.reports.filter((report) => report.status === 'pending').length;
@@ -110,32 +112,46 @@ export class SocialGovernanceComponent implements OnInit {
     });
   }
 
+  private reportLoad?: Subscription;
+  private resetReports() {
+    this.reportLoad?.unsubscribe();
+    this.reports = [];
+    this.reportsLoaded = false;
+    this.reportDrafts = {};
+  }
+  communityId: string | null = null;
   loadReports(): void {
+    this.resetReports();
     this.operatorQueueAppScope = null;
     this.error = null;
     this.loadFailed = false;
-    this.socialGovernanceService.getReports().subscribe({
-      next: (reports) => {
-        this.reports = reports;
-        this.reportsLoaded = true;
-        this.reportDrafts = {};
-        for (const report of reports) {
-          this.reportDrafts[report.id] = {
-            status: report.status,
-            adminNotes: report.adminNotes ?? '',
-          };
-        }
-        scrollToFocused(this.focusId);
-      },
-      error: (err) => {
-        this.error = describeHttpError(
-          err,
-          'Failed to load moderation reports'
-        );
-        this.loadFailed = true;
-        this.reportsLoaded = false;
-      },
-    });
+    this.communityId =
+      this.route.snapshot.queryParamMap.get('communityId')?.trim() ||
+      this.socialGovernanceService.selectedCommunity;
+    this.reportLoad = this.socialGovernanceService
+      .getReports(this.communityId)
+      .subscribe({
+        next: (reports) => {
+          this.reports = reports;
+          this.reportsLoaded = true;
+          this.reportDrafts = {};
+          for (const report of reports) {
+            this.reportDrafts[report.id] = {
+              status: report.status,
+              adminNotes: report.adminNotes ?? '',
+            };
+          }
+          scrollToFocused(this.focusId);
+        },
+        error: (err) => {
+          this.error = describeHttpError(
+            err,
+            'Failed to load moderation reports'
+          );
+          this.loadFailed = true;
+          this.reportsLoaded = false;
+        },
+      });
   }
 
   retryLoad(): void {
@@ -157,6 +173,8 @@ export class SocialGovernanceComponent implements OnInit {
   private loadOperatorReports(
     appScope: 'local-hub' | 'client-interface'
   ): void {
+    this.resetReports();
+    this.communityId = null;
     this.operatorQueueAppScope = appScope;
     this.error = null;
     this.loadFailed = false;
@@ -166,7 +184,7 @@ export class SocialGovernanceComponent implements OnInit {
       appScope === 'local-hub'
         ? this.socialGovernanceService.getLocalHubOperatorReports()
         : this.socialGovernanceService.getClientInterfaceOperatorReports();
-    source.subscribe({
+    this.reportLoad = source.subscribe({
       next: (reports) => {
         this.reports = reports;
         this.reportsLoaded = true;
@@ -226,7 +244,11 @@ export class SocialGovernanceComponent implements OnInit {
             report.id,
             draft
           )
-        : this.socialGovernanceService.updateReport(report.id, draft);
+        : this.socialGovernanceService.updateReport(
+            report.id,
+            draft,
+            this.communityId
+          );
     update.subscribe({
       next: (updated) => {
         this.reports = this.reports.map((existing) =>
@@ -247,7 +269,10 @@ export class SocialGovernanceComponent implements OnInit {
   }
 
   supportsContentModeration(report: ModerationReport): boolean {
-    return report.contentType === 'post' || report.contentType === 'comment';
+    return (
+      !!this.communityId &&
+      (report.contentType === 'post' || report.contentType === 'comment')
+    );
   }
 
   async applyContentModeration(
@@ -258,6 +283,7 @@ export class SocialGovernanceComponent implements OnInit {
       return;
     }
 
+    const communityId = this.communityId;
     const hiding = moderationStatus === 'hidden';
     const result = await this.confirmService.confirm(
       hiding
@@ -275,7 +301,7 @@ export class SocialGovernanceComponent implements OnInit {
             confirmLabel: 'Restore content',
           }
     );
-    if (!result.confirmed) return;
+    if (!result.confirmed || communityId !== this.communityId) return;
 
     const baseDraft = this.getDraft(report);
     // The moderation API has no reason field, so the reason is kept as the
@@ -285,21 +311,29 @@ export class SocialGovernanceComponent implements OnInit {
       adminNotes: baseDraft.adminNotes || (hiding ? result.reason ?? '' : ''),
     };
     this.socialGovernanceService
-      .moderateContent({
-        contentType: report.contentType as 'post' | 'comment',
-        contentId: report.contentId,
-        moderationStatus,
-        adminNotes: draft.adminNotes,
-      })
+      .moderateContent(
+        {
+          reportId: report.id,
+          contentType: report.contentType as 'post' | 'comment',
+          contentId: report.contentId,
+          moderationStatus,
+          adminNotes: draft.adminNotes,
+        },
+        communityId
+      )
       .subscribe({
         next: () => {
           const nextStatus =
             moderationStatus === 'hidden' ? 'actioned' : draft.status;
           this.socialGovernanceService
-            .updateReport(report.id, {
-              status: nextStatus,
-              adminNotes: draft.adminNotes,
-            })
+            .updateReport(
+              report.id,
+              {
+                status: nextStatus,
+                adminNotes: draft.adminNotes,
+              },
+              communityId
+            )
             .subscribe({
               next: (updated) => {
                 this.reports = this.reports.map((existing) =>

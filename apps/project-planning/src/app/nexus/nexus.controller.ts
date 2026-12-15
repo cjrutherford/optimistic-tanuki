@@ -1,6 +1,10 @@
 import { Controller } from '@nestjs/common';
 import { MessagePattern, Payload } from '@nestjs/microservices';
 import {
+  NEXUS_LIST_PROJECTS,
+  NEXUS_HISTORY,
+  NEXUS_TRANSITION,
+  NEXUS_GET_PHOTOS,
   NEXUS_CREATE_MILESTONE,
   NEXUS_GET_CHANGE_ORDERS,
   NEXUS_GET_CHANGE_ORDER_DOCUMENT,
@@ -15,127 +19,134 @@ import {
   ChangeOrderSubmissionDto,
   CreateMilestoneDto,
   InspectionPhotoUploadDto,
-  RegisterDrawingDto,
+  DrawingRevisionDto,
   UpdateMilestoneDto,
 } from '@optimistic-tanuki/models';
 import { NexusService } from './nexus.service';
 
+type Actor = { tenantId: string; profileId: string };
+type Job = Actor & { projectId: string };
 @Controller()
 export class NexusController {
   constructor(private readonly nexusService: NexusService) {}
 
-  @MessagePattern(NEXUS_GET_MILESTONES)
-  async getMilestones(
-    @Payload() payload: { tenantId: string; projectId: string }
+  private summary(
+    order: import('@optimistic-tanuki/models').ChangeOrderResponseDto,
+    canApprove = false
   ) {
-    return this.nexusService.getMilestones(
-      payload?.tenantId,
-      payload?.projectId
+    const { documentKey, ...fields } = order;
+    return {
+      ...fields,
+      canApprove,
+      hasDocument: !!documentKey,
+      signatures: order.signatures.map(({ name, role, signedAt }) => ({
+        name,
+        role,
+        signedAt,
+      })),
+    };
+  }
+  @MessagePattern(NEXUS_LIST_PROJECTS)
+  list(@Payload() actor: Actor) {
+    return this.nexusService.listProjects(actor);
+  }
+  @MessagePattern(NEXUS_HISTORY)
+  async history(@Payload() p: Job) {
+    return this.nexusService.history(await this.nexusService.authorize(p));
+  }
+  @MessagePattern(NEXUS_GET_PHOTOS)
+  async photos(@Payload() p: Job) {
+    return this.nexusService.listPhotos(await this.nexusService.authorize(p));
+  }
+  @MessagePattern(NEXUS_GET_MILESTONES)
+  async getMilestones(@Payload() p: Job) {
+    await this.nexusService.authorize(p);
+    return this.nexusService.getMilestones(p.tenantId, p.projectId);
+  }
+  @MessagePattern(NEXUS_GET_DRAWINGS)
+  async getDrawings(@Payload() p: Job) {
+    await this.nexusService.authorize(p);
+    return this.nexusService.getDrawings(p.tenantId, p.projectId);
+  }
+  @MessagePattern(NEXUS_GET_CHANGE_ORDERS)
+  async getChangeOrders(@Payload() p: Job) {
+    const access = await this.nexusService.authorize(p);
+    return (
+      await this.nexusService.getChangeOrders(p.tenantId, p.projectId)
+    ).map((order) => this.summary(order, access.canApprove));
+  }
+  @MessagePattern(NEXUS_CREATE_MILESTONE)
+  async createMilestone(@Payload() p: Job & CreateMilestoneDto) {
+    const access = await this.nexusService.authorize(p);
+    const { tenantId, profileId, projectId, ...body } = p;
+    return this.nexusService.createMilestone(tenantId, projectId, body, access);
+  }
+  @MessagePattern(NEXUS_REGISTER_DRAWING)
+  async uploadDrawing(@Payload() p: Job & DrawingRevisionDto) {
+    const access = await this.nexusService.authorize(p);
+    const { tenantId, profileId, projectId, ...body } = p;
+    return this.nexusService.uploadDrawing(tenantId, projectId, body, access);
+  }
+  @MessagePattern(NEXUS_SUBMIT_CHANGE_ORDER)
+  async submitChangeOrder(@Payload() p: Job & ChangeOrderSubmissionDto) {
+    const access = await this.nexusService.authorize(p);
+    const { tenantId, profileId, projectId, ...body } = p;
+    return this.summary(
+      await this.nexusService.submitChangeOrder(
+        tenantId,
+        { ...body, projectId },
+        access
+      ),
+      access.canApprove
     );
   }
-
-  @MessagePattern(NEXUS_CREATE_MILESTONE)
-  async createMilestone(
-    @Payload()
-    payload: { tenantId: string; projectId: string } & CreateMilestoneDto
-  ) {
-    const { tenantId, projectId, ...dto } = (payload ?? {}) as {
-      tenantId: string;
-      projectId: string;
-    } & CreateMilestoneDto;
-    return this.nexusService.createMilestone(tenantId, projectId, dto);
+  @MessagePattern(NEXUS_UPLOAD_INSPECTION_PHOTO)
+  async uploadInspectionPhoto(@Payload() p: Job & InspectionPhotoUploadDto) {
+    const access = await this.nexusService.authorize(p);
+    const { tenantId, profileId, projectId, ...body } = p;
+    return this.nexusService.uploadInspectionPhoto(
+      tenantId,
+      { ...body, projectId },
+      access
+    );
   }
 
   @MessagePattern(NEXUS_UPDATE_MILESTONE)
   async updateMilestone(
     @Payload()
-    payload: { tenantId: string; id: string } & UpdateMilestoneDto & {
-        predecessorIds?: string[];
-      }
+    p: Job & UpdateMilestoneDto & { id: string; predecessorIds?: string[] }
   ) {
-    const { tenantId, id, predecessorIds, ...patch } = payload ?? {};
-    if (predecessorIds !== undefined) {
+    const access = await this.nexusService.authorize(p);
+    const { tenantId, profileId, projectId, id, predecessorIds, ...patch } = p;
+    if (predecessorIds !== undefined)
       return this.nexusService.setMilestonePredecessors(
         tenantId,
         id,
-        predecessorIds
+        predecessorIds,
+        access,
+        patch.revision
       );
-    }
-    return this.nexusService.updateMilestone(tenantId, id, patch);
+    return this.nexusService.updateMilestone(tenantId, id, patch, access);
   }
-
-  @MessagePattern(NEXUS_GET_DRAWINGS)
-  async getDrawings(
-    @Payload() payload: { tenantId: string; projectId: string }
-  ) {
-    return this.nexusService.getDrawings(payload?.tenantId, payload?.projectId);
-  }
-
-  @MessagePattern(NEXUS_REGISTER_DRAWING)
-  async registerDrawing(
-    @Payload()
-    payload: { tenantId: string; projectId: string } & RegisterDrawingDto
-  ) {
-    const { tenantId, projectId, ...dto } = (payload ?? {}) as {
-      tenantId: string;
-      projectId: string;
-    } & RegisterDrawingDto;
-    return this.nexusService.registerDrawing(tenantId, projectId, dto);
-  }
-
-  @MessagePattern(NEXUS_SUBMIT_CHANGE_ORDER)
-  async submitChangeOrder(
-    @Payload()
-    payload: { tenantId: string } & (
-      | ChangeOrderSubmissionDto
-      | { id: string; transition: string }
-    )
-  ) {
-    const { tenantId, ...body } = payload ?? {};
-    if (
-      typeof (body as { id?: unknown }).id === 'string' &&
-      typeof (body as { transition?: unknown }).transition === 'string'
-    ) {
-      return this.nexusService.transitionChangeOrder(
-        tenantId,
-        (body as { id: string }).id,
-        (body as { transition: string }).transition
-      );
-    }
-    return this.nexusService.submitChangeOrder(
-      tenantId,
-      body as ChangeOrderSubmissionDto
+  @MessagePattern(NEXUS_TRANSITION)
+  async transition(@Payload() p: Job & { id: string; transition: string }) {
+    const access = await this.nexusService.authorize(p, true);
+    return this.summary(
+      await this.nexusService.transitionChangeOrder(
+        p.tenantId,
+        p.id,
+        p.transition,
+        access
+      ),
+      access.canApprove
     );
   }
-
-  @MessagePattern(NEXUS_GET_CHANGE_ORDERS)
-  async getChangeOrders(
-    @Payload() payload: { tenantId: string; projectId: string }
-  ) {
-    return this.nexusService.getChangeOrders(
-      payload?.tenantId,
-      payload?.projectId
-    );
-  }
-
-  @MessagePattern(NEXUS_UPLOAD_INSPECTION_PHOTO)
-  async uploadInspectionPhoto(
-    @Payload()
-    payload: { tenantId: string } & InspectionPhotoUploadDto
-  ) {
-    const { tenantId, ...upload } = (payload ?? {}) as {
-      tenantId: string;
-    } & InspectionPhotoUploadDto;
-    return this.nexusService.uploadInspectionPhoto(tenantId, upload);
-  }
-
   @MessagePattern(NEXUS_GET_CHANGE_ORDER_DOCUMENT)
-  async getChangeOrderDocument(
-    @Payload() payload: { tenantId: string; id: string }
-  ) {
+  async document(@Payload() p: Job & { id: string }) {
     return this.nexusService.getChangeOrderDocument(
-      payload?.tenantId,
-      payload?.id
+      p.tenantId,
+      p.id,
+      await this.nexusService.authorize(p)
     );
   }
 }

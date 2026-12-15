@@ -292,6 +292,7 @@ export class AuditLedgerService {
 
     return {
       id: record.id,
+      action: record.action,
       tenantId: record.tenantId,
       documentId: record.documentId,
       fileName: record.fileName,
@@ -300,7 +301,7 @@ export class AuditLedgerService {
       chainedHash: record.chainedHash,
       antivirusStatus,
       complianceStandard: record.complianceStandard,
-      wispCompliant: antivirusStatus === 'clean',
+      wispCompliant: false,
       timestamp: record.timestamp,
       scannedAt: record.timestamp,
     };

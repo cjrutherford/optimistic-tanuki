@@ -1,3 +1,5 @@
+import { DiscoveryJob } from './entities/discovery-job.entity';
+import { MapsUsage } from './entities/maps-usage.entity';
 import { DataSource } from 'typeorm';
 import {
   Lead,
@@ -32,6 +34,8 @@ export default new DataSource({
     FlowBooking,
     FlowBookingUpdate,
     LeadNotificationOutbox,
+    MapsUsage,
+    DiscoveryJob,
   ],
   migrations: ['src/migrations/*.ts', 'migrations/*.ts'],
 });

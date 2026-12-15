@@ -1,3 +1,5 @@
+import { discoveryBudget } from './discovery-http';
+import { isRecentPublication } from './source-provider.util';
 import { HttpService } from '@nestjs/axios';
 import { Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
@@ -106,10 +108,11 @@ export class SearchAcquisitionService {
     )}&hl=${language}-${region}&gl=${region}&ceid=${region}:${language}`;
 
     try {
+      discoveryBudget.reserve('funding-news');
       const response = await firstValueFrom(
         this.httpService.get(url, {
           responseType: 'text',
-          timeout: config.requestTimeoutMs,
+          timeout: Math.min(config.requestTimeoutMs || 15000, 15000),
           headers: this.getHeaders(config),
         })
       );
@@ -121,7 +124,7 @@ export class SearchAcquisitionService {
       ).slice(0, maxResults || config.maxResultsPerQuery);
     } catch (error) {
       this.logger.warn(`News search failed for query "${query}"`);
-      return [];
+      throw new Error('Funding news request failed');
     }
   }
 
@@ -133,10 +136,11 @@ export class SearchAcquisitionService {
     const config = this.getConfig();
 
     try {
+      discoveryBudget.reserve('page-analysis');
       const response = await firstValueFrom(
         this.httpService.get(url, {
           responseType: 'text',
-          timeout: config.requestTimeoutMs,
+          timeout: Math.min(config.requestTimeoutMs || 15000, 15000),
           headers: this.getHeaders(config),
         })
       );
@@ -181,6 +185,7 @@ export class SearchAcquisitionService {
     const config = this.getConfig();
 
     try {
+      discoveryBudget.reserve('web-search');
       const response = await firstValueFrom(
         this.httpService.get('https://www.googleapis.com/customsearch/v1', {
           params: {
@@ -190,7 +195,7 @@ export class SearchAcquisitionService {
             num: Math.min(maxResults, 10),
             hl: config.locale,
           },
-          timeout: config.requestTimeoutMs,
+          timeout: Math.min(config.requestTimeoutMs || 15000, 15000),
           headers: this.getHeaders(config),
         })
       );
@@ -219,6 +224,7 @@ export class SearchAcquisitionService {
     const config = this.getConfig();
 
     try {
+      discoveryBudget.reserve('web-search');
       const response = await firstValueFrom(
         this.httpService.get('https://www.google.com/search', {
           params: {
@@ -227,7 +233,7 @@ export class SearchAcquisitionService {
             hl: config.locale,
           },
           responseType: 'text',
-          timeout: config.requestTimeoutMs,
+          timeout: Math.min(config.requestTimeoutMs || 15000, 15000),
           headers: this.getHeaders(config),
         })
       );
@@ -249,13 +255,14 @@ export class SearchAcquisitionService {
     const config = this.getConfig();
 
     try {
+      discoveryBudget.reserve('web-search');
       const response = await firstValueFrom(
         this.httpService.get('https://html.duckduckgo.com/html/', {
           params: {
             q: query,
           },
           responseType: 'text',
-          timeout: config.requestTimeoutMs,
+          timeout: Math.min(config.requestTimeoutMs || 15000, 15000),
           headers: this.getHeaders(config),
         })
       );
@@ -354,8 +361,11 @@ export class SearchAcquisitionService {
     query: string,
     resultType: SearchResultType
   ): SearchResult[] {
-    return Array.from(xml.matchAll(/<item\b[\s\S]*?<\/item>/gi)).map(
-      (match, index) => {
+    return Array.from(xml.matchAll(/<item\b[\s\S]*?<\/item>/gi))
+      .filter((match) =>
+        isRecentPublication(this.extractTagValue(match[0], 'pubDate'))
+      )
+      .map((match, index) => {
         const item = match[0];
         return {
           title: this.extractTagValue(item, 'title'),
@@ -365,8 +375,7 @@ export class SearchAcquisitionService {
           resultType,
           rank: index + 1,
         };
-      }
-    );
+      });
   }
 
   private extractTagValue(content: string, tag: string): string {

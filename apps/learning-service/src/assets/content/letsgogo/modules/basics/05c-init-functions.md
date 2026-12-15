@@ -113,3 +113,14 @@ func GetConfig() *Config {
 ```
 
 This is often more testable than init.
+
+## Practice · Make setup testable
+
+A package reads an environment setting in init. A test changes the setting after import and the package still uses the old value. Explain when the read happened and propose a testable alternative.
+
+<details>
+<summary>Walk through the result</summary>
+
+Initialization ran before the test body. Move parsing into a function that accepts a string and returns a value and an error. Call it at startup and test missing, malformed and valid settings without depending on import timing.
+
+</details>

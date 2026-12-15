@@ -18,6 +18,70 @@ describe('WorkspaceClaimController', () => {
     emailVerified: true,
   } as any;
 
+  it('requires a verified Digital Grange publisher before creating the fixed workspace', async () => {
+    const permissions = { send: jest.fn().mockReturnValue(of([])) };
+    const workspaces = { send: jest.fn() };
+    const controller = new WorkspaceClaimController(
+      {} as ClientProxy,
+      workspaces as unknown as ClientProxy,
+      {} as ClientProxy,
+      permissions as unknown as ClientProxy
+    );
+    const scope = 'digital-homestead';
+    await expect(
+      controller.provisionDigitalGrange(
+        { ...user, emailVerified: false },
+        scope
+      )
+    ).rejects.toMatchObject({ status: 403 });
+    await expect(
+      controller.provisionDigitalGrange(user, scope)
+    ).rejects.toMatchObject({ status: 403 });
+    expect(workspaces.send).not.toHaveBeenCalled();
+    const roles = of([
+      {
+        profileId: user.profileId,
+        appScope: { name: scope },
+        role: { name: 'digital_homesteader' },
+      },
+    ]);
+    permissions.send
+      .mockReturnValueOnce(roles)
+      .mockReturnValueOnce(roles)
+      .mockReturnValueOnce(of({ id: 'scope' }))
+      .mockReturnValueOnce(of({ id: 'publisher' }))
+      .mockReturnValueOnce(of({ id: 'assignment' }));
+    const workspace = {
+      workspaceId: '123e4567-e89b-12d3-a456-426614174010',
+      kind: 'business-site',
+      slug: 'digital-grange',
+      ownerProfileId: user.profileId,
+      ownerUserId: user.userId,
+      status: 'draft',
+      appScope: scope,
+    };
+    workspaces.send
+      .mockReturnValueOnce(of({ ...workspace, ownerProfileId: 'other' }))
+      .mockReturnValueOnce(of(workspace))
+      .mockReturnValueOnce(of({ ...workspace, status: 'active' }));
+    await expect(
+      controller.provisionDigitalGrange(user, scope)
+    ).rejects.toMatchObject({ status: 409 });
+    await expect(
+      controller.provisionDigitalGrange(user, scope)
+    ).resolves.toEqual({ slug: 'digital-grange' });
+    expect(permissions.send).toHaveBeenCalledWith(
+      { cmd: RoleCommands.Assign },
+      { roleId: 'publisher', profileId: user.profileId, appScopeId: 'scope' }
+    );
+    expect(workspaces.send).toHaveBeenLastCalledWith(
+      WorkspaceCommands.ACTIVATE,
+      expect.objectContaining({
+        workspaceId: workspace.workspaceId,
+        appScope: scope,
+      })
+    );
+  });
   const createPermissionsClient = () =>
     ({
       send: jest
@@ -335,7 +399,12 @@ describe('WorkspaceClaimController', () => {
           return of({
             id: 'config-1',
             config: {
-              site: { slug: 'owner-profile-1', status: 'draft' },
+              site: {
+                slug: 'owner-profile-1',
+                status: 'draft',
+                ownerUserId: 'user-1',
+                ownerProfileId: 'profile-1',
+              },
               brand: { businessName: 'Your Business' },
             },
           });
@@ -379,7 +448,12 @@ describe('WorkspaceClaimController', () => {
       {
         configKey: 'business-site:profile-1',
         businessType: 'general',
-        site: { slug: 'owner-profile-1', status: 'draft' },
+        site: {
+          slug: 'owner-profile-1',
+          status: 'draft',
+          ownerUserId: 'user-1',
+          ownerProfileId: 'profile-1',
+        },
         leadContext: { profileId: 'profile-1', appScope: 'business-site' },
         brand: { businessName: 'Your Business' },
       }

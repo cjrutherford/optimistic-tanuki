@@ -334,6 +334,16 @@ describe('PostController', () => {
   });
 
   describe('generateSeoMetadata', () => {
+    it('never derives a preview from an unpublished draft', async () => {
+      postService.findOne.mockResolvedValue(mockPost);
+      await expect(
+        controller.generateSeoMetadata({
+          postId: 'post-1',
+          baseUrl: 'https://example.test',
+        })
+      ).rejects.toThrow('Post not found');
+      expect(seoService.generatePostMetadata).not.toHaveBeenCalled();
+    });
     it('should generate SEO metadata for a post', async () => {
       postService.findOne.mockResolvedValue(mockPublishedPost);
       const mockSeo = {

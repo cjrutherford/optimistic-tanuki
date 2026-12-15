@@ -302,7 +302,7 @@ const activities: Activity[] = [
     type: 'project.submission',
     lessonId: `${TRACK_ID}-concurrency-sharing-vs-passing`,
     prompt:
-      'Design a counter that several tasks increment safely, once by guarding shared state and once by not sharing it at all. Write both as prose or pseudocode, not as code in any particular language, and say which you would reach for first and why.',
+      'Design a counter that several tasks increment safely, once by guarding shared state and once by not sharing it at all. Write both as prose or pseudocode, not as code in any particular language, and say which you would reach for first and why. Trace two tasks adding one to a counter starting at zero. Check that both designs finish at two regardless of which task starts first.',
     artifactTypes: ['note'],
   },
 ];

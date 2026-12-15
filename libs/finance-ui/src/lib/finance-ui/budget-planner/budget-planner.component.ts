@@ -1,3 +1,4 @@
+import { TextInputComponent } from '@optimistic-tanuki/form-ui';
 import { CommonModule } from '@angular/common';
 import { Component, OnInit, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
@@ -20,6 +21,7 @@ import { FinanceWorkspaceScreenComponent } from '../finance-workspace-screen/fin
   selector: 'ot-budget-planner',
   standalone: true,
   imports: [
+    TextInputComponent,
     CommonModule,
     FormsModule,
     AgGridUiComponent,
@@ -38,6 +40,13 @@ import { FinanceWorkspaceScreenComponent } from '../finance-workspace-screen/fin
         </p>
 
         <form class="workspace-form" (ngSubmit)="saveBudget()">
+          <lib-text-input
+            [(ngModel)]="draft.currency"
+            name="currency"
+            label="Currency code"
+            placeholder="USD"
+            [maxlength]="3"
+          />
           <input
             [(ngModel)]="draft.name"
             name="name"
@@ -128,18 +137,21 @@ export class BudgetPlannerComponent implements OnInit {
     {
       field: 'spent',
       headerName: 'Spent',
-      valueFormatter: (params) => this.formatCurrency(params.value),
+      valueFormatter: (params) =>
+        this.formatCurrency(params.value, params.data?.currency),
     },
     {
       field: 'limit',
       headerName: 'Limit',
-      valueFormatter: (params) => this.formatCurrency(params.value),
+      valueFormatter: (params) =>
+        this.formatCurrency(params.value, params.data?.currency),
     },
     {
       headerName: 'Remaining',
       valueGetter: (params) =>
         Number(params.data?.limit ?? 0) - Number(params.data?.spent ?? 0),
-      valueFormatter: (params) => this.formatCurrency(params.value),
+      valueFormatter: (params) =>
+        this.formatCurrency(params.value, params.data?.currency),
     },
     {
       headerName: 'Actions',
@@ -194,6 +206,7 @@ export class BudgetPlannerComponent implements OnInit {
 
   emptyDraft(): Partial<CreateBudget> {
     return {
+      currency: 'USD',
       name: '',
       category: '',
       limit: 0,
@@ -266,10 +279,10 @@ export class BudgetPlannerComponent implements OnInit {
     await Promise.all([this.loadBudgets(), this.loadCategoryOptions()]);
   }
 
-  private formatCurrency(value: unknown): string {
+  private formatCurrency(value: unknown, currency = 'USD'): string {
     return new Intl.NumberFormat('en-US', {
       style: 'currency',
-      currency: 'USD',
+      currency,
     }).format(Number(value ?? 0));
   }
 

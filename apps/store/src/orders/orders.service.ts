@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository } from 'typeorm';
+import { In, Repository } from 'typeorm';
 import { CreateOrderDto, UpdateOrderDto } from '@optimistic-tanuki/models';
 import { OrderEntity } from './entities/order.entity';
 import { OrderItemEntity } from './entities/order-item.entity';
@@ -69,7 +69,13 @@ export class OrdersService {
       this.orderRepository
         .createQueryBuilder('o')
         .where('LOWER(o.status) NOT IN (:...closed)', {
-          closed: ['complete', 'completed', 'fulfilled', 'cancelled'],
+          closed: [
+            'complete',
+            'completed',
+            'fulfilled',
+            'cancelled',
+            'refunded',
+          ],
         });
     const total = await open().getCount();
     const first = total
@@ -97,7 +103,12 @@ export class OrdersService {
     id: string,
     updateOrderDto: UpdateOrderDto
   ): Promise<OrderEntity> {
-    await this.orderRepository.update(id, updateOrderDto);
+    const result = await this.orderRepository.update(
+      { id, status: In(['pending', 'processing']) },
+      updateOrderDto
+    );
+    if (!result.affected)
+      throw new Error('This order cannot be changed directly.');
     return this.findOne(id);
   }
 }

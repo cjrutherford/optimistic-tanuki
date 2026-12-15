@@ -9,13 +9,12 @@ import { RouterModule } from '@angular/router';
   template: `
     <div class="portal-container">
       <div class="hero-block">
-        <span class="hero-pill">Sovereign Compliance Architecture</span>
+        <span class="hero-pill">Client services</span>
         <h1 class="hero-title">Practice Vault</h1>
         <p class="hero-lead">
-          Statutory compliance platform for regulated CPA, tax, and civil
-          litigation law practices. Eliminates unencrypted email attachments,
-          halts escrow wire diversion fraud, and enables confidential
-          on-premises AI indexing with zero cloud data leakage.
+          Use the invitation your practice sent you to upload a document or
+          review closing instructions. Sign in with the account named in your
+          invitation.
         </p>
 
         <div class="hero-actions">
@@ -54,14 +53,9 @@ import { RouterModule } from '@angular/router';
           </div>
           <h2 class="module-title">Tokenized Document Drop</h2>
           <p class="module-desc">
-            Direct client drop zone eliminating unencrypted email attachments.
-            Uploads stream over TCP to an on-premises ClamAV daemon and are
-            sealed into an immutable chained SHA-256 ledger.
+            Upload a file through a single-use invitation. Save the receipt to
+            identify your document.
           </p>
-          <div class="module-mandates">
-            <span>FTC 16 CFR Part 314</span>
-            <span>IRS Pub 4557</span>
-          </div>
           <a routerLink="/drop" class="card-link">Launch document drop →</a>
         </div>
 
@@ -84,14 +78,9 @@ import { RouterModule } from '@angular/router';
           </div>
           <h2 class="module-title">Escrow Wire Shield</h2>
           <p class="module-desc">
-            Closing protection defense neutralizing business email compromise
-            (BEC). Bank routing and account numbers remain AES-256-GCM encrypted
-            until unlocked by rolling 6-digit TOTP.
+            Review closing instructions with an authenticator code. Call your
+            settlement officer independently before sending funds.
           </p>
-          <div class="module-mandates">
-            <span>ALTA Pillar 3</span>
-            <span>ABA Opinion 483</span>
-          </div>
           <a routerLink="/escrow-verify" class="card-link">
             Verify wire instructions →
           </a>
@@ -115,16 +104,11 @@ import { RouterModule } from '@angular/router';
               <line x1="12" y1="17" x2="12" y2="21" />
             </svg>
           </div>
-          <h2 class="module-title">Air-gapped AI assistant</h2>
+          <h2 class="module-title">Staff document search</h2>
           <p class="module-desc">
-            On-premises indexing and parsing of tax schedules (Form 1040,
-            Schedule C) and legal transcripts via local Ollama
-            (qwen2.5-coder:14b / llama3.2). Zero cloud telemetry.
+            Authorized staff can review the audit history and export a copy for
+            independent verification.
           </p>
-          <div class="module-mandates">
-            <span>ABA Opinion 477R</span>
-            <span>IRS Pub 4557</span>
-          </div>
           <a routerLink="/admin/compliance" class="card-link"
             >Access compliance ledger →</a
           >

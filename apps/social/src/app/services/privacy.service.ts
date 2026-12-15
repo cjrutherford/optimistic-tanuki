@@ -31,6 +31,7 @@ const REPORT_CONTENT_TYPES = new Set([
   'community',
   'message',
   'classified',
+  'video',
   'seller',
 ]);
 const REPORT_REASONS = new Set(Object.values(ReportReason));
@@ -187,6 +188,7 @@ export class PrivacyService {
       | 'profile'
       | 'community'
       | 'message'
+      | 'video'
       | 'classified'
       | 'seller',
     contentId: string,

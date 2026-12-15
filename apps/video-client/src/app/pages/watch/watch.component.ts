@@ -1,4 +1,14 @@
-import { Component, OnInit } from '@angular/core';
+import { WatchHistory } from '../../state/watch-history';
+import { ChannelMembership } from '../../state/channel-membership';
+import { AuthStateService } from '../../state/auth-state.service';
+import { ReportDialogComponent } from '@optimistic-tanuki/social-ui';
+import {
+  ButtonComponent,
+  StateMessageComponent,
+} from '@optimistic-tanuki/common-ui';
+import { Component, DestroyRef, inject, OnInit } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { catchError, distinctUntilChanged, map, of, switchMap } from 'rxjs';
 import { CommonModule } from '@angular/common';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { VideoService } from '../../services/video.service';
@@ -12,7 +22,11 @@ import { GlassFogComponent } from '@optimistic-tanuki/motion-ui';
 @Component({
   selector: 'video-watch',
   standalone: true,
+  providers: [ChannelMembership],
   imports: [
+    ButtonComponent,
+    ReportDialogComponent,
+    StateMessageComponent,
     CommonModule,
     RouterLink,
     VideoPlayerComponent,
@@ -27,13 +41,18 @@ import { GlassFogComponent } from '@optimistic-tanuki/motion-ui';
 
       <div class="watch-content">
         <div class="video-container" *ngIf="video">
+          <lib-report-dialog
+            *ngIf="reporting"
+            contentType="video"
+            [contentId]="video.id"
+            (closeDialog)="reporting = false"
+          />
           <video-player
-            [videoUrl]="getVideoUrl(video.playbackAssetId || video.assetId)"
+            [videoUrl]="getVideoUrl(video.playbackAssetId)"
             [hlsUrl]="getHlsUrl(video.hlsManifestAssetId)"
             [title]="video.title"
             [description]="video.description"
-            (play)="onVideoPlay()"
-            (ended)="onVideoEnded()"
+            (playing)="onVideoPlay()"
           ></video-player>
 
           <div class="video-metadata">
@@ -44,8 +63,19 @@ import { GlassFogComponent } from '@optimistic-tanuki/motion-ui';
             </div>
 
             <div class="video-actions">
+              <otui-button
+                *ngIf="auth.isAuthenticated; else signIn"
+                variant="text"
+                (action)="reporting = true"
+                >Report video</otui-button
+              >
+              <ng-template #signIn
+                ><a routerLink="/login">Sign in to report</a></ng-template
+              >
               <button
                 class="action-button"
+                aria-label="Like video"
+                [attr.aria-pressed]="isLiked"
                 [class.active]="isLiked"
                 (click)="toggleLike()"
               >
@@ -63,24 +93,32 @@ import { GlassFogComponent } from '@optimistic-tanuki/motion-ui';
         <div class="channel-section" *ngIf="video?.channel">
           <channel-header
             [channel]="video!.channel!"
-            [isSubscribed]="isSubscribed"
-            (subscribe)="onSubscribe($event)"
-            (unsubscribe)="onUnsubscribe($event)"
-          ></channel-header>
+            [showSubscription]="membership.visible()"
+            [subscribing]="membership.busy()"
+            [isSubscribed]="membership.subscribed()"
+            (subscribe)="membership.change(true)"
+            (unsubscribe)="membership.change(false)"
+          ></channel-header
+          ><otui-state-message
+            *ngIf="membership.error()"
+            kind="error"
+            [headline]="membership.error()"
+          />
         </div>
 
-        <div class="related-videos">
-          <h3>Related Videos</h3>
-          <!-- Related videos would go here -->
-        </div>
-
-        <div *ngIf="loading" class="loading">
-          <p>Loading video...</p>
-        </div>
-
-        <div *ngIf="error" class="error">
-          <p>{{ error }}</p>
-        </div>
+        <otui-state-message
+          *ngIf="loading"
+          kind="loading"
+          headline="Loading video…"
+        />
+        <otui-state-message
+          *ngIf="error"
+          kind="error"
+          [headline]="error"
+          body="Check the link or try again later."
+        >
+          <a slot="actions" routerLink="/">Browse videos</a>
+        </otui-state-message>
       </div>
     </div>
   `,
@@ -176,33 +214,14 @@ import { GlassFogComponent } from '@optimistic-tanuki/motion-ui';
         margin-bottom: 2rem;
       }
 
-      .related-videos {
-        margin-top: 2rem;
-      }
-
-      .related-videos h3 {
-        font-family: var(--font-heading, system-ui);
-        font-size: 1.25rem;
-        font-weight: 700;
-        margin-bottom: 1rem;
-        padding-left: 1rem;
-        border-left: 3px solid var(--accent, #6366f1);
-        color: var(--foreground);
-      }
-
-      .loading,
-      .error {
-        text-align: center;
-        padding: 3rem;
-        font-size: 1.125rem;
-        color: rgba(var(--foreground-rgb, 232, 232, 236), 0.6);
-      }
-
-      .error {
-        color: var(--danger, #ef4444);
-      }
-
       @media (max-width: 768px) {
+        .watch-page {
+          padding: 0.75rem;
+        }
+        .video-stats,
+        .video-actions {
+          flex-wrap: wrap;
+        }
         .video-metadata {
           flex-direction: column;
           align-items: flex-start;
@@ -218,12 +237,16 @@ import { GlassFogComponent } from '@optimistic-tanuki/motion-ui';
   ],
 })
 export class WatchComponent implements OnInit {
-  video: VideoDto | null = null;
+  readonly auth = inject(AuthStateService);
+  reporting = false;
+  private readonly destroyRef = inject(DestroyRef);
+  video: (VideoDto & { playbackAssetId: string }) | null = null;
   videoId: string | null = null;
   loading = false;
   error: string | null = null;
   isLiked = false;
-  isSubscribed = false;
+  readonly membership = inject(ChannelMembership);
+  private history = inject(WatchHistory);
   viewRecorded = false;
 
   constructor(
@@ -232,29 +255,38 @@ export class WatchComponent implements OnInit {
   ) {}
 
   ngOnInit() {
-    this.route.paramMap.subscribe((params) => {
-      this.videoId = params.get('id');
-      if (this.videoId) {
-        this.loadVideo(this.videoId);
-      }
-    });
-  }
-
-  loadVideo(id: string) {
-    this.loading = true;
-    this.error = null;
-
-    this.videoService.getVideo(id).subscribe({
-      next: (video) => {
-        this.video = video;
+    this.route.paramMap
+      .pipe(
+        map((params) => params.get('id')),
+        distinctUntilChanged(),
+        switchMap((id) => {
+          this.reporting = false;
+          this.videoId = id;
+          this.video = null;
+          this.viewRecorded = this.isLiked = false;
+          this.loading = true;
+          this.error = null;
+          return id
+            ? this.videoService.getVideo(id).pipe(catchError(() => of(null)))
+            : of(null);
+        }),
+        takeUntilDestroyed(this.destroyRef)
+      )
+      .subscribe((video) => {
         this.loading = false;
-      },
-      error: (err) => {
-        this.error = 'Failed to load video';
-        this.loading = false;
-        console.error('Error loading video:', err);
-      },
-    });
+        const playbackAssetId = video?.playbackAssetId?.trim();
+        if (
+          !video ||
+          video.id !== this.videoId ||
+          video.processingStatus !== 'ready' ||
+          !playbackAssetId
+        ) {
+          this.error = 'Video unavailable for playback';
+          return;
+        }
+        this.video = { ...video, playbackAssetId };
+        void this.membership.load(video.channel);
+      });
   }
 
   getVideoUrl(assetId: string): string {
@@ -266,49 +298,33 @@ export class WatchComponent implements OnInit {
   }
 
   onVideoPlay() {
-    // Record view only once
-    if (!this.viewRecorded && this.videoId) {
-      this.videoService.incrementViewCount(this.videoId).subscribe({
-        next: () => {
-          this.viewRecorded = true;
-          if (this.video) {
-            this.video.viewCount++;
-          }
-        },
-        error: (err) => console.error('Failed to record view:', err),
-      });
-    }
-  }
-
-  onVideoEnded() {
-    console.log('Video ended');
-    // Could load next video or suggestions
+    const video = this.video;
+    if (!video || this.viewRecorded) return;
+    this.viewRecorded = true;
+    this.history.record(video.id);
+    this.videoService.incrementViewCount(video.id).subscribe({
+      next: () => video.viewCount++,
+      error: () => {
+        if (this.video === video) this.viewRecorded = false;
+      },
+    });
   }
 
   toggleLike() {
-    if (!this.videoId) return;
-
-    if (this.isLiked) {
-      this.videoService.unlikeVideo(this.videoId).subscribe({
-        next: () => {
-          this.isLiked = false;
-          if (this.video) {
-            this.video.likeCount--;
-          }
-        },
-        error: (err) => console.error('Failed to unlike video:', err),
-      });
-    } else {
-      this.videoService.likeVideo(this.videoId).subscribe({
-        next: () => {
-          this.isLiked = true;
-          if (this.video) {
-            this.video.likeCount++;
-          }
-        },
-        error: (err) => console.error('Failed to like video:', err),
-      });
-    }
+    const video = this.video;
+    if (!video) return;
+    const liked = !this.isLiked;
+    const request = liked
+      ? this.videoService.likeVideo(video.id)
+      : this.videoService.unlikeVideo(video.id);
+    request.subscribe({
+      next: () => {
+        if (this.video !== video || this.isLiked === liked) return;
+        this.isLiked = liked;
+        video.likeCount += liked ? 1 : -1;
+      },
+      error: () => console.error('Failed to update video like'),
+    });
   }
 
   shareVideo() {
@@ -319,16 +335,5 @@ export class WatchComponent implements OnInit {
         () => alert('Failed to copy link')
       );
     }
-  }
-
-  onSubscribe(channelId: string) {
-    // Would need user info from auth service
-    console.log('Subscribe to channel:', channelId);
-    this.isSubscribed = true;
-  }
-
-  onUnsubscribe(channelId: string) {
-    console.log('Unsubscribe from channel:', channelId);
-    this.isSubscribed = false;
   }
 }

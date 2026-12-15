@@ -141,3 +141,14 @@ single running variable.
 4. Ordinary recursive calls cost a stack frame per call; whether that cost
    can be eliminated is language- and shape-specific, and is the whole
    subject of the next lesson.
+
+## Check your understanding
+
+A countdown calls itself with one less each time. What must be true for a start of three to terminate?
+
+<details>
+<summary>Compare your answer</summary>
+
+It must return without another call at a base case such as zero. The calls then visit three, two, one and zero before unwinding.
+
+</details>

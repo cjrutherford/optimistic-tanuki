@@ -273,10 +273,10 @@ launch_reconfigure_console() {
   open_browser "http://localhost:${SETUP_PORT}"
 }
 
-start_full_stack() {
-  log "Starting full platform stack..."
-  (cd "$WORKSPACE_ROOT" && docker compose up -d) || die "Platform startup failed"
-  log "Full stack started"
+start_configured_stack() {
+  log "Starting configured services..."
+  node "$SCRIPT_DIR/start-configured-services.cjs" "$WORKSPACE_ROOT" || die "Platform startup failed"
+  log "Configured services started"
   open_browser "http://localhost:${OWNER_CONSOLE_PORT}"
 }
 
@@ -305,15 +305,15 @@ main() {
     setup|start|run)
       check_prerequisites || die "Prerequisites not met"
 
-      if is_owner_console_running; then
+      if is_setup_complete && is_owner_console_running; then
         log "Owner console is already running at http://localhost:${OWNER_CONSOLE_PORT}"
         open_browser "http://localhost:${OWNER_CONSOLE_PORT}"
         exit 0
       fi
 
       if is_setup_complete; then
-        log "Setup already complete — starting full stack"
-        start_full_stack
+        log "Setup already complete — starting configured services"
+        start_configured_stack
         exit 0
       fi
 
@@ -321,7 +321,7 @@ main() {
 
       wait_for_setup_completion
       stop_setup_console
-      start_full_stack
+      start_configured_stack
       ;;
     "")
       main setup

@@ -1,7 +1,8 @@
+import { DOCUMENT } from '@angular/common';
 import { Injectable, inject } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { API_BASE_URL } from '@optimistic-tanuki/ui-models';
-import { Observable } from 'rxjs';
+import { Observable, map, of, switchMap } from 'rxjs';
 import {
   Appointment,
   Availability,
@@ -43,6 +44,7 @@ export * from './business-api.models';
   providedIn: 'root',
 })
 export class BusinessApiService {
+  private readonly document = inject(DOCUMENT);
   private readonly http = inject(HttpClient);
   private readonly auth = inject(BusinessAuthService);
   private readonly apiBaseUrl =
@@ -91,14 +93,46 @@ export class BusinessApiService {
   }
 
   getBlogPosts(catalogId: string): Observable<BusinessBlogPost[]> {
-    return this.http.get<BusinessBlogPost[]>(
-      `${this.apiBaseUrl}/blog/catalogs/${encodeURIComponent(catalogId)}/posts`
-    );
+    return this.http
+      .get<Array<{ id: string; title: string; content: string }>>(
+        `${this.apiBaseUrl}/blog/catalogs/${encodeURIComponent(
+          catalogId
+        )}/posts`
+      )
+      .pipe(
+        map((posts) =>
+          posts.map((post) => {
+            // Extract text from inert markup. Never attach author HTML to the page.
+            const template = this.document.createElement('template');
+            template.innerHTML = post.content;
+            template.content
+              .querySelectorAll('script, style')
+              .forEach((node) => node.remove());
+            return {
+              id: post.id,
+              name: post.title,
+              description: template.content.textContent?.trim() ?? '',
+            };
+          })
+        )
+      );
   }
 
-  getOwnerProducts(ownerId: string): Observable<BusinessStoreProduct[]> {
+  getOwnerProducts(
+    ownerId: string,
+    workspaceSlug?: string | null
+  ): Observable<BusinessStoreProduct[]> {
+    if (!workspaceSlug) {
+      return this.getSiteConfig().pipe(
+        switchMap(({ config }) => {
+          const slug = config?.site?.slug;
+          return slug ? this.getOwnerProducts(ownerId, slug) : of([]);
+        })
+      );
+    }
     return this.http.get<BusinessStoreProduct[]>(
-      `${this.apiBaseUrl}/store/products/owner/${ownerId}`
+      `${this.apiBaseUrl}/store/products/owner/${ownerId}`,
+      { params: { workspaceSlug }, headers: this.authHeaders() }
     );
   }
 
@@ -205,19 +239,22 @@ export class BusinessApiService {
 
   submitContactLead(
     payload: BusinessContactLeadSubmission,
-    routingProfileId?: string
-  ): Observable<{ message: string; leadId: string | null }> {
-    return this.http.post<{ message: string; leadId: string | null }>(
-      `${this.apiBaseUrl}/contact`,
-      {
-        ...payload,
-        appScope: 'business-site',
-        routingProfileId,
-        sourceLabel: 'Business Site',
-      },
-      {
-        headers: this.clientAuthHeaders(),
-      }
+    siteSlug: string
+  ): Observable<{ message: string; leadId: string }> {
+    return this.createLeadIntake({
+      siteSlug,
+      name: payload.name,
+      email: payload.email,
+      phone: payload.phone,
+      goal: payload.subject?.trim() || 'General inquiry',
+      context: [payload.company, payload.message, payload.sourcePage]
+        .filter(Boolean)
+        .join('\n'),
+    }).pipe(
+      map((lead) => {
+        if (!lead?.id) throw new Error('Missing contact receipt');
+        return { message: 'Contact received', leadId: lead.id };
+      })
     );
   }
 

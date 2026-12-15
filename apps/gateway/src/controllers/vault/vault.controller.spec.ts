@@ -111,6 +111,7 @@ describe('VaultController', () => {
             tenantId: 'wirepro-cpa',
             documentId: 'drop-token-123',
             purpose: VAULT_TOKEN_PURPOSES.DOCUMENT_DROP,
+            recipientUserId: 'client',
             jti: 'jti-drop',
             iat: 1700000000,
             exp: 1999999999,
@@ -120,6 +121,7 @@ describe('VaultController', () => {
             tenantId: 'wirepro-cpa',
             documentId: 'escrow-42',
             purpose: VAULT_TOKEN_PURPOSES.ESCROW_WIRE,
+            recipientUserId: 'client',
             jti: 'jti-escrow',
             iat: 1700000000,
             exp: 1999999999,
@@ -185,6 +187,7 @@ describe('VaultController', () => {
         if (pattern === VAULT_ISSUE_TOKEN) {
           return of({
             token: 'issued-test-token',
+            recipientUserId: 'client',
             jti: 'jti-issued',
             tenantId: 'wirepro-cpa',
             documentId: 'drop-99',
@@ -276,6 +279,7 @@ describe('VaultController', () => {
   it('drops confidential client document and produces chained SHA-256 audit record', async () => {
     const mockReq = {
       tenantId: 'wirepro-cpa',
+      user: { userId: 'client', profileId: 'client' },
       ip: '127.0.0.1',
       antivirusStatus: 'clean',
     };
@@ -307,7 +311,7 @@ describe('VaultController', () => {
     expect(response.documentId).toBe('drop-token-123');
     expect(response.fileName).toBe('IRS-Form-1040.pdf');
     expect(response.antivirusStatus).toBe('clean');
-    expect(response.wispCompliant).toBe(true);
+    expect(response.wispCompliant).toBe(false);
     expect(response.chainedHash).toBeDefined();
     expect(response.chainedHash.length).toBe(64);
   });
@@ -335,6 +339,7 @@ describe('VaultController', () => {
       },
       {
         tenantId: 'wirepro-cpa',
+        user: { userId: 'client', profileId: 'client' },
         ip: '127.0.0.1',
         antivirusStatus: 'clean',
       }
@@ -359,6 +364,7 @@ describe('VaultController', () => {
         },
         {
           tenantId: 'wirepro-cpa',
+          user: { userId: 'client', profileId: 'client' },
           ip: '127.0.0.1',
           antivirusStatus: 'clean',
         }
@@ -379,6 +385,7 @@ describe('VaultController', () => {
         },
         {
           tenantId: 'wirepro-cpa',
+          user: { userId: 'client', profileId: 'client' },
           ip: '127.0.0.1',
           antivirusStatus: 'clean',
         }
@@ -399,6 +406,7 @@ describe('VaultController', () => {
         },
         {
           tenantId: 'wirepro-cpa',
+          user: { userId: 'client', profileId: 'client' },
           ip: '127.0.0.1',
           antivirusStatus: 'clean',
           file: {
@@ -446,6 +454,7 @@ describe('VaultController', () => {
         },
         {
           tenantId: 'wirepro-cpa',
+          user: { userId: 'client', profileId: 'client' },
           ip: '127.0.0.1',
         }
       )
@@ -488,7 +497,10 @@ describe('VaultController', () => {
         token: escrowToken,
         otpCode: '123456',
       },
-      { tenantId: 'wirepro-cpa' }
+      {
+        tenantId: 'wirepro-cpa',
+        user: { userId: 'client', profileId: 'client' },
+      }
     );
 
     expect(financeClientMock.send).toHaveBeenCalledWith(
@@ -834,7 +846,12 @@ describe('VaultController', () => {
           'utf8'
         ).toString('base64'),
       },
-      { tenantId: 'wirepro-cpa', ip: '127.0.0.1', antivirusStatus: 'clean' }
+      {
+        tenantId: 'wirepro-cpa',
+        user: { userId: 'client', profileId: 'client' },
+        ip: '127.0.0.1',
+        antivirusStatus: 'clean',
+      }
     );
 
     const ingest = complianceAuditClientMock.send.mock.calls.find(
@@ -863,7 +880,12 @@ describe('VaultController', () => {
         mimeType: 'application/pdf',
         fileBase64: Buffer.from('%PDF-1.7\n', 'utf8').toString('base64'),
       },
-      { tenantId: 'wirepro-cpa', ip: '127.0.0.1', antivirusStatus: 'clean' }
+      {
+        tenantId: 'wirepro-cpa',
+        user: { userId: 'client', profileId: 'client' },
+        ip: '127.0.0.1',
+        antivirusStatus: 'clean',
+      }
     );
 
     const ingest = complianceAuditClientMock.send.mock.calls.find(
@@ -985,7 +1007,11 @@ describe('VaultController', () => {
           mimeType: 'application/pdf',
           fileBase64: Buffer.from('secret').toString('base64'),
         },
-        { tenantId: 'wirepro-cpa', antivirusStatus: 'clean' }
+        {
+          tenantId: 'wirepro-cpa',
+          user: { userId: 'client', profileId: 'client' },
+          antivirusStatus: 'clean',
+        }
       )
     ).rejects.toThrow();
     expect(complianceAuditClientMock.send).not.toHaveBeenCalled();
@@ -996,7 +1022,10 @@ describe('VaultController', () => {
       controller.verifyEscrowOtp(
         escrowToken,
         { token: escrowToken, otpCode: '' },
-        { tenantId: 'wirepro-cpa' }
+        {
+          tenantId: 'wirepro-cpa',
+          user: { userId: 'client', profileId: 'client' },
+        }
       )
     ).rejects.toThrow();
     const escrowCalls = financeClientMock.send.mock.calls.filter(
@@ -1013,7 +1042,11 @@ describe('VaultController', () => {
       mimeType: 'application/pdf',
       fileBase64: Buffer.from('secret').toString('base64'),
     };
-    const req = { tenantId: 'wirepro-cpa', antivirusStatus: 'clean' };
+    const req = {
+      tenantId: 'wirepro-cpa',
+      user: { userId: 'client', profileId: 'client' },
+      antivirusStatus: 'clean',
+    };
 
     await controller.dropDocument(dropToken, dto, req);
     complianceAuditClientMock.send.mockClear();
@@ -1037,7 +1070,11 @@ describe('VaultController', () => {
           mimeType: 'application/pdf',
           fileBase64: Buffer.from('secret').toString('base64'),
         },
-        { tenantId: 'wirepro-cpa', antivirusStatus: 'clean' }
+        {
+          tenantId: 'wirepro-cpa',
+          user: { userId: 'client', profileId: 'client' },
+          antivirusStatus: 'clean',
+        }
       )
     ).rejects.toThrow(ForbiddenException);
     expect(complianceAuditClientMock.send).not.toHaveBeenCalled();
@@ -1071,7 +1108,11 @@ describe('VaultController', () => {
         fileBase64: Buffer.from('secret').toString('base64'),
         tenantId: 'attacker-tenant',
       } as never,
-      { antivirusStatus: 'clean' }
+      {
+        tenantId: 'wirepro-cpa',
+        user: { userId: 'client', profileId: 'client' },
+        antivirusStatus: 'clean',
+      }
     );
 
     expect(complianceAuditClientMock.send).toHaveBeenCalledWith(
@@ -1087,7 +1128,10 @@ describe('VaultController', () => {
       controller.verifyEscrowOtp(
         escrowToken,
         { token: escrowToken, otpCode: '123456' },
-        { tenantId: 'wirepro-cpa' }
+        {
+          tenantId: 'wirepro-cpa',
+          user: { userId: 'client', profileId: 'client' },
+        }
       )
     ).rejects.toThrow();
 
@@ -1096,7 +1140,10 @@ describe('VaultController', () => {
       controller.verifyEscrowOtp(
         escrowToken,
         { token: escrowToken, otpCode: '123456' },
-        { tenantId: 'wirepro-cpa' }
+        {
+          tenantId: 'wirepro-cpa',
+          user: { userId: 'client', profileId: 'client' },
+        }
       )
     ).resolves.toBeDefined();
   });
@@ -1106,7 +1153,10 @@ describe('VaultController', () => {
     const request = [
       escrowToken,
       { token: escrowToken, otpCode: '123456' },
-      { tenantId: 'wirepro-cpa' },
+      {
+        tenantId: 'wirepro-cpa',
+        user: { userId: 'client', profileId: 'client' },
+      },
     ] as const;
 
     await controller.verifyEscrowOtp(...request);
@@ -1150,12 +1200,19 @@ describe('VaultController', () => {
         mimeType: 'application/pdf',
         fileBase64: Buffer.from('secret').toString('base64'),
       },
-      { tenantId: 'wirepro-cpa', antivirusStatus: 'clean' }
+      {
+        tenantId: 'wirepro-cpa',
+        user: { userId: 'client', profileId: 'client' },
+        antivirusStatus: 'clean',
+      }
     );
     await controller.verifyEscrowOtp(
       escrowToken,
       { token: escrowToken, otpCode: '123456' },
-      { tenantId: 'wirepro-cpa' }
+      {
+        tenantId: 'wirepro-cpa',
+        user: { userId: 'client', profileId: 'client' },
+      }
     );
 
     const tokenLifecycle = financeClientMock.send.mock.calls.filter(
@@ -1203,43 +1260,41 @@ describe('VaultController', () => {
     expect(enrolled.enrollmentUri).toContain('otpauth://totp/');
   });
 
-  it('dispatches an SMS code only for a valid escrow token', async () => {
-    const sent = await controller.requestEscrowSmsOtp(escrowToken, {
-      token: escrowToken,
-      phoneNumber: '+19125550100',
-    });
-
-    expect(sent).toEqual(
-      expect.objectContaining({ sent: true, expiresAt: expect.any(String) })
-    );
-    expect(financeClientMock.send).toHaveBeenCalledWith(
-      VAULT_REQUEST_WIRE_SMS_OTP,
-      expect.objectContaining({
-        token: 'escrow-42',
+  it('does not allow callers to select the destination for an escrow code', async () => {
+    await expect(
+      controller.requestEscrowSmsOtp(escrowToken, { phoneNumber: '5550100' })
+    ).rejects.toThrow(ForbiddenException);
+    expect(financeClientMock.send).not.toHaveBeenCalled();
+  });
+  it('denies a different signed-in recipient before spending a drop', async () => {
+    await expect(
+      controller.dropDocument(dropToken, {} as never, {
         tenantId: 'wirepro-cpa',
-        phoneNumber: '+19125550100',
+        user: { userId: 'other', profileId: 'other' },
       })
+    ).rejects.toThrow(ForbiddenException);
+    expect(tokenStates.get(dropToken)?.consumed).toBe(false);
+  });
+  it('does not issue a receipt when storage fails', async () => {
+    complianceAuditClientMock.send.mockReturnValue(
+      throwError(() => new Error('write failed'))
+    );
+    await expect(
+      controller.dropDocument(
+        dropToken,
+        { fileName: 'trial.txt', fileBase64: 'YQ==' } as never,
+        {
+          tenantId: 'wirepro-cpa',
+          user: { userId: 'client', profileId: 'client' },
+          antivirusStatus: 'clean',
+        }
+      )
+    ).rejects.toThrow('write failed');
+    expect(complianceAuditClientMock.send).not.toHaveBeenCalledWith(
+      VAULT_APPEND_AUDIT_EVENT,
+      expect.anything()
     );
   });
-
-  it('rejects SMS dispatch without a phone number', async () => {
-    await expect(
-      controller.requestEscrowSmsOtp(escrowToken, {
-        token: escrowToken,
-        phoneNumber: '  ',
-      })
-    ).rejects.toThrow(BadRequestException);
-  });
-
-  it('rejects SMS dispatch for an unknown token', async () => {
-    await expect(
-      controller.requestEscrowSmsOtp('unknown-token', {
-        token: 'unknown-token',
-        phoneNumber: '+19125550100',
-      })
-    ).rejects.toThrow(UnauthorizedException);
-  });
-
   it('reports the Twilio provider status to staff', async () => {
     const status = await controller.twilioStatus({
       user: { userId: 'staff-1', profileId: 'profile-1' },
@@ -1256,6 +1311,7 @@ describe('VaultController', () => {
       {
         tenantId: 'attacker-tenant',
         documentId: 'drop-99',
+        recipientUserId: 'client',
         purpose: VAULT_TOKEN_PURPOSES.DOCUMENT_DROP,
       }
     );

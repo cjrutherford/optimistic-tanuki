@@ -1,0 +1,23 @@
+[Unit]
+Description=Forward sanitized Tanuki public edge events over Tailscale
+After=network-online.target tailscaled.service docker.service
+Wants=network-online.target
+
+[Service]
+DynamicUser=yes
+StateDirectory=ot-edge
+LoadCredential=token:/etc/ot-edge/token
+ExecStart=/usr/bin/python3 -I /usr/local/lib/ot-edge/forward.py
+Restart=always
+RestartSec=5
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+RestrictAddressFamilies=AF_INET AF_UNIX
+IPAddressDeny=any
+IPAddressAllow=100.110.139.111/32
+
+[Install]
+WantedBy=multi-user.target

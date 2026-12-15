@@ -122,3 +122,14 @@ still stay responsive) stops being mysterious.
 3. Pure data-parallel work can be parallel with almost none of the structuring concerns concurrency is about
 4. Adding concurrency primitives does not guarantee a speedup: that depends on cores and contention, not syntax
 5. Concurrency's payoff is often responsiveness, not throughput; parallelism's payoff is throughput
+
+## Check your understanding
+
+One worker starts a second task while the first waits for a file. Does that prove the tasks ran in parallel?
+
+<details>
+<summary>Compare your answer</summary>
+
+No. Both tasks made progress in overlapping periods, but a single worker may have executed only one instruction stream at a time.
+
+</details>

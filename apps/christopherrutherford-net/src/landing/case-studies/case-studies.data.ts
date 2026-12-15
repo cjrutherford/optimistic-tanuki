@@ -53,7 +53,7 @@ export const CASE_STUDIES: CaseStudy[] = [
     evidence:
       'CI runs migration governance, API-client drift checks, formatting, affected lint, test and build, and the Go inventory tests. Architecture notes document the Nx boundaries and the delivery pipeline.',
     status:
-      'Public AGPL monorepo, actively developed · no tagged releases · applications range from alpha to stable',
+      'Public AGPL repository. Optimistic Tanuki, Towne Square and Forge of Will are publicly deployed. Other applications are in development or used internally.',
     repoHref: 'https://github.com/cjrutherford/optimistic-tanuki',
     architectureHref:
       'https://github.com/cjrutherford/optimistic-tanuki/blob/main/docs/architecture/nx-boundaries.md',

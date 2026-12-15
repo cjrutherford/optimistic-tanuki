@@ -149,3 +149,14 @@ that deals with severity. This lesson is only about the plumbing.
 4. When reading unfamiliar syntax for either design, ask "does this stop
    the function here and hand back a value, or does it leave immediately
    and go looking for a handler"
+
+## Check your understanding
+
+How does a caller learn about failure when a parser returns a result value versus throwing an exception?
+
+<details>
+<summary>Compare your answer</summary>
+
+With a result the caller branches on success or failure. An exception instead transfers control to a matching handler, possibly further up the call stack.
+
+</details>

@@ -112,3 +112,14 @@ doors are ultimately reading from the same source and will eventually agree.
 2. Check whether software is account-backed or device-only before relying on it to carry information to a new device.
 3. If a feature seems missing, check other doors into the same account before concluding it does not exist.
 4. Treat sign-in problems as either a credentials mismatch or a server problem, not as evidence that your account or its data is gone.
+
+## Check your understanding
+
+You remove a shopping app from your phone. Why can you still see your orders on the website?
+
+<details>
+<summary>Compare your answer</summary>
+
+The app was one way to reach the account. The service keeps the order history, so removing the app leaves the account and its orders in place.
+
+</details>

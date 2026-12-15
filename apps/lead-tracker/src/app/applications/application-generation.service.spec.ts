@@ -59,6 +59,16 @@ describe('ApplicationGenerationService', () => {
       expect(result.evidence.clean).toBe(true);
     });
 
+    it('uses only verified skills for a sparse profile without role history', async () => {
+      const draft = await service.generate(
+        { skills: ['TypeScript'] } as UserOnboardingProfile,
+        lead,
+        1
+      );
+      expect(draft.coverLetter.opening).toContain('TypeScript');
+      expect(draft.evidence.clean).toBe(true);
+    });
+
     it('orders highlights by how many posting terms they match', async () => {
       const graphqlHeavy = {
         ...lead,
@@ -129,7 +139,10 @@ describe('ApplicationGenerationService', () => {
 
     it('removes the fabricated cover-letter claim', async () => {
       const result = await service.generate(profile, lead, 1);
-      expect(result.coverLetter.body).toHaveLength(0);
+      expect(result.coverLetter.body).toEqual(
+        profile.resumeRoleSummaries![0].highlights
+      );
+      expect(result.coverLetter.body.join(' ')).not.toContain('Kubernetes');
     });
 
     it('reports what it removed rather than hiding it', async () => {
@@ -139,6 +152,37 @@ describe('ApplicationGenerationService', () => {
       expect(result.evidence.removedClaims.length).toBeGreaterThan(0);
       expect(result.evidence.removedClaims.join(' ')).toContain('Initech');
     });
+  });
+
+  it('restores verified content and reports fallback when both model drafts are rejected', async () => {
+    const generateJson = jest
+      .fn()
+      .mockResolvedValueOnce({
+        skills: ['TypeScript Development'],
+        summary: 'Unsupported Kubernetes architect',
+        roles: [],
+        certifications: [],
+      })
+      .mockResolvedValueOnce({
+        opening: 'Invented Kubernetes claims',
+        body: ['Built 5000 clusters'],
+      });
+    const service = new ApplicationGenerationService({
+      isAvailable: true,
+      generateJson,
+    } as never);
+    const result = await service.generate(
+      {
+        skills: ['TypeScript'],
+        resumeDerivedExperience: ['Built TypeScript applications'],
+      } as UserOnboardingProfile,
+      lead,
+      1
+    );
+    expect(result.modelGenerated).toBe(false);
+    expect(result.resume.skills).toEqual(['TypeScript']);
+    expect(result.coverLetter.body).toEqual(['Built TypeScript applications']);
+    expect(result.evidence.clean).toBe(false);
   });
 
   describe('when the model call fails', () => {

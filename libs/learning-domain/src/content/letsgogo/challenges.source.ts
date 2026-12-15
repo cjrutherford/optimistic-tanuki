@@ -315,7 +315,7 @@ func main() {
     wg.Wait()
     fmt.Println("All done!")
 }`,
-    expectedOutput: 'All done!',
+    expectedOutput: 'Done\nDone\nDone\nAll done!',
     validationPattern: 'All done!',
     hints: [
       'Use `wg.Add(1)` before each goroutine',
@@ -380,7 +380,7 @@ func main() {
     
     // Use select to receive first message
 }`,
-    expectedOutput: 'ch1',
+    validationPattern: '^ch[12]$',
     hints: [
       'Use `select { case msg := <-ch1: ... case msg := <-ch2: ... }`',
       'Select picks the first ready case',
@@ -489,30 +489,8 @@ func main() {
     fmt.Println(counter)
 }`,
     expectedOutput: '1000',
-    testCode: `package main
-
-import (
-	"sync"
-	"sync/atomic"
-	"testing"
-)
-
-func TestAtomicIncrement(t *testing.T) {
-	var counter int64
-	var wg sync.WaitGroup
-	for i := 0; i < 100; i++ {
-		wg.Add(1)
-		go func() {
-			defer wg.Done()
-			atomic.AddInt64(&counter, 1)
-		}()
-	}
-	wg.Wait()
-	if counter != 100 {
-		t.Errorf("input (100 atomic increments): expected counter == 100, got %d", counter)
-	}
-}`,
-    executionMode: 'test',
+    testCode: ``,
+    executionMode: 'run',
     hints: [
       'Use `atomic.AddInt64(&counter, 1)` to add atomically',
       'Import "sync/atomic" package',
@@ -556,7 +534,7 @@ func TestAdd(t *testing.T) {
     lessonSlug: 'table-tests',
     title: 'Table-Driven Addition',
     description:
-      'Write a table-driven test for Add with test cases: (1,2,3), (0,0,0), (-1,1,0), (10,20,30).',
+      'Complete the Add table with rows (1,2,3), (0,0,0), (-1,1,0), (10,20,30). Give each case a distinct name.',
     starterCode: `package main
 
 import "testing"
@@ -574,9 +552,10 @@ func TestAddTable(t *testing.T) {
         // Add test cases
     }
     
+    if len(tests) != 4 { t.Fatal("Provide all four rows") }
     for _, tt := range tests {
         t.Run(tt.name, func(t *testing.T) {
-            // Test each case
+            if Add(tt.a, tt.b) != tt.want { t.Error("wrong sum") }
         })
     }
 }`,
@@ -606,7 +585,8 @@ func Add(a, b int) int {
 
 func BenchmarkAdd(b *testing.B) {
     for i := 0; i < b.N; i++ {
-        Add(1, 2)
+        // TODO: replace this line with a call to Add
+        panic("missing benchmark operation")
     }
 }`,
     expectedOutput: 'PASS',
@@ -626,14 +606,14 @@ func BenchmarkAdd(b *testing.B) {
     lessonSlug: 'escape-analysis',
     title: 'Stack vs Heap',
     description:
-      'Create a function that returns a pointer to a local variable. This will escape to heap. Print the pointer address (non-zero).',
+      'Return a pointer to a local integer initialized to 42. Dereference it in main and print its value.',
     starterCode: `package main
 
 import "fmt"
 
 func newInt() *int {
-    i := 42
-    return &i // i escapes to heap!
+    // TODO: return the address of a local integer set to 42
+    return nil
 }
 
 func main() {
@@ -700,7 +680,7 @@ func TestHelloHandler(t *testing.T) {
 	rec := httptest.NewRecorder()
 	hello(rec, req)
 	if rec.Body.String() != "Hello, World!" {
-		t.Errorf("GET /: expected body "Hello, World!", got %q", rec.Body.String())
+		t.Errorf("GET /: expected body 'Hello, World!', got %q", rec.Body.String())
 	}
 }`,
     executionMode: 'test',
@@ -729,7 +709,7 @@ import (
 
 func main() {
     s := "Hello World"
-    if strings.Contains(s, "World") {
+    if /* TODO: use strings.Contains */ false {
         fmt.Println("found")
     } else {
         fmt.Println("not found")
@@ -749,31 +729,42 @@ func main() {
   {
     id: 'pkg-01',
     lessonSlug: 'web-frameworks',
-    title: 'Gin Route',
+    title: 'Route a ping request',
     description:
-      'Write code that would set up a Gin router with a GET /ping endpoint returning JSON {"message": "pong"}. (Just show the setup)',
+      'Use http.NewServeMux to register GET /ping. Return status 200 and JSON {"message":"pong"}. Other paths must return 404.',
     starterCode: `package main
 
-import "github.com/gin-gonic/gin"
+import "net/http"
 
-func main() {
-    r := gin.Default()
-    
-    r.GET("/ping", func(c *gin.Context) {
-        c.JSON(200, gin.H{
-            "message": "pong",
-        })
-    })
-    
-    // Would run: r.Run()
-    println("Gin server configured")
+func router() http.Handler {
+    mux := http.NewServeMux()
+    // TODO: register the route
+    return mux
 }`,
-    expectedOutput: 'Gin server configured',
+    expectedOutput: '',
     hints: [
-      'Use `gin.Default()` or `gin.New()` to create router',
-      'Use `r.GET(path, handler)` for GET routes',
-      'Use `c.JSON(status, object)` to return JSON',
+      'Use mux.HandleFunc("GET /ping", handler) and write JSON to the response.',
     ],
+    executionMode: 'test',
+    testCode: `package main
+
+import (
+    "testing"
+    "net/http/httptest"
+    "encoding/json"
+)
+
+func TestBehavior(t *testing.T) {
+    r := router()
+    w := httptest.NewRecorder()
+    r.ServeHTTP(w, httptest.NewRequest("GET", "/ping", nil))
+    var data map[string]string
+    if w.Code != 200 || json.Unmarshal(w.Body.Bytes(), &data) != nil || data["message"] != "pong" { t.Error("GET /ping should return a JSON pong") }
+    w = httptest.NewRecorder()
+    r.ServeHTTP(w, httptest.NewRequest("GET", "/other", nil))
+    if w.Code != 404 { t.Error("Unexpected route") }
+}`,
+    validationPattern: '',
     points: 15,
     difficulty: 'medium',
   },
@@ -784,24 +775,21 @@ func main() {
     lessonSlug: 'profiling',
     title: 'CPU Profile Setup',
     description:
-      'Set up code that would enable pprof for CPU profiling. Create a profile file and start CPU profiling.',
+      'Start CPU profiling to the provided file, check the error, defer stopping and print CPU profiling configured.',
     starterCode: `package main
 
 import (
+    "fmt"
     "os"
     "runtime/pprof"
 )
 
 func main() {
-    // Create CPU profile file
-    f, _ := os.Create("cpu.prof")
+    f, err := os.Create("cpu.prof")
+    if err != nil { panic(err) }
     defer f.Close()
-    
-    // Start CPU profiling
-    pprof.StartCPUProfile(f)
-    defer pprof.StopCPUProfile()
-    
-    println("CPU profiling configured")
+    // TODO: start profiling to f, check the error and defer stopping
+    fmt.Println("CPU profiling configured")
 }`,
     expectedOutput: 'CPU profiling configured',
     hints: [
@@ -835,7 +823,7 @@ func main() {
     
     // Print all zero values
 }`,
-    expectedOutput: '0 false 0 []',
+    expectedOutput: '0  false 0 []',
     hints: [
       'Zero values: int=0, string="", bool=false, float64=0.0, slice=nil',
       'Use fmt.Println(i, s, b, f, slice)',
@@ -849,11 +837,13 @@ func main() {
     lessonSlug: 'error-handling',
     title: 'Custom Error Types',
     description:
-      'Create a custom error type with an Is method. Implement a function that returns this error when a value is negative.',
+      'Implement checkPositive. Return the number and nil for nonnegative inputs. Otherwise return zero and a NegativeError containing the input. Its Is method should match ErrNegative.',
     starterCode: `package main
 
 import "errors"
 import "fmt"
+
+var ErrNegative = errors.New("negative")
 
 type NegativeError struct {
     Value int
@@ -864,7 +854,7 @@ func (e NegativeError) Error() string {
 }
 
 func (e NegativeError) Is(target error) bool {
-    return target == errors.New("negative")
+    return target == ErrNegative
 }
 
 func checkPositive(n int) (int, error) {
@@ -878,7 +868,7 @@ func main() {
     expectedOutput: 'negative value: -5',
     testCode: `package main
 
-import "testing"
+import ("testing"; "errors")
 
 func TestCheckPositiveSuccess(t *testing.T) {
 	res, err := checkPositive(10)
@@ -888,9 +878,12 @@ func TestCheckPositiveSuccess(t *testing.T) {
 }
 
 func TestCheckPositiveNegative(t *testing.T) {
-	_, err := checkPositive(-5)
-	if err == nil {
-		t.Errorf("input (-5): expected negative error, got nil")
+	value, err := checkPositive(-5)
+	if value != 0 || !errors.Is(err, ErrNegative) || err.Error() != "negative value: -5" {
+		t.Error("Preserve the negative input and match ErrNegative")
+	}
+	if n, err := checkPositive(0); n != 0 || err != nil {
+		t.Error("Zero is valid")
 	}
 }`,
     executionMode: 'test',
@@ -909,7 +902,7 @@ func TestCheckPositiveNegative(t *testing.T) {
     lessonSlug: 'how-gc-works',
     title: 'GC Triggers',
     description:
-      'Allocate many objects to trigger GC. Print GC stats using runtime/debug.FreeOSMemory.',
+      'Force garbage collection and release unused memory. Read runtime.MemStats and print Allocated: followed by a space, the byte count and " bytes".',
     starterCode: `package main
 
 import (
@@ -925,16 +918,15 @@ func main() {
     }
     
     // Force GC
-    runtime.GC()
-    debug.FreeOSMemory()
+    // TODO: collect and release memory
     
     var m runtime.MemStats
-    runtime.ReadMemStats(&m)
+    // TODO: read statistics into m
     
     fmt.Printf("Allocated: %d bytes\\n", m.Alloc)
 }`,
-    expectedOutput: 'Allocated:',
-    validationPattern: 'Allocated:',
+    expectedOutput: '',
+    validationPattern: '^Allocated: [1-9][0-9]* bytes$',
     hints: [
       'runtime.GC() triggers garbage collection',
       'runtime.ReadMemStats() reads memory statistics',
@@ -968,8 +960,7 @@ func buildGood(words []string) string {
     // Use strings.Builder
     var b strings.Builder
     for _, w := range words {
-        b.WriteString(w)
-        b.WriteString(" ")
+        // TODO: append w and a space
     }
     return b.String()
 }
@@ -1012,31 +1003,20 @@ func TestBuildGoodBuilder(t *testing.T) {
     lessonSlug: 'goroutines-101',
     title: 'Goroutine Leak Prevention',
     description:
-      'Create a function that starts a goroutine but uses a done channel to allow cancellation. Send on done after 1ms.',
+      'Start a worker waiting on done. After 1ms close done, wait for the worker to acknowledge cancellation, then print Timed out.',
     starterCode: `package main
 
-import (
-    "fmt"
-    "time"
-)
-
-func work(done chan<- bool) {
-    // Do some work
-    time.Sleep(10 * time.Millisecond)
-    done <- true
-}
+import ("fmt"; "time")
 
 func main() {
-    done := make(chan bool)
-    
-    go work(done)
-    
-    select {
-    case <-done:
-        fmt.Println("Work completed")
-    case <-time.After(1 * time.Millisecond):
-        fmt.Println("Timed out - would cancel")
-    }
+    done := make(chan struct{})
+    stopped := make(chan struct{})
+    go func() {
+        // TODO: wait for done and close stopped
+    }()
+    time.Sleep(time.Millisecond)
+    // TODO: signal cancellation and wait for stopped
+    fmt.Println("Timed out")
 }`,
     expectedOutput: 'Timed out',
     validationPattern: 'Timed out',
@@ -1053,13 +1033,13 @@ func main() {
     lessonSlug: 'channels',
     title: 'Buffered Channel',
     description:
-      'Create a buffered channel with capacity 3. Send 3 values without receiving. Print "Sent all" after.',
+      'Create a buffered string channel with capacity 3. Send three values before receiving. Print "Sent all 3 values" when full.',
     starterCode: `package main
 
 import "fmt"
 
 func main() {
-    ch := make(chan string, 3)
+    // TODO: create a buffered channel named ch
     
     ch <- "first"
     ch <- "second"
@@ -1086,13 +1066,13 @@ func main() {
     lessonSlug: 'testing-package',
     title: 'Test with Subtests',
     description:
-      'Write a test with subtests for a Multiply function. Test 2*3=6, 0*5=0, -1*4=-4.',
+      'Implement Multiply and use the supplied subtests to check positive, zero and negative products.',
     starterCode: `package main
 
 import "testing"
 
 func Multiply(a, b int) int {
-    return a * b
+    return 0 // TODO: implement multiplication
 }
 
 func TestMultiply(t *testing.T) {
@@ -1120,6 +1100,7 @@ func TestMultiply(t *testing.T) {
       'Each subtest gets a clean slate',
       'Use table-driven approach',
     ],
+    executionMode: 'test',
     points: 15,
     difficulty: 'medium',
   },
@@ -1130,41 +1111,37 @@ func TestMultiply(t *testing.T) {
     lessonSlug: 'rest-apis',
     title: 'JSON Response',
     description:
-      'Create an HTTP handler that returns a JSON response with status 201 Created.',
+      'Implement create to send HTTP 201, Content-Type application/json and the JSON object {"created":true}.',
     starterCode: `package main
 
+import "net/http"
+
+func create(w http.ResponseWriter, r *http.Request) {
+    // TODO: headers, status, then body
+}`,
+    expectedOutput: '',
+    validationPattern: '',
+    hints: [
+      'Set the header before WriteHeader. Use json.NewEncoder(w).Encode to write the object.',
+    ],
+    executionMode: 'test',
+    testCode: `package main
+
 import (
+    "testing"
+    "net/http/httptest"
     "encoding/json"
-    "net/http"
+    "strings"
 )
 
-type Response struct {
-    Message string
-    Status  int
-}
-
-func handler(w http.ResponseWriter, r *http.Request) {
-    resp := Response{
-        Message: "Created",
-        Status:  201,
-    }
-    
-    w.Header().Set("Content-Type", "application/json")
-    w.WriteHeader(201)
-    json.NewEncoder(w).Encode(resp)
-}
-
-func main() {
-    http.HandleFunc("/create", handler)
-    println("Handler registered at /create")
+func TestBehavior(t *testing.T) {
+    w := httptest.NewRecorder()
+    create(w, httptest.NewRequest("POST", "/", nil))
+    var data map[string]bool
+    if w.Code != 201 { t.Error("Write status 201 before writing the body") }
+    if !strings.HasPrefix(w.Result().Header.Get("Content-Type"), "application/json") { t.Error("Set the JSON content type first") }
+    if json.Unmarshal(w.Body.Bytes(), &data) != nil || !data["created"] { t.Error("Check the created flag") }
 }`,
-    expectedOutput: 'Handler registered',
-    validationPattern: 'Handler registered',
-    hints: [
-      'Use w.Header().Set() for headers',
-      'Use w.WriteHeader() before writing body',
-      'Use json.NewEncoder(w).Encode() for JSON',
-    ],
     points: 20,
     difficulty: 'medium',
   },
@@ -1173,39 +1150,39 @@ func main() {
     lessonSlug: 'middleware',
     title: 'Logging Middleware',
     description:
-      'Create a middleware function that logs the request method and URL before calling the handler.',
+      'Log the method and path separated by one space using logLine before forwarding the request.',
     starterCode: `package main
 
-import (
-    "fmt"
-    "net/http"
-)
+import "net/http"
 
-func loggingMiddleware(next http.Handler) http.Handler {
+func middleware(next http.Handler, logLine func(string)) http.Handler {
     return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-        // Log the request
-        fmt.Printf("%s %s\\n", r.Method, r.URL.Path)
-        
-        // Call the next handler
+        // TODO: apply the middleware
         next.ServeHTTP(w, r)
     })
-}
-
-func hello(w http.ResponseWriter, r *http.Request) {
-    w.Write([]byte("Hello"))
-}
-
-func main() {
-    handler := loggingMiddleware(http.HandlerFunc(hello))
-    println("Middleware configured")
 }`,
-    expectedOutput: 'Middleware configured',
-    validationPattern: 'Middleware configured',
-    hints: [
-      'Middleware returns http.Handler',
-      'Use next.ServeHTTP(w, r) to call next handler',
-      'Access r.Method and r.URL.Path',
-    ],
+    expectedOutput: '',
+    validationPattern: '',
+    hints: ['Combine r.Method and r.URL.Path.'],
+    executionMode: 'test',
+    testCode: `package main
+
+import (
+    "testing"
+    "net/http"
+    "net/http/httptest"
+)
+
+func TestBehavior(t *testing.T) {
+    seen := ""; logLine := func(line string) { seen = line }
+    called := 0
+    next := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+        called++
+        if seen != "POST /items" { t.Error("Log POST /items before calling next") }
+    })
+    middleware(next, logLine).ServeHTTP(httptest.NewRecorder(), httptest.NewRequest("POST", "/items", nil))
+    if called != 1 { t.Error("Forward exactly once") }
+}`,
     points: 20,
     difficulty: 'medium',
   },
@@ -1216,9 +1193,26 @@ func main() {
     lessonSlug: 'encoding-packages',
     title: 'JSON Marshal',
     description:
-      'Marshal a struct to JSON and print it. Include fields: Name (string), Age (int), Active (bool).',
-    starterCode:
-      'package main\n\nimport (\n    "encoding/json"\n    "fmt"\n)\n\ntype User struct {\n    Name   string `json:"name"`\n    Age    int    `json:"age"`\n    Active bool   `json:"active"`\n}\n\nfunc main() {\n    u := User{Name: "Alice", Age: 30, Active: true}\n    \n    data, _ := json.Marshal(u)\n    fmt.Println(string(data))\n}',
+      'Add JSON tags to User so Name, Age and Active serialize as name, age and active. Marshal and print the example user.',
+    starterCode: `package main
+
+import (
+    "encoding/json"
+    "fmt"
+)
+
+type User struct {
+    Name   string
+    Age    int
+    Active bool
+}
+
+func main() {
+    u := User{Name: "Alice", Age: 30, Active: true}
+
+    data, _ := json.Marshal(u)
+    fmt.Println(string(data))
+}`,
     expectedOutput: '{"name":"Alice","age":30,"active":true}',
     testCode: `package main
 
@@ -1238,7 +1232,7 @@ func TestUserJSON(t *testing.T) {
 		t.Fatalf("json.Unmarshal failed: %v", err)
 	}
 	if m["name"] != "Alice" || m["age"] != float64(30) || m["active"] != true {
-		t.Errorf("input (User{Name: "Alice", Age: 30, Active: true}): expected json tags name, age, active, got %s", string(data))
+		t.Errorf("input (User{Name: 'Alice', Age: 30, Active: true}): expected json tags name, age, active, got %s", string(data))
 	}
 }`,
     executionMode: 'test',
@@ -1255,39 +1249,41 @@ func TestUserJSON(t *testing.T) {
     lessonSlug: 'net-http-context',
     title: 'Context Timeout',
     description:
-      'Create an HTTP handler that uses context.WithTimeout to limit request duration to 100ms.',
+      'Apply a 100ms timeout to the request context, pass the updated request to next, and cancel the context on return.',
     starterCode: `package main
 
+import "net/http"
+
+func middleware(next http.Handler) http.Handler {
+    return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+        // TODO: apply the middleware
+        next.ServeHTTP(w, r)
+    })
+}`,
+    expectedOutput: '',
+    validationPattern: '',
+    hints: ['Use context.WithTimeout, defer cancel(), and r.WithContext(ctx).'],
+    executionMode: 'test',
+    testCode: `package main
+
 import (
-    "context"
-    "fmt"
+    "testing"
     "net/http"
+    "net/http/httptest"
     "time"
 )
 
-func handler(w http.ResponseWriter, r *http.Request) {
-    ctx, cancel := context.WithTimeout(r.Context(), 100*time.Millisecond)
-    defer cancel()
-    
-    select {
-    case <-time.After(200 * time.Millisecond):
-        w.Write([]byte("done"))
-    case <-ctx.Done():
-        fmt.Println("Request timed out")
-    }
-}
-
-func main() {
-    http.HandleFunc("/slow", handler)
-    println("Timeout handler configured")
+func TestBehavior(t *testing.T) {
+    var done <-chan struct{}
+    called := 0
+    next := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+        called++
+        deadline, ok := r.Context().Deadline(); done = r.Context().Done(); if !ok || time.Until(deadline) <= 0 || time.Until(deadline) > 100*time.Millisecond { t.Error("Expected a deadline within 100ms") }
+    })
+    middleware(next).ServeHTTP(httptest.NewRecorder(), httptest.NewRequest("POST", "/items", nil))
+    if called != 1 { t.Error("Forward exactly once") }
+    select { case <-done: default: t.Error("Cancel the context on return") }
 }`,
-    expectedOutput: 'Timeout handler configured',
-    validationPattern: 'Timeout handler configured',
-    hints: [
-      'Use context.WithTimeout() for deadlines',
-      'ctx.Done() returns channel when timeout',
-      'Always defer cancel()',
-    ],
     points: 25,
     difficulty: 'hard',
   },
@@ -1296,71 +1292,59 @@ func main() {
   {
     id: 'pkg-02',
     lessonSlug: 'orms-db',
-    title: 'SQL Query',
+    title: 'Bind a SQL parameter',
     description:
-      'Write Go code that would execute a SQL query using database/sql. Select name from users where id = 1.',
+      'Return the query SELECT name FROM users WHERE id = ? and the separate integer argument. Keep the placeholder so a driver can bind the ID. No database is needed.',
     starterCode: `package main
 
+func lookup(id int) (string, int) {
+    return "", 0
+}`,
+    expectedOutput: '',
+    validationPattern: '',
+    hints: ['Return two values separated by a comma.'],
+    executionMode: 'test',
+    testCode: `package main
+
 import (
-    "database/sql"
-    "fmt"
-    
-    _ "github.com/mattn/go-sqlite3"
+    "testing"
+    "strings"
 )
 
-func main() {
-    // Assume db is initialized
-    var db *sql.DB
-    // db, _ := sql.Open("sqlite3", "app.db")
-    
-    var name string
-    err := db.QueryRow("SELECT name FROM users WHERE id = ?", 1).Scan(&name)
-    
-    if err != nil {
-        fmt.Println("Error:", err)
-    } else {
-        fmt.Println("Found:", name)
+func TestBehavior(t *testing.T) {
+    for _, id := range []int{1, 42} {
+        query, arg := lookup(id)
+        if strings.ToLower(strings.Join(strings.Fields(query), " ")) != "select name from users where id = ?" || arg != id { t.Error("Keep the question mark and return the ID separately") }
     }
 }`,
-    expectedOutput: 'Error:',
-    validationPattern: 'Error:',
-    hints: [
-      'Use db.QueryRow() for single row queries',
-      'Use .Scan() to extract values',
-      'Always check for errors',
-    ],
     points: 15,
     difficulty: 'medium',
   },
   {
     id: 'pkg-03',
     lessonSlug: 'utilities',
-    title: 'Viper Config',
-    description: 'Set up Viper to read a config value with a default fallback.',
+    title: 'Configuration defaults',
+    description:
+      'Return the supplied port string, or "8080" if it is empty. This is the fallback step after reading an environment variable.',
     starterCode: `package main
 
+func port(value string) string {
+    return ""
+}`,
+    expectedOutput: '',
+    hints: ['Try the example first. Then check the boundary case.'],
+    executionMode: 'test',
+    testCode: `package main
+
 import (
-    "fmt"
-    "github.com/spf13/viper"
+    "testing"
+
 )
 
-func main() {
-    // Set defaults
-    viper.SetDefault("port", 8080)
-    viper.SetDefault("debug", false)
-    
-    // Get with default
-    port := viper.GetInt("port")
-    debug := viper.GetBool("debug")
-    
-    fmt.Printf("Port: %d, Debug: %v\\n", port, debug)
+func TestBehavior(t *testing.T) {
+    if port("") != "8080" || port("9090") != "9090" { t.Error("Check the default and the override") }
 }`,
-    expectedOutput: 'Port: 8080, Debug: false',
-    hints: [
-      'viper.SetDefault() sets fallback values',
-      'viper.GetInt(), viper.GetBool() for typed access',
-      'Works with env vars, files, remote config',
-    ],
+    validationPattern: '',
     points: 15,
     difficulty: 'easy',
   },
@@ -1371,71 +1355,67 @@ func main() {
     lessonSlug: 'security',
     title: 'Secure Headers',
     description:
-      'Set secure HTTP headers using a custom middleware. Add X-Content-Type-Options and X-Frame-Options.',
+      'Set X-Content-Type-Options to nosniff and X-Frame-Options to DENY before calling next.',
     starterCode: `package main
 
-import (
-    "net/http"
-)
+import "net/http"
 
-func secureHeaders(next http.Handler) http.Handler {
+func middleware(next http.Handler) http.Handler {
     return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-        // Add security headers
-        w.Header().Set("X-Content-Type-Options", "nosniff")
-        w.Header().Set("X-Frame-Options", "DENY")
-        
+        // TODO: apply the middleware
         next.ServeHTTP(w, r)
     })
-}
-
-func main() {
-    mux := http.NewServeMux()
-    mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
-        w.Write([]byte("Secure!"))
-    })
-    
-    handler := secureHeaders(mux)
-    println("Secure headers middleware configured")
 }`,
-    expectedOutput: 'Secure headers middleware configured',
-    validationPattern: 'Secure headers middleware configured',
-    hints: [
-      'X-Content-Type-Options: nosniff prevents MIME sniffing',
-      'X-Frame-Options: DENY prevents clickjacking',
-      'Add headers before calling next handler',
-    ],
+    expectedOutput: '',
+    validationPattern: '',
+    hints: ['Use w.Header().Set for each header.'],
+    executionMode: 'test',
+    testCode: `package main
+
+import (
+    "testing"
+    "net/http"
+    "net/http/httptest"
+)
+
+func TestBehavior(t *testing.T) {
+    
+    called := 0
+    next := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+        called++
+        if w.Header().Get("X-Content-Type-Options") != "nosniff" || w.Header().Get("X-Frame-Options") != "DENY" { t.Error("Set both headers before calling next") }
+    })
+    middleware(next).ServeHTTP(httptest.NewRecorder(), httptest.NewRequest("POST", "/items", nil))
+    if called != 1 { t.Error("Forward exactly once") }
+}`,
     points: 20,
     difficulty: 'medium',
   },
   {
     id: 'pol-03',
     lessonSlug: 'deployment',
-    title: 'Dockerfile',
+    title: 'Copy the built binary',
     description:
-      'Write a multi-stage Dockerfile for a Go application. Build in stage 1, run in stage 2 with distroless image.',
+      'Return the Dockerfile COPY instruction to copy /app/main from the builder stage to /main in the final stage.',
     starterCode: `package main
 
-import "fmt"
-
-func main() {
-    // This represents a Dockerfile:
-    // FROM golang:1.21 AS builder
-    // WORKDIR /app
-    // COPY . .
-    // RUN go build -o main .
-    //
-    // FROM gcr.io/distroless/base
-    // COPY --from=builder /app/main /
-    // CMD ["/main"]
-    
-    fmt.Println("Multi-stage Dockerfile configured")
+func copyInstruction() string {
+    return ""
 }`,
-    expectedOutput: 'Multi-stage Dockerfile configured',
-    hints: [
-      'First stage: build the binary',
-      'Second stage: use minimal image like distroless',
-      'COPY --from=builder transfers the binary',
-    ],
+    expectedOutput: '',
+    hints: ['Use COPY --from=stage source destination.'],
+    executionMode: 'test',
+    testCode: `package main
+
+import (
+    "testing"
+    "strings"
+)
+
+func TestBehavior(t *testing.T) {
+    if strings.Join(strings.Fields(copyInstruction()), " ") != "COPY --from=builder /app/main /main" { t.Error("Check the stage, source path and destination") }
+}`,
+    validationPattern: '',
     points: 15,
     difficulty: 'medium',
   },
@@ -1467,16 +1447,13 @@ func main() {
     id: 'b-02',
     lessonSlug: 'hello-world',
     title: 'Multiple Print Statements',
-    description:
-      'Print your name and favorite programming language on separate lines.',
+    description: 'Print Alice and Go on separate lines.',
     starterCode: `package main
 
 import "fmt"
 
 func main() {
-    // Print your name on first line
-    // Print your favorite language on second line
-    
+    // TODO: print Alice, then Go
 }`,
     expectedOutput: 'Alice\nGo',
     hints: [
@@ -1493,7 +1470,7 @@ func main() {
     lessonSlug: 'variables-types',
     title: 'Declare Variables',
     description:
-      'Declare variables of type string, int, and bool, then print them all on one line separated by spaces.',
+      'Declare Alice (string), 25 (int) and true (bool). Print all three on one line separated by spaces.',
     starterCode: `package main
 
 import "fmt"
@@ -1518,7 +1495,7 @@ func main() {
     lessonSlug: 'variables-types',
     title: 'Short Variable Declaration',
     description:
-      'Use short variable declaration (:=) to create variables and print their values.',
+      'Use := to declare name, age and balance as Bob, 30 and 99.99. Print them on one line.',
     starterCode: `package main
 
 import "fmt"
@@ -1546,7 +1523,7 @@ import "fmt"
 func main() {
     age := 25
     // Use Sprintf to create "I am 25 years old"
-    result := fmt.Sprintf("I am %d years old", age)
+    // TODO: assign the formatted sentence to result
     fmt.Println(result)
 }`,
     expectedOutput: 'I am 25 years old',
@@ -1657,19 +1634,19 @@ import "testing"
 
 func TestCheckNumberPositive(t *testing.T) {
 	if got := checkNumber(5); got != "positive" {
-		t.Errorf("input (5): expected "positive", got %q", got)
+		t.Errorf("input (5): expected 'positive', got %q", got)
 	}
 }
 
 func TestCheckNumberNegative(t *testing.T) {
 	if got := checkNumber(-3); got != "negative" {
-		t.Errorf("input (-3): expected "negative", got %q", got)
+		t.Errorf("input (-3): expected 'negative', got %q", got)
 	}
 }
 
 func TestCheckNumberZero(t *testing.T) {
 	if got := checkNumber(0); got != "zero" {
-		t.Errorf("input (0): expected "zero", got %q", got)
+		t.Errorf("input (0): expected 'zero', got %q", got)
 	}
 }`,
     executionMode: 'test',
@@ -1688,15 +1665,13 @@ func TestCheckNumberZero(t *testing.T) {
     lessonSlug: 'basic-types',
     title: 'Integer Types',
     description:
-      'Declare variables of type int, int8, and int16 with different values and print them.',
+      'Declare num8 (int8) as 100, num16 (int16) as 1000 and num (int) as 100000. Print them in that order.',
     starterCode: `package main
 
 import "fmt"
 
 func main() {
-    var num8 int8 = 100
-    var num16 int16 = 1000
-    var num int = 100000
+    // TODO: declare num8, num16 and num
     
     fmt.Printf("%d %d %d", num8, num16, num)
 }`,
@@ -1721,9 +1696,9 @@ import "fmt"
 
 func main() {
     pi64 := 3.14159265359
-    pi32 := float32(pi64)
+    pi32 := /* TODO: convert pi64 */ 0.0
     
-    fmt.Printf("%.8f\n", pi64)
+    fmt.Printf("%.8f\\n", pi64)
     fmt.Printf("%.8f", pi32)
 }`,
     expectedOutput: '3.14159265\n3.14159274',
@@ -1862,10 +1837,10 @@ import "testing"
 
 func TestIsEven(t *testing.T) {
 	if got := isEven(4); got != "even" {
-		t.Errorf("input (4): expected "even", got %q", got)
+		t.Errorf("input (4): expected 'even', got %q", got)
 	}
 	if got := isEven(7); got != "odd" {
-		t.Errorf("input (7): expected "odd", got %q", got)
+		t.Errorf("input (7): expected 'odd', got %q", got)
 	}
 }`,
     executionMode: 'test',
@@ -1880,7 +1855,7 @@ func TestIsEven(t *testing.T) {
     lessonSlug: 'switch-statements',
     title: 'Day of Week',
     description:
-      'Use a switch statement to return the day name for numbers 1-7.',
+      'Use a switch to return Monday through Sunday for 1 through 7. Return "Invalid" otherwise.',
     starterCode: `package main
 
 import "fmt"
@@ -1902,19 +1877,19 @@ import "testing"
 
 func TestDayNameMonday(t *testing.T) {
 	if got := dayName(1); got != "Monday" {
-		t.Errorf("input (1): expected "Monday", got %q", got)
+		t.Errorf("input (1): expected 'Monday', got %q", got)
 	}
 }
 
 func TestDayNameFriday(t *testing.T) {
 	if got := dayName(5); got != "Friday" {
-		t.Errorf("input (5): expected "Friday", got %q", got)
+		t.Errorf("input (5): expected 'Friday', got %q", got)
 	}
 }
 
 func TestDayNameInvalid(t *testing.T) {
 	if got := dayName(8); got != "Invalid" {
-		t.Errorf("input (8): expected "Invalid", got %q", got)
+		t.Errorf("input (8): expected 'Invalid', got %q", got)
 	}
 }`,
     executionMode: 'test',
@@ -1971,20 +1946,26 @@ func main() {
   {
     id: 'b-18',
     lessonSlug: 'package-declaration',
-    title: 'Library Package',
+    title: 'Export an addition function',
     description:
-      'Create a package called "utils" with an Add function (just show the package declaration).',
+      'In this executable package, define the exported function Add(a, b int) int. A separate utils package would expose it as utils.Add.',
     starterCode: `package main
 
-// This challenge tests your understanding of package declarations
-// In a real library, you'd put this in a separate file
+// TODO: declare Add`,
+    expectedOutput: '',
+    hints: ['Try the example first. Then check the boundary case.'],
+    executionMode: 'test',
+    testCode: `package main
 
-func main() {
-    // For this challenge, just print that you understand packages
-    fmt.Println("I understand package declarations!")
+import (
+    "testing"
+
+)
+
+func TestBehavior(t *testing.T) {
+    if Add(2, 3) != 5 || Add(-1, 1) != 0 { t.Error("Return the sum of both arguments") }
 }`,
-    expectedOutput: 'I understand package declarations!',
-    hints: ['package main for executables', 'package name for libraries'],
+    validationPattern: '',
     points: 10,
     difficulty: 'easy',
   },
@@ -2051,7 +2032,8 @@ func main() {
     id: 'tsg-08',
     lessonSlug: 'error-handling',
     title: 'Error Type',
-    description: 'Create a custom error using the error interface.',
+    description:
+      'Return a MyError from fail with the message "something went wrong".',
     starterCode: `package main
 
 import "fmt"
@@ -2100,13 +2082,14 @@ func TestFailReturnsError(t *testing.T) {
     id: 'q-04',
     lessonSlug: 'defer-panic-recover',
     title: 'Defer Basics',
-    description: 'Use defer to print "world" before "hello" is printed.',
+    description:
+      'Use defer to print world after hello. Keep the call that prints world first in the source.',
     starterCode: `package main
 
 import "fmt"
 
 func main() {
-    defer fmt.Println("world")
+    fmt.Println("world")
     fmt.Println("hello")
 }`,
     expectedOutput: 'hello\nworld',
@@ -2123,7 +2106,8 @@ func main() {
     id: 'c-06',
     lessonSlug: 'select-statement',
     title: 'Basic Select',
-    description: 'Use select to receive from one of two channels.',
+    description:
+      'Use select twice to receive both messages, one per line in either order.',
     starterCode: `package main
 
 import "fmt"
@@ -2135,21 +2119,14 @@ func main() {
     go func() { ch1 <- "from ch1" }()
     go func() { ch2 <- "from ch2" }()
     
-    // Use select to receive from both (first one wins)
-    for i := 0; i < 2; i++ {
-        select {
-        case msg1 := <-ch1:
-            fmt.Println(msg1)
-        case msg2 := <-ch2:
-            fmt.Println(msg2)
-        }
-    }
+    // TODO: receive and print both messages
 }`,
-    expectedOutput: 'from ch1\nfrom ch2',
+    expectedOutput: '',
     hints: [
       'select blocks until one case is ready',
       'Cases are evaluated simultaneously',
     ],
+    validationPattern: '^(from ch1\\nfrom ch2|from ch2\\nfrom ch1)$',
     points: 15,
     difficulty: 'medium',
   },
@@ -2159,7 +2136,8 @@ func main() {
     id: 'p-03',
     lessonSlug: 'waitgroup-mutex',
     title: 'WaitGroup Usage',
-    description: 'Use WaitGroup to wait for 3 goroutines to complete.',
+    description:
+      'Wait for three goroutines. Print Goroutine 0, Goroutine 1 and Goroutine 2 once each in any order, then All done.',
     starterCode: `package main
 
 import (
@@ -2171,22 +2149,24 @@ func main() {
     var wg sync.WaitGroup
     
     for i := 0; i < 3; i++ {
-        wg.Add(1)
+        // TODO: register worker
         go func(n int) {
-            defer wg.Done()
+            // TODO: signal completion
             fmt.Println("Goroutine", n)
         }(i)
     }
     
-    wg.Wait()
+    // TODO: wait here
     fmt.Println("All done")
 }`,
-    expectedOutput: 'Goroutine 0\nGoroutine 1\nGoroutine 2\nAll done',
+    expectedOutput: '',
     hints: [
       'wg.Add(1) before each goroutine',
       'wg.Done() in each goroutine',
       'wg.Wait() blocks until counter is 0',
     ],
+    validationPattern:
+      '^Goroutine ([012])\\nGoroutine (?!\\1)([012])\\nGoroutine (?!\\1|\\2)[012]\\nAll done$',
     points: 15,
     difficulty: 'medium',
   },
@@ -2196,21 +2176,20 @@ func main() {
     id: 't-05',
     lessonSlug: 'benchmarks',
     title: 'Benchmark Function',
-    description: 'Write a benchmark function that runs 1000 times.',
+    description:
+      'Write BenchmarkHello using b.N iterations. Call hello() once per iteration.',
     starterCode: `package main
 
 import "testing"
 
-func BenchmarkHello(b *testing.B) {
-    for i := 0; i < b.N; i++ {
-        // This runs b.N times
-    }
-}`,
+// TODO: write BenchmarkHello to call hello once per iteration of b.N
+func hello() string { return "hello" }`,
     expectedOutput: 'PASS',
     hints: [
       'Benchmark functions start with Benchmark',
       'b.N is the number of iterations',
     ],
+    executionMode: 'benchmark',
     points: 10,
     difficulty: 'easy',
   },
@@ -2220,15 +2199,16 @@ func BenchmarkHello(b *testing.B) {
     id: 'w-04',
     lessonSlug: 'middleware',
     title: 'Basic Middleware',
-    description: 'Create a simple logging middleware function.',
+    description:
+      'Log the HTTP method and URL path on one line before calling next. The provided request should print GET /hello and then Hello! on the next line.',
     starterCode: `package main
 
-import "fmt"
+import ("fmt"; "net/http"; "net/http/httptest")
 
 func loggingMiddleware(next http.HandlerFunc) http.HandlerFunc {
     return func(w http.ResponseWriter, r *http.Request) {
         // Log the request method and path
-        fmt.Println(r.Method, r.URL.Path)
+        // TODO: print the method and path separated by a space
         next(w, r)
     }
 }
@@ -2237,10 +2217,11 @@ func main() {
     handler := loggingMiddleware(func(w http.ResponseWriter, r *http.Request) {
         fmt.Fprintln(w, "Hello!")
     })
-    // Note: This is conceptual - actual HTTP test would require net/http
-    fmt.Println("Middleware created!")
+    w := httptest.NewRecorder()
+    handler(w, httptest.NewRequest("GET", "/hello", nil))
+    fmt.Print(w.Body.String())
 }`,
-    expectedOutput: 'Middleware created!',
+    expectedOutput: 'GET /hello\nHello!',
     hints: [
       'Middleware takes a HandlerFunc and returns a HandlerFunc',
       'Call next(w, r) to pass control to the next handler',
@@ -2319,7 +2300,7 @@ import "testing"
 func TestBookStruct(t *testing.T) {
 	b := Book{Title: "Dune", Pages: 412}
 	if b.Title != "Dune" || b.Pages != 412 {
-		t.Errorf("input (Book{Title: "Dune", Pages: 412}): expected Title "Dune" and Pages 412, got Title %q, Pages %d", b.Title, b.Pages)
+		t.Errorf("input (Book{Title: 'Dune', Pages: 412}): expected Title 'Dune' and Pages 412, got Title %q, Pages %d", b.Title, b.Pages)
 	}
 }`,
     executionMode: 'test',
@@ -2417,7 +2398,7 @@ import "testing"
 func TestCarEmbedding(t *testing.T) {
 	c := Car{Engine: Engine{Horsepower: 300}, Make: "Saab"}
 	if got := c.Start(); got != "engine started" {
-		t.Errorf("input (Car with embedded Engine): expected c.Start() to return "engine started", got %q", got)
+		t.Errorf("input (Car with embedded Engine): expected c.Start() to return 'engine started', got %q", got)
 	}
 }`,
     executionMode: 'test',
@@ -2500,19 +2481,19 @@ import "testing"
 
 func TestDescribeInt(t *testing.T) {
 	if got := describe(42); got != "int" {
-		t.Errorf("input (42): expected "int", got %q", got)
+		t.Errorf("input (42): expected 'int', got %q", got)
 	}
 }
 
 func TestDescribeString(t *testing.T) {
 	if got := describe("hi"); got != "string" {
-		t.Errorf("input ("hi"): expected "string", got %q", got)
+		t.Errorf("input ('hi'): expected 'string', got %q", got)
 	}
 }
 
 func TestDescribeOther(t *testing.T) {
 	if got := describe(3.5); got != "other" {
-		t.Errorf("input (3.5): expected "other", got %q", got)
+		t.Errorf("input (3.5): expected 'other', got %q", got)
 	}
 }`,
     executionMode: 'test',
@@ -2598,6 +2579,7 @@ import (
 func main() {
     var wg sync.WaitGroup
     counter := 0
+    var mu sync.Mutex // TODO: guard the increment
 
     // counter++ is three operations: read, add, write. Two goroutines
     // interleaving them lose an update, and nothing reports it.

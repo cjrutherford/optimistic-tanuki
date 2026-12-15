@@ -1,3 +1,4 @@
+import { MapsClient } from './discovery/maps-client';
 import { Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { LocationAutocompleteSuggestion } from '@optimistic-tanuki/models';
@@ -42,7 +43,10 @@ export class GoogleMapsLocationAutocompleteService {
     GoogleMapsLocationAutocompleteService.name
   );
 
-  constructor(private readonly configService: ConfigService) {}
+  constructor(
+    private readonly configService: ConfigService,
+    private readonly maps: MapsClient
+  ) {}
 
   async searchCities(query: string): Promise<LocationAutocompleteSuggestion[]> {
     const normalizedQuery = query.trim();
@@ -68,7 +72,7 @@ export class GoogleMapsLocationAutocompleteService {
     );
 
     try {
-      const response = await fetch(url.toString(), {
+      const response = await this.maps.request(url.toString(), {
         method: 'POST',
         headers: {
           accept: 'application/json',
@@ -89,9 +93,7 @@ export class GoogleMapsLocationAutocompleteService {
       );
 
       if (!payloadResult.ok) {
-        this.logger.warn(
-          `Google Maps autocomplete failed for "${normalizedQuery}": ${payloadResult.warning}`
-        );
+        this.logger.warn('Google Maps autocomplete failed');
         return [];
       }
 
@@ -99,15 +101,8 @@ export class GoogleMapsLocationAutocompleteService {
         payloadResult.payload?.error?.status ||
         payloadResult.payload?.status ||
         'OK';
-      const errorMessage =
-        payloadResult.payload?.error?.message ||
-        payloadResult.payload?.error_message;
       if (status !== 'OK' && status !== 'ZERO_RESULTS') {
-        this.logger.warn(
-          `Google Maps autocomplete returned a non-OK payload for "${normalizedQuery}": ${status}${
-            errorMessage ? ` - ${errorMessage}` : ''
-          }`
-        );
+        this.logger.warn('Google Maps autocomplete returned a non-OK payload');
         return [];
       }
 
@@ -139,11 +134,7 @@ export class GoogleMapsLocationAutocompleteService {
         })
         .filter(Boolean) as LocationAutocompleteSuggestion[];
     } catch (error) {
-      this.logger.warn(
-        `Google Maps autocomplete failed for "${normalizedQuery}": ${
-          error instanceof Error ? error.message : String(error)
-        }`
-      );
+      this.logger.warn('Google Maps autocomplete failed');
       return [];
     }
   }

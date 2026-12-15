@@ -23,147 +23,68 @@ describe('WellnessController', () => {
     controller = new WellnessController(wellnessClient, aiOrchestrationClient);
   });
 
-  // These routes used to have NO guard at all, and read the acting userId via
-  // the `@User()` decorator, which decodes the JWT payload WITHOUT verifying
-  // its signature. AuthGuard now runs (as @Public()+@UseGuards(AuthGuard), so
-  // `?publicOnly=true` browsing still works with no token) and the handlers
-  // read the guard-verified `request.user` instead.
-  it('guards daily-four/daily-six create+read routes with AuthGuard', () => {
-    expect(
-      Reflect.getMetadata(
-        GUARDS_METADATA,
-        WellnessController.prototype.createDailyFour
-      )
-    ).toEqual(expect.arrayContaining([AuthGuard]));
-    expect(
-      Reflect.getMetadata(
-        GUARDS_METADATA,
-        WellnessController.prototype.getDailyFour
-      )
-    ).toEqual(expect.arrayContaining([AuthGuard]));
-    expect(
-      Reflect.getMetadata(
-        GUARDS_METADATA,
-        WellnessController.prototype.createDailySix
-      )
-    ).toEqual(expect.arrayContaining([AuthGuard]));
-    expect(
-      Reflect.getMetadata(
-        GUARDS_METADATA,
-        WellnessController.prototype.getDailySix
-      )
-    ).toEqual(expect.arrayContaining([AuthGuard]));
-  });
+  const owner = { user: { userId: 'account', profileId: 'active' } };
+  const dto = {
+    affirmation: 'a',
+    mindfulActivity: 'm',
+    gratitude: 'g',
+    plannedPleasurable: 'p',
+    judgement: 'j',
+    nonJudgement: 'n',
+  };
 
-  describe('createDailyFour', () => {
-    const dto = {
-      affirmation: 'a',
-      mindfulActivity: 'b',
-      gratitude: 'c',
-      plannedPleasurable: 'd',
-    };
-
-    it('forwards the guard-verified userId when a valid token is present', async () => {
-      await controller.createDailyFour(
-        dto,
-        { user: { userId: 'verified-user-1' } },
-        'wellness'
-      );
-
+  describe.each(['Four', 'Six'] as const)('Daily %s', (kind) => {
+    const key = kind === 'Four' ? 'FOUR' : 'SIX';
+    it('guards every journal route', () => {
+      for (const action of ['get', 'create', 'update', 'delete'] as const) {
+        expect(
+          Reflect.getMetadata(
+            GUARDS_METADATA,
+            WellnessController.prototype[`${action}Daily${kind}`]
+          )
+        ).toContain(AuthGuard);
+      }
+    });
+    it.each([{}, { user: { userId: 'account' } }])(
+      'denies private operations without verified profile',
+      async (req) => {
+        const status = 'user' in req ? 403 : 401;
+        await expect(controller[`getDaily${kind}`](req)).rejects.toMatchObject({
+          status,
+        });
+        await expect(
+          controller[`createDaily${kind}`](dto, req)
+        ).rejects.toMatchObject({ status });
+        await expect(
+          controller[`updateDaily${kind}`]('entry', dto, req)
+        ).rejects.toMatchObject({ status });
+        await expect(
+          controller[`deleteDaily${kind}`]('entry', req)
+        ).rejects.toMatchObject({ status });
+        expect(wellnessClient.send).not.toHaveBeenCalled();
+      }
+    );
+    it('uses the verified profile for private reads and creation', async () => {
+      await controller[`getDaily${kind}`](owner);
       expect(wellnessClient.send).toHaveBeenCalledWith(
-        { cmd: WellnessCommands.CREATE_DAILY_FOUR },
-        { userId: 'verified-user-1', dto }
+        { cmd: WellnessCommands[`GET_DAILY_${key}_BY_PROFILE`] },
+        { profileId: 'active' }
+      );
+      await controller[`createDaily${kind}`](dto, owner);
+      expect(wellnessClient.send).toHaveBeenCalledWith(
+        { cmd: WellnessCommands[`CREATE_DAILY_${key}`] },
+        { profileId: 'active', dto }
       );
     });
-
-    it('forwards an undefined userId for an anonymous or forged-token request', async () => {
-      await controller.createDailyFour(dto, {}, 'wellness');
-
-      expect(wellnessClient.send).toHaveBeenCalledWith(
-        { cmd: WellnessCommands.CREATE_DAILY_FOUR },
-        { userId: undefined, dto }
-      );
-    });
-  });
-
-  describe('getDailyFour', () => {
-    it('forwards the guard-verified userId when fetching entries by user', async () => {
-      await controller.getDailyFour({ user: { userId: 'verified-user-1' } });
-
-      expect(wellnessClient.send).toHaveBeenCalledWith(
-        { cmd: WellnessCommands.GET_DAILY_FOUR_BY_USER },
-        'verified-user-1'
-      );
-    });
-
-    it('forwards an undefined userId for an anonymous or forged-token request', async () => {
-      await controller.getDailyFour({});
-
-      expect(wellnessClient.send).toHaveBeenCalledWith(
-        { cmd: WellnessCommands.GET_DAILY_FOUR_BY_USER },
-        undefined
-      );
-    });
-
-    it('serves publicOnly requests without requiring any identity', async () => {
-      await controller.getDailyFour({}, 'true');
-
-      expect(wellnessClient.send).toHaveBeenCalledWith(
-        { cmd: WellnessCommands.GET_DAILY_FOUR_ALL },
-        { publicOnly: true }
-      );
-    });
-  });
-
-  describe('createDailySix', () => {
-    const dto = {
-      affirmation: 'a',
-      judgement: 'b',
-      nonJudgement: 'c',
-      mindfulActivity: 'd',
-      gratitude: 'e',
-    };
-
-    it('forwards the guard-verified userId when a valid token is present', async () => {
-      await controller.createDailySix(
-        dto,
-        { user: { userId: 'verified-user-1' } },
-        'wellness'
-      );
-
-      expect(wellnessClient.send).toHaveBeenCalledWith(
-        { cmd: WellnessCommands.CREATE_DAILY_SIX },
-        { userId: 'verified-user-1', dto }
-      );
-    });
-
-    it('forwards an undefined userId for an anonymous or forged-token request', async () => {
-      await controller.createDailySix(dto, {}, 'wellness');
-
-      expect(wellnessClient.send).toHaveBeenCalledWith(
-        { cmd: WellnessCommands.CREATE_DAILY_SIX },
-        { userId: undefined, dto }
-      );
-    });
-  });
-
-  describe('getDailySix', () => {
-    it('forwards the guard-verified userId when fetching entries by user', async () => {
-      await controller.getDailySix({ user: { userId: 'verified-user-1' } });
-
-      expect(wellnessClient.send).toHaveBeenCalledWith(
-        { cmd: WellnessCommands.GET_DAILY_SIX_BY_USER },
-        'verified-user-1'
-      );
-    });
-
-    it('forwards an undefined userId for an anonymous or forged-token request', async () => {
-      await controller.getDailySix({});
-
-      expect(wellnessClient.send).toHaveBeenCalledWith(
-        { cmd: WellnessCommands.GET_DAILY_SIX_BY_USER },
-        undefined
-      );
+    it('accepts anonymous public queries and keeps older clients on the public feed', async () => {
+      await controller[`getDaily${kind}`]({}, 'true');
+      await controller[`getDaily${kind}`](owner, undefined, 'true');
+      for (const n of [1, 2])
+        expect(wellnessClient.send).toHaveBeenNthCalledWith(
+          n,
+          { cmd: WellnessCommands[`GET_DAILY_${key}_ALL`] },
+          { publicOnly: true }
+        );
     });
   });
 });

@@ -61,14 +61,24 @@ describe('BusinessClientDashboardPageComponent', () => {
         {
           provide: ActivatedRoute,
           useValue: {
-            snapshot: {
-              paramMap: convertToParamMap({
-                siteSlug: 'steady-hand-contracting',
-              }),
-            },
-            paramMap: of(
-              convertToParamMap({ siteSlug: 'steady-hand-contracting' })
-            ),
+            snapshot: { paramMap: convertToParamMap({}) },
+            paramMap: of(convertToParamMap({})),
+            pathFromRoot: [
+              {
+                snapshot: {
+                  paramMap: convertToParamMap({
+                    siteSlug: 'steady-hand-contracting',
+                  }),
+                },
+                paramMap: of(
+                  convertToParamMap({ siteSlug: 'steady-hand-contracting' })
+                ),
+              },
+              {
+                snapshot: { paramMap: convertToParamMap({}) },
+                paramMap: of(convertToParamMap({})),
+              },
+            ],
           },
         },
         {

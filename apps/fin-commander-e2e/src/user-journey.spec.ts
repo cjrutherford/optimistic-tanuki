@@ -1290,7 +1290,17 @@ test.describe('Fin Commander user journey', () => {
     await page.goto(`${routes.plansPath}/${planId}/cash-flow`, {
       waitUntil: 'networkidle',
     });
-    await expect((await projectionResponse).ok()).toBe(true);
+    const projection = await projectionResponse;
+    expect(projection.ok()).toBe(true);
+    const forecast = await projection.json();
+    expect(forecast.currencyProjections).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          currency: 'USD',
+          openingBalanceCents: 123400,
+        }),
+      ])
+    );
     await expect(page).toHaveURL(
       new RegExp(`${routes.plansPath}/${planId}/cash-flow$`)
     );
@@ -1406,6 +1416,21 @@ test.describe('Fin Commander user journey', () => {
     await expect(page.getByLabel('Account').locator('option')).not.toHaveCount(
       0
     );
+    await page
+      .getByLabel('CSV rows')
+      .fill(
+        'date,description,amount,type,category\n2026-04-11,Coffee,3.00,debit,Food\n2026-04-12,Bad,1.23oops,debit,Food'
+      );
+    await page.getByRole('button', { name: 'Preview import' }).click();
+    await expect(page.getByText(/Preview failed: Row 3/)).toBeVisible();
+    await expect(
+      page.getByRole('button', { name: 'Commit preview' })
+    ).toBeDisabled();
+    await page
+      .getByLabel('CSV rows')
+      .fill(
+        'date,description,amount,type,category\n2026-04-11,Neighborhood Market,84.52,debit,Groceries'
+      );
     await page.getByRole('button', { name: 'Preview import' }).click();
     await expect(page.getByText('Preview ready: 1 transaction.')).toBeVisible();
     await page.getByRole('button', { name: 'Commit preview' }).click();
@@ -1425,6 +1450,13 @@ test.describe('Fin Commander user journey', () => {
     );
     await expect(
       page.getByText('Committed 1 imported transactions.')
+    ).toBeVisible();
+
+    await page.getByRole('button', { name: 'Preview import' }).click();
+    await page.getByRole('button', { name: 'Commit preview' }).click();
+    await page.getByRole('button', { name: 'Confirm commit (1)' }).click();
+    await expect(
+      page.getByText('This statement was already imported.')
     ).toBeVisible();
 
     await page.goto(`${routes.accountsPath}/business/transactions`, {

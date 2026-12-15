@@ -54,11 +54,11 @@ describe('ContactSectionComponent', () => {
     expect(guidance).toMatch(/passwords/);
   });
 
-  it('keeps the approved one-business-hour acknowledgement', () => {
+  it('describes the response time as a target', () => {
     expect(
       fixture.nativeElement.querySelector('.sla-notice')?.textContent
     ).toContain(
-      'within one business hour, counted Monday–Friday, 9 a.m.–5 p.m. Eastern'
+      'We aim to reply personally within one business hour, counted Monday–Friday, 9 a.m.–5 p.m. Eastern'
     );
   });
 
@@ -91,13 +91,16 @@ describe('ContactSectionComponent', () => {
       .componentInstance as ContactFormComponent;
 
     expect(form.buttonText).toBe('Sending…');
+    expect(form.disabled).toBe(true);
   });
 
-  it('does not render contact status when it is null', () => {
+  it('keeps an empty live region mounted before the first update', () => {
     fixture.componentRef.setInput('contactStatus', null);
     fixture.detectChanges();
 
-    expect(fixture.nativeElement.querySelector('.contact-status')).toBeNull();
+    expect(
+      fixture.nativeElement.querySelector('.contact-status').textContent.trim()
+    ).toBe('');
   });
 
   it('renders contact status as a polite live region', () => {

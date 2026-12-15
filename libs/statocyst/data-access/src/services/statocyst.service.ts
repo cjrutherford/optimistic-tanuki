@@ -69,10 +69,14 @@ export class StatocystService {
     );
   }
 
-  listLibraries(since?: string): Promise<StatocystLibraryList> {
+  listLibraries(
+    since?: string,
+    deviceKey?: string
+  ): Promise<StatocystLibraryList> {
     return firstValueFrom(
       this.api.statocystControllerListLibraries<StatocystLibraryList>(
-        since ? { since } : {}
+        since ? { since } : {},
+        this.headers(deviceKey)
       )
     );
   }

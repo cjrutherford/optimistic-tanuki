@@ -105,6 +105,7 @@ export interface MaterialDeliverableRequest {
 }
 
 export interface BrandProfile {
+  treatment?: 'studio' | 'editorial' | 'bold';
   businessName: string;
   tagline: string;
   primaryColor: string;
@@ -115,6 +116,18 @@ export interface BrandProfile {
 }
 
 export interface GenerationRequest {
+  studioFormat?:
+    | 'flyer'
+    | 'poster'
+    | 'email'
+    | 'ad'
+    | 'card'
+    | 'brochure'
+    | 'social';
+  customers?: string;
+  location?: string;
+  destination?: string;
+  promotion?: string;
   offeringKind: OfferingKind;
   selectedOfferingId: string | null;
   customApp: CustomAppBrief;
@@ -184,6 +197,9 @@ export interface MaterialImageSlot {
 }
 
 export interface MaterialSurface {
+  artProvider?: 'Fooocus' | 'ComfyUI' | 'Upload';
+  artSubject?: string;
+  artVersion?: number;
   id: string;
   label: string;
   type: MaterialSurfaceType;
@@ -206,6 +222,11 @@ export interface CampaignAsset {
 }
 
 export interface CampaignConcept {
+  brochureCopy?: {
+    insideLeft: string;
+    insideCenter: string;
+    insideRight: string;
+  };
   id: string;
   angle: string;
   generationMode: GenerationMode;

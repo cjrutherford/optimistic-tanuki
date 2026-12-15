@@ -51,6 +51,18 @@ describe('JobicyDiscoveryProvider', () => {
         JSON.stringify({
           jobs: [
             {
+              jobTitle: 'Expired React Engineer',
+              companyName: 'Acme',
+              url: 'https://jobicy.com/job/expired',
+              expiryDate: new Date(Date.now() - 10000).toISOString(),
+            },
+            {
+              jobTitle: 'Old React Engineer',
+              companyName: 'Acme',
+              url: 'https://jobicy.com/job/old',
+              pubDate: '2020-01-01',
+            },
+            {
               jobTitle: 'Senior React Engineer',
               companyName: 'Acme',
               jobDescription: '<p>Build React apps.</p>',
@@ -67,6 +79,7 @@ describe('JobicyDiscoveryProvider', () => {
       'https://jobicy.com/api/v2/remote-jobs?count=100',
       expect.objectContaining({
         headers: { accept: 'application/json' },
+        signal: expect.any(AbortSignal),
       })
     );
     expect(result.candidates).toHaveLength(1);

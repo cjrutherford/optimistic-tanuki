@@ -58,7 +58,7 @@ describe('EstimateComponent', () => {
     expect(element.textContent).toContain('Full Paint Correction');
     expect(element.textContent).toContain('Compact / Small');
     expect(element.textContent).toContain(
-      'A server-authoritative quote will appear here after the request succeeds.'
+      'Continue to see your estimate and available times before booking.'
     );
   });
 

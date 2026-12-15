@@ -112,3 +112,14 @@ it, is the subject of the next lesson.
 2. Prioritize length over forced complexity when choosing a password.
 3. Change a password when you have specific evidence it may be exposed, not on a fixed schedule.
 4. Remember that a password protects only the sign-in door — it does not protect data in transit, and it does not limit what the service provider itself can access.
+
+## Check your understanding
+
+You leave a shared computer with your inbox open. Why might the next person see mail without knowing your password?
+
+<details>
+<summary>Compare your answer</summary>
+
+The browser already has a signed-in session. Sign out on a shared device and check that reopening the inbox asks for a sign-in.
+
+</details>

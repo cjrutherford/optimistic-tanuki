@@ -6,6 +6,7 @@ import {
   ActivatedRoute,
   convertToParamMap,
   provideRouter,
+  Router,
   RouterLink,
 } from '@angular/router';
 import { of } from 'rxjs';
@@ -378,6 +379,30 @@ describe('BusinessSiteEditorPageComponent', () => {
     );
   });
 
+  it('protects edits with a one-shot target-specific exit and clears the warning after save', async () => {
+    const { component } = createComponent();
+    expect(component.canLeave('/dashboard')).toBe(true);
+    component.draft().brand.businessName = 'Unsaved';
+    expect(component.canLeave('/dashboard')).toBe(false);
+    const navigate = jest
+      .spyOn(TestBed.inject(Router), 'navigateByUrl')
+      .mockImplementation(async () => {
+        expect(component.canLeave('/other')).toBe(false);
+        return false;
+      });
+    await component.discardAndLeave();
+    expect(navigate).toHaveBeenCalledWith('/dashboard');
+    expect(component.canLeave('/dashboard')).toBe(false);
+    navigate.mockImplementation(async () => {
+      expect(component.canLeave('/dashboard')).toBe(true);
+      expect(component.canLeave('/dashboard')).toBe(false);
+      return true;
+    });
+    await component.discardAndLeave();
+    component.save('draft');
+    expect(component.canLeave('/dashboard')).toBe(true);
+  });
+
   it('offers an explicit draft-or-publish choice for never-published sites', () => {
     const { fixture, component } = createComponent();
     component.draft.update((draft) => {
@@ -438,7 +463,10 @@ describe('BusinessSiteEditorPageComponent', () => {
   it('loads owner-scoped store products for store-backed offers', () => {
     createComponent();
 
-    expect(getOwnerProducts).toHaveBeenCalledWith('owner-user-1');
+    expect(getOwnerProducts).toHaveBeenCalledWith(
+      'owner-user-1',
+      'my-business'
+    );
   });
 
   it('binds the selected Store and Blog catalogs into the canonical site config', () => {
@@ -465,9 +493,9 @@ describe('BusinessSiteEditorPageComponent', () => {
 
     await Promise.resolve();
 
-    expect(listOwnedBusinessWorkspaces).toHaveBeenCalled();
-    expect(listStoreCatalogs).toHaveBeenCalledWith('owner-profile-1');
-    expect(listBlogCatalogs).toHaveBeenCalledWith('owner-profile-1');
+    expect(listOwnedBusinessWorkspaces).not.toHaveBeenCalled();
+    expect(listStoreCatalogs).toHaveBeenCalledWith('my-business');
+    expect(listBlogCatalogs).toHaveBeenCalledWith('my-business');
   });
 
   it('links store-backed offer editing to the owner products workspace', () => {

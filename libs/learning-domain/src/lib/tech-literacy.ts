@@ -154,7 +154,7 @@ const activities: Activity[] = [
     // habit the module is trying to break. Writing what happened proves the
     // same thing and risks nothing.
     prompt:
-      'Set up a password manager, and turn on two-factor authentication for one account that matters to you. Then write a short note: which account you chose and why that one, which second factor you used and why, and what the service told you to do if you lose access to it. Do not send a screenshot, and do not include any codes, backup codes, or recovery phrases. Describing it is the point; the codes are yours and nobody marking this needs them.',
+      'Use a fictional account to describe how a password manager and a second factor would work together. Write a short note explaining how you would recover access if you lost your phone. Check that your plan still works without that phone. Do not send screenshots, account identifiers, codes or recovery phrases.',
     artifactTypes: ['note'],
   },
   {
@@ -252,12 +252,9 @@ const activities: Activity[] = [
     id: 'tl-habits-project',
     type: 'project.submission',
     lessonId: `${TRACK_ID}-habits-monthly-check-in`,
-    // A settings screen is a fair thing to show, unlike a two-factor setup
-    // screen, but it still carries a device name and often an account email,
-    // so the prompt says what to leave out rather than assuming it is obvious.
     prompt:
-      'Turn on automatic updates for one device, and write down your backup plan for it: what is backed up, where it goes, and how you would get it back. Hand in both. If you show the settings screen, crop or cover your account email and anything else identifying: the marker only needs to see that updates are on.',
-    artifactTypes: ['screenshot', 'note'],
+      'Choose a device and write a private maintenance note. Include when you will check for updates, which files you will back up and where, and how you will test one restore. Check that you could follow the plan if the device disappeared. Leave out account details and screenshots.',
+    artifactTypes: ['note'],
   },
   {
     id: 'tl-teach-it',

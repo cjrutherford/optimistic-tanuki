@@ -134,3 +134,14 @@ help:
 3. Before changing what a route returns, find every consumer, especially
    any that saves back what it loaded.
 4. A fix that silently deletes data is worse than the leak it closes.
+
+## Check your understanding
+
+A staff record contains an internal note. How can you keep future private fields out of a public response?
+
+<details>
+<summary>Compare your answer</summary>
+
+Build the response from an explicit list of public fields. Test that adding a private property to the stored record leaves the response unchanged.
+
+</details>

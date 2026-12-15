@@ -204,16 +204,16 @@ export class FeedComponent implements OnInit {
   }
 
   private async loadUserDataForPosts(posts: DailyPostDto[]): Promise<void> {
-    const userIds = [...new Set(posts.map((p) => p.userId))];
+    const profileIds = [...new Set(posts.map((p) => p.profileId))];
 
     try {
       const userProfiles = await Promise.all(
-        userIds.map(async (userId) => {
+        profileIds.map(async (profileId) => {
           try {
-            const profile = await this.profileService.getProfileById(userId);
-            return { userId, profile };
+            const profile = await this.profileService.getProfileById(profileId);
+            return { profileId, profile };
           } catch {
-            return { userId, profile: null as ProfileDto | null };
+            return { profileId, profile: null as ProfileDto | null };
           }
         })
       );
@@ -221,12 +221,12 @@ export class FeedComponent implements OnInit {
       const userMap = new Map<string, ProfileDto | null>();
       userProfiles.forEach((up) => {
         if (up.profile) {
-          userMap.set(up.userId, up.profile);
+          userMap.set(up.profileId, up.profile);
         }
       });
 
       const enrichedPosts = posts.map((post) => {
-        const profile = userMap.get(post.userId);
+        const profile = userMap.get(post.profileId);
         return {
           ...post,
           userAvatar: profile?.profilePic || 'https://placehold.co/120x120',

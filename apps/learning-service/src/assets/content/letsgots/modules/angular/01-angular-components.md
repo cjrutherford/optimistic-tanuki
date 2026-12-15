@@ -2,6 +2,12 @@
 
 Angular is a full-featured, opinionated framework from Google. Unlike React's library model, Angular ships everything you need — components, routing, forms, HTTP, and dependency injection — in one cohesive package. TypeScript is not optional in Angular; it is the _only_ supported language.
 
+## Read the syntax
+
+The @ in `@Component(...)` introduces an Angular decorator. The object inside its parentheses supplies metadata such as a selector and template. The class below it holds the instance state and methods that the template reads.
+
+In a template, square brackets bind a property to an expression. Parentheses register an event handler. Read a pair such as `[disabled]="busy"` and `(click)="save()"` as two directions of information flow.
+
 ## React vs Angular: Mental Model
 
 | Concept           | React                                    | Angular                                         |

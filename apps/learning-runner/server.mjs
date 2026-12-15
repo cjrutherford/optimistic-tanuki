@@ -2,7 +2,14 @@ import http from 'node:http';
 import { randomBytes } from 'node:crypto';
 import { createRequire } from 'node:module';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
-import { mkdtemp, rm, writeFile } from 'node:fs/promises';
+import {
+  mkdir,
+  mkdtemp,
+  readdir,
+  rm,
+  symlink,
+  writeFile,
+} from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { spawn } from 'node:child_process';
@@ -354,6 +361,25 @@ function validateSupportingFiles(files, entryPoint) {
   return entries;
 }
 
+// Go writes action keys and trims stale files, so each run needs its own
+// directories. Only the immutable compiler artifacts come from the image.
+async function seedGoCache(directory) {
+  const seed = '/opt/go-cache';
+  if (!existsSync(seed)) return;
+  const cache = join(directory, '.gocache');
+  for (const bucket of await readdir(seed)) {
+    if (!/^[a-f0-9]{2}$/.test(bucket)) continue;
+    const source = join(seed, bucket);
+    const target = join(cache, bucket);
+    await mkdir(target, { recursive: true });
+    await Promise.all(
+      (
+        await readdir(source)
+      ).map((file) => symlink(join(source, file), join(target, file)))
+    );
+  }
+}
+
 async function handleRun(payload) {
   const {
     languageId,
@@ -428,6 +454,7 @@ async function handleRun(payload) {
   const tempRoot = await mkdtemp(join(scratchRoot, 'learning-tmp-'));
   try {
     if (languageId === 'go') {
+      await seedGoCache(directory);
       await writeFile(
         join(directory, 'go.mod'),
         'module learning\n\ngo 1.22\n'

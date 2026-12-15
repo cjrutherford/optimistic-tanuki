@@ -2,6 +2,12 @@
 
 Lifetimes are Rust's way of ensuring that references are always valid.
 
+## Read the syntax
+
+In `fn first<'a>(s: &'a str) -> &'a str`, the apostrophe names a lifetime parameter. Repeating it tells callers that the returned reference is tied to the input borrow. It does not keep any bytes alive longer.
+
+A reference into a local String would lose its owner when the function returns. Adding more lifetime labels cannot repair that. Return the owned String or borrow from data the caller supplies.
+
 ## What Are Lifetimes?
 
 Every reference in Rust has a **lifetime** — the scope for which it is valid. Most of the time, Rust infers lifetimes automatically. But sometimes you need to be explicit.

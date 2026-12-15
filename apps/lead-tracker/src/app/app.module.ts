@@ -1,3 +1,4 @@
+import { DiscoveryQueue } from './discovery-queue';
 import { HttpModule } from '@nestjs/axios';
 import { Module } from '@nestjs/common';
 import { ConfigModule, ConfigService } from '@nestjs/config';
@@ -40,6 +41,7 @@ import { JobicyDiscoveryProvider } from './discovery/jobicy-discovery.provider';
 import { RemoteOkDiscoveryProvider } from './discovery/remoteok-discovery.provider';
 import { SearchAcquisitionService } from './discovery/search-acquisition.service';
 import { WeWorkRemotelyDiscoveryProvider } from './discovery/weworkremotely-discovery.provider';
+import { MapsClient } from './discovery/maps-client';
 import { DiscoveryService } from './discovery.service';
 import { GoogleMapsLocationAutocompleteService } from './google-maps-location-autocomplete.service';
 import { OnboardingAnalysisService } from './onboarding-analysis.service';
@@ -106,6 +108,8 @@ import loadDatabase from './loadDatabase';
   providers: [
     LeadsService,
     FlowService,
+    MapsClient,
+    DiscoveryQueue,
     DiscoveryService,
     GoogleMapsLocationAutocompleteService,
     SearchAcquisitionService,

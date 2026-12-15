@@ -65,7 +65,7 @@ export class LoginComponent implements OnInit {
 
       this.router.navigate(['/profile-gate']);
       this.messageService.addMessage({
-        content: 'Choose or create a profile to continue your system order.',
+        content: 'Choose or create a profile to continue to HAI Computer.',
         type: 'warning',
       });
     } catch (error) {
@@ -129,7 +129,7 @@ export class LoginComponent implements OnInit {
 
     this.router.navigate(['/profile-gate']);
     this.messageService.addMessage({
-      content: 'Choose or create a profile to continue your system order.',
+      content: 'Choose or create a profile to continue to HAI Computer.',
       type: 'warning',
     });
   }

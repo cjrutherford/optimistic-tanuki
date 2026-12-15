@@ -1,5 +1,9 @@
+import { GUARDS_METADATA } from '@nestjs/common/constants';
 import { Test, TestingModule } from '@nestjs/testing';
-import { HardwareController } from './hardware.controller';
+import {
+  HardwareController,
+  HardwarePreviewRpcGuard,
+} from './hardware.controller';
 import { HardwareCatalogService } from './hardware.service';
 import { HardwareCommands } from '@optimistic-tanuki/constants';
 import { CommercialQuoteService } from './commercial-quote.service';
@@ -217,4 +221,23 @@ describe('System Configurator HardwareController', () => {
       'generateClientDeploymentArtifacts'
     );
   });
+});
+
+it('prevents internal commercial commands from bypassing the preview hold', () => {
+  const handlers = HardwareController.prototype;
+  for (const handler of [
+    handlers.createOrder,
+    handlers.getOrder,
+    handlers.issueCommercialQuote,
+    handlers.acceptCommercialQuote,
+    handlers.searchAmazonBusinessOffers,
+    handlers.generateClientDeploymentArtifacts,
+  ]) {
+    expect(Reflect.getMetadata(GUARDS_METADATA, handler)).toContain(
+      HardwarePreviewRpcGuard
+    );
+  }
+  expect(() => new HardwarePreviewRpcGuard().canActivate()).toThrow(
+    'closed during preview'
+  );
 });

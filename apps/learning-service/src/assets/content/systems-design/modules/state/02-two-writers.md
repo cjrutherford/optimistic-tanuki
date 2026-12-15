@@ -87,3 +87,14 @@ in code that looks nothing like this example.
    depends on it, not any particular clock duration.
 3. Code that looks correct for one caller can be silently wrong for two,
    with nothing in the code itself pointing at where.
+
+## Check your understanding
+
+Two editors open revision 5. One saves revision 6. What should the second save do?
+
+<details>
+<summary>Compare your answer</summary>
+
+Require the version it originally read. The stale write should fail with a conflict so the editor can review revision 6 and merge deliberately.
+
+</details>

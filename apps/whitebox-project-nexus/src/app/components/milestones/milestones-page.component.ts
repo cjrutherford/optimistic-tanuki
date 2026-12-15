@@ -1,9 +1,15 @@
-import { Component, OnInit, Inject, PLATFORM_ID } from '@angular/core';
-import { CommonModule, isPlatformBrowser } from '@angular/common';
+import {
+  ButtonComponent,
+  CardComponent,
+  StateMessageComponent,
+  BadgeComponent,
+} from '@optimistic-tanuki/common-ui';
+import { TextInputComponent } from '@optimistic-tanuki/form-ui';
+import { Component, OnInit } from '@angular/core';
+import { CommonModule } from '@angular/common';
 import { ActivatedRoute, RouterModule } from '@angular/router';
 import { ProjectMilestoneDto } from '@optimistic-tanuki/models';
 import { ProjectNexusApiService } from '../../services/project-nexus-api.service';
-import { NexusFieldSyncService } from '../../services/nexus-field-sync.service';
 
 type GanttRow = {
   milestone: ProjectMilestoneDto;
@@ -14,21 +20,27 @@ type GanttRow = {
 @Component({
   selector: 'nexus-milestones-page',
   standalone: true,
-  imports: [CommonModule, RouterModule],
+  imports: [
+    ButtonComponent,
+    CardComponent,
+    StateMessageComponent,
+    BadgeComponent,
+    TextInputComponent,
+    CommonModule,
+    RouterModule,
+  ],
   template: `
     <div class="page-container">
       <p class="eyebrow">Project schedule</p>
       <h1 class="page-title">Construction milestones</h1>
 
-      <div *ngIf="loadError" class="error-banner" role="alert">
-        {{ loadError }}
-      </div>
-      <p *ngIf="servedFromCache" class="cache-note" role="status">
-        Showing the cached schedule from the jobsite locker. It refreshes when
-        the trailer network is reachable.
-      </p>
+      <otui-state-message *ngIf="loadError" [headline]="loadError" />
 
-      <div *ngIf="rows.length > 0" class="gantt-card">
+      <otui-state-message *ngIf="notice" [headline]="notice" />
+      <otui-button *ngIf="conflict" (action)="refresh()"
+        >Reload latest schedule</otui-button
+      >
+      <otui-card *ngIf="rows.length > 0" class="gantt-card">
         <div
           *ngFor="let row of rows"
           class="gantt-row"
@@ -39,19 +51,25 @@ type GanttRow = {
             <span class="phase-meta">
               {{ row.milestone.status }} · {{ row.milestone.progressPercent }}%
             </span>
-            <span
-              *ngIf="row.milestone.delayed"
-              class="delay-badge"
-              role="alert"
-            >
+            <otui-badge *ngIf="row.milestone.delayed">
               Delayed {{ row.milestone.delayDays }}d
-            </span>
+            </otui-badge>
             <span
               *ngIf="predecessorNames(row.milestone)"
               class="predecessor-note"
             >
               After: {{ predecessorNames(row.milestone) }}
             </span>
+            <lib-text-input
+              [label]="'Progress (%) for ' + row.milestone.phase"
+              [placeholder]="'' + row.milestone.progressPercent"
+              (valueChange)="draft[row.milestone.id] = $event"
+            />
+            <otui-button
+              (action)="save(row.milestone)"
+              [disabled]="saving || !valid(row.milestone)"
+              >Save progress</otui-button
+            >
           </div>
           <div
             class="gantt-track"
@@ -78,11 +96,18 @@ type GanttRow = {
             </div>
           </div>
         </div>
-      </div>
+      </otui-card>
 
-      <p *ngIf="!loading && rows.length === 0 && !loadError" class="empty-note">
-        No milestones are scheduled for this project yet.
-      </p>
+      <otui-state-message
+        *ngIf="!loading && rows.length === 0 && !loadError"
+        headline="No milestones are scheduled for this project yet."
+      />
+      <section *ngIf="history.length">
+        <h2>Recent activity</h2>
+        <p *ngFor="let entry of history" style="overflow-wrap:anywhere">
+          {{ entry.createdAt | date : 'short' }} · {{ entry.content }}
+        </p>
+      </section>
     </div>
   `,
   styles: [
@@ -105,28 +130,9 @@ type GanttRow = {
         color: var(--foreground);
         margin: 0 0 24px 0;
       }
-      .error-banner {
-        background: color-mix(in srgb, var(--danger) 15%, transparent);
-        border: 1px solid color-mix(in srgb, var(--danger) 35%, transparent);
-        color: var(--danger);
-        border-radius: 6px;
-        padding: 12px 16px;
-        margin-bottom: 16px;
-      }
-      .cache-note {
-        background: color-mix(in srgb, var(--warning) 12%, transparent);
-        border: 1px solid color-mix(in srgb, var(--warning) 35%, transparent);
-        color: var(--warning);
-        border-radius: 6px;
-        padding: 10px 14px;
-        font-size: 0.88rem;
-        margin: 0 0 16px 0;
-      }
       .gantt-card {
-        background: var(--surface);
-        border: 1px solid var(--border);
-        border-radius: 12px;
-        padding: 20px;
+        min-width: 0;
+        overflow-wrap: anywhere;
         display: flex;
         flex-direction: column;
         gap: 18px;
@@ -139,7 +145,7 @@ type GanttRow = {
       }
       @media (max-width: 700px) {
         .gantt-row {
-          grid-template-columns: 1fr;
+          grid-template-columns: minmax(0, 1fr);
         }
       }
       .phase-name {
@@ -151,16 +157,6 @@ type GanttRow = {
         font-size: 0.8rem;
         color: var(--foreground-muted);
         text-transform: capitalize;
-      }
-      .delay-badge {
-        display: inline-block;
-        margin-top: 4px;
-        background: color-mix(in srgb, var(--danger) 18%, transparent);
-        color: var(--danger);
-        border-radius: 4px;
-        padding: 2px 8px;
-        font-size: 0.75rem;
-        font-weight: 700;
       }
       .predecessor-note {
         display: block;
@@ -195,9 +191,6 @@ type GanttRow = {
         bottom: 0;
         background: rgba(255, 255, 255, 0.35);
       }
-      .empty-note {
-        color: var(--foreground-muted);
-      }
     `,
   ],
 })
@@ -206,14 +199,12 @@ export class MilestonesPageComponent implements OnInit {
   rows: GanttRow[] = [];
   loading = true;
   loadError = '';
-  servedFromCache = false;
+
   private byId = new Map<string, ProjectMilestoneDto>();
 
   constructor(
     private readonly route: ActivatedRoute,
-    private readonly api: ProjectNexusApiService,
-    private readonly sync: NexusFieldSyncService,
-    @Inject(PLATFORM_ID) private readonly platformId: object
+    private readonly api: ProjectNexusApiService
   ) {}
 
   ngOnInit(): void {
@@ -232,26 +223,69 @@ export class MilestonesPageComponent implements OnInit {
       .join(', ');
   }
 
-  private async load(): Promise<void> {
-    if (isPlatformBrowser(this.platformId)) {
-      const cached = await this.sync.cachedMilestones(this.projectId);
-      if (cached) {
-        this.applyMilestones(cached, true);
-      }
+  history: { createdAt: string; content: string }[] = [];
+  draft: Record<string, string> = {};
+  saving = false;
+  notice = '';
+  conflict = false;
+  valid(m: ProjectMilestoneDto) {
+    return (
+      !this.conflict &&
+      !!m.revision &&
+      /^(100|[1-9]?\d)$/.test(this.draft[m.id] ?? '') &&
+      Number(this.draft[m.id]) !== m.progressPercent
+    );
+  }
+  refresh() {
+    this.conflict = false;
+    this.notice = '';
+    this.draft = {};
+    this.rows = [];
+    this.load();
+  }
+  save(m: ProjectMilestoneDto) {
+    if (!this.valid(m) || this.saving) return;
+    if (!navigator.onLine) {
+      this.notice =
+        'Offline. Keep this tab open and save again when connected.';
+      return;
     }
+    this.saving = true;
+    this.api
+      .updateMilestone(this.projectId, m.id, {
+        revision: m.revision,
+        progressPercent: Number(this.draft[m.id]),
+      })
+      .subscribe({
+        next: () => {
+          this.saving = false;
+          this.refresh();
+          this.notice = 'Progress saved.';
+        },
+        error: (e) => {
+          this.saving = false;
+          this.conflict = e.status === 409;
+          this.notice = this.conflict
+            ? 'Schedule changed. Reload and review before applying your edit.'
+            : 'Save unconfirmed. Check access and connection before retrying.';
+        },
+      });
+  }
+  private load() {
+    this.api.history(this.projectId).subscribe({
+      next: (rows) => (this.history = rows),
+      error: () => {
+        this.history = [];
+        this.notice = 'Project history unavailable.';
+      },
+    });
+
     this.api.getMilestones(this.projectId).subscribe({
       next: (milestones) => {
         this.loading = false;
         this.loadError = '';
-        this.servedFromCache = false;
-        this.applyMilestones(milestones, false);
-        if (isPlatformBrowser(this.platformId)) {
-          void this.sync.cacheSnapshot(
-            this.projectId,
-            'milestones',
-            milestones
-          );
-        }
+
+        this.applyMilestones(milestones);
       },
       error: () => {
         this.loading = false;
@@ -259,18 +293,16 @@ export class MilestonesPageComponent implements OnInit {
           this.loadError =
             'The schedule is unavailable. No milestone data is displayed.';
         } else {
-          this.servedFromCache = true;
+          this.rows = [];
+          this.loadError = 'Access or connection lost. Reload to continue.';
         }
       },
     });
   }
 
-  private applyMilestones(
-    milestones: ProjectMilestoneDto[],
-    fromCache: boolean
-  ): void {
+  private applyMilestones(milestones: ProjectMilestoneDto[]): void {
     this.byId = new Map(milestones.map((item) => [item.id, item]));
-    this.servedFromCache = fromCache;
+
     if (milestones.length === 0) {
       this.rows = [];
       return;

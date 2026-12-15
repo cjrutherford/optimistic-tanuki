@@ -12,4 +12,8 @@ import { HeroComponent } from '@optimistic-tanuki/blogging-ui';
   templateUrl: './hero.component.html',
   styleUrls: ['./hero.component.scss'],
 })
-export class HeroSectionComponent {}
+export class HeroSectionComponent {
+  showExercise() {
+    window.location.hash = 'resources';
+  }
+}

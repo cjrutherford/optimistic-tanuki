@@ -2,6 +2,12 @@
 
 Ownership is Rust's most unique feature — it enables memory safety without a garbage collector.
 
+## Read the syntax
+
+In `let second = first;`, what happens depends on the type. An integer with Copy semantics remains usable through both names. An owned String normally moves, leaving first unusable. Writing `let second = &first;` borrows instead.
+
+Braces establish scopes. When the current owner leaves scope, cleanup normally runs. A borrow may end earlier, after its last use. This distinction often explains why moving one print statement can make a program compile.
+
 ## The Ownership Rules
 
 1. Each value in Rust has a single **owner**.

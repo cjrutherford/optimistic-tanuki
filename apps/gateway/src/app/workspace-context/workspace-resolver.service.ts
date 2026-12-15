@@ -47,6 +47,43 @@ export class WorkspaceResolverService {
     return workspace;
   }
 
+  async resolveOwnedContext(
+    user: { userId: string; profileId: string },
+    kinds: readonly WorkspaceKind[],
+    selector: string,
+    sourceService?: WorkspaceSource['service']
+  ) {
+    if (!user?.userId || !user.profileId)
+      throw new ForbiddenException('Owner identity required');
+    const owned = await this.request(WorkspaceCommands.LIST_OWNED, {
+      ownerUserId: user.userId,
+      ownerProfileId: user.profileId,
+    });
+    if (!Array.isArray(owned) || !owned.every(isResolvedWorkspace))
+      throw new ServiceUnavailableException(
+        'Invalid workspace discovery response'
+      );
+    const matches = owned.filter(
+      (w) =>
+        w.ownerUserId === user.userId &&
+        w.ownerProfileId === user.profileId &&
+        w.status === 'active' &&
+        kinds.includes(w.kind) &&
+        (sourceService
+          ? w.source.service === sourceService && w.source.sourceId === selector
+          : w.slug === selector)
+    );
+    if (matches.length !== 1)
+      throw new ForbiddenException(
+        'A unique active owned workspace is required'
+      );
+    const workspace = matches[0];
+    return {
+      workspace,
+      workspaceScope: workspaceScopeName(workspace.workspaceId),
+    };
+  }
+
   async resolveContext(
     appScope: string,
     kind: WorkspaceKind,

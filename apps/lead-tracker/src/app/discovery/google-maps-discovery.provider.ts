@@ -1,3 +1,5 @@
+import { MapsClient } from './maps-client';
+
 import { Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { LeadTopic } from '@optimistic-tanuki/models/leads-entities';
@@ -85,7 +87,10 @@ export class GoogleMapsDiscoveryProvider implements TopicDiscoveryProvider {
     { lat: number; lng: number } | null
   >();
 
-  constructor(private readonly configService: ConfigService) {}
+  constructor(
+    private readonly configService: ConfigService,
+    private readonly maps: MapsClient
+  ) {}
 
   async search(topic: LeadTopic): Promise<ProviderSearchResult> {
     const config =
@@ -136,14 +141,14 @@ export class GoogleMapsDiscoveryProvider implements TopicDiscoveryProvider {
     const urlBase =
       config.textSearchUrl ||
       'https://maps.googleapis.com/maps/api/place/textsearch/json';
-    const locationBias = await this.resolveLocationBias(
-      topic.googleMapsLocation,
-      topic.googleMapsRadiusMiles,
-      config.apiKey || ''
-    );
-    const detailsWarnings: string[] = [];
-
     try {
+      const locationBias = await this.resolveLocationBias(
+        topic.googleMapsLocation,
+        topic.googleMapsRadiusMiles,
+        config.apiKey || ''
+      );
+      const detailsWarnings: string[] = [];
+
       const payloads = await Promise.all(
         queries.map(async (query) => {
           const url = new URL(urlBase);
@@ -156,7 +161,7 @@ export class GoogleMapsDiscoveryProvider implements TopicDiscoveryProvider {
             );
             url.searchParams.set('radius', String(locationBias.radiusMeters));
           }
-          const response = await fetch(url.toString(), {
+          const response = await this.maps.request(url.toString(), {
             headers: { accept: 'application/json' },
           });
           const payloadResult = await readJsonResponse<{
@@ -303,11 +308,7 @@ export class GoogleMapsDiscoveryProvider implements TopicDiscoveryProvider {
         queries,
       };
     } catch (error) {
-      this.logger.warn(
-        `Google Maps discovery failed for topic ${topic.id}: ${
-          error instanceof Error ? error.message : String(error)
-        }`
-      );
+      this.logger.warn('Google Maps discovery failed');
       return {
         candidates: [],
         warnings: [
@@ -372,7 +373,7 @@ export class GoogleMapsDiscoveryProvider implements TopicDiscoveryProvider {
             'website,formatted_phone_number,opening_hours'
           );
 
-          const response = await fetch(url.toString(), {
+          const response = await this.maps.request(url.toString(), {
             headers: { accept: 'application/json' },
           });
           const result = await readJsonResponse<{
@@ -450,7 +451,7 @@ export class GoogleMapsDiscoveryProvider implements TopicDiscoveryProvider {
       const url = new URL('https://maps.googleapis.com/maps/api/geocode/json');
       url.searchParams.set('address', location);
       url.searchParams.set('key', apiKey);
-      const response = await fetch(url.toString(), {
+      const response = await this.maps.request(url.toString(), {
         headers: { accept: 'application/json' },
       });
       const payloadResult = await readJsonResponse<{
@@ -475,13 +476,8 @@ export class GoogleMapsDiscoveryProvider implements TopicDiscoveryProvider {
       this.geocodeCache.set(location, resolved);
       return resolved;
     } catch (error) {
-      this.logger.warn(
-        `Google Maps geocode failed for "${location}": ${
-          error instanceof Error ? error.message : String(error)
-        }`
-      );
-      this.geocodeCache.set(location, null);
-      return null;
+      this.logger.warn('Google Maps geocode failed');
+      throw error;
     }
   }
 }

@@ -72,10 +72,18 @@ export interface FinCommanderScenario {
 export interface FinCommanderCashFlowProjection {
   calculatedAt: string;
   workspace: FinanceWorkspace;
-  openingBalanceCents: number;
-  projectedBalanceCents: number;
+  openingBalanceCents: number | null;
+  projectedBalanceCents: number | null;
+  excludedInputs: number;
+  currencyProjections: Array<{
+    currency: string;
+    openingBalanceCents: number;
+    projectedBalanceCents: number;
+    dailyBalances: Array<{ date: string; closingBalanceCents: number }>;
+  }>;
   horizonDays: number;
   events: Array<{
+    currency: string;
     date: string;
     amountCents: number;
     kind: string;

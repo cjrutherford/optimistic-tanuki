@@ -185,7 +185,7 @@ describe('ResultsPageComponent', () => {
     fixture.detectChanges();
 
     expect(fixture.nativeElement.textContent).toContain(
-      'Offer bundle workspace'
+      'Try a different version'
     );
     expect(fixture.nativeElement.textContent).toContain('Objective alignment');
     expect(fixture.nativeElement.textContent).toContain('Proof points');
@@ -348,7 +348,7 @@ describe('ResultsPageComponent', () => {
     const fixture = TestBed.createComponent(ResultsPageComponent);
     fixture.detectChanges();
 
-    expect(fixture.nativeElement.textContent).toContain('Asset suite');
+    expect(fixture.nativeElement.textContent).toContain('Choose a draft');
     expect(fixture.nativeElement.textContent).toContain('Delivery model');
     expect(fixture.nativeElement.textContent).toContain('Pricing model');
     expect(fixture.nativeElement.textContent).toContain('Self-hosted');

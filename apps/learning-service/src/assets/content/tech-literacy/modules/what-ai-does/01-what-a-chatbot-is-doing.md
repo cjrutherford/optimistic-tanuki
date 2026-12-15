@@ -64,7 +64,7 @@ statistic, a quote — the model will still produce a confident, fluently
 written answer, because producing fluent answers is what it does regardless
 of whether it has reliable information to draw the answer from. It fills
 the gap with the shape a correct answer would have. This is often called
-"hallucination," and the next lesson covers it directly. The point to take
+"hallucination," and the third lesson in this module covers it directly. The point to take
 from this lesson is narrower: fluency and accuracy are produced by the same
 process, so one does not certify the other.
 
@@ -116,3 +116,14 @@ fails in ways that are easy to miss.
 3. Most everyday answers are correct because correct writing is what the training data mostly contains — not because the model checked.
 4. Some products add a retrieval step and usually say so; it helps but does not remove the need to verify.
 5. The next two lessons build directly on this: what to use it for, and what it quietly gets wrong.
+
+## Check your understanding
+
+A chatbot supplies a convincing book title and page number. What would count as evidence the quotation is real?
+
+<details>
+<summary>Compare your answer</summary>
+
+Find the actual edition and check the passage in context. The model can produce plausible wording even when the source does not exist.
+
+</details>

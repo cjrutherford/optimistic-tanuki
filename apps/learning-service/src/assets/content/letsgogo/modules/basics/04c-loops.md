@@ -106,3 +106,14 @@ for (i := 0; i < 10; i++) { }
 2. Prefer `for` over `while`
 3. Use `continue` to skip iterations
 4. Use `break` with labels for nested loops
+
+## Practice · Trace a string by byte offset
+
+Range over the string "AéB". Predict the index associated with each character and compare the final position with the string length.
+
+<details>
+<summary>Walk through the result</summary>
+
+The starting offsets are 0, 1 and 3. The middle character takes two UTF-8 bytes, so len returns 4. Keep a separate counter if you need ordinal positions of decoded runes.
+
+</details>

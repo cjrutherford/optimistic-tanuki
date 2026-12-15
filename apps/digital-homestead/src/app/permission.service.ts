@@ -120,7 +120,9 @@ export class PermissionService implements OnDestroy {
     try {
       const response = await firstValueFrom(
         this.http
-          .get<UserRoleDto[]>(`/api/permissions/user-roles/${encodedProfileId}`)
+          .get<UserRoleDto[]>(
+            `/api/permissions/user-roles/${encodedProfileId}?appScope=digital-homestead`
+          )
           .pipe(
             catchError((error) => {
               console.error('Failed to load user permissions:', error);
@@ -129,7 +131,7 @@ export class PermissionService implements OnDestroy {
           )
       );
 
-      console.log('Loaded user permissions:', response);
+      if (profileId !== this.authState.getProfileId()) return;
 
       if (response) {
         this.userRolesSubject.next(response);
@@ -154,7 +156,7 @@ export class PermissionService implements OnDestroy {
     if (!userRoles) return false;
 
     return userRoles
-      .map((ut) => ut.role!.permissions as PermissionDto[])
+      .map((ut) => (ut.role?.permissions ?? []) as PermissionDto[])
       .flat()
       .some((p) => p.name === permissionName);
   }
@@ -175,14 +177,14 @@ export class PermissionService implements OnDestroy {
   private checkFullAccess(userRoles: UserRoleDto[]): boolean {
     // Check for owner/admin roles
     const hasOwnerRole = userRoles
-      .map((ur) => ur.role!.name)
+      .map((ur) => ur.role?.name)
       .filter((x) => x)
-      .some((role) => this.OWNER_ROLES.includes(role));
+      .some((role) => !!role && this.OWNER_ROLES.includes(role));
     if (hasOwnerRole) return true;
 
     // Check for write permissions
     const hasWritePermission = userRoles
-      .map((ur) => ur.role!.permissions)
+      .map((ur) => ur.role?.permissions)
       .flat()
       .filter((x) => x)
       .some((perm) => this.WRITE_PERMISSIONS.includes(perm!.name));

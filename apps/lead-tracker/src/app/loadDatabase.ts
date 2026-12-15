@@ -1,3 +1,7 @@
+import { AddDiscoveryJobs1797109767913 } from '../../migrations/1797109767913-add-discovery-jobs';
+import { DiscoveryJob } from './entities/discovery-job.entity';
+import { AddMapsUsage1797109653537 } from '../../migrations/1797109653537-add-maps-usage';
+import { MapsUsage } from './entities/maps-usage.entity';
 import { ConfigService } from '@nestjs/config';
 import {
   Lead,
@@ -52,9 +56,13 @@ const loadDatabase = (config: ConfigService) => {
     FlowBooking,
     FlowBookingUpdate,
     LeadNotificationOutbox,
+    MapsUsage,
+    DiscoveryJob,
   ];
   const ormConfig: PostgresConnectionOptions = {
     type: 'postgres',
+    // Bound pool checkout under load, including the connection held by a job claim.
+    connectTimeoutMS: 4000,
     host: database.host,
     port: database.port,
     username: database.username,
@@ -86,6 +94,8 @@ const loadDatabase = (config: ConfigService) => {
       AddFlowOperations1790304595692,
       AddHaiLeadSlaAndNotificationOutbox1790521920248,
       AddHaiHardwareProposalCommit1790555122555,
+      AddMapsUsage1797109653537,
+      AddDiscoveryJobs1797109767913,
     ],
     migrationsRun: process.env.OT_RUN_MIGRATIONS_ON_START === 'true',
   };

@@ -184,6 +184,10 @@ describe('build command', () => {
       'lead-tracker',
       'workspace',
       'blogging',
+      'assets',
+      'social',
+      'forum',
+      'classifieds',
       'gateway',
       'business-site',
     ]);
@@ -219,7 +223,7 @@ describe('stack startup commands', () => {
       'up -d postgres redis',
       'up -d db-setup',
       'wait db-setup',
-      'up -d --no-deps authentication profile permissions store lead-tracker workspace blogging gateway',
+      'up -d --no-deps authentication profile permissions store lead-tracker workspace blogging assets social forum classifieds clamav gateway',
       'up -d --no-deps business-site',
     ]);
   });

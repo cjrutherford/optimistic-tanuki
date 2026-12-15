@@ -1,7 +1,8 @@
 <otui-section-heading eyebrow="Contact" heading="Get in touch">
   <p class="section-intro">
     Hiring for a role, looking for a contractor, or have a project in mind? Send
-    a note with what you are working on and I will reply by email.
+    a note with what you are working on. Your inquiry is stored and emailed to
+    me for follow-up. Please leave out passwords and confidential documents.
   </p>
   <p class="section-intro">
     Prefer email?
@@ -9,22 +10,24 @@
   </p>
 </otui-section-heading>
 <lib-contact-form
-  [buttonText]="'Send message'"
+  [initialSubject]="'General inquiry'"
+  [buttonText]="status() === 'pending' ? 'Sending…' : 'Send message'"
   [subjects]="subjects"
   [bannerImage]="'assets/contact-studio-desk.webp'"
   [disabled]="status() === 'pending'"
   (formSubmit)="onContactFormSubmit($event)"
 ></lib-contact-form>
 <div class="contact-status" role="status" aria-live="polite" aria-atomic="true">
+  {{ validation() }}
   @switch (status()) { @case ('pending') {
   <p class="status status-pending">Sending…</p>
   } @case ('success') {
   <p class="status status-success">
-    Thanks, your message was sent. I will reply by email.
+    Thanks, your message was received. I’ll reply by email.
   </p>
   } @case ('error') {
   <p class="status status-error">
-    Your message could not be sent. Please email
+    I couldn’t confirm receipt. Try again or email
     <a [href]="'mailto:' + profile.links.email">{{ profile.links.email }}</a>
     directly.
   </p>

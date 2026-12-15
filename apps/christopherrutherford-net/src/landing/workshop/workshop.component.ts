@@ -9,6 +9,7 @@ import {
 import { isPlatformBrowser } from '@angular/common';
 import { SectionHeadingComponent } from '@optimistic-tanuki/common-ui';
 
+import { landingFragment } from '../section-scroll.service';
 import { ProjectGridComponent } from '../project-grid/project-grid.component';
 import { SystemsLabComponent } from '../systems-lab/systems-lab.component';
 
@@ -38,7 +39,7 @@ export class WorkshopComponent implements AfterViewInit {
   /** Opens the <details> named by the URL hash, if it is one of ours. */
   openForHash(scroll: boolean): void {
     if (!this.isBrowser) return;
-    const id = decodeURIComponent(window.location.hash.slice(1));
+    const id = landingFragment(window.location.hash);
     if (!id) return;
     const target = Array.from(
       this.host.nativeElement.querySelectorAll<HTMLDetailsElement>(

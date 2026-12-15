@@ -140,7 +140,7 @@
     },
     {
       "appId": "video-platform",
-      "name": "Video Platform",
+      "name": "Signal House",
       "domain": "experiments.christopherrutherford.net",
       "subdomain": "video",
       "uiBaseUrl": "https://video.experiments.christopherrutherford.net",

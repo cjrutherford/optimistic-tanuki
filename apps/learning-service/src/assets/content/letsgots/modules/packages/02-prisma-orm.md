@@ -76,3 +76,25 @@ type UserPreview = Prisma.UserGetPayload<{
 ## Summary
 
 Prisma generates TypeScript types from your database schema, making database operations type-safe end-to-end. Schema changes automatically update your types.
+
+## Practice · Limit the returned shape
+
+A public list needs a display name and id. An internal record also contains billing information. Sketch the smallest select object and decide how to check the serialized response after a new column is added.
+
+<details>
+<summary>Walk through the result</summary>
+
+Select only `{ id: true, displayName: true }`. Assert the exact keys in a response fixture, including after the schema changes. A narrower TypeScript annotation on a complete row does not remove fields from the JavaScript object.
+
+</details>
+
+## Check your understanding
+
+You made a column optional. Why might an old build still call a string method on a missing value?
+
+<details>
+<summary>Compare your answer</summary>
+
+The generated client reflects the schema it was built from. Regenerate it, check the nullable type, handle null and test with a row that has no value.
+
+</details>

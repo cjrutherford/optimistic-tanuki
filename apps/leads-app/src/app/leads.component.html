@@ -28,6 +28,7 @@
         </svg>
         <input
           type="text"
+          aria-label="Search leads"
           placeholder="Search leads..."
           [(ngModel)]="searchQuery"
           (input)="filterLeads()"
@@ -94,7 +95,13 @@
 
   <ng-container *ngIf="!loading">
     <!-- List View -->
-    <div *ngIf="viewMode === 'list'" class="leads-table">
+    <div
+      *ngIf="viewMode === 'list'"
+      class="leads-table"
+      tabindex="0"
+      role="region"
+      aria-label="Leads table"
+    >
       <table>
         <thead>
           <tr>
@@ -348,13 +355,17 @@
     tabindex="-1"
     aria-label="Close panel"
   ></div>
-  <div class="quick-add-panel" [class.open]="showQuickAdd">
+  <div *ngIf="showQuickAdd" class="quick-add-panel open">
     <div class="quick-add-header">
       <div class="header-title-row">
         <h2>{{ isEditingLead ? 'Edit Lead' : 'Quick Add Lead' }}</h2>
         <span *ngIf="isEditingLead" class="edit-mode-badge">Editing</span>
       </div>
-      <button class="close-btn" (click)="closeQuickAdd()">
+      <button
+        class="close-btn"
+        aria-label="Close lead editor"
+        (click)="closeQuickAdd()"
+      >
         <svg
           viewBox="0 0 24 24"
           fill="none"
@@ -528,6 +539,7 @@
     [application]="viewedApplication"
     [applicationPending]="applicationPending"
     [applicationError]="applicationError"
+    (exportRequested)="downloadApplication($event)"
     (generateApplication)="onGenerateApplication($event)"
     (closed)="closeLeadDetail()"
     (editRequested)="openEditFromView(selectedLeadForView!)"

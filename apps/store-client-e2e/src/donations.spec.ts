@@ -1,179 +1,72 @@
-import { test, expect } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 
-test.describe('Store Donations E2E', () => {
-  test.skip('should render donation form', async ({ page }) => {
-    await page.goto('/donations');
+async function openTestDonations(page: Page) {
+  await page.route('**/api/store/checkout/available', (route) =>
+    route.fulfill({ json: { enabled: true } })
+  );
+  await page.goto('/donations');
+  await expect(page.getByText('Test donation', { exact: true })).toBeVisible();
+  return {
+    amount: page.locator('store-donations input'),
+    review: page.getByRole('button', { name: 'Review test donation' }),
+  };
+}
 
-    // Check page structure - using .page-header h1 based on donations.component.html
-    await expect(page.locator('.page-header h1')).toContainText('Support Us');
+test('availability errors leave donations closed', async ({ page }) => {
+  await page.route('**/api/store/checkout/available', (route) =>
+    route.fulfill({ status: 503 })
+  );
+  const checked = page.waitForResponse('**/api/store/checkout/available');
+  await page.goto('/donations');
+  expect((await checked).status()).toBe(503);
+  await expect(page.getByText('Donations are unavailable')).toBeVisible();
+  await expect(page.locator('store-donations input')).toHaveCount(0);
+});
 
-    // Donation component should be present
-    const donationComponent = page.locator('store-donation');
-    await expect(donationComponent).toBeVisible();
+for (const value of ['0', '0.49', '-1', '1.234', '1e2', '1000000']) {
+  test('rejects invalid USD donation ' + value, async ({ page }) => {
+    const { amount, review } = await openTestDonations(page);
+    await amount.fill('10');
+    await expect(review).toBeEnabled();
+    await amount.fill(value);
+    await expect(review).toBeDisabled();
   });
+}
 
-  test('should show preset donation amounts', async ({ page }) => {
-    await page.goto('/donations');
-    await page.waitForSelector('store-donation', { timeout: 10000 });
-
-    // Look for preset amount buttons (common amounts like $5, $10, $25, $50, $100)
-    const presetButtons = page
-      .locator('button')
-      .filter({ hasText: /\$[0-9]+/ });
-
-    if (await presetButtons.first().isVisible()) {
-      const count = await presetButtons.count();
-      expect(count).toBeGreaterThan(0);
-      console.log(`Found ${count} preset amount buttons`);
-    }
+test('the minimum USD amount can be reviewed without submitting payment', async ({
+  page,
+}) => {
+  const { amount, review } = await openTestDonations(page);
+  const submitted: string[] = [];
+  await page.route('**/api/store/checkout', (route) => {
+    submitted.push(route.request().method());
+    return route.abort();
   });
+  await expect(page.getByText('Amount in USD (minimum $0.50)')).toBeVisible();
+  await amount.fill('0.50');
+  await review.click();
+  await expect(page.getByText('Test donation · $0.50')).toBeVisible();
+  expect(submitted).toEqual([]);
+});
 
-  test('should allow custom donation amount', async ({ page }) => {
-    await page.goto('/donations');
-    await page.waitForSelector('store-donation', { timeout: 10000 });
-
-    // Look for custom amount input
-    const customInput = page.locator('input[type="number"]');
-
-    if (await customInput.isVisible()) {
-      await customInput.fill('42.50');
-      const value = customInput;
-      await expect(value).toHaveValue('42.50');
-    }
+test('a checkout failure keeps the donation available for safe retry', async ({
+  page,
+}) => {
+  const { amount, review } = await openTestDonations(page);
+  const ids: string[] = [];
+  await page.route('**/api/store/checkout', (route) => {
+    ids.push(route.request().postDataJSON().requestId);
+    return route.fulfill({ status: 503 });
   });
-
-  test('should submit donation with mocked API', async ({ page }) => {
-    // Mock the donation API
-    await page.route('**/api/payments/donations', (route) => {
-      route.fulfill({
-        status: 200,
-        contentType: 'application/json',
-        body: JSON.stringify({
-          id: 'donation-test-123',
-          amount: 25,
-          currency: 'USD',
-          status: 'completed',
-        }),
-      });
-    });
-
-    await page.goto('/donations');
-    await page.waitForSelector('store-donation', { timeout: 10000 });
-
-    // Try to fill custom amount
-    const customInput = page.locator('input[type="number"]').first();
-    if (await customInput.isVisible()) {
-      await customInput.fill('25');
-    }
-
-    // Find and click donate button
-    const donateButton = page
-      .locator('button')
-      .filter({ hasText: /donate/i })
-      .first();
-
-    if ((await donateButton.isVisible()) && (await donateButton.isEnabled())) {
-      await donateButton.click();
-
-      // Wait for success message
-      await page.waitForSelector('.success-message, .success', {
-        timeout: 5000,
-      });
-    }
+  await amount.fill('25');
+  await review.click();
+  const submit = page.getByRole('button', {
+    name: 'Continue to Stripe test checkout',
   });
-
-  test('should handle donation API error', async ({ page }) => {
-    // Mock API error
-    await page.route('**/api/payments/donations', (route) => {
-      route.fulfill({
-        status: 500,
-        contentType: 'application/json',
-        body: JSON.stringify({ error: 'Internal server error' }),
-      });
-    });
-
-    await page.goto('/donations');
-    await page.waitForSelector('store-donation', { timeout: 10000 });
-
-    // Try to submit
-    const customInput = page.locator('input[type="number"]').first();
-    if (await customInput.isVisible()) {
-      await customInput.fill('25');
-
-      const donateButton = page
-        .locator('button')
-        .filter({ hasText: /donate/i })
-        .first();
-      if (await donateButton.isVisible()) {
-        await donateButton.click();
-
-        // Should show error message
-        await page.waitForSelector('.error-message, .error', { timeout: 5000 });
-      }
-    }
-  });
-
-  test('should have anonymous donation option', async ({ page }) => {
-    await page.goto('/donations');
-    await page.waitForSelector('store-donation', { timeout: 10000 });
-
-    // Look for anonymous checkbox
-    const anonymousCheckbox = page
-      .locator('input[type="checkbox"]')
-      .filter({ hasText: /anonymous/i });
-
-    if (await anonymousCheckbox.isVisible()) {
-      await anonymousCheckbox.check();
-      await expect(anonymousCheckbox).toBeChecked();
-    }
-  });
-
-  test('should allow donation message', async ({ page }) => {
-    await page.goto('/donations');
-    await page.waitForSelector('store-donation', { timeout: 10000 });
-
-    // Look for message textarea or input
-    const messageInput = page.locator('textarea, input[type="text"]').first();
-
-    if (await messageInput.isVisible()) {
-      await messageInput.fill('Thank you for your great work!');
-      const value = await messageInput.inputValue();
-      expect(value).toContain('Thank you');
-    }
-  });
-
-  test('should validate minimum donation amount', async ({ page }) => {
-    await page.goto('/donations');
-    await page.waitForSelector('store-donation', { timeout: 10000 });
-
-    const customInput = page.locator('input[type="number"]').first();
-
-    if (await customInput.isVisible()) {
-      // Try to enter invalid amount
-      await customInput.fill('0');
-
-      // The form should not submit or show validation error
-      const donateButton = page
-        .locator('button')
-        .filter({ hasText: /donate/i })
-        .first();
-
-      if (await donateButton.isVisible()) {
-        // Button might be disabled or validation prevents submission
-        const isDisabled = await donateButton.isDisabled();
-        console.log(`Donate button disabled for zero amount: ${isDisabled}`);
-      }
-    }
-  });
-
-  test('should show currency', async ({ page }) => {
-    await page.goto('/donations');
-    await page.waitForSelector('store-donation', { timeout: 10000 });
-
-    // Look for currency indicator (usually $ or USD)
-    const content = await page.locator('store-donation').textContent();
-
-    // Should show $ or USD somewhere
-    expect(content).toMatch(/\$|USD/);
-  });
+  await submit.click();
+  await expect(page.getByText('Checkout needs attention')).toBeVisible();
+  await submit.click();
+  await expect.poll(() => ids.length).toBe(2);
+  expect(ids[0]).toBeTruthy();
+  expect(ids[1]).toBe(ids[0]);
 });

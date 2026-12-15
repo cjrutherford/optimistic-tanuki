@@ -183,6 +183,7 @@ services:
       ]
     environment:
       - NODE_ENV=development
+      - DIGITAL_GRANGE_PUBLIC_URL=${DIGITAL_GRANGE_PUBLIC_URL:-}
 
   hai-client-interface:
     container_name: hai_client_interface
@@ -1675,6 +1676,8 @@ services:
       - video-processing-data:/tmp/video-processing
       - /mnt/valhalla/media:/media:ro
     environment:
+      - ASSETS_INTERNAL_MEDIA_URL=${ASSETS_INTERNAL_MEDIA_URL:-http://assets:3006}
+      - ASSETS_INTERNAL_MEDIA_TOKEN=${ASSETS_INTERNAL_MEDIA_TOKEN:-development-assets-media-token}
       - VIDEO_SEED_SOURCE_DIR=/media/TV
     command:
       [

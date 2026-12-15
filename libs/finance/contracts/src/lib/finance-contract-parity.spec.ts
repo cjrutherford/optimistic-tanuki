@@ -23,6 +23,7 @@ import {
   CreateInventoryItemDto,
   CreateRecurringItemDto,
   CreateTransactionDto,
+  ImportTransactionsDto,
 } from '../index';
 
 /**
@@ -47,6 +48,25 @@ const COVERED: Array<{
     valid: { name: 'Cash', type: 'cash', balance: 100, currency: 'USD' },
     invalid: { name: 'Cash', type: 'cash', balance: 100 },
     invalidProps: ['currency'],
+  },
+  {
+    pattern: TransactionCommands.IMPORT,
+    dto: ImportTransactionsDto,
+    valid: {
+      currency: 'EUR',
+      transactions: [
+        {
+          amount: 10,
+          type: 'debit',
+          category: 'Food',
+          accountId: '2d3f1f90-3ac6-4d2e-9d5e-0e4f0c9d8a11',
+          transactionDate: new Date('2026-12-12'),
+          isRecurring: false,
+        },
+      ],
+    },
+    invalid: { currency: '?', transactions: [] },
+    invalidProps: ['currency', 'transactions'],
   },
   {
     pattern: TransactionCommands.CREATE,
@@ -200,6 +220,7 @@ const SCALAR_OR_EMPTY: string[] = [
   FinanceTenantCommands.LIST_TENANT_MEMBERS,
   FinanceTenantCommands.UPDATE_TENANT_MEMBER,
   FinanceTenantCommands.REMOVE_TENANT_MEMBER,
+  FinanceBankingCommands.CAPABILITIES,
   FinanceBankingCommands.LIST_CONNECTIONS,
   FinanceBankingCommands.SYNC_CONNECTION,
   FinanceBankingCommands.DISCONNECT_CONNECTION,

@@ -8,6 +8,7 @@ export interface VideoTranscodeRequest {
 }
 
 export interface VideoTranscodeResult {
+  thumbnailPath?: string;
   playbackPath: string;
   hlsManifestPath: string;
   hlsSegmentPaths: string[];
@@ -91,13 +92,15 @@ export class VideoTranscodeClientService {
       });
 
       let buffer = '';
-      const deadline =
+      const deadline = setTimeout(
+        () => {
+          socket.destroy();
+          reject(new Error('VIDEO_TRANSCODER_TIMEOUT'));
+        },
         'command' in payload && payload.command === 'fence-video'
-          ? setTimeout(() => {
-              socket.destroy();
-              reject(new Error('VIDEO_TRANSCODER_TIMEOUT'));
-            }, 15000)
-          : undefined;
+          ? 15000
+          : 310000
+      );
       socket.once('close', () => {
         clearTimeout(deadline);
         if (!buffer.includes('\n'))
@@ -121,6 +124,7 @@ export class VideoTranscodeClientService {
         }
 
         const message = buffer.slice(0, newlineIndex);
+        clearTimeout(deadline);
         socket.end();
 
         try {
@@ -130,6 +134,7 @@ export class VideoTranscodeClientService {
         }
       });
       socket.on('error', (error) => {
+        clearTimeout(deadline);
         reject(error);
       });
     });

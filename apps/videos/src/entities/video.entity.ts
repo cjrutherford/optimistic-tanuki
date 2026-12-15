@@ -68,7 +68,8 @@ export class Video {
   likeCount: number;
 
   @Column({ type: 'varchar', default: 'public' })
-  visibility: 'public' | 'unlisted' | 'private';
+  // Only the operator can set held. It is intentionally excluded from HTTP DTOs.
+  visibility: 'public' | 'unlisted' | 'private' | 'held';
 
   @Column({ type: 'timestamp', default: () => 'CURRENT_TIMESTAMP' })
   createdAt: Date;

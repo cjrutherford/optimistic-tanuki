@@ -2,6 +2,12 @@
 
 Go has a built-in testing package that's simple yet powerful. Let's explore how to write effective tests.
 
+## Read the syntax
+
+In `func TestAdd(t *testing.T)`, the name makes a test discoverable in a file ending in \_test.go. The pointer gives the test access to the runner’s record of failures. A test function does not return a pass flag.
+
+In `if got := Add(2, 3); got != 5`, the semicolon separates a local initialization from the condition. The short-lived name got remains available for the error message inside the block.
+
 ## Basic Test
 
 ```go

@@ -1,3 +1,4 @@
+import { getLeadSourceDescriptor } from '@optimistic-tanuki/leads-contracts';
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Lead, LeadTopic } from '@optimistic-tanuki/models/leads-entities';
@@ -86,9 +87,9 @@ export class InternalDiscoveryProvider implements TopicDiscoveryProvider {
     const discoverySources = normalized.length
       ? normalized
       : [...DEFAULT_LEAD_DISCOVERY_SOURCES];
-    return discoverySources.map(
-      (source) => DISCOVERY_SOURCE_TO_LEAD_SOURCE[source]
-    );
+    return discoverySources
+      .filter((source) => getLeadSourceDescriptor(source)?.status === 'active')
+      .map((source) => DISCOVERY_SOURCE_TO_LEAD_SOURCE[source]);
   }
 
   private getMatchedKeywords(lead: Lead, keywords: string[]): string[] {

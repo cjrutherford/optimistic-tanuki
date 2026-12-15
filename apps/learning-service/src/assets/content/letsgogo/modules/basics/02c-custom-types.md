@@ -100,3 +100,14 @@ func (r *Rectangle) Scale(factor float64) {
 2. Don't overuse - simple types like `int` are often fine
 3. Add methods when you need type-specific behavior
 4. Consider type safety benefits vs. complexity
+
+## Practice · Keep units separate
+
+Define Dollars and Cents as distinct integer types. Predict whether adding the two directly will compile. Now convert one dollar into cents without losing its meaning.
+
+<details>
+<summary>Walk through the result</summary>
+
+Go requires an explicit conversion here. Converting the type alone keeps the numeric value 1. Multiply by 100 as part of the conversion and check that one dollar plus 25 cents produces 125 cents.
+
+</details>

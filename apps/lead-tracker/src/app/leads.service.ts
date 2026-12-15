@@ -1,3 +1,5 @@
+import { isEmail } from 'class-validator';
+import { opportunityData, RetentionAction } from './opportunity-data';
 import {
   BadRequestException,
   ForbiddenException,
@@ -22,6 +24,7 @@ import {
 } from '@optimistic-tanuki/email';
 import {
   Lead,
+  LeadApplicationRecord,
   LeadFlag,
   LeadQualification,
   LeadTopic,
@@ -46,10 +49,16 @@ import {
   SendLeadResponseDto,
   UserOnboardingProfile,
 } from '@optimistic-tanuki/models/leads-contracts';
-import type { AspirationalCompany } from '@optimistic-tanuki/leads-contracts';
+import {
+  getLeadSourceDescriptor,
+  type AspirationalCompany,
+} from '@optimistic-tanuki/leads-contracts';
 import { LeadQualificationService } from './lead-qualification.service';
 import { LeadNotificationOutbox } from './entities/lead-notification-outbox.entity';
 import { addBusinessHoursForLeadAcknowledgment } from './hai-lead-sla.util';
+
+// Finished jobs need delivery metadata, not a second copy of the inquiry.
+const clearedMail = { text: '', html: '', subject: '', lastError: null };
 
 @Injectable()
 export class LeadsService implements OnModuleInit, OnModuleDestroy {
@@ -205,33 +214,86 @@ export class LeadsService implements OnModuleInit, OnModuleDestroy {
   async create(
     dto: CreateLeadDto,
     context: LeadAuthContext,
-    ownerNotificationRecipients: string[] = []
+    ownerNotificationRecipients: string[] = [],
+    intakeKey?: string
   ): Promise<Lead> {
     const createdAt = new Date();
     const acknowledgmentDueAt =
       context.appScope === 'hai'
         ? addBusinessHoursForLeadAcknowledgment(createdAt)
         : null;
-    const recipients =
-      context.appScope === 'hai'
-        ? Array.from(
-            new Set(
-              (ownerNotificationRecipients || [])
-                .map((email) => email.trim().toLowerCase())
-                .filter(Boolean)
-            )
+    const privateInbox = [
+      'christopherrutherford-net',
+      'digital-homestead',
+    ].includes(context.appScope);
+    const notifiedSite = privateInbox || context.appScope === 'hai';
+    const recipients = notifiedSite
+      ? Array.from(
+          new Set(
+            (ownerNotificationRecipients || [])
+              .map((email) => email.trim().toLowerCase())
+              .filter(Boolean)
           )
-        : [];
+        )
+      : [];
+    if (privateInbox && recipients.length !== 1)
+      throw new BadRequestException('Contact inbox is required.');
     if (context.appScope === 'hai' && recipients.length === 0) {
       this.logger.warn(
         `HAI lead intake has no trusted owner notification recipients for profile ${context.profileId}`
       );
     }
 
+    // A payload-bound UUIDv8 lets PostgreSQL serialize the same retry across
+    // workers without storing a second copy of the inquiry or a browser ID.
+    let intakeId: string | undefined;
+    if (notifiedSite && intakeKey && /^[a-f0-9]{32}$/.test(intakeKey)) {
+      const hash = createHash('sha256')
+        .update(
+          JSON.stringify([
+            `${context.appScope}-intake-v1`,
+            context.profileId,
+            context.userId,
+            intakeKey,
+            dto.name,
+            dto.email,
+            dto.company,
+            dto.phone,
+            dto.contactSubject,
+            dto.contactMessage,
+          ])
+        )
+        .digest('hex');
+      intakeId = [
+        hash.slice(0, 8),
+        hash.slice(8, 12),
+        '8' + hash.slice(13, 16),
+        'a' + hash.slice(17, 20),
+        hash.slice(20, 32),
+      ].join('-');
+    }
+    let replay = false;
     const savedLead = await this.dataSource.transaction(async (manager) => {
       const leadRepository = manager.getRepository(Lead);
+      if (intakeId) {
+        await manager.query(
+          'SELECT pg_advisory_xact_lock(hashtextextended($1, 0))',
+          [intakeId]
+        );
+        const existing = await leadRepository.findOneBy({
+          id: intakeId,
+          appScope: context.appScope,
+          profileId: context.profileId,
+          userId: context.userId,
+        });
+        if (existing) {
+          replay = true;
+          return existing;
+        }
+      }
       const lead = leadRepository.create({
         ...dto,
+        ...(intakeId ? { id: intakeId } : {}),
         appScope: context.appScope,
         profileId: context.profileId,
         userId: context.userId,
@@ -259,12 +321,17 @@ export class LeadsService implements OnModuleInit, OnModuleDestroy {
       return saved;
     });
 
+    if (replay) return { ...savedLead, flags: [] };
     // The lead and all notifications are committed before SMTP is contacted.
     await this.drainNotificationOutbox();
+    // Site inquiries are private correspondence, outside lead scoring.
+    if (privateInbox) return { ...savedLead, flags: [] };
     await this.leadQualificationService
       .analyzeAndSave(savedLead, null)
       .catch((error) =>
-        this.leadQualificationService.logFailure(savedLead.id, error)
+        context.appScope === 'hai'
+          ? this.logger.error('HAI inquiry qualification failed')
+          : this.leadQualificationService.logFailure(savedLead.id, error)
       );
     return {
       ...savedLead,
@@ -434,6 +501,9 @@ export class LeadsService implements OnModuleInit, OnModuleDestroy {
       });
       if (deletion.affected) {
         await manager
+          .getRepository(LeadApplicationRecord)
+          .delete({ leadId: id, profileId });
+        await manager
           .getRepository(LeadNotificationOutbox)
           .update({ leadId: id, status: 'pending' }, { status: 'suppressed' });
       }
@@ -494,6 +564,7 @@ export class LeadsService implements OnModuleInit, OnModuleDestroy {
       body: dto.message.split(/\r?\n/).filter(Boolean),
     });
     const delivery = await this.emailService.sendEmail({
+      sensitive: true,
       to: toEmail,
       subject: dto.subject,
       text: template.text,
@@ -508,11 +579,16 @@ export class LeadsService implements OnModuleInit, OnModuleDestroy {
       : `Operator response failed: ${responseTimestamp}`;
     const responseBody = delivery.success
       ? [dto.message]
-      : [delivery.error || 'Email delivery failed'];
+      : [
+          ownerConsoleAccess
+            ? 'Email delivery failed'
+            : delivery.error || 'Email delivery failed',
+        ];
     const responseNote = [
       '',
       '---',
       responseHeader,
+      ...(ownerConsoleAccess ? [`Owner profile: ${context.profileId}`] : []),
       `Subject: ${dto.subject}`,
       ...responseBody,
     ].join('\n');
@@ -549,7 +625,7 @@ export class LeadsService implements OnModuleInit, OnModuleDestroy {
             .getRepository(LeadNotificationOutbox)
             .update(
               { leadId: id, eventType: 'sla_breach', status: 'pending' },
-              { status: 'suppressed' }
+              { status: 'suppressed', ...clearedMail }
             );
         }
       });
@@ -570,12 +646,23 @@ export class LeadsService implements OnModuleInit, OnModuleDestroy {
     nextAttemptAt: Date
   ): LeadNotificationOutbox {
     const isBreach = eventType === 'sla_breach';
+    const site =
+      lead.appScope === 'digital-homestead'
+        ? 'Digital Grange'
+        : lead.appScope === 'christopherrutherford-net'
+        ? 'Portfolio'
+        : null;
     const subject = isBreach
       ? `HAI response SLA missed: ${lead.contactSubject || lead.name}`
+      : site
+      ? `${site} inquiry: ${lead.contactSubject || 'General inquiry'}`
       : `New HAI inquiry: ${lead.contactSubject || lead.name}`;
     const template = renderDomainEmailTemplate({
       domain: process.env.SMTP_FROM || 'optimistic-tanuki.com',
-      appName: 'HAI Lead Intake',
+      appName:
+        site === 'Portfolio'
+          ? 'Christopher Rutherford'
+          : site ?? 'HAI Lead Intake',
       heading: subject,
       body: isBreach
         ? [
@@ -651,53 +738,53 @@ export class LeadsService implements OnModuleInit, OnModuleDestroy {
                 lead.firstPersonalResponseAt.getTime() <= lead.dueAt.getTime()))
           ) {
             notification.status = 'suppressed';
+            Object.assign(notification, clearedMail);
             await outboxRepository.save(notification);
             continue;
           }
 
           try {
             const delivery = await this.emailService.sendEmail({
+              sensitive: true,
               to: notification.recipientEmail,
               subject: notification.subject,
               text: notification.text,
               html: notification.html,
-              replyTo: process.env.SMTP_FROM,
+              replyTo:
+                lead &&
+                ['christopherrutherford-net', 'digital-homestead'].includes(
+                  lead.appScope
+                ) &&
+                lead.email &&
+                isEmail(lead.email)
+                  ? lead.email
+                  : process.env.SMTP_FROM,
             });
             if (delivery.success) {
               notification.status = 'sent';
               notification.sentAt = new Date();
-              notification.lastError = null;
+              Object.assign(notification, clearedMail);
             } else {
-              this.scheduleNotificationRetry(
-                notification,
-                delivery.error || 'Email delivery failed'
-              );
+              this.scheduleNotificationRetry(notification);
             }
-          } catch (error) {
-            this.scheduleNotificationRetry(
-              notification,
-              error instanceof Error ? error.message : String(error)
-            );
+          } catch {
+            this.scheduleNotificationRetry(notification);
           }
           await outboxRepository.save(notification);
         }
       });
-    } catch (error) {
-      this.logger.error(
-        'Failed to drain lead notification outbox',
-        error instanceof Error ? error.stack : String(error)
-      );
+    } catch {
+      this.logger.error('Failed to drain lead notification outbox');
     } finally {
       this.outboxDrainInProgress = false;
     }
   }
 
   private scheduleNotificationRetry(
-    notification: LeadNotificationOutbox,
-    error: string
+    notification: LeadNotificationOutbox
   ): void {
     notification.attempts += 1;
-    notification.lastError = error;
+    notification.lastError = 'Email delivery failed';
     const retryDelayMs = Math.min(
       60 * 60 * 1000,
       60 * 1000 * 2 ** Math.min(notification.attempts - 1, 6)
@@ -894,6 +981,14 @@ export class LeadsService implements OnModuleInit, OnModuleDestroy {
     sources?: LeadDiscoverySource[]
   ): LeadDiscoverySource[] {
     const normalized = Array.from(new Set((sources || []).filter(Boolean)));
+    if (
+      normalized.some(
+        (source) => getLeadSourceDescriptor(source)?.status !== 'active'
+      )
+    )
+      throw new BadRequestException(
+        'Select active discovery sources before saving this topic.'
+      );
     return normalized.length ? normalized : [...DEFAULT_LEAD_DISCOVERY_SOURCES];
   }
 
@@ -1019,6 +1114,13 @@ export class LeadsService implements OnModuleInit, OnModuleDestroy {
       byStatus,
       qualification: this.buildQualificationSummary(scopedQualifications),
     };
+  }
+
+  manageOpportunityData(
+    context: LeadAuthContext,
+    action: RetentionAction | 'export'
+  ) {
+    return opportunityData(this.dataSource, context, action);
   }
 
   async saveOnboardingProfile(

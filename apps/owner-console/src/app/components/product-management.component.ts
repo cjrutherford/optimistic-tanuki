@@ -1,7 +1,7 @@
 import { Component, OnInit, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
-import { ActivatedRoute } from '@angular/router';
+import { ActivatedRoute, RouterLink } from '@angular/router';
 import { StoreCatalog, StoreService, Product } from '../services/store.service';
 import {
   CreateProductDto,
@@ -38,6 +38,7 @@ type ProductFilter = 'all' | 'service' | 'active-service' | 'inactive';
   imports: [
     CommonModule,
     FormsModule,
+    RouterLink,
     CommerceWorkspaceNavComponent,
     OwnerFilterBarComponent,
     OwnerPageHeaderComponent,
@@ -81,10 +82,11 @@ export class ProductManagementComponent implements OnInit {
   }
 
   loadProducts(): void {
+    if (!this.workspaceSlug) return;
     this.loading = true;
     this.error = null;
     this.loadError = null;
-    this.storeService.getProducts().subscribe({
+    this.storeService.getWorkspaceProducts(this.workspaceSlug).subscribe({
       next: (products) => {
         this.products = products;
         this.loading = false;
@@ -264,6 +266,7 @@ export class ProductManagementComponent implements OnInit {
   }
 
   async deleteProduct(product: Product): Promise<void> {
+    if (!this.workspaceSlug || this.loading) return;
     const { confirmed } = await this.confirm.confirm({
       level: 'plain',
       title: 'Delete product',
@@ -275,7 +278,7 @@ export class ProductManagementComponent implements OnInit {
 
     this.loading = true;
     this.error = null;
-    this.storeService.deleteProduct(product.id).subscribe({
+    this.storeService.deleteProduct(product.id, this.workspaceSlug).subscribe({
       next: () => {
         this.loadProducts();
         this.loading = false;

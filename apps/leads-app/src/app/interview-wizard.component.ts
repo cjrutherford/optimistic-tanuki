@@ -10,6 +10,7 @@ import {
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { Subscription } from 'rxjs';
+import { CheckboxComponent } from '@optimistic-tanuki/form-ui';
 import { ButtonComponent } from '@optimistic-tanuki/common-ui';
 import type {
   DiscInterviewRequest,
@@ -49,6 +50,7 @@ const PROSE_FIELDS = new Set<keyof OnboardingProfileSuggestions>([
   imports: [
     CommonModule,
     FormsModule,
+    CheckboxComponent,
     ButtonComponent,
     MadLibComposerComponent,
   ],
@@ -75,6 +77,21 @@ export class InterviewWizardComponent implements OnDestroy {
   // was about to tell us anyway.
   currentStage: WizardStage = 'resume';
   currentQuestionIndex = 0;
+  includeMapsTopics = false;
+  hasMapsSource(topic: GeneratedTopicSuggestion): boolean {
+    return topic.sources.some((source) => source === 'google-maps');
+  }
+
+  get acceptedTopics() {
+    return this.includeMapsTopics
+      ? this.submittedTopics
+      : this.submittedTopics.filter((topic) => !this.hasMapsSource(topic));
+  }
+
+  get hasMapsTopics() {
+    return this.submittedTopics.some((topic) => this.hasMapsSource(topic));
+  }
+
   submittedTopics: GeneratedTopicSuggestion[] = [];
   isAnalyzing = false;
   isResumeParsing = false;
@@ -757,13 +774,15 @@ export class InterviewWizardComponent implements OnDestroy {
 
   onTopicsAnalyzed(topics: GeneratedTopicSuggestion[]): void {
     this.isAnalyzing = false;
+    this.includeMapsTopics = false;
     this.submittedTopics = topics;
     this.showTopicReview = true;
     this.cdr.detectChanges();
   }
 
   confirmAndCreate(): void {
-    this.confirmTopics.emit(this.submittedTopics);
+    const topics = this.acceptedTopics;
+    if (topics.length) this.confirmTopics.emit(topics);
   }
 
   backToInterview(): void {

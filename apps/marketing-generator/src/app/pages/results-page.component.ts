@@ -1,3 +1,15 @@
+import { campaignColors, contrast } from '../services/campaign-palette';
+import {
+  ButtonComponent,
+  StateMessageComponent,
+} from '@optimistic-tanuki/common-ui';
+import { campaignPackage } from '../services/campaign-package';
+import { CheckboxComponent } from '@optimistic-tanuki/form-ui';
+import {
+  actionUrl,
+  imageSource,
+  markdownText,
+} from '../services/export-content';
 import { CommonModule } from '@angular/common';
 import { Component, computed, effect, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
@@ -59,625 +71,507 @@ interface EditorSurface {
   imports: [
     CommonModule,
     FormsModule,
+    CheckboxComponent,
+    ButtonComponent,
+    StateMessageComponent,
     RouterLink,
     MaterialRichTextEditorComponent,
     MaterialTemplatePreviewComponent,
   ],
   template: `
-    <section class="command-deck" *ngIf="concepts().length">
-      <article class="deck-card deck-card-primary">
-        <span class="eyebrow">Operating status</span>
-        <h2>{{ workspaceStatus().currentWorkspaceName }}</h2>
-        <p>
-          {{ workspaceStatus().storageLabel }} ·
-          {{ formatSavedAt(workspaceStatus().lastSavedAt) }}
-        </p>
-        <div class="deck-metrics">
-          <div>
-            <strong>{{ workspaceStatus().workspaceCount }}</strong>
-            <span>workspaces</span>
-          </div>
-          <div>
-            <strong>{{ workspaceStatus().currentVersionCount }}</strong>
-            <span>versions</span>
-          </div>
-          <div>
-            <strong>{{ workspaceStatus().conceptCount }}</strong>
-            <span>concepts</span>
-          </div>
-        </div>
-      </article>
-
-      <article class="deck-card">
-        <span class="eyebrow">Generation provenance</span>
-        <h2>{{ provenanceLabel(selectedConcept().generationProvenance) }}</h2>
-        <p>
-          {{ provenanceDescription(selectedConcept().generationProvenance) }}
-        </p>
-        <ul class="deck-list">
-          <li>
-            AI polish:
-            {{
-              request.includeAiPolish
-                ? 'enabled for this run'
-                : 'disabled for this run'
-            }}
-          </li>
-          <li>Primary channel: {{ request.channel | titlecase }}</li>
-          <li>
-            Deliverables:
-            {{
-              request.deliverables.length
-                ? request.deliverables.length + ' configured'
-                : 'native channel output only'
-            }}
-          </li>
-          <li *ngIf="latestGenerationUsage() as usage">
-            Token usage: {{ usage.promptTokens }} prompt /
-            {{ usage.completionTokens }} completion{{
-              usage.model ? ' · ' + usage.model : ''
-            }}
-          </li>
-        </ul>
-      </article>
-    </section>
-
     <section class="results-layout" *ngIf="concepts().length; else emptyState">
-      <article class="gallery-panel">
-        <div class="panel-head">
-          <span class="eyebrow">Offer bundle workspace</span>
-          <h1>
-            Choose a bundle direction, then refine the coordinated asset suite.
-          </h1>
-          <p>
-            Start with bundle directions for this offer, pick the strongest
-            direction, then edit the actual channel drafts and material assets
-            before export.
-          </p>
-        </div>
+      <h1>{{ currentWorkspaceName() }}</h1>
+      <p>
+        Review the wording and check your links before sharing.
+        {{ provenanceLabel(selectedConcept().generationProvenance) }}
+      </p>
+      @if(selectedMaterialOutput(); as asset){ @if(selectedMaterialSurface(); as
+      surface){
+      <app-material-template-preview
+        id="artwork"
+        [asset]="asset"
+        [surface]="surface"
+        [request]="request"
+        [designs]="selectedConcept().materialOutputs"
+        [imagesEnabled]="imagesEnabled()"
+        [providers]="imageProviders()"
+        (choose)="chooseDesign($event)"
+        (changeArt)="changeArt($event)"
+      />
+      } }
+      <section aria-label="Campaign package">
+        <h2>Download the campaign</h2>
+        <p>
+          Get all {{ selectedConcept().materialOutputs.length }} designs as PDFs
+          and page-by-page PNGs, plus HTML and plain text for each selected
+          channel. Email includes an unsent .eml draft for compatible mail apps.
+          Unzip the folder before opening the files.
+        </p>
+        @if(selectedMaterialSurface()){
+        <lib-checkbox
+          name="sharePicture"
+          [(ngModel)]="sharePicture"
+          label="Use the current picture across this download"
+        />
+        <p>
+          When selected, the picture also appears in the HTML previews and email
+          draft. Your saved designs stay as they are.
+        </p>
+        }
+        <otui-button
+          tone="neutral"
+          [disabled]="packing()"
+          (action)="downloadCampaign()"
+          >{{
+            packing() ? 'Preparing files…' : 'Download campaign ZIP'
+          }}</otui-button
+        >
+        @if(packageError()){<otui-state-message
+          tone="warning"
+          [headline]="packageError()"
+        />}
+      </section>
+      <details class="advanced">
+        <summary>
+          Compare versions, save a copy or change campaign settings
+        </summary>
+        <article class="gallery-panel">
+          <div class="panel-head">
+            <h2>Try a different version</h2>
+          </div>
 
-        <div class="gallery-grid">
-          <button
-            *ngFor="let concept of concepts()"
-            type="button"
-            class="concept-card"
-            [class.selected]="selectedConcept().id === concept.id"
-            (click)="selectConcept(concept.id)"
-          >
-            <span class="meta"
-              >{{ concept.channelLabel }} · {{ concept.generationMode }}</span
-            >
-            <span class="workflow-pill">{{
-              workflowLabel(concept.workflowStatus)
-            }}</span>
-            <strong>{{ concept.headline }}</strong>
-            <p>{{ concept.subheadline }}</p>
-            <small>{{ concept.angle }}</small>
-            <div class="concept-actions">
+          <div class="gallery-grid">
+            <article *ngFor="let concept of concepts()" class="concept-option">
               <button
                 type="button"
-                class="copy-mini"
-                (click)="
-                  markConceptSelected(concept.id); $event.stopPropagation()
-                "
+                class="concept-card"
+                [attr.aria-pressed]="selectedConcept().id === concept.id"
+                [class.selected]="selectedConcept().id === concept.id"
+                (click)="selectConcept(concept.id)"
               >
-                Pick
+                <span class="meta"
+                  >{{ concept.channelLabel }} ·
+                  {{ concept.generationMode }}</span
+                >
+                <span class="workflow-pill">{{
+                  workflowLabel(concept.workflowStatus)
+                }}</span>
+                <strong>{{ concept.headline }}</strong>
+                <p>{{ concept.subheadline }}</p>
+                <small>{{ concept.angle }}</small>
               </button>
-              <button
-                type="button"
-                class="copy-mini"
-                (click)="
-                  toggleShortlistConcept(concept.id); $event.stopPropagation()
-                "
-              >
-                Shortlist
-              </button>
-              <button
-                type="button"
-                class="copy-mini"
-                (click)="
-                  toggleCompareConcept(concept.id); $event.stopPropagation()
-                "
-              >
-                Compare
-              </button>
-            </div>
-          </button>
-        </div>
-      </article>
-
-      <aside class="detail-panel">
-        <section class="output-stack workspace-stack">
-          <span class="eyebrow">Offer workspaces</span>
-          <h3>{{ currentWorkspaceName() }}</h3>
-          <label>
-            <span>Workspace name</span>
-            <input
-              [ngModel]="workspaceName()"
-              (ngModelChange)="workspaceName.set($event)"
-              name="workspaceName"
-            />
-          </label>
-          <div class="copy-actions">
-            <button type="button" (click)="createWorkspaceFromCurrent()">
-              New offer workspace
-            </button>
-            <button type="button" (click)="renameWorkspace()">Rename</button>
-            <button type="button" (click)="duplicateWorkspace()">
-              Duplicate
-            </button>
-            <button type="button" (click)="saveWorkspaceVersion()">
-              Save version
-            </button>
-          </div>
-          <div class="workspace-list">
-            <button
-              *ngFor="let workspace of workspaces()"
-              type="button"
-              class="channel-card"
-              [class.active]="workspace.id === currentWorkspaceId()"
-              (click)="loadWorkspace(workspace.id)"
-            >
-              <strong>{{ workspace.name }}</strong>
-              <small>{{ workspace.concepts.length }} concepts</small>
-            </button>
-          </div>
-          <div class="workspace-list" *ngIf="workspaceVersions().length">
-            <h4>Version history</h4>
-            <button
-              *ngFor="let version of workspaceVersions()"
-              type="button"
-              class="channel-card"
-              (click)="restoreWorkspaceVersion(version.id)"
-            >
-              <strong>{{ version.name }}</strong>
-              <small>{{ version.createdAt | date : 'medium' }}</small>
-            </button>
-          </div>
-        </section>
-
-        <section class="output-stack">
-          <span class="eyebrow">Workspace activity</span>
-          <h3>Usage signals</h3>
-          <div class="metric-grid">
-            <article class="channel-card">
-              <strong>{{ insightsSummary().generationRuns }}</strong>
-              <small>generation runs</small>
-            </article>
-            <article class="channel-card">
-              <strong>{{ insightsSummary().conceptSelections }}</strong>
-              <small>concept selections</small>
-            </article>
-            <article class="channel-card">
-              <strong>{{ insightsSummary().exports }}</strong>
-              <small>downloads</small>
-            </article>
-            <article class="channel-card">
-              <strong>{{ insightsSummary().blockRegenerations }}</strong>
-              <small>block regenerations</small>
-            </article>
-          </div>
-        </section>
-
-        <section class="output-stack" *ngIf="comparedConcepts().length === 2">
-          <span class="eyebrow">Compare concepts</span>
-          <h3>Compare concepts</h3>
-          <div class="compare-grid">
-            <article
-              class="channel-card"
-              *ngFor="let concept of comparedConcepts()"
-            >
-              <span class="workflow-pill">{{
-                workflowLabel(concept.workflowStatus)
-              }}</span>
-              <strong>{{ concept.headline }}</strong>
-              <p>{{ concept.subheadline }}</p>
-              <ul class="rubric-list" *ngIf="concept.rubric">
-                <li>Clarity: {{ concept.rubric.clarity }}/10</li>
-                <li>
-                  Differentiation: {{ concept.rubric.differentiation }}/10
-                </li>
-                <li>Specificity: {{ concept.rubric.specificity }}/10</li>
-                <li>Actionability: {{ concept.rubric.actionability }}/10</li>
-              </ul>
-              <button
-                type="button"
-                class="copy-mini"
-                (click)="chooseComparedWinner(concept.id)"
-              >
-                Choose as winner
-              </button>
-            </article>
-          </div>
-        </section>
-
-        <div class="detail-card">
-          <span class="eyebrow">Selected strategy</span>
-          <div class="provenance-pill">
-            {{ provenanceLabel(selectedConcept().generationProvenance) }}
-          </div>
-          <div class="workflow-pill">
-            {{ workflowLabel(selectedConcept().workflowStatus) }}
-          </div>
-          <h2>{{ selectedConcept().headline }}</h2>
-          <p class="detail-subhead">{{ selectedConcept().subheadline }}</p>
-          <p class="copy-feedback" *ngIf="workspaceDecisionSummary()">
-            {{ workspaceDecisionSummary() }}
-          </p>
-          <div class="alignment-card">
-            <span class="eyebrow">Feedback loop</span>
-            <div class="feedback-grid">
-              <button
-                type="button"
-                class="copy-mini"
-                (click)="submitConceptFeedback('positive', 'useful')"
-              >
-                Useful
-              </button>
-              <button
-                type="button"
-                class="copy-mini"
-                (click)="
-                  submitConceptFeedback('positive', 'strongest-direction')
-                "
-              >
-                Strongest direction
-              </button>
-              <button
-                type="button"
-                class="copy-mini"
-                (click)="submitConceptFeedback('negative', 'too-generic')"
-              >
-                Too generic
-              </button>
-              <button
-                type="button"
-                class="copy-mini"
-                (click)="submitConceptFeedback('negative', 'too-long')"
-              >
-                Too long
-              </button>
-            </div>
-            <p class="detail-subhead">
-              {{ selectedConceptFeedback().positive }} positive ·
-              {{ selectedConceptFeedback().negative }} negative
-              <span *ngIf="selectedConceptFeedback().topReason">
-                · top reason: {{ selectedConceptFeedback().topReason }}
-              </span>
-            </p>
-          </div>
-          <div
-            class="alignment-card"
-            *ngIf="
-              selectedConcept().objectives?.length ||
-              selectedConcept().proofPoints?.length
-            "
-          >
-            <span class="eyebrow">Objective alignment</span>
-            <p *ngIf="selectedConcept().positioning">
-              {{ selectedConcept().positioning }}
-            </p>
-            <div class="alignment-grid">
-              <section *ngIf="selectedConcept().objectives?.length">
-                <h3>Objectives</h3>
-                <ul>
-                  <li *ngFor="let objective of selectedConcept().objectives">
-                    {{ objective }}
-                  </li>
-                </ul>
-              </section>
-              <section *ngIf="selectedConcept().proofPoints?.length">
-                <h3>Proof points</h3>
-                <ul>
-                  <li *ngFor="let proofPoint of selectedConcept().proofPoints">
-                    {{ proofPoint }}
-                  </li>
-                </ul>
-              </section>
-            </div>
-          </div>
-          <div
-            class="alignment-card"
-            *ngIf="
-              selectedConcept().deliveryModel ||
-              selectedConcept().pricingModel ||
-              selectedConcept().selfHostedNote
-            "
-          >
-            <span class="eyebrow">Commercial posture</span>
-            <div class="alignment-grid">
-              <section *ngIf="selectedConcept().deliveryModel">
-                <h3>Delivery model</h3>
-                <p>
-                  {{ describeDeliveryModel(selectedConcept().deliveryModel!) }}
-                </p>
-              </section>
-              <section *ngIf="selectedConcept().pricingModel">
-                <h3>Pricing model</h3>
-                <p>
-                  {{ describePricingModel(selectedConcept().pricingModel!) }}
-                </p>
-              </section>
-            </div>
-            <p *ngIf="selectedConcept().selfHostedNote">
-              <strong>Self-hosted</strong>:
-              {{ selectedConcept().selfHostedNote }}
-            </p>
-          </div>
-          <div class="copy-actions">
-            <button
-              type="button"
-              (click)="markConceptSelected(selectedConcept().id)"
-            >
-              Selected direction
-            </button>
-            <button type="button" (click)="copyConcept()">
-              Copy strategy + outputs
-            </button>
-            <button type="button" (click)="downloadConceptBundle('markdown')">
-              Download markdown
-            </button>
-            <button type="button" (click)="downloadConceptBundle('json')">
-              Download JSON bundle
-            </button>
-            <button type="button" (click)="downloadConceptBundle('manifest')">
-              Download manifest
-            </button>
-            <button type="button" class="secondary" routerLink="/create">
-              Edit offer brief
-            </button>
-          </div>
-          <p class="copy-feedback" *ngIf="copiedMessage()">
-            {{ copiedMessage() }}
-          </p>
-          <div class="preview-frame">
-            <span class="frame-label">{{ selectedConcept().sectionType }}</span>
-            <section *ngFor="let section of selectedConcept().sections">
-              <h3>{{ section.title }}</h3>
-              <p>{{ section.body }}</p>
-            </section>
-            <button type="button" class="inline-cta">
-              {{ selectedConcept().cta }}
-            </button>
-          </div>
-        </div>
-
-        <form class="tuning-card" (ngSubmit)="regenerate()">
-          <span class="eyebrow">Tuning</span>
-          <h3>Regenerate with brief adjustments</h3>
-          <label>
-            <span>Audience</span>
-            <select [(ngModel)]="request.audienceId" name="audienceId">
-              <option *ngFor="let persona of personas" [value]="persona.id">
-                {{ persona.label }}
-              </option>
-            </select>
-          </label>
-          <label>
-            <span>Intent</span>
-            <select [(ngModel)]="request.campaignIntent" name="campaignIntent">
-              <option value="awareness">Awareness</option>
-              <option value="conversion">Conversion</option>
-              <option value="launch">Launch</option>
-            </select>
-          </label>
-          <label>
-            <span>Channel</span>
-            <select [(ngModel)]="request.channel" name="channel">
-              <option value="web">Web</option>
-              <option value="email">Email</option>
-              <option value="social">Social</option>
-            </select>
-          </label>
-          <button type="submit">Regenerate set</button>
-        </form>
-
-        <section class="editor-workbench">
-          <div class="editor-topbar">
-            <div>
-              <span class="eyebrow">Editor</span>
-              <h3>Preview-first campaign editor</h3>
-            </div>
-            <div class="surface-switcher">
-              <button
-                *ngFor="let surface of editorSurfaces()"
-                type="button"
-                [class.active]="activeEditorSurface()?.id === surface.id"
-                (click)="setActiveEditorSurface(surface.id)"
-              >
-                {{ surface.title }}
-              </button>
-            </div>
-          </div>
-
-          <div
-            class="editor-main"
-            *ngIf="activeEditorSurface() as activeSurface"
-          >
-            <article class="preview-pane">
-              <div class="editor-pane-head">
-                <div>
-                  <span class="eyebrow">Preview workspace</span>
-                  <h3>{{ activeSurface.title }}</h3>
-                  <p>{{ activeSurface.description }}</p>
-                </div>
-                <div class="mini-actions">
-                  <button
-                    type="button"
-                    class="copy-mini"
-                    (click)="copyActiveSurface()"
-                  >
-                    Copy
-                  </button>
-                  <button
-                    type="button"
-                    class="copy-mini"
-                    (click)="downloadActiveSurface()"
-                  >
-                    Download
-                  </button>
-                </div>
-              </div>
-
-              <div
-                class="preview-canvas"
-                [ngClass]="'preview-' + activeSurface.type"
-              >
-                <ng-container [ngSwitch]="activeSurface.type">
-                  <ng-container *ngSwitchCase="'web'">
-                    <div class="web-page-frame">
-                      <div class="web-nav-bar">
-                        <span>{{
-                          request.brand.businessName || 'Signal Foundry'
-                        }}</span>
-                        <span>{{ activeSurface.subtitle }}</span>
-                      </div>
-                      <button
-                        *ngFor="let region of activeSurface.regions"
-                        type="button"
-                        class="preview-region"
-                        [class.selected]="
-                          selectedPreviewRegion()?.id === region.id
-                        "
-                        [ngClass]="'region-' + region.role"
-                        (click)="selectPreviewRegion(region.id)"
-                      >
-                        <span class="region-label">{{ region.label }}</span>
-                        <span
-                          class="region-value"
-                          [innerHTML]="previewRegionHtml(region.value)"
-                        ></span>
-                      </button>
-                    </div>
-                  </ng-container>
-
-                  <ng-container *ngSwitchCase="'email'">
-                    <div class="email-frame">
-                      <div class="email-chrome">
-                        <span>Inbox preview</span>
-                        <span>{{
-                          request.brand.businessName || 'Signal Foundry'
-                        }}</span>
-                      </div>
-                      <button
-                        *ngFor="let region of activeSurface.regions"
-                        type="button"
-                        class="preview-region"
-                        [class.selected]="
-                          selectedPreviewRegion()?.id === region.id
-                        "
-                        [ngClass]="'region-' + region.role"
-                        (click)="selectPreviewRegion(region.id)"
-                      >
-                        <span class="region-label">{{ region.label }}</span>
-                        <span
-                          class="region-value"
-                          [innerHTML]="previewRegionHtml(region.value)"
-                        ></span>
-                      </button>
-                    </div>
-                  </ng-container>
-
-                  <ng-container *ngSwitchCase="'social'">
-                    <div class="social-frame">
-                      <div class="social-chrome">
-                        <strong>{{
-                          request.brand.businessName || 'Signal Foundry'
-                        }}</strong>
-                        <small>Campaign post preview</small>
-                      </div>
-                      <button
-                        *ngFor="let region of activeSurface.regions"
-                        type="button"
-                        class="preview-region"
-                        [class.selected]="
-                          selectedPreviewRegion()?.id === region.id
-                        "
-                        [ngClass]="'region-' + region.role"
-                        (click)="selectPreviewRegion(region.id)"
-                      >
-                        <span class="region-label">{{ region.label }}</span>
-                        <span
-                          class="region-value"
-                          [innerHTML]="previewRegionHtml(region.value)"
-                        ></span>
-                      </button>
-                    </div>
-                  </ng-container>
-
-                  <ng-container *ngSwitchDefault>
-                    <div class="material-artboard">
-                      <div class="material-artboard-meta">
-                        <span>{{ activeSurface.title }}</span>
-                        <span>{{ activeSurface.subtitle }}</span>
-                      </div>
-                      <button
-                        *ngFor="let region of activeSurface.regions"
-                        type="button"
-                        class="preview-region"
-                        [class.selected]="
-                          selectedPreviewRegion()?.id === region.id
-                        "
-                        [ngClass]="'region-' + region.role"
-                        (click)="selectPreviewRegion(region.id)"
-                      >
-                        <span class="region-label">{{ region.label }}</span>
-                        <span
-                          class="region-value"
-                          [innerHTML]="previewRegionHtml(region.value)"
-                        ></span>
-                      </button>
-                    </div>
-                  </ng-container>
-                </ng-container>
-              </div>
-            </article>
-
-            <aside
-              class="inspector-pane"
-              *ngIf="selectedPreviewRegion() as region"
-            >
-              <div class="editor-pane-head">
-                <div>
-                  <span class="eyebrow">Inspector</span>
-                  <h3>{{ region.label }}</h3>
-                  <p>{{ activeSurface.subtitle }}</p>
-                </div>
+              <div class="concept-actions">
                 <button
                   type="button"
                   class="copy-mini"
-                  (click)="regenerateSelectedPreviewRegion()"
+                  (click)="
+                    markConceptSelected(concept.id); $event.stopPropagation()
+                  "
                 >
-                  Regenerate
+                  Pick
+                </button>
+                <button
+                  type="button"
+                  class="copy-mini"
+                  (click)="
+                    toggleShortlistConcept(concept.id); $event.stopPropagation()
+                  "
+                >
+                  Shortlist
+                </button>
+                <button
+                  type="button"
+                  class="copy-mini"
+                  (click)="
+                    toggleCompareConcept(concept.id); $event.stopPropagation()
+                  "
+                >
+                  Compare
                 </button>
               </div>
-
-              <label class="inspector-field">
-                <span>Selected content</span>
-                <app-material-rich-text-editor
-                  [content]="region.value"
-                  (contentChange)="updateSelectedPreviewRegion($event)"
-                  (editorBlur)="recordSelectedPreviewRegionEdit()"
-                />
-              </label>
-
-              <div class="inspector-meta">
-                <div>
-                  <strong>Region role</strong>
-                  <small>{{ region.role }}</small>
-                </div>
-                <div>
-                  <strong>Surface type</strong>
-                  <small>{{ activeSurface.type }}</small>
-                </div>
-              </div>
-            </aside>
+            </article>
           </div>
-        </section>
+        </article>
 
+        <div class="detail-panel">
+          <section class="output-stack workspace-stack">
+            <span class="eyebrow">Offer workspaces</span>
+            <h3>{{ currentWorkspaceName() }}</h3>
+            <label>
+              <span>Workspace name</span>
+              <input
+                [ngModel]="workspaceName()"
+                (ngModelChange)="workspaceName.set($event)"
+                name="workspaceName"
+              />
+            </label>
+            <div class="copy-actions">
+              <button type="button" (click)="createWorkspaceFromCurrent()">
+                New offer workspace
+              </button>
+              <button type="button" (click)="renameWorkspace()">Rename</button>
+              <button type="button" (click)="duplicateWorkspace()">
+                Duplicate
+              </button>
+              <button type="button" (click)="saveWorkspaceVersion()">
+                Save version
+              </button>
+            </div>
+            <div class="workspace-list">
+              <button
+                *ngFor="let workspace of workspaces()"
+                type="button"
+                class="channel-card"
+                [class.active]="workspace.id === currentWorkspaceId()"
+                [routerLink]="['/offers', workspace.id]"
+              >
+                <strong>{{ workspace.name }}</strong>
+                <small>{{ workspace.concepts.length }} concepts</small>
+              </button>
+            </div>
+            <div class="workspace-list" *ngIf="workspaceVersions().length">
+              <h4>Version history</h4>
+              <button
+                *ngFor="let version of workspaceVersions()"
+                type="button"
+                class="channel-card"
+                (click)="restoreWorkspaceVersion(version.id)"
+              >
+                <strong>{{ version.name }}</strong>
+                <small>{{ version.createdAt | date : 'medium' }}</small>
+              </button>
+            </div>
+          </section>
+
+          <section class="output-stack">
+            <span class="eyebrow">Workspace activity</span>
+            <h3>Usage signals</h3>
+            <div class="metric-grid">
+              <article class="channel-card">
+                <strong>{{ insightsSummary().generationRuns }}</strong>
+                <small>generation runs</small>
+              </article>
+              <article class="channel-card">
+                <strong>{{ insightsSummary().conceptSelections }}</strong>
+                <small>concept selections</small>
+              </article>
+              <article class="channel-card">
+                <strong>{{ insightsSummary().exports }}</strong>
+                <small>downloads</small>
+              </article>
+              <article class="channel-card">
+                <strong>{{ insightsSummary().blockRegenerations }}</strong>
+                <small>block regenerations</small>
+              </article>
+            </div>
+          </section>
+
+          <section class="output-stack" *ngIf="comparedConcepts().length === 2">
+            <span class="eyebrow">Compare concepts</span>
+            <h3>Compare concepts</h3>
+            <div class="compare-grid">
+              <article
+                class="channel-card"
+                *ngFor="let concept of comparedConcepts()"
+              >
+                <span class="workflow-pill">{{
+                  workflowLabel(concept.workflowStatus)
+                }}</span>
+                <strong>{{ concept.headline }}</strong>
+                <p>{{ concept.subheadline }}</p>
+                <ul class="rubric-list" *ngIf="concept.rubric">
+                  <li>Clarity: {{ concept.rubric.clarity }}/10</li>
+                  <li>
+                    Differentiation: {{ concept.rubric.differentiation }}/10
+                  </li>
+                  <li>Specificity: {{ concept.rubric.specificity }}/10</li>
+                  <li>Actionability: {{ concept.rubric.actionability }}/10</li>
+                </ul>
+                <button
+                  type="button"
+                  class="copy-mini"
+                  (click)="chooseComparedWinner(concept.id)"
+                >
+                  Choose as winner
+                </button>
+              </article>
+            </div>
+          </section>
+
+          <div class="detail-card">
+            <span class="eyebrow">Selected strategy</span>
+            <div class="provenance-pill">
+              {{ provenanceLabel(selectedConcept().generationProvenance) }}
+            </div>
+            <div class="workflow-pill">
+              {{ workflowLabel(selectedConcept().workflowStatus) }}
+            </div>
+            <h2>{{ selectedConcept().headline }}</h2>
+            <p class="detail-subhead">{{ selectedConcept().subheadline }}</p>
+            <p
+              role="status"
+              class="copy-feedback"
+              *ngIf="workspaceDecisionSummary()"
+            >
+              {{ workspaceDecisionSummary() }}
+            </p>
+            <div class="alignment-card">
+              <span class="eyebrow">Feedback loop</span>
+              <div class="feedback-grid">
+                <button
+                  type="button"
+                  class="copy-mini"
+                  (click)="submitConceptFeedback('positive', 'useful')"
+                >
+                  Useful
+                </button>
+                <button
+                  type="button"
+                  class="copy-mini"
+                  (click)="
+                    submitConceptFeedback('positive', 'strongest-direction')
+                  "
+                >
+                  Strongest direction
+                </button>
+                <button
+                  type="button"
+                  class="copy-mini"
+                  (click)="submitConceptFeedback('negative', 'too-generic')"
+                >
+                  Too generic
+                </button>
+                <button
+                  type="button"
+                  class="copy-mini"
+                  (click)="submitConceptFeedback('negative', 'too-long')"
+                >
+                  Too long
+                </button>
+              </div>
+              <p class="detail-subhead">
+                {{ selectedConceptFeedback().positive }} positive ·
+                {{ selectedConceptFeedback().negative }} negative
+                <span *ngIf="selectedConceptFeedback().topReason">
+                  · top reason: {{ selectedConceptFeedback().topReason }}
+                </span>
+              </p>
+            </div>
+            <div
+              class="alignment-card"
+              *ngIf="
+                selectedConcept().objectives?.length ||
+                selectedConcept().proofPoints?.length
+              "
+            >
+              <span class="eyebrow">Objective alignment</span>
+              <p *ngIf="selectedConcept().positioning">
+                {{ selectedConcept().positioning }}
+              </p>
+              <div class="alignment-grid">
+                <section *ngIf="selectedConcept().objectives?.length">
+                  <h3>Objectives</h3>
+                  <ul>
+                    <li *ngFor="let objective of selectedConcept().objectives">
+                      {{ objective }}
+                    </li>
+                  </ul>
+                </section>
+                <section *ngIf="selectedConcept().proofPoints?.length">
+                  <h3>Proof points</h3>
+                  <ul>
+                    <li
+                      *ngFor="let proofPoint of selectedConcept().proofPoints"
+                    >
+                      {{ proofPoint }}
+                    </li>
+                  </ul>
+                </section>
+              </div>
+            </div>
+            <div
+              class="alignment-card"
+              *ngIf="
+                selectedConcept().deliveryModel ||
+                selectedConcept().pricingModel ||
+                selectedConcept().selfHostedNote
+              "
+            >
+              <span class="eyebrow">Commercial posture</span>
+              <div class="alignment-grid">
+                <section *ngIf="selectedConcept().deliveryModel">
+                  <h3>Delivery model</h3>
+                  <p>
+                    {{
+                      describeDeliveryModel(selectedConcept().deliveryModel!)
+                    }}
+                  </p>
+                </section>
+                <section *ngIf="selectedConcept().pricingModel">
+                  <h3>Pricing model</h3>
+                  <p>
+                    {{ describePricingModel(selectedConcept().pricingModel!) }}
+                  </p>
+                </section>
+              </div>
+              <p *ngIf="selectedConcept().selfHostedNote">
+                <strong>Self-hosted</strong>:
+                {{ selectedConcept().selfHostedNote }}
+              </p>
+            </div>
+            <div class="copy-actions">
+              <button
+                type="button"
+                (click)="markConceptSelected(selectedConcept().id)"
+              >
+                Selected direction
+              </button>
+              <button type="button" (click)="copyConcept()">
+                Copy strategy + outputs
+              </button>
+              <button type="button" (click)="downloadConceptBundle('markdown')">
+                Download markdown
+              </button>
+              <button type="button" (click)="downloadConceptBundle('json')">
+                Download JSON bundle
+              </button>
+              <button type="button" (click)="downloadConceptBundle('manifest')">
+                Download manifest
+              </button>
+              <button type="button" class="secondary" routerLink="/create">
+                Edit offer brief
+              </button>
+            </div>
+            <p role="status" class="copy-feedback" *ngIf="copiedMessage()">
+              {{ copiedMessage() }}
+            </p>
+            <div class="preview-frame">
+              <span class="frame-label">{{
+                selectedConcept().sectionType
+              }}</span>
+              <section *ngFor="let section of selectedConcept().sections">
+                <h3>{{ section.title }}</h3>
+                <p>{{ section.body }}</p>
+              </section>
+              <button type="button" class="inline-cta">
+                {{ selectedConcept().cta }}
+              </button>
+            </div>
+          </div>
+
+          <form class="tuning-card" (ngSubmit)="regenerate()">
+            <span class="eyebrow">Tuning</span>
+            <h3>Regenerate with brief adjustments</h3>
+            <label>
+              <span>Audience</span>
+              <select [(ngModel)]="request.audienceId" name="audienceId">
+                <option *ngFor="let persona of personas" [value]="persona.id">
+                  {{ persona.label }}
+                </option>
+              </select>
+            </label>
+            <label>
+              <span>Intent</span>
+              <select
+                [(ngModel)]="request.campaignIntent"
+                name="campaignIntent"
+              >
+                <option value="awareness">Awareness</option>
+                <option value="conversion">Conversion</option>
+                <option value="launch">Launch</option>
+              </select>
+            </label>
+            <label>
+              <span>Channel</span>
+              <select [(ngModel)]="request.channel" name="channel">
+                <option value="web">Web</option>
+                <option value="email">Email</option>
+                <option value="social">Social</option>
+              </select>
+            </label>
+            <lib-checkbox
+              name="useModel"
+              [disabled]="!aiEnabled()"
+              [(ngModel)]="useModel"
+              [label]="
+                aiEnabled()
+                  ? 'Have Ollama write the first direction’s campaign copy from the brief and drafts'
+                  : 'This host uses local templates only'
+              "
+            />
+            <p>
+              Regenerating the set saves a version first. Individual block
+              changes use local templates. Remote image links can contact the
+              image host when previewed or opened.
+            </p>
+            <button type="submit">Regenerate set</button>
+          </form>
+        </div>
+        <section class="command-deck" *ngIf="concepts().length">
+          <article class="deck-card deck-card-primary">
+            <span class="eyebrow">Operating status</span>
+            <h2>{{ workspaceStatus().currentWorkspaceName }}</h2>
+            <p>
+              {{ workspaceStatus().storageLabel }} ·
+              {{ formatSavedAt(workspaceStatus().lastSavedAt) }}
+            </p>
+            <div class="deck-metrics">
+              <div>
+                <strong>{{ workspaceStatus().workspaceCount }}</strong>
+                <span>workspaces</span>
+              </div>
+              <div>
+                <strong>{{ workspaceStatus().currentVersionCount }}</strong>
+                <span>versions</span>
+              </div>
+              <div>
+                <strong>{{ workspaceStatus().conceptCount }}</strong>
+                <span>concepts</span>
+              </div>
+            </div>
+          </article>
+
+          <article class="deck-card">
+            <span class="eyebrow">Generation provenance</span>
+            <h2>
+              {{ provenanceLabel(selectedConcept().generationProvenance) }}
+            </h2>
+            <p>
+              {{
+                provenanceDescription(selectedConcept().generationProvenance)
+              }}
+            </p>
+            <ul class="deck-list">
+              <li>
+                AI polish:
+                {{
+                  request.includeAiPolish
+                    ? 'enabled for this run'
+                    : 'disabled for this run'
+                }}
+              </li>
+              <li>Primary channel: {{ request.channel | titlecase }}</li>
+              <li>
+                Deliverables:
+                {{
+                  request.deliverables.length
+                    ? request.deliverables.length + ' configured'
+                    : 'native channel output only'
+                }}
+              </li>
+              <li *ngIf="latestGenerationUsage() as usage">
+                Token usage: {{ usage.promptTokens }} prompt /
+                {{ usage.completionTokens }} completion{{
+                  usage.model ? ' · ' + usage.model : ''
+                }}
+              </li>
+            </ul>
+          </article>
+        </section>
+      </details>
+      <div class="detail-panel">
         <section class="output-stack">
-          <span class="eyebrow">Asset suite</span>
-          <h3>Coordinated channel drafts</h3>
+          <h3>Choose a draft</h3>
           <div class="channel-grid">
             <button
               *ngFor="let output of selectedConcept().channelOutputs"
@@ -690,15 +584,6 @@ interface EditorSurface {
                 <span class="asset-label">{{ output.label }}</span>
                 <span class="output-type">{{ output.type }}</span>
               </div>
-              <div class="channel-preview">
-                <strong>{{ channelHeadline(output) }}</strong>
-                <p>{{ output.summary }}</p>
-                <div class="preview-lines">
-                  <span *ngFor="let block of output.blocks.slice(1, 4)">{{
-                    plainText(block.value)
-                  }}</span>
-                </div>
-              </div>
             </button>
           </div>
         </section>
@@ -710,7 +595,7 @@ interface EditorSurface {
           <div class="editor-card">
             <div class="output-head">
               <div>
-                <span class="eyebrow">Edit channel draft</span>
+                <span class="eyebrow">Your draft</span>
                 <h3>{{ activeChannel.label }}</h3>
               </div>
               <div class="mini-actions">
@@ -737,8 +622,21 @@ interface EditorSurface {
                 </button>
               </div>
             </div>
+            <figure
+              class="draft-preview"
+              [style.border-top-color]="request.brand.primaryColor"
+            >
+              <figcaption>Preview · {{ activeChannel.label }}</figcaption>
+              @for (block of activeChannel.blocks; track block.id) {
+              <p [class.action-line]="block.role === 'cta'">
+                {{ plainText(block.value) }}
+              </p>
+              }
+            </figure>
             <div class="editor-grid">
-              <label *ngFor="let block of activeChannel.blocks">
+              <label
+                *ngFor="let block of activeChannel.blocks; trackBy: trackField"
+              >
                 <span class="field-row">
                   <span>{{ block.label }}</span>
                   <button
@@ -752,6 +650,7 @@ interface EditorSurface {
                   </button>
                 </span>
                 <app-material-rich-text-editor
+                  [label]="block.label"
                   [content]="block.value"
                   (contentChange)="
                     updateChannelBlock(activeChannel.id, block.id, $event)
@@ -766,8 +665,7 @@ interface EditorSurface {
         </section>
 
         <section class="output-stack">
-          <span class="eyebrow">Asset suite</span>
-          <h3>Built marketing assets</h3>
+          <h3>Print and advertising</h3>
           <div class="material-grid">
             <button
               *ngFor="let asset of selectedConcept().materialOutputs"
@@ -837,18 +735,21 @@ interface EditorSurface {
             </div>
 
             <div
+              id="material-copy"
               class="surface-workbench"
               *ngIf="selectedMaterialSurface() as activeSurface"
               [style.--asset-primary]="request.brand.primaryColor"
               [style.--asset-accent]="request.brand.accentColor"
             >
-              <app-material-template-preview
-                [asset]="activeMaterial"
-                [surface]="activeSurface"
-              />
+              <a href="#artwork">See finished artwork and downloads</a>
 
               <div class="editor-grid">
-                <label *ngFor="let block of activeSurface.textBlocks">
+                <label
+                  *ngFor="
+                    let block of activeSurface.textBlocks;
+                    trackBy: trackField
+                  "
+                >
                   <span class="field-row">
                     <span>{{ block.label }}</span>
                     <button
@@ -866,6 +767,7 @@ interface EditorSurface {
                     </button>
                   </span>
                   <app-material-rich-text-editor
+                    [label]="block.label"
                     [content]="block.value"
                     (contentChange)="
                       updateMaterialTextBlock(
@@ -892,7 +794,10 @@ interface EditorSurface {
               >
                 <div
                   class="image-editor-card"
-                  *ngFor="let slot of activeSurface.imageSlots"
+                  *ngFor="
+                    let slot of activeSurface.imageSlots;
+                    trackBy: trackField
+                  "
                 >
                   <div class="field-row">
                     <span>{{ slot.alt || 'Imagery' }}</span>
@@ -961,18 +866,221 @@ interface EditorSurface {
             </div>
           </div>
         </section>
-      </aside>
+        <details>
+          <summary>Layout and image settings</summary>
+          <section class="editor-workbench">
+            <div class="editor-topbar">
+              <div>
+                <span class="eyebrow">Editor</span>
+                <h3>Layout editor</h3>
+              </div>
+              <div class="surface-switcher">
+                <button
+                  *ngFor="let surface of editorSurfaces()"
+                  type="button"
+                  [class.active]="activeEditorSurface()?.id === surface.id"
+                  (click)="setActiveEditorSurface(surface.id)"
+                >
+                  {{ surface.title }}
+                </button>
+              </div>
+            </div>
+
+            <div
+              class="editor-main"
+              *ngIf="activeEditorSurface() as activeSurface"
+            >
+              <article class="preview-pane">
+                <div class="editor-pane-head">
+                  <div>
+                    <span class="eyebrow">Preview workspace</span>
+                    <h3>{{ activeSurface.title }}</h3>
+                    <p>{{ activeSurface.description }}</p>
+                  </div>
+                  <div class="mini-actions">
+                    <button
+                      type="button"
+                      class="copy-mini"
+                      (click)="copyActiveSurface()"
+                    >
+                      Copy
+                    </button>
+                    <button
+                      type="button"
+                      class="copy-mini"
+                      (click)="downloadActiveSurface()"
+                    >
+                      Download
+                    </button>
+                  </div>
+                </div>
+
+                <div
+                  class="preview-canvas"
+                  [ngClass]="'preview-' + activeSurface.type"
+                >
+                  <ng-container [ngSwitch]="activeSurface.type">
+                    <ng-container *ngSwitchCase="'web'">
+                      <div class="web-page-frame">
+                        <div class="web-nav-bar">
+                          <span>{{
+                            request.brand.businessName || 'Signal Foundry'
+                          }}</span>
+                          <span>{{ activeSurface.subtitle }}</span>
+                        </div>
+                        <button
+                          *ngFor="let region of activeSurface.regions"
+                          type="button"
+                          class="preview-region"
+                          [class.selected]="
+                            selectedPreviewRegion()?.id === region.id
+                          "
+                          [ngClass]="'region-' + region.role"
+                          (click)="selectPreviewRegion(region.id)"
+                        >
+                          <span class="region-label">{{ region.label }}</span>
+                          <span
+                            class="region-value"
+                            [innerHTML]="previewRegionHtml(region.value)"
+                          ></span>
+                        </button>
+                      </div>
+                    </ng-container>
+
+                    <ng-container *ngSwitchCase="'email'">
+                      <div class="email-frame">
+                        <div class="email-chrome">
+                          <span>Inbox preview</span>
+                          <span>{{
+                            request.brand.businessName || 'Signal Foundry'
+                          }}</span>
+                        </div>
+                        <button
+                          *ngFor="let region of activeSurface.regions"
+                          type="button"
+                          class="preview-region"
+                          [class.selected]="
+                            selectedPreviewRegion()?.id === region.id
+                          "
+                          [ngClass]="'region-' + region.role"
+                          (click)="selectPreviewRegion(region.id)"
+                        >
+                          <span class="region-label">{{ region.label }}</span>
+                          <span
+                            class="region-value"
+                            [innerHTML]="previewRegionHtml(region.value)"
+                          ></span>
+                        </button>
+                      </div>
+                    </ng-container>
+
+                    <ng-container *ngSwitchCase="'social'">
+                      <div class="social-frame">
+                        <div class="social-chrome">
+                          <strong>{{
+                            request.brand.businessName || 'Signal Foundry'
+                          }}</strong>
+                          <small>Campaign post preview</small>
+                        </div>
+                        <button
+                          *ngFor="let region of activeSurface.regions"
+                          type="button"
+                          class="preview-region"
+                          [class.selected]="
+                            selectedPreviewRegion()?.id === region.id
+                          "
+                          [ngClass]="'region-' + region.role"
+                          (click)="selectPreviewRegion(region.id)"
+                        >
+                          <span class="region-label">{{ region.label }}</span>
+                          <span
+                            class="region-value"
+                            [innerHTML]="previewRegionHtml(region.value)"
+                          ></span>
+                        </button>
+                      </div>
+                    </ng-container>
+
+                    <ng-container *ngSwitchDefault>
+                      <div class="material-artboard">
+                        <div class="material-artboard-meta">
+                          <span>{{ activeSurface.title }}</span>
+                          <span>{{ activeSurface.subtitle }}</span>
+                        </div>
+                        <button
+                          *ngFor="let region of activeSurface.regions"
+                          type="button"
+                          class="preview-region"
+                          [class.selected]="
+                            selectedPreviewRegion()?.id === region.id
+                          "
+                          [ngClass]="'region-' + region.role"
+                          (click)="selectPreviewRegion(region.id)"
+                        >
+                          <span class="region-label">{{ region.label }}</span>
+                          <span
+                            class="region-value"
+                            [innerHTML]="previewRegionHtml(region.value)"
+                          ></span>
+                        </button>
+                      </div>
+                    </ng-container>
+                  </ng-container>
+                </div>
+              </article>
+
+              <aside
+                class="inspector-pane"
+                *ngIf="selectedPreviewRegion() as region"
+              >
+                <div class="editor-pane-head">
+                  <div>
+                    <span class="eyebrow">Inspector</span>
+                    <h3>{{ region.label }}</h3>
+                    <p>{{ activeSurface.subtitle }}</p>
+                  </div>
+                  <button
+                    type="button"
+                    class="copy-mini"
+                    (click)="regenerateSelectedPreviewRegion()"
+                  >
+                    Regenerate
+                  </button>
+                </div>
+
+                <label class="inspector-field">
+                  <span>Selected content</span>
+                  <app-material-rich-text-editor
+                    [label]="region.label"
+                    [content]="region.value"
+                    (contentChange)="updateSelectedPreviewRegion($event)"
+                    (editorBlur)="recordSelectedPreviewRegionEdit()"
+                  />
+                </label>
+
+                <div class="inspector-meta">
+                  <div>
+                    <strong>Region role</strong>
+                    <small>{{ region.role }}</small>
+                  </div>
+                  <div>
+                    <strong>Surface type</strong>
+                    <small>{{ activeSurface.type }}</small>
+                  </div>
+                </div>
+              </aside>
+            </div>
+          </section>
+        </details>
+      </div>
     </section>
 
     <ng-template #emptyState>
       <section class="empty-state">
-        <span class="eyebrow">No bundle directions yet</span>
-        <h1>Open an offer workspace first.</h1>
-        <p>
-          Your generated asset bundle will appear here after the offer brief is
-          complete.
-        </p>
-        <a routerLink="/offers/new">Start a new offer brief</a>
+        <span class="eyebrow">No drafts yet</span>
+        <h1>Choose a campaign.</h1>
+        <p>Your drafts will appear here once you create a campaign.</p>
+        <a routerLink="/offers/new">Start a new campaign</a>
       </section>
     </ng-template>
   `,
@@ -1119,10 +1227,16 @@ interface EditorSurface {
             var(--animation-easing, ease);
       }
 
+      .concept-option {
+        min-width: 0;
+      }
+      .concept-option .concept-card {
+        width: 100%;
+      }
       .concept-card.selected,
       .channel-card.active,
       .material-card.active {
-        border-color: var(--primary, #f59e0b);
+        border-color: var(--foreground);
         background: color-mix(
           in srgb,
           var(--primary, #f59e0b) 12%,
@@ -1249,7 +1363,7 @@ interface EditorSurface {
         padding: 0.3rem 0.6rem;
         border-radius: 999px;
         background: color-mix(in srgb, var(--foreground, #fff) 8%, transparent);
-        color: var(--primary, #f59e0b);
+        color: var(--foreground, #fff);
       }
 
       .preview-frame section + section {
@@ -1313,7 +1427,7 @@ interface EditorSurface {
 
       .asset-label {
         display: inline-flex;
-        color: var(--primary, #f59e0b);
+        color: var(--foreground);
       }
 
       .concept-actions,
@@ -1646,9 +1760,12 @@ interface EditorSurface {
         border-color: transparent;
       }
 
+      #artwork {
+        display: block;
+      }
       .surface-workbench {
         display: grid;
-        grid-template-columns: minmax(0, 0.85fr) minmax(0, 1.15fr);
+        grid-template-columns: minmax(0, 1fr);
         gap: 1rem;
         align-items: start;
       }
@@ -1685,14 +1802,13 @@ interface EditorSurface {
         padding: 0.2rem 0.55rem;
         border-radius: 999px;
         background: color-mix(in srgb, var(--foreground, #fff) 8%, transparent);
-        color: var(--primary, #f59e0b);
+        color: var(--foreground);
         text-transform: uppercase;
         letter-spacing: 0.08em;
         font-size: 0.72rem;
       }
 
-      .surface-canvas,
-      app-material-template-preview {
+      .surface-canvas {
         position: sticky;
         top: 6rem;
       }
@@ -1727,6 +1843,20 @@ interface EditorSurface {
       }
 
       @media (max-width: 1180px) {
+        :host {
+          overflow-wrap: anywhere;
+        }
+        .detail-panel,
+        .editor-stack,
+        .editor-workbench,
+        .editor-grid,
+        .editor-grid label,
+        .output-stack,
+        .detail-card,
+        .deck-card,
+        .gallery-panel {
+          min-width: 0;
+        }
         .command-deck,
         .results-layout,
         .gallery-grid,
@@ -1736,12 +1866,71 @@ interface EditorSurface {
         .alignment-grid,
         .editor-main,
         .inspector-meta {
-          grid-template-columns: 1fr;
+          grid-template-columns: minmax(0, 1fr);
         }
 
         .surface-canvas {
           position: static;
         }
+      }
+    `,
+    `
+      .draft-preview {
+        margin: 1rem 0;
+        padding: 1.2rem;
+        background: white;
+        color: #14342e;
+        border-top: 6px solid #14755e;
+        overflow-wrap: anywhere;
+      }
+      .draft-preview p:first-of-type {
+        font-size: 1.45rem;
+        font-weight: 700;
+      }
+      .draft-preview figcaption {
+        font-size: 0.8rem;
+      }
+      .action-line {
+        font-weight: 700;
+        text-decoration: underline;
+      }
+      .results-layout {
+        display: block;
+        max-width: 1040px;
+        margin: auto;
+      }
+      .results-layout h1 {
+        font-size: clamp(1.6rem, 4vw, 2.25rem);
+        margin: 0;
+      }
+      .detail-panel {
+        position: static;
+        min-width: 0;
+      }
+      summary {
+        padding: 1rem 0;
+        cursor: pointer;
+        color: var(--foreground);
+      }
+      .channel-grid {
+        display: flex;
+        flex-wrap: wrap;
+      }
+      .channel-card {
+        padding: 0.65rem;
+        width: auto;
+      }
+      .channel-card .output-type {
+        display: none;
+      }
+      .editor-stack {
+        min-width: 0;
+      }
+      .editor-card {
+        padding: 1rem;
+      }
+      .editor-grid {
+        grid-template-columns: repeat(auto-fit, minmax(min(100%, 22rem), 1fr));
       }
     `,
   ],
@@ -1750,6 +1939,7 @@ export class ResultsPageComponent {
   private readonly state = inject(MarketingStateService);
   private readonly generator = inject(MarketingGeneratorService);
   private readonly enrichmentApi = inject(MarketingEnrichmentApiService);
+  protected readonly aiEnabled = this.enrichmentApi.enabled ?? signal(false);
   private readonly insights = inject(MarketingInsightsService);
   private readonly router = inject(Router);
   private readonly route = inject(ActivatedRoute);
@@ -1993,10 +2183,41 @@ export class ResultsPageComponent {
     });
   }
 
+  // Immutable block edits must not replace the focused editor or its selection.
+  trackField(_: number, field: { id: string }): string {
+    return field.id;
+  }
+
   selectConcept(conceptId: string): void {
     this.selectedId.set(conceptId);
     this.state.setSelectedConceptId(conceptId);
     this.logEvent('concept_selected', { conceptId });
+  }
+
+  protected readonly imageProviders =
+    this.enrichmentApi.imageProviders ?? signal<string[]>([]);
+  protected readonly imagesEnabled =
+    this.enrichmentApi.imagesEnabled ?? signal(false);
+  chooseDesign(surfaceId: string) {
+    const asset = this.selectedConcept().materialOutputs.find((a) =>
+      a.surfaces.some((s) => s.id === surfaceId)
+    );
+    if (asset) this.selectMaterialOutput(asset.id, surfaceId);
+  }
+  changeArt(surface: MaterialSurface) {
+    this.updateConcepts((concept) => ({
+      ...concept,
+      materialOutputs: concept.materialOutputs.map((a) =>
+        a.id !== this.selectedMaterialOutput()?.id
+          ? a
+          : {
+              ...a,
+              surfaces: a.surfaces.map((s) =>
+                s.id === surface.id ? surface : s
+              ),
+            }
+      ),
+    }));
   }
 
   selectChannelOutput(outputId: string): void {
@@ -2125,20 +2346,80 @@ export class ResultsPageComponent {
     slotId: string,
     imageUrl: string
   ): void {
-    this.updateMaterialImageSlot(materialId, surfaceId, slotId, { imageUrl });
+    this.updateMaterialImageSlot(materialId, surfaceId, slotId, {
+      imageUrl,
+      imageBase64: null,
+    });
   }
 
+  sharePicture = false;
+  readonly packing = signal(false);
+  readonly packageError = signal('');
+  async downloadCampaign() {
+    if (this.packing()) return;
+    this.packing.set(true);
+    this.packageError.set('');
+    try {
+      const concept = this.selectedConcept();
+      const channels = concept.channelOutputs.map((output) => ({
+        type: output.type,
+        html: this.buildChannelExportHtml(output),
+        text: this.formatChannelOutput(output),
+        email:
+          output.type === 'email-sequence'
+            ? {
+                subject: this.plainText(
+                  output.blocks.find((b) => b.role === 'subject')?.value ??
+                    output.label
+                ),
+                body: this.formatChannelOutput({
+                  ...output,
+                  blocks: output.blocks.filter((b) => b.role !== 'subject'),
+                }),
+              }
+            : undefined,
+      }));
+      const blob = await campaignPackage(
+        cloneRequest(this.request),
+        concept.materialOutputs,
+        channels,
+        this.sharePicture
+          ? this.selectedMaterialSurface() ?? undefined
+          : undefined
+      );
+      const link = document.createElement('a');
+      link.href = URL.createObjectURL(blob);
+      link.download = 'signal-foundry-campaign.zip';
+      link.click();
+      setTimeout(() => URL.revokeObjectURL(link.href), 30000);
+    } catch (error) {
+      this.packageError.set(
+        error instanceof Error
+          ? error.message
+          : 'Could not prepare this campaign.'
+      );
+    } finally {
+      this.packing.set(false);
+    }
+  }
+  useModel = false;
   async regenerate(): Promise<void> {
-    const normalizedRequest = this.normalizedRequest();
+    const normalizedRequest = {
+      ...this.normalizedRequest(),
+      includeAiPolish: this.useModel,
+    };
+    this.useModel = false;
+    const original = this.concepts();
+    const workspace = this.currentWorkspaceId();
     const regeneratedConceptId = this.selectedConcept().id;
-    this.state.setRequest(normalizedRequest);
     const baseConcepts = await this.generator.generateConcepts(
       normalizedRequest
     );
     const generationResult = normalizedRequest.includeAiPolish
       ? await this.enrichmentApi.generateConcepts(
           normalizedRequest,
-          baseConcepts
+          baseConcepts,
+          true
         )
       : null;
     const concepts = generationResult
@@ -2148,7 +2429,41 @@ export class ResultsPageComponent {
           generationResult.generationApplied
         )
       : this.applyProvenance(baseConcepts, false, false);
+    if (
+      this.concepts() !== original ||
+      workspace !== this.currentWorkspaceId()
+    ) {
+      this.copiedMessage.set('The draft changed. Your edits were kept.');
+      return;
+    }
+    if (generationResult && !generationResult.generationApplied) {
+      this.copiedMessage.set(
+        'AI copy was unavailable. Your existing campaign was kept.'
+      );
+      return;
+    }
+    // Carry chosen pictures to the matching designs on the new lead draft.
+    const previous = original.find((c) => c.id === regeneratedConceptId);
+    for (const design of concepts[0]?.materialOutputs ?? []) {
+      const source = previous?.materialOutputs.find(
+        (a) => a.formatId === design.formatId
+      );
+      for (const surface of design.surfaces) {
+        const prior = source?.surfaces.find((s) => s.type === surface.type);
+        if (
+          prior?.imageSlots[0]?.imageBase64 ||
+          prior?.imageSlots[0]?.imageUrl
+        ) {
+          surface.imageSlots = cloneRequest(prior.imageSlots);
+          surface.artProvider = prior.artProvider;
+        }
+      }
+    }
+    this.state.saveWorkspaceVersion?.('Before regeneration');
+    this.state.setRequest(normalizedRequest);
+    this.request.includeAiPolish = normalizedRequest.includeAiPolish;
     this.state.setConcepts(concepts);
+    this.state.setSelectedConceptId(concepts[0]?.id ?? '');
     this.selectedId.set(concepts[0]?.id ?? '');
     this.copiedMessage.set('');
     this.logEvent('generation_regenerated', {
@@ -2278,7 +2593,7 @@ export class ResultsPageComponent {
     });
     this.downloadText(
       `${output.id}.md`,
-      this.formatChannelOutput(output),
+      markdownText(this.formatChannelOutput(output)),
       'text/markdown'
     );
   }
@@ -2360,15 +2675,23 @@ export class ResultsPageComponent {
         path: `${output.id}.md`,
         type: 'text/markdown',
         surface: 'channel' as const,
-        content: this.formatChannelOutput(output),
+        content: markdownText(this.formatChannelOutput(output)),
       },
     ]);
-    const assetFiles = concept.materialOutputs.map((asset) => ({
-      path: asset.downloadFileName + '.html',
-      type: 'text/html',
-      surface: 'material' as const,
-      content: this.buildMaterialExportHtml(asset),
-    }));
+    const usedPaths = new Set(channelFiles.map((file) => file.path));
+    const assetFiles = concept.materialOutputs.map((asset) => {
+      let path = asset.downloadFileName + '.html';
+      let suffix = 2;
+      while (usedPaths.has(path))
+        path = asset.downloadFileName + '-' + suffix++ + '.html';
+      usedPaths.add(path);
+      return {
+        path,
+        type: 'text/html',
+        surface: 'material' as const,
+        content: this.buildMaterialExportHtml(asset),
+      };
+    });
     const manifestExportFiles: Array<{
       path: string;
       type: string;
@@ -2407,7 +2730,9 @@ export class ResultsPageComponent {
       ...concept.materialOutputs.map((asset) =>
         this.formatMaterialOutput(asset)
       ),
-    ].join('\n\n');
+    ]
+      .map(markdownText)
+      .join('\n\n');
     const manifest = {
       conceptId: concept.id,
       headline: concept.headline,
@@ -2443,259 +2768,101 @@ export class ResultsPageComponent {
     };
   }
 
-  private buildMaterialExportHtml(asset: CampaignAsset): string {
-    const payload = asset.surfaces
-      .map((surface) =>
-        `
-<section class="surface-section">
-  <h2>${this.escapeHtml(surface.label)}</h2>
-  ${
-    surface.imageSlots.length
-      ? `<div class="image-export-grid">
-  ${surface.imageSlots
-    .map((slot) => this.buildImageExportHtml(slot))
-    .join('\n')}
-</div>`
-      : ''
+  private documentHtml(title: string, body: string, format: string): string {
+    const {
+      primary: accent,
+      dark,
+      detail,
+    } = campaignColors(this.request.brand);
+    const light = contrast(dark);
+    const styles: Record<string, string> = {
+      'landing-page': `article{max-width:70rem}h1{font:700 clamp(2.5rem,5.5vw,5rem)/1.02 Georgia,serif;margin:.35em 0}
+    @media(min-width:850px){article:has(>img){display:grid;grid-template-columns:1fr 1fr;column-gap:3rem;align-items:center}article>img{grid-column:2;grid-row:1/20}article>:not(img){grid-column:1;margin-block:.6rem;justify-self:start}}`,
+      'email-sequence': `body{background:#f0ede7;font:17px/1.6 Arial,sans-serif;padding:2rem 0}article{max-width:34rem;background:white;padding:clamp(1rem,5vw,2.5rem)}h1{font-size:1.85rem}h1+p{font-weight:bold}a.cta{display:block;text-align:center}`,
+      'social-campaign': `body{background:${dark};color:${light}}article{max-width:31rem;text-align:center;padding:1.5rem}h1{font-size:clamp(2rem,7vw,2.75rem);margin-bottom:1rem}article>img{border-radius:1rem}.cta{border-radius:3rem;color:${contrast(
+        accent
+      )};background:${accent};border-bottom:5px solid ${accent}}`,
+      'flyer-letter': `article{max-width:48rem;background:#fffaf0}h1{font:700 clamp(2.5rem,6vw,4.75rem)/1.03 Georgia,serif}article>img{width:100%}.cta{display:block;text-align:center;background:${dark}}`,
+      'business-card-standard': `article{max-width:30rem;padding:2rem;margin:1rem auto;border:1px solid #ddd;border-left:1rem solid ${accent}}article:first-child{background:${dark};color:${light}}article:first-child h1{font-family:Georgia,serif}article:last-child{text-align:center}article>img{width:38%;float:right;margin-left:1rem}`,
+      'brochure-trifold': `body{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,21rem),1fr))}article{margin:0;padding:2rem}article:nth-child(odd){background:${dark};color:${light}}h1{font-family:Georgia,serif}article:nth-child(even){background:#fffaf0}@media print{body{display:block}}`,
+      'web-ad-square': `article{background:${dark};color:${light};max-width:31rem;text-align:center;border-top-width:2rem;padding:2rem}.cta{background:${accent};color:${contrast(
+        accent
+      )}}`,
+      'web-ad-leaderboard': `article{background:${dark};color:${light};max-width:78rem;padding:1.25rem;display:flow-root}h1{font-size:2rem;margin:0}article>img{width:30%;float:left;margin-right:1.5rem}p,.cta{margin:.35rem 0}.cta{background:${accent};color:${contrast(
+        accent
+      )}}@media(max-width:650px){article>img{float:none;width:100%}}`,
+    };
+    const channelStyle =
+      typeof styles[format] === 'string' ? styles[format] : '';
+    return `<!doctype html><html lang="en"><head><meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>${this.escapeHtml(title)}</title><style>
+    body{margin:0;font:18px/1.55 system-ui,sans-serif;color:#14272d;background:white;overflow-wrap:anywhere}
+    article{max-width:42rem;margin:auto;padding:clamp(1rem,6vw,4rem);border-top:8px solid ${accent}}
+    h1{font-size:clamp(1.8rem,5vw,3rem);line-height:1.1;letter-spacing:-.03em}
+    img{max-width:100%;height:auto}.cta{display:inline-block;margin:1rem 0;padding:.8rem 1rem;color:${light};background:${dark};font-weight:bold}
+    ${channelStyle}
+    .cta{box-shadow:inset 0 -4px ${detail}}
+    ${
+      this.request.brand.treatment === 'editorial'
+        ? 'article h1{font-family:Georgia,serif}'
+        : this.request.brand.treatment === 'bold'
+        ? 'article h1{font-family:Arial,sans-serif;font-weight:900}'
+        : ''
+    }
+    @media print{article+article{break-before:page}.cta{color:black;border:1px solid}}
+    </style></head><body>${body}</body></html>`;
   }
-  ${surface.textBlocks
-    .map(
-      (block) => `<div class="text-block ${block.role}">
-    <span class="block-label">${this.escapeHtml(block.label)}</span>
-    <div class="block-copy">${this.sanitizeRichTextHtml(block.value)}</div>
-  </div>`
-    )
-    .join('\n')}
-</section>`.trim()
-      )
-      .join('\n');
 
-    return `<!doctype html>
-<html>
-  <head>
-    <meta charset="utf-8" />
-    <title>${this.escapeHtml(asset.label)}</title>
-    <style>
-      body {
-        font-family: Inter, system-ui, sans-serif;
-        margin: 0;
-        color: #111827;
-        background: #fff7ed;
-      }
-      .shell {
-        width: min(1080px, calc(100% - 3rem));
-        margin: 2rem auto;
-        border: 2px solid ${this.escapeHtml(this.request.brand.primaryColor)};
-        border-radius: 24px;
-        padding: 2rem;
-        background: linear-gradient(180deg, ${this.escapeHtml(
-          this.request.brand.accentColor
-        )}22, transparent 24%);
-        box-shadow: 0 24px 60px rgba(15, 23, 42, 0.18);
-      }
-      h1, h2 { margin: 0 0 1rem; }
-      .meta {
-        display: inline-block;
-        margin-bottom: 1rem;
-        padding: 0.35rem 0.7rem;
-        border-radius: 999px;
-        background: ${this.escapeHtml(this.request.brand.primaryColor)};
-        color: white;
-      }
-      .surface-section { margin-top: 1.5rem; display: grid; gap: 1rem; }
-      .text-block { display: grid; gap: 0.4rem; }
-      .block-label {
-        font-size: 0.78rem;
-        letter-spacing: 0.12em;
-        text-transform: uppercase;
-        color: #92400e;
-      }
-      .block-copy { line-height: 1.7; }
-      .block-copy :is(p, h1, h2, h3, ul, ol) { margin: 0; }
-      .text-block.headline .block-copy,
-      .text-block.subheadline .block-copy {
-        font-family: Georgia, serif;
-      }
-      .text-block.headline .block-copy {
-        font-size: clamp(2rem, 4vw, 3rem);
-        line-height: 0.96;
-      }
-      .text-block.cta .block-copy {
-        display: inline-flex;
-        width: fit-content;
-        padding: 0.75rem 1rem;
-        border-radius: 999px;
-        background: ${this.escapeHtml(this.request.brand.accentColor)};
-        color: #081018;
-        font-weight: 700;
-      }
-      .image-export-grid {
-        display: grid;
-        gap: 1rem;
-      }
-      .image-export-card {
-        overflow: hidden;
-        border: 1px solid rgba(15, 23, 42, 0.08);
-        border-radius: 18px;
-        background: white;
-      }
-      .image-export-card img {
-        display: block;
-        width: 100%;
-        max-height: 24rem;
-        object-fit: cover;
-      }
-      .image-export-fallback {
-        min-height: 14rem;
-        padding: 1rem;
-        display: grid;
-        align-content: end;
-        background: linear-gradient(135deg, ${this.escapeHtml(
-          this.request.brand.primaryColor
-        )}22, ${this.escapeHtml(this.request.brand.accentColor)}22);
-      }
-      .image-export-meta {
-        display: grid;
-        gap: 0.35rem;
-        padding: 1rem;
-      }
-      .image-export-meta p {
-        margin: 0;
-        line-height: 1.6;
-      }
-    </style>
-  </head>
-  <body>
-    <article class="shell">
-      <div class="meta">${this.escapeHtml(
-        this.request.brand.businessName || 'Signal Foundry'
-      )}</div>
-      <h1>${this.escapeHtml(asset.label)}</h1>
-      ${payload}
-    </article>
-  </body>
-</html>`;
+  private publicBlocks(blocks: { role: string; value: string }[]): string {
+    const link = actionUrl(this.request.destination);
+    return blocks
+      .map((block, index) => {
+        const text = this.escapeHtml(this.plainText(block.value));
+        if (index === 0)
+          return `<h1>${this.sanitizeRichTextHtml(block.value).replace(
+            /<\/?p>/g,
+            ''
+          )}</h1>`;
+        if (block.role === 'cta')
+          return link
+            ? `<a class="cta" href="${this.escapeHtml(link)}">${text}</a>`
+            : `<strong class="cta">${text}</strong>`;
+        return this.sanitizeRichTextHtml(block.value);
+      })
+      .join('\n');
+  }
+
+  private buildMaterialExportHtml(asset: CampaignAsset): string {
+    return this.documentHtml(
+      asset.label,
+      asset.surfaces
+        .map((surface) => {
+          const images = surface.imageSlots
+            .map((slot) => {
+              const src = imageSource(slot);
+              return src
+                ? `<img src="${this.escapeHtml(src)}" alt="${this.escapeHtml(
+                    slot.alt
+                  )}">`
+                : '';
+            })
+            .join('');
+          return `<article>${images}${this.publicBlocks(
+            surface.textBlocks
+          )}</article>`;
+        })
+        .join(''),
+      asset.formatId
+    );
   }
 
   private buildChannelExportHtml(output: ChannelOutput): string {
-    const renderedBlocks = output.blocks
-      .map(
-        (block) => `<section class="channel-block ${block.role}">
-  <span class="channel-label">${this.escapeHtml(block.label)}</span>
-  <div class="channel-copy">${this.sanitizeRichTextHtml(block.value)}</div>
-</section>`
-      )
-      .join('\n');
-
-    return `<!doctype html>
-<html>
-  <head>
-    <meta charset="utf-8" />
-    <title>${this.escapeHtml(output.label)}</title>
-    <style>
-      body {
-        margin: 0;
-        font-family: Inter, system-ui, sans-serif;
-        background: ${output.type === 'email-sequence' ? '#eef2ff' : '#f8fafc'};
-        color: #111827;
-      }
-      .shell {
-        width: min(960px, calc(100% - 3rem));
-        margin: 2rem auto;
-        padding: 2rem;
-        border-radius: 24px;
-        background: white;
-        border: 1px solid rgba(15, 23, 42, 0.08);
-        box-shadow: 0 24px 60px rgba(15, 23, 42, 0.14);
-      }
-      .meta {
-        display: inline-flex;
-        margin-bottom: 1rem;
-        padding: 0.3rem 0.65rem;
-        border-radius: 999px;
-        background: ${this.escapeHtml(this.request.brand.primaryColor)};
-        color: white;
-        text-transform: uppercase;
-        letter-spacing: 0.08em;
-        font-size: 0.78rem;
-      }
-      .channel-stack {
-        display: grid;
-        gap: 1rem;
-      }
-      .channel-block {
-        display: grid;
-        gap: 0.45rem;
-        padding: 1rem;
-        border-radius: 18px;
-        background: ${
-          output.type === 'social-campaign'
-            ? 'linear-gradient(155deg, #111827, #1f2937)'
-            : '#fff7ed'
-        };
-        color: ${output.type === 'social-campaign' ? '#f8fafc' : '#111827'};
-      }
-      .channel-block.cta .channel-copy {
-        display: inline-flex;
-        width: fit-content;
-        padding: 0.75rem 1rem;
-        border-radius: 999px;
-        background: ${this.escapeHtml(this.request.brand.accentColor)};
-        color: #081018;
-        font-weight: 700;
-      }
-      .channel-copy { line-height: 1.7; }
-      .channel-copy :is(p, h1, h2, h3, ul, ol) { margin: 0; }
-      .channel-label {
-        font-size: 0.78rem;
-        letter-spacing: 0.12em;
-        text-transform: uppercase;
-        color: ${
-          output.type === 'social-campaign'
-            ? 'rgba(248, 250, 252, 0.72)'
-            : '#92400e'
-        };
-      }
-      .channel-block.hero .channel-copy,
-      .channel-block.subject .channel-copy,
-      .channel-block.hook .channel-copy {
-        font-family: Georgia, serif;
-        font-size: clamp(1.8rem, 4vw, 2.8rem);
-        line-height: 0.96;
-      }
-    </style>
-  </head>
-  <body>
-    <article class="shell">
-      <div class="meta">${this.escapeHtml(output.type)}</div>
-      <h1>${this.escapeHtml(output.label)}</h1>
-      <div class="channel-stack">
-        ${renderedBlocks}
-      </div>
-    </article>
-  </body>
-</html>`;
-  }
-
-  private buildImageExportHtml(
-    slot: MaterialSurface['imageSlots'][number]
-  ): string {
-    const imageSrc = this.safeImageUrl(slot.imageUrl, slot.imageBase64);
-    return `<article class="image-export-card">
-  ${
-    imageSrc
-      ? `<img src="${imageSrc}" alt="${this.escapeHtml(slot.alt)}" />`
-      : `<div class="image-export-fallback">
-    <strong>${this.escapeHtml(slot.alt || 'Image placeholder')}</strong>
-    <p>${this.escapeHtml(slot.prompt)}</p>
-  </div>`
-  }
-  <div class="image-export-meta">
-    <p><strong>Alt:</strong> ${this.escapeHtml(slot.alt)}</p>
-    <p><strong>Status:</strong> ${this.escapeHtml(slot.status)}</p>
-    <p><strong>Prompt:</strong> ${this.escapeHtml(slot.prompt)}</p>
-  </div>
-</article>`;
+    return this.documentHtml(
+      output.label,
+      `<article>${this.publicBlocks(output.blocks)}</article>`,
+      output.type
+    );
   }
 
   protected assetPreviewText(asset: CampaignAsset): string {
@@ -2767,9 +2934,9 @@ export class ResultsPageComponent {
   provenanceDescription(provenance: GenerationProvenance | undefined): string {
     switch (provenance) {
       case 'ai-generated':
-        return 'The local LLM authored this copy from the brief and it was schema-validated before merging into the workbench.';
+        return 'The configured model authored this copy from the brief and it was schema-validated before merging into the workbench.';
       case 'ai-enriched':
-        return 'Hybrid assistance shaped this concept and the workbench is carrying the enriched copy forward.';
+        return 'AI helped write this draft. Templates supply the structure. Verify every claim against your brief before publishing.';
       case 'ai-fallback':
         return 'Template-safe copy is in place because enrichment was unavailable for this run.';
       default:
@@ -2849,6 +3016,7 @@ export class ResultsPageComponent {
             : 'candidate',
       }))
     );
+    this.useModel = false;
     this.compareConceptIds.set([]);
     this.state.setDecisionSummary(
       `Winner chosen: ${winner.headline} over ${
@@ -2901,6 +3069,7 @@ export class ResultsPageComponent {
     this.state.setRequest(this.normalizedRequest());
     this.state.setConcepts(this.state.concepts());
     this.state.createWorkspace(this.workspaceName() || 'New Workspace');
+    void this.router.navigate(['/offers', this.currentWorkspaceId()]);
   }
 
   renameWorkspace(): void {
@@ -2939,7 +3108,11 @@ export class ResultsPageComponent {
       (
         this.state as { restoreWorkspaceVersion: (versionId: string) => void }
       ).restoreWorkspaceVersion(versionId);
-      Object.assign(this.request, cloneRequest(this.state.request()));
+      Object.assign(
+        this.request,
+        { customers: '', destination: '', location: '', promotion: '' },
+        cloneRequest(this.state.request())
+      );
       const currentWorkspace = this.readCurrentWorkspace();
       this.workspaceName.set(currentWorkspace?.name || 'Current Workspace');
       this.selectedId.set(
@@ -2947,6 +3120,7 @@ export class ResultsPageComponent {
           this.state.concepts()[0]?.id ||
           ''
       );
+      this.useModel = false;
       this.compareConceptIds.set([]);
       this.copiedMessage.set('Workspace version restored.');
       this.logEvent('workspace_version_restored', {
@@ -2958,12 +3132,17 @@ export class ResultsPageComponent {
 
   loadWorkspace(id: string): void {
     this.state.selectWorkspace(id);
-    Object.assign(this.request, cloneRequest(this.state.request()));
+    Object.assign(
+      this.request,
+      { customers: '', destination: '', location: '', promotion: '' },
+      cloneRequest(this.state.request())
+    );
     const currentWorkspace = this.readCurrentWorkspace();
     this.workspaceName.set(currentWorkspace?.name || 'Current Workspace');
     this.selectedId.set(
       currentWorkspace?.selectedConceptId || this.state.concepts()[0]?.id || ''
     );
+    this.useModel = false;
     this.compareConceptIds.set([]);
   }
 
@@ -2996,6 +3175,8 @@ export class ResultsPageComponent {
       return;
     }
 
+    const original = this.selectedConcept();
+    const workspace = this.currentWorkspaceId();
     const value = await this.generator.regenerateChannelBlock(
       this.normalizedRequest(),
       this.selectedConcept(),
@@ -3003,6 +3184,15 @@ export class ResultsPageComponent {
       block
     );
 
+    if (
+      this.selectedConcept() !== original ||
+      workspace !== this.currentWorkspaceId()
+    ) {
+      this.copiedMessage.set(
+        'The draft changed. Your edits were kept. Regenerate again to try the new draft.'
+      );
+      return;
+    }
     this.updateChannelBlock(outputId, blockId, value);
     this.logEvent('block_regenerated', {
       conceptId: this.selectedConcept().id,
@@ -3010,7 +3200,9 @@ export class ResultsPageComponent {
       blockId,
       metadata: { surface: 'channel' },
     });
-    this.copiedMessage.set(`${block.label} regenerated.`);
+    this.copiedMessage.set(
+      `${block.label} regenerated. Used a local template.`
+    );
   }
 
   async regenerateSelectedPreviewRegion(): Promise<void> {
@@ -3050,6 +3242,8 @@ export class ResultsPageComponent {
       return;
     }
 
+    const original = this.selectedConcept();
+    const workspace = this.currentWorkspaceId();
     const value = await this.generator.regenerateMaterialTextBlock(
       this.normalizedRequest(),
       this.selectedConcept(),
@@ -3058,6 +3252,15 @@ export class ResultsPageComponent {
       block
     );
 
+    if (
+      this.selectedConcept() !== original ||
+      workspace !== this.currentWorkspaceId()
+    ) {
+      this.copiedMessage.set(
+        'The draft changed. Your edits were kept. Regenerate again to try the new draft.'
+      );
+      return;
+    }
     this.updateMaterialTextBlock(materialId, surfaceId, blockId, value);
     this.logEvent('block_regenerated', {
       conceptId: this.selectedConcept().id,
@@ -3065,7 +3268,9 @@ export class ResultsPageComponent {
       blockId,
       metadata: { surface: surfaceId },
     });
-    this.copiedMessage.set(`${block.label} regenerated.`);
+    this.copiedMessage.set(
+      `${block.label} regenerated. Used a local template.`
+    );
   }
 
   recordChannelBlockEdit(outputId: string, blockId: string): void {
@@ -3146,6 +3351,8 @@ export class ResultsPageComponent {
                 surface.id === surfaceId
                   ? {
                       ...surface,
+                      artProvider:
+                        'imageUrl' in updates ? undefined : surface.artProvider,
                       imageSlots: surface.imageSlots.map((slot) =>
                         slot.id === slotId ? { ...slot, ...updates } : slot
                       ),
@@ -3210,31 +3417,22 @@ export class ResultsPageComponent {
 
   private formatChannelOutput(output: ChannelOutput): string {
     return [
-      output.label,
-      output.summary,
-      ...output.blocks.map(
-        (block) => `${block.label}: ${this.plainText(block.value)}`
-      ),
-    ].join('\n');
+      ...output.blocks.map((block) => this.plainText(block.value)),
+      actionUrl(this.request.destination),
+    ]
+      .filter(Boolean)
+      .join('\n\n');
   }
 
   private formatMaterialOutput(asset: CampaignAsset): string {
     return [
-      asset.label,
-      `Layout: ${asset.layoutVariant}`,
-      ...asset.surfaces.flatMap((surface) => [
-        `${surface.label}`,
-        ...surface.textBlocks.map(
-          (block) => `${block.label}: ${this.plainText(block.value)}`
-        ),
-        ...surface.imageSlots.map(
-          (slot) =>
-            `Image: ${slot.alt} | ${slot.status} | ${
-              slot.imageUrl || slot.prompt
-            }`
-        ),
-      ]),
-    ].join('\n');
+      ...asset.surfaces.flatMap((surface) =>
+        surface.textBlocks.map((block) => this.plainText(block.value))
+      ),
+      actionUrl(this.request.destination),
+    ]
+      .filter(Boolean)
+      .join('\n\n');
   }
 
   private sanitizeRichTextHtml(value: string): string {
@@ -3270,7 +3468,8 @@ export class ResultsPageComponent {
         'span',
         'div',
       ],
-      ALLOWED_ATTR: ['href', 'title', 'target', 'rel', 'class'],
+      ALLOWED_ATTR: ['href', 'title'],
+      ALLOWED_URI_REGEXP: /^(?:https?:\/\/|mailto:|tel:|#)/i,
       ALLOW_DATA_ATTR: false,
       FORCE_BODY: false,
     });
@@ -3282,6 +3481,10 @@ export class ResultsPageComponent {
     );
   }
 
+  private cssColor(value: string): string {
+    return /^#(?:[a-f0-9]{3}|[a-f0-9]{6})$/i.test(value) ? value : '#111827';
+  }
+
   private escapeHtml(value: string): string {
     return value
       .replace(/&/g, '&amp;')
@@ -3289,32 +3492,6 @@ export class ResultsPageComponent {
       .replace(/>/g, '&gt;')
       .replace(/"/g, '&quot;')
       .replace(/'/g, '&#39;');
-  }
-
-  private safeImageUrl(
-    imageUrl?: string | null,
-    imageBase64?: string | null
-  ): string | null {
-    if (imageBase64) {
-      const dataUrl = imageBase64.startsWith('data:image/')
-        ? imageBase64
-        : `data:image/png;base64,${imageBase64}`;
-      // Validate: only allow well-formed data: image URLs with safe MIME types
-      // and base64-alphabet data content to prevent attribute injection.
-      const safeDataUrl =
-        /^data:image\/(png|jpeg|jpg|gif|webp|svg\+xml);base64,[A-Za-z0-9+/=\s]+$/.test(
-          dataUrl
-        )
-          ? dataUrl
-          : null;
-      return safeDataUrl;
-    }
-
-    if (!imageUrl) {
-      return null;
-    }
-
-    return /^(https?:)?\/\//i.test(imageUrl) ? this.escapeHtml(imageUrl) : null;
   }
 
   private applyProvenance(
@@ -3404,15 +3581,17 @@ export class ResultsPageComponent {
   }
 
   private async copyText(value: string, successMessage: string): Promise<void> {
-    if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
-      await navigator.clipboard.writeText(value);
-      this.copiedMessage.set(successMessage);
-      return;
+    try {
+      if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(value);
+        this.copiedMessage.set(successMessage);
+        return;
+      }
+    } catch {
+      /* Browser permissions can deny clipboard access. */
     }
-
     this.copiedMessage.set(
-      'Clipboard unavailable here. Returning to the generator.'
+      'Clipboard unavailable here. Download the file or select the text to copy it.'
     );
-    await this.router.navigate(['/offers/new']);
   }
 }

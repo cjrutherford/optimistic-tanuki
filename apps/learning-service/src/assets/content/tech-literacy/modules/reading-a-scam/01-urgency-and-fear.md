@@ -119,3 +119,14 @@ module cover in concrete, checkable detail.
 3. Authority is easy to imitate because logos and tone are public and copyable, and copying them proves nothing about who actually sent the message.
 4. A reward with a short deadline uses the same mechanism through gain instead of loss.
 5. Recognizing the pressure technique is more durable than trying to recognize every specific scam scenario.
+
+## Check your understanding
+
+An unexpected notice says you have five minutes to act. What can you do before deciding whether to respond?
+
+<details>
+<summary>Compare your answer</summary>
+
+Pause and open the service through your usual app or saved address. Check whether the same notice appears there. The deadline itself is no proof.
+
+</details>

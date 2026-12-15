@@ -156,3 +156,14 @@ different, defensible answers to it.
    not "who owns this," and that its work still costs time
 4. Read a Rust "value moved here" error as a single-ownership rule being
    enforced, not an arbitrary restriction
+
+## Check your understanding
+
+A caller opens a file and lends it to a parser. Who should close it if the parser fails?
+
+<details>
+<summary>Compare your answer</summary>
+
+The caller still owns the file. Arrange cleanup there on both success and failure unless the contract explicitly transfers ownership.
+
+</details>

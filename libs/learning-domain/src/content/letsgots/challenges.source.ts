@@ -47,7 +47,8 @@ export const challenges: Challenge[] = [
     title: 'Type Annotations',
     description:
       'Declare a string variable `name` with value "TypeScript", a number `version` with value 5, and a boolean `isAwesome` with value true. Print all three on separate lines.',
-    starterCode: `// Declare typed variables
+    starterCode: `export {}
+// Declare typed variables
 const name: string = 
 const version: number = 
 const isAwesome: boolean = 
@@ -294,7 +295,8 @@ obj.log()
 }
 
 function updateUser(user: User, updates: Partial<User>): User {
-  return { ...user, ...updates }
+  // TODO: merge the supplied fields without losing other values
+  return user
 }
 
 const user: User = { name: "Alice", age: 30 }
@@ -312,22 +314,19 @@ console.log(\`\${updated.name}, \${updated.age}\`)
     moduleId: 'advanced-types',
     title: 'Readonly Type',
     description:
-      'Create a `Readonly<Config>` where Config has `host: string` and `port: number`. Create a frozen config and print its values.',
+      'Create a `Readonly<Config>` where Config has `host: string` and `port: number`. Use localhost and 3000, then print host:port. Readonly checks assignments at compile time.',
     starterCode: `interface Config {
   host: string
   port: number
 }
 
-const config: Readonly<Config> = {
-  host: "localhost",
-  port: 3000
-}
+// TODO: declare config as Readonly<Config> with host "localhost" and port 3000
 
 // config.host = "other" // This would be a TypeScript error!
 console.log(\`\${config.host}:\${config.port}\`)
 `,
     expectedOutput: 'localhost:3000\n',
-    hints: ['Just run – Readonly prevents reassignment at compile time'],
+    hints: ['Readonly prevents property assignment at compile time'],
     points: 20,
     difficulty: 'medium',
   },
@@ -427,7 +426,7 @@ main()`,
 async function getB(): Promise<number> { return 4 }
 
 async function main() {
-  const [a, b] = await Promise.all([getA(), getB()])
+  // TODO: await both calls together and bind a and b
   console.log(a + b)
 }
 
@@ -452,7 +451,7 @@ const mathUtils = {
   multiply: (a: number, b: number) => a * b,
 }
 
-const { add, multiply } = mathUtils
+// TODO: extract add and multiply from mathUtils
 console.log(add(2, 3))
 console.log(multiply(2, 3))
 `,
@@ -955,7 +954,7 @@ console.log(nullableUser.age)`,
     title: 'Template Literal Types',
     description:
       'Use template literal types to create event names. Define `EventName<T extends string>` as `on${Capitalize<T>}`. Create a type for "click" and "hover" and demonstrate their values.',
-    starterCode: `type EventName<T extends string> = \`on\${Capitalize<T>}\`
+    starterCode: `// TODO: define EventName<T extends string> using Capitalize
 
 type ClickEvent = EventName<"click">   // "onClick"
 type HoverEvent = EventName<"hover">   // "onHover"
@@ -1007,7 +1006,7 @@ scores.push(95)
 scores.push(87)
 scores.push(72)
 
-const sum = scores.reduce((acc, n) => acc + n, 0)
+// TODO: compute sum from the scores
 console.log(sum)
 `,
     expectedOutput: '254\n',
@@ -1023,7 +1022,7 @@ console.log(sum)
     description:
       'Define an enum `Direction` with values Up, Down, Left, Right. Print the string value of Direction.Up.',
     starterCode: `enum Direction {
-  Up = "UP",
+  // TODO: add Up with the string value "UP"
   Down = "DOWN",
   Left = "LEFT",
   Right = "RIGHT"
@@ -1055,13 +1054,13 @@ async function main() {
   const r2 = await fetchData(false)
 
   if (r1.ok) console.log("Value:", r1.value)
-  if (!r2.ok) console.log("Error:", r2.error)
+  // TODO: narrow r2 to the error case and log "Error:" followed by its message
 }
 
 main()
 `,
     expectedOutput: 'Value: 42\nError: Network error\n',
-    hints: ['Discriminated unions make exhaustive checks easy'],
+    hints: ['Compare r2.ok === false before accessing r2.error.'],
     points: 30,
     difficulty: 'hard',
   },
@@ -1144,7 +1143,8 @@ test('done is finished', function () {
     title: 'A Typed Spy',
     description:
       'Write a spy that records the calls made to it and keeps the signature of the function it stands in for.',
-    starterCode: `type Logger = (message: string) => void
+    starterCode: `export {}
+type Logger = (message: string) => void
 
 // createSpy should return a function usable anywhere a Logger is, plus a
 // calls array holding every argument it was given. Returning an
@@ -1245,7 +1245,7 @@ test('it works for other types too', function () {
     description:
       'Use a discriminated union so illegal prop combinations fail to compile rather than being checked at runtime.',
     starterCode: `// A button is either a link, which needs an href, or a submit button,
-// which needs an onClick. Neither should accept the other's prop.
+// which needs a label. Neither should accept the other's prop.
 //
 // A single interface with both optional cannot express that: it allows
 // passing both, or neither. A discriminated union can. Give each member

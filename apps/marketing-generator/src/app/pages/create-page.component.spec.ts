@@ -7,6 +7,39 @@ import { MarketingEnrichmentApiService } from '../services/marketing-enrichment-
 import { MarketingInsightsService } from '../services/marketing-insights.service';
 
 describe('CreatePageComponent', () => {
+  it('starts fresh and carries a saved brand only when reuse is requested', async () => {
+    await TestBed.configureTestingModule({
+      imports: [CreatePageComponent],
+      providers: [
+        provideRouter([]),
+        MarketingStateService,
+        MarketingGeneratorService,
+        { provide: MarketingEnrichmentApiService, useValue: {} },
+      ],
+    }).compileComponents();
+    const state = TestBed.inject(MarketingStateService);
+    const prior = state.request();
+    state.setRequest({
+      ...prior,
+      offeringKind: 'custom-app',
+      customApp: { ...prior.customApp, name: 'Saved project' },
+      brand: {
+        ...prior.brand,
+        primaryColor: '#236459',
+        treatment: 'bold',
+        logoUrl: 'https://example.org/logo.png',
+      },
+    });
+    const component =
+      TestBed.createComponent(CreatePageComponent).componentInstance;
+    expect(component['paletteName']()).toBe('Foundry (default)');
+    expect(component['request'].brand.logoUrl).toBe('');
+    component['reuseBusiness'](component['previousBrief']()!);
+    expect(component['request'].brand).toEqual(state.request().brand);
+    component['applyPalette']('Plum');
+    expect(component['request'].brand.primaryColor).toBe('#ecc5ee');
+    expect(state.request().brand.primaryColor).toBe('#236459');
+  });
   it('shows offer brief framing and message context for the selected preset offering', async () => {
     await TestBed.configureTestingModule({
       imports: [CreatePageComponent],
@@ -24,7 +57,12 @@ describe('CreatePageComponent', () => {
     const fixture = TestBed.createComponent(CreatePageComponent);
     fixture.detectChanges();
 
-    expect(fixture.nativeElement.textContent).toContain('Offer brief');
+    expect(fixture.nativeElement.textContent).toContain('Create a campaign');
+    expect(fixture.componentInstance['canAdvance']()).toBe(false);
+    fixture.componentInstance.selectPreset(
+      fixture.componentInstance['offerings'][0]
+    );
+    fixture.detectChanges();
     expect(fixture.nativeElement.textContent).toContain('Message context');
     expect(fixture.nativeElement.textContent).toContain('Positioning snapshot');
   });
@@ -56,6 +94,11 @@ describe('CreatePageComponent', () => {
     });
 
     const fixture = TestBed.createComponent(CreatePageComponent);
+    fixture.componentInstance.selectPreset(
+      fixture.componentInstance['offerings'].find(
+        (o) => o.id === 'billing-service'
+      )!
+    );
     fixture.detectChanges();
 
     expect(fixture.nativeElement.textContent).toContain('Delivery model');
@@ -92,6 +135,10 @@ describe('CreatePageComponent', () => {
     const fixture = TestBed.createComponent(CreatePageComponent);
     fixture.detectChanges();
 
+    fixture.componentInstance.selectPreset(
+      fixture.componentInstance['offerings'][0]
+    );
+    fixture.detectChanges();
     expect(fixture.nativeElement.textContent).toContain('Bundle scope');
     expect(fixture.nativeElement.textContent).toContain('Bundled channels');
     expect(fixture.nativeElement.textContent).toContain('Web, Email, Social');
@@ -139,6 +186,11 @@ describe('CreatePageComponent', () => {
     const fixture = TestBed.createComponent(CreatePageComponent);
     fixture.detectChanges();
 
+    expect(fixture.componentInstance['request'].includeAiPolish).toBe(false);
+    fixture.componentInstance['request'].includeAiPolish = true;
+    fixture.componentInstance.selectPreset(
+      fixture.componentInstance['offerings'][0]
+    );
     await fixture.componentInstance.generate();
 
     expect(generateConcepts).toHaveBeenCalled();
@@ -161,7 +213,7 @@ describe('CreatePageComponent', () => {
     );
   });
 
-  it('marks concepts ai-fallback when LLM authorship is unavailable', async () => {
+  it('keeps the wizard open for retry when requested writing fails', async () => {
     const generateConcepts = jest
       .fn()
       .mockImplementation(async (_request, concepts) => ({
@@ -193,16 +245,17 @@ describe('CreatePageComponent', () => {
     const fixture = TestBed.createComponent(CreatePageComponent);
     fixture.detectChanges();
 
+    expect(fixture.componentInstance['request'].includeAiPolish).toBe(false);
+    fixture.componentInstance['request'].includeAiPolish = true;
+    fixture.componentInstance.selectPreset(
+      fixture.componentInstance['offerings'][0]
+    );
     await fixture.componentInstance.generate();
 
     expect(generateConcepts).toHaveBeenCalled();
-    const concepts = state.concepts();
-    expect(concepts.length).toBeGreaterThan(0);
-    expect(
-      concepts.every(
-        (concept) => concept.generationProvenance === 'ai-fallback'
-      )
-    ).toBe(true);
+    expect(fixture.componentInstance['copyError']()).toContain('Retry');
+    expect(fixture.componentInstance['request'].includeAiPolish).toBe(true);
+    expect(fixture.componentInstance['generating']()).toBe(false);
   });
 
   it('marks concepts template-only and skips LLM authorship when AI polish is disabled', async () => {
@@ -231,6 +284,9 @@ describe('CreatePageComponent', () => {
     const fixture = TestBed.createComponent(CreatePageComponent);
     fixture.detectChanges();
 
+    fixture.componentInstance.selectPreset(
+      fixture.componentInstance['offerings'][0]
+    );
     await fixture.componentInstance.generate();
 
     expect(generateConcepts).not.toHaveBeenCalled();

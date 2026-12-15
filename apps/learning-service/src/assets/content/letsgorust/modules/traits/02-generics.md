@@ -99,3 +99,14 @@ impl<const N: usize> Matrix<N> {
 
 let m: Matrix<3> = Matrix::new();  // 3x3 matrix
 ```
+
+## Practice · Avoid an unnecessary copy
+
+Find the largest value in a slice of owned strings. Decide whether the function needs to clone the chosen string. What should the result be for an empty slice?
+
+<details>
+<summary>Walk through the result</summary>
+
+Return an optional reference with `items.iter().max()` for an ordered element type. The returned reference cannot outlive the slice. An empty input gives None. A copied result is only necessary if the caller must own it independently.
+
+</details>

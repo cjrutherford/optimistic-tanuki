@@ -3,6 +3,7 @@ import {
   Body,
   Controller,
   Get,
+  Header,
   HttpException,
   Inject,
   NotFoundException,
@@ -115,6 +116,14 @@ export class RegistryController implements OnApplicationBootstrap {
     };
   }
 
+  @UseGuards(AuthGuard, PermissionsGuard)
+  @RequirePermissions('registry.manage')
+  @Header('Cache-Control', 'private, no-store')
+  @Get('working')
+  async getWorking() {
+    return { success: true, data: await this.readStrict() };
+  }
+
   @ApiOperation({ summary: 'Replace the application registry draft' })
   @ApiResponse({ status: 201, description: 'Application registry updated' })
   @ApiResponse({ status: 400, description: 'Application registry is invalid' })
@@ -142,7 +151,6 @@ export class RegistryController implements OnApplicationBootstrap {
         reason: payload.reason,
       }
     );
-    this.lastGood = bundle;
 
     return {
       success: true,
@@ -262,6 +270,7 @@ export class RegistryController implements OnApplicationBootstrap {
   ): Promise<{
     success: true;
     data: NavigationLink[];
+    release: RegistryReleaseBundle['release'];
   }> {
     const links = payload?.links;
 
@@ -275,11 +284,11 @@ export class RegistryController implements OnApplicationBootstrap {
       AppConfigCommands.RegistrySaveDraft,
       { actor: this.actor(user), links: [...links], reason: payload.reason }
     );
-    this.lastGood = bundle;
 
     return {
       success: true,
       data: bundle.links,
+      release: bundle.release,
     };
   }
 
@@ -310,7 +319,7 @@ export class RegistryController implements OnApplicationBootstrap {
         source: this.source(),
       }
     );
-    this.lastGood = bundle;
+    this.lastGood = this.published(bundle);
 
     return { success: true, data: bundle };
   }
@@ -338,7 +347,7 @@ export class RegistryController implements OnApplicationBootstrap {
         source: this.source(),
       }
     );
-    this.lastGood = bundle;
+    this.lastGood = this.published(bundle);
 
     return { success: true, data: bundle };
   }
@@ -363,6 +372,25 @@ export class RegistryController implements OnApplicationBootstrap {
     this.seeded = true;
   }
 
+  // Owner edits must never enter public responses or the outage cache.
+  private published(bundle: RegistryReleaseBundle): RegistryReleaseBundle {
+    const { publishedVersion, publishedAt, history, status } = bundle.release;
+    const revision = history.find((r) => r.version === publishedVersion);
+    if (!revision && status !== 'published')
+      throw new ServiceUnavailableException('Published registry unavailable.');
+    const { registry, links } = revision?.snapshot ?? bundle;
+    return {
+      registry,
+      links,
+      release: {
+        status: 'published',
+        publishedVersion,
+        publishedAt,
+        history: [],
+      },
+    };
+  }
+
   /**
    * Public read. If the registry service is down this serves the last good
    * copy, or the deployed YAML, and logs a warning so it is never silent.
@@ -377,8 +405,8 @@ export class RegistryController implements OnApplicationBootstrap {
       if (!bundle) {
         throw new Error('the registry service returned no registry');
       }
-      this.lastGood = bundle;
-      return { bundle, origin: 'database' };
+      this.lastGood = this.published(bundle);
+      return { bundle: this.lastGood, origin: 'database' };
     } catch (error) {
       if (error instanceof HttpException && error.getStatus() < 500) {
         throw error;

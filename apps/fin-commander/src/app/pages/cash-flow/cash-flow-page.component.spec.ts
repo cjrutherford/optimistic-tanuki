@@ -54,8 +54,19 @@ describe('CashFlowPageComponent', () => {
           useValue: {
             getCashFlowProjection: jest.fn().mockResolvedValue({
               calculatedAt: '2026-08-12T12:00:00.000Z',
-              openingBalanceCents: 100000,
-              projectedBalanceCents: 445000,
+              currencyProjections: [
+                {
+                  currency: 'USD',
+                  openingBalanceCents: 100000,
+                  projectedBalanceCents: 445000,
+                },
+                {
+                  currency: 'EUR',
+                  openingBalanceCents: 100,
+                  projectedBalanceCents: 200,
+                },
+              ],
+              excludedInputs: 1,
               events: [{ id: 'income' }],
             }),
           },
@@ -67,6 +78,8 @@ describe('CashFlowPageComponent', () => {
     await fixture.whenStable();
     fixture.detectChanges();
     expect(fixture.nativeElement.textContent).toContain('90-day forecast');
+    expect(fixture.nativeElement.textContent).toContain('EUR · €1.00 → €2.00');
+    expect(fixture.nativeElement.textContent).toContain('Excluded 1');
     expect(fixture.nativeElement.textContent).toContain(
       '$1,000.00 → $4,450.00'
     );

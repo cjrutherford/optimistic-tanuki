@@ -250,6 +250,7 @@ export class OAuthServerService {
     if (parts.length !== 3) return null;
     const [header, payload, signature] = parts;
     let subject: string;
+    let familyId: string | undefined;
     try {
       if (
         !verify(
@@ -276,8 +277,26 @@ export class OAuthServerService {
       )
         return null;
       subject = c.sub;
+      if (client === STATOCYST_CLIENT_ID) {
+        // Playlists require a revocable user session. Pairing-only grants
+        // and pre-upgrade access tokens must not bypass a family revocation.
+        if (typeof c.sid !== 'string' || !c.sid) return null;
+        familyId = c.sid;
+      }
     } catch {
       return null;
+    }
+    if (familyId) {
+      const session = await this.refreshTokens.findOne({
+        where: { familyId, userId: subject, clientId: client },
+        order: { createdAt: 'DESC' },
+      });
+      if (
+        !session ||
+        session.revokedAt ||
+        session.expiresAt.getTime() <= Date.now()
+      )
+        return null;
     }
     const user = await this.activeUser(subject);
     return user ? { userId: user.id, email: user.email } : null;
@@ -783,7 +802,7 @@ export class OAuthServerService {
     );
     return {
       ok: true,
-      body: this.tokenResponse(user, refresh, row.clientId),
+      body: this.tokenResponse(user, refresh, row.clientId, row.familyId),
     };
   }
 
@@ -797,7 +816,8 @@ export class OAuthServerService {
       body: this.tokenResponse(
         rotated.context.user,
         rotated.context.refreshToken,
-        rotated.context.clientId
+        rotated.context.clientId,
+        rotated.context.familyId
       ),
     };
   }
@@ -806,7 +826,12 @@ export class OAuthServerService {
   private async rotateCore(body: Record<string, unknown>): Promise<
     | {
         ok: true;
-        context: { user: UserEntity; refreshToken: string; clientId: string };
+        context: {
+          user: UserEntity;
+          refreshToken: string;
+          clientId: string;
+          familyId: string;
+        };
       }
     | OAuthFailure
   > {
@@ -848,9 +873,21 @@ export class OAuthServerService {
       row.familyId,
       row.clientId
     );
+    // Revocation can commit after the rotation claim but before the new
+    // token is inserted. Never hand that successor to a signed-out device.
+    const parent = await this.refreshTokens.findOne({ where: { id: row.id } });
+    if (!parent || parent.revokedAt) {
+      await this.revokeFamily(row.familyId);
+      return { ok: false, error: 'invalid_grant' };
+    }
     return {
       ok: true,
-      context: { user, refreshToken: refresh, clientId: row.clientId },
+      context: {
+        user,
+        refreshToken: refresh,
+        clientId: row.clientId,
+        familyId: row.familyId,
+      },
     };
   }
 
@@ -911,10 +948,11 @@ export class OAuthServerService {
   private tokenResponse(
     user: UserEntity,
     refreshToken: string,
-    clientId: string
+    clientId: string,
+    familyId: string
   ): OAuthTokenResponse {
     return {
-      access_token: this.signAccessToken(user, clientId),
+      access_token: this.signAccessToken(user, clientId, familyId),
       token_type: 'Bearer',
       expires_in: ACCESS_TOKEN_TTL_S,
       refresh_token: refreshToken,
@@ -944,7 +982,8 @@ export class OAuthServerService {
 
   private signAccessToken(
     user: UserEntity,
-    clientId: string = STATOCYST_CLIENT_ID
+    clientId: string = STATOCYST_CLIENT_ID,
+    familyId?: string
   ): string {
     const claims: Record<string, unknown> = {
       iss: this.issuer,
@@ -954,6 +993,7 @@ export class OAuthServerService {
       jti: randomUUID(),
       client_id: clientId,
     };
+    if (clientId === STATOCYST_CLIENT_ID && familyId) claims['sid'] = familyId;
     if (clientId === STATOCYST_CLIENT_ID && user.email && user.emailVerifiedAt)
       claims['email'] = user.email;
     return this.signJwt(

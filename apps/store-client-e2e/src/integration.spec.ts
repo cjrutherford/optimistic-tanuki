@@ -45,61 +45,17 @@ test.describe('Store Integration Tests - Backend to Frontend', () => {
     }
   });
 
-  test('should submit real donation to backend API', async ({ page }) => {
+  test('the unconfigured Store keeps donations closed', async ({ page }) => {
+    const availability = page.waitForResponse(
+      (response) =>
+        new URL(response.url()).pathname === '/api/store/checkout/available'
+    );
     await page.goto('/donations');
-    await page.waitForSelector('store-donation', { timeout: 10000 });
-
-    // Fill in donation form
-    const customInput = page.locator('input[type="number"]').first();
-    if (await customInput.isVisible()) {
-      await customInput.fill('50.00');
-    }
-
-    // Optional: fill message
-    const messageInput = page
-      .locator('textarea, input[name="message"]')
-      .first();
-    if (await messageInput.isVisible()) {
-      await messageInput.fill('E2E test donation');
-    }
-
-    // Click donate button
-    const donateButton = page
-      .locator('button')
-      .filter({ hasText: /donate/i })
-      .first();
-
-    if ((await donateButton.isVisible()) && (await donateButton.isEnabled())) {
-      // Listen for API call
-      const responsePromise = page.waitForResponse(
-        (response) => response.url().includes('/api/payments/donations'),
-        { timeout: 10000 }
-      );
-
-      await donateButton.click();
-
-      try {
-        const response = await responsePromise;
-        const status = response.status();
-        console.log(`Donation API response status: ${status}`);
-
-        if (status === 200 || status === 201) {
-          // Success - check for success message
-          await expect(page.locator('.success-message, .success')).toBeVisible({
-            timeout: 5000,
-          });
-          console.log('Donation submitted successfully');
-        } else {
-          // Error status - check for error message
-          await expect(page.locator('.error-message, .error')).toBeVisible({
-            timeout: 5000,
-          });
-          console.log('Donation failed with error status');
-        }
-      } catch (error) {
-        console.log('Donation API call timed out - backend may not be running');
-      }
-    }
+    const response = await availability;
+    expect(response.ok()).toBe(true);
+    expect(await response.json()).toMatchObject({ enabled: false });
+    await expect(page.getByText('Donations are unavailable')).toBeVisible();
+    await expect(page.locator('store-donations input')).toHaveCount(0);
   });
 
   test('should handle backend unavailable gracefully', async ({ page }) => {
@@ -202,7 +158,9 @@ test.describe('Store Integration Tests - Backend to Frontend', () => {
 
     // Navigate away
     await page.goto('/donations');
-    await page.waitForSelector('store-donation', { timeout: 5000 });
+    await expect(
+      page.getByRole('heading', { name: 'Support HAI' })
+    ).toBeVisible();
 
     // Navigate back
     await page.goto(SEEDED_CATALOG_PATH);

@@ -182,6 +182,29 @@ jobs:
 4. **Use environment variables**
 5. **Set resource limits in Kubernetes**
 
+## Independent project · Build a concurrent word counter
+
+Feed a sequence of lines to two workers. Each worker counts the words on one line and sends one result. One receiver owns the running total. Return an error for a worker count below one. Decide who closes each channel before writing the loop.
+
+### Run locally
+
+Use a fresh folder with `go mod init example.com/count`. Put Count in count.go and table tests in count_test.go. Run `go test -race -count=10 ./...` with a race-enabled Go toolchain. No server or external service is needed.
+
+### Write these checks first
+
+Use three lines containing "one two", an empty string and "three". Expect 3 with one or two workers. No lines should finish with zero. Zero workers should return an error immediately.
+
+<details>
+<summary>Review the design after your first attempt</summary>
+
+A producer closes the jobs channel after its final send. Each worker signals completion using a WaitGroup. Close results from a separate goroutine after all workers finish. Consume results while workers run. Waiting before reading can leave a worker blocked on its first send.
+
+</details>
+
+### Explain your result
+
+Run more jobs than workers with an unbuffered results channel. Explain why changing the order of the results cannot change the total. A clean race check covers the executed paths only.
+
 ## Code Playground
 
 Build and deploy your app!

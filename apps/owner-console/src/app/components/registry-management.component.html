@@ -9,7 +9,7 @@
         type="button"
         class="secondary"
         (click)="exportYaml()"
-        [disabled]="loading || exporting"
+        [disabled]="loading || loadFailed || exporting"
       >
         Export YAML
       </button>
@@ -17,7 +17,7 @@
         type="button"
         class="secondary"
         (click)="saveRegistry()"
-        [disabled]="loading || validationErrors.length > 0"
+        [disabled]="loading || loadFailed || validationErrors.length > 0"
       >
         Save apps draft
       </button>
@@ -25,7 +25,7 @@
         type="button"
         class="secondary"
         (click)="saveLinks()"
-        [disabled]="loading"
+        [disabled]="loading || loadFailed"
       >
         Save links draft
       </button>
@@ -33,7 +33,7 @@
         type="button"
         class="primary"
         (click)="publishRegistry()"
-        [disabled]="loading || validationErrors.length > 0"
+        [disabled]="loading || loadFailed || validationErrors.length > 0"
       >
         Publish registry
       </button>
@@ -79,6 +79,26 @@
     <p>There are saved draft changes that are not published yet.</p>
     }
   </div>
+  } @if (!loading && labelSuggestions.length) {
+  <section class="registry-band" aria-labelledby="identity-review">
+    <h2 id="identity-review">Review product names</h2>
+    <p>
+      Keep any name chosen by a tenant. Each change stays in this editor until
+      you save the apps or links draft.
+    </p>
+    @for (item of labelSuggestions; track item.kind + item.key) {
+    <p>
+      {{ item.kind === 'app' ? 'App' : 'Link' }}
+      <code>{{ item.key }}</code> @if(item.kind === 'link'){ to
+      <code>{{ item.target }}</code> } · {{ item.before }} →
+      <otui-button
+        (action)="stageLabel(item)"
+        [ariaLabel]="'Stage ' + item.after + ' for ' + item.key"
+        >Use {{ item.after }}</otui-button
+      >
+    </p>
+    }
+  </section>
   } @if (yamlExport) {
   <section class="registry-band export-band" data-testid="yaml-export">
     <div class="section-heading">
@@ -177,7 +197,7 @@
             type="button"
             class="secondary"
             (click)="rollbackRegistry(revision.version)"
-            [disabled]="loading"
+            [disabled]="loading || loadFailed"
           >
             Roll back
           </button>

@@ -1,3 +1,9 @@
+import { WatchHistory } from '../state/watch-history';
+import {
+  ButtonComponent,
+  StateMessageComponent,
+} from '@optimistic-tanuki/common-ui';
+import { firstValueFrom } from 'rxjs';
 import { Component, inject, OnInit } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { Router } from '@angular/router';
@@ -8,16 +14,39 @@ import { VideoCardComponent } from '@optimistic-tanuki/video-ui';
 interface VideoViewHistory {
   video: VideoDto;
   viewedAt: Date;
-  watchDuration: number;
 }
 
 @Component({
   selector: 'app-view-history',
   standalone: true,
-  imports: [CommonModule, VideoCardComponent],
+  imports: [
+    CommonModule,
+    VideoCardComponent,
+    ButtonComponent,
+    StateMessageComponent,
+  ],
   template: `
     <div class="view-history">
       <h1>Watch History</h1>
+      <p>
+        Keep up to 20 recent videos for this profile in this tab. Turning
+        history off clears the list.
+      </p>
+      <otui-button (action)="toggle()">{{
+        enabled ? 'Turn off and clear history' : 'Turn on watch history'
+      }}</otui-button>
+      <otui-state-message *ngIf="error" kind="error" [headline]="error" />
+      <otui-state-message
+        *ngIf="loading"
+        kind="loading"
+        headline="Loading watch history…"
+      />
+      <otui-state-message
+        *ngIf="enabled && !loading && !history.length && !error"
+        kind="empty"
+        headline="No recent videos"
+        body="Videos will appear here when you play them."
+      />
 
       <div class="history-list" *ngIf="history.length > 0">
         <div *ngFor="let item of history" class="history-item">
@@ -29,15 +58,8 @@ interface VideoViewHistory {
             <span class="watched-date"
               >Watched {{ getTimeAgo(item.viewedAt) }}</span
             >
-            <span class="watch-duration" *ngIf="item.watchDuration">
-              • Watched {{ formatDuration(item.watchDuration) }}
-            </span>
           </div>
         </div>
-      </div>
-
-      <div class="empty-state" *ngIf="history.length === 0">
-        <p>No watch history yet. Start watching videos to see them here!</p>
       </div>
     </div>
   `,
@@ -54,8 +76,9 @@ interface VideoViewHistory {
       }
 
       .history-list {
+        margin-top: 1.5rem;
         display: grid;
-        grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+        grid-template-columns: repeat(auto-fill, minmax(min(280px, 100%), 1fr));
         gap: 2rem 1rem;
       }
 
@@ -84,10 +107,44 @@ export class ViewHistoryComponent implements OnInit {
 
   history: VideoViewHistory[] = [];
 
+  private store = inject(WatchHistory);
+  enabled = false;
+  loading = false;
+  error = '';
   async ngOnInit() {
-    // TODO: Implement API endpoint to fetch user's view history
-    // For now, this is a placeholder
+    const entries = this.store.read();
+    this.enabled = !!entries;
+    if (!entries) return;
+    this.loading = true;
+    let failed = false;
+    const results = await Promise.all(
+      entries.map(async (entry) => {
+        try {
+          const video = await firstValueFrom(
+            this.videoService.getVideo(entry.id)
+          );
+          return { video, viewedAt: new Date(entry.viewedAt) };
+        } catch (e) {
+          if ((e as { status?: number }).status !== 404) failed = true;
+          return null;
+        }
+      })
+    );
+    this.loading = false;
+    if (!this.enabled) return;
+    this.history = results.filter((item): item is VideoViewHistory => !!item);
+    if (failed)
+      this.error = 'Some videos could not be loaded. Reload to try again.';
+  }
+  toggle() {
+    if (!this.store.set(this.enabled ? null : [])) {
+      this.error =
+        'Watch history needs tab storage. Check your browser settings.';
+      return;
+    }
+    this.enabled = !this.enabled;
     this.history = [];
+    this.error = '';
   }
 
   onVideoClick(video: VideoDto) {
@@ -106,18 +163,5 @@ export class ViewHistoryComponent implements OnInit {
     if (secondsAgo < 604800)
       return `${Math.floor(secondsAgo / 86400)} days ago`;
     return `${Math.floor(secondsAgo / 604800)} weeks ago`;
-  }
-
-  formatDuration(seconds: number): string {
-    const hours = Math.floor(seconds / 3600);
-    const minutes = Math.floor((seconds % 3600) / 60);
-    const secs = Math.floor(seconds % 60);
-
-    if (hours > 0) {
-      return `${hours}:${minutes.toString().padStart(2, '0')}:${secs
-        .toString()
-        .padStart(2, '0')}`;
-    }
-    return `${minutes}:${secs.toString().padStart(2, '0')}`;
   }
 }

@@ -266,7 +266,12 @@
           <textarea rows="6" [(ngModel)]="editModel.notes"></textarea>
         </label>
         <div class="actions">
-          <button class="btn btn-primary" type="button" (click)="saveLead()">
+          <button
+            class="btn btn-primary"
+            type="button"
+            [disabled]="busy || !access.can('contact-leads.update')"
+            (click)="saveLead()"
+          >
             Save changes
           </button>
         </div>
@@ -311,6 +316,7 @@
           <button
             class="btn btn-primary"
             type="button"
+            [disabled]="busy || !access.can('contact-leads.respond')"
             (click)="respondToLead()"
           >
             Send reply

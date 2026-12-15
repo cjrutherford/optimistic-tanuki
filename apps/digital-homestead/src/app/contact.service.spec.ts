@@ -38,7 +38,7 @@ describe('ContactService', () => {
       name: data.name,
       email: data.email,
       message: data.message,
-      subject: '[Digital Homestead] General Inquiry',
+      subject: '[Digital Grange] General Inquiry',
     };
 
     service.postContact(data).subscribe((result) => {
@@ -50,10 +50,10 @@ describe('ContactService', () => {
     expect(req.request.method).toBe('POST');
     expect(req.request.body).toEqual({
       ...data,
-      subject: '[Digital Homestead] General Inquiry',
+      subject: '[Digital Grange] General Inquiry',
       appScope: 'digital-homestead',
       sourcePage: '/#contact',
-      sourceLabel: 'Digital Homestead',
+      sourceLabel: 'Digital Grange',
     });
     req.flush(expectedResponse);
   });
@@ -70,7 +70,7 @@ describe('ContactService', () => {
       name: data.name,
       email: data.email,
       message: data.message,
-      subject: '[Digital Homestead] General Inquiry',
+      subject: '[Digital Grange] General Inquiry',
     };
 
     service.postContact(data).subscribe((result) => {
@@ -80,9 +80,7 @@ describe('ContactService', () => {
 
     const req = httpMock.expectOne('/api/contact');
     expect(req.request.method).toBe('POST');
-    expect(req.request.body.subject).toBe(
-      '[Digital Homestead] General Inquiry'
-    );
+    expect(req.request.body.subject).toBe('[Digital Grange] General Inquiry');
     req.flush(expectedResponse);
   });
 

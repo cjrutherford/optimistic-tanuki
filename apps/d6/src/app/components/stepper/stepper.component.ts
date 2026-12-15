@@ -1,13 +1,14 @@
 import { Component, EventEmitter, Input, Output } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
+import { TextAreaComponent } from '@optimistic-tanuki/form-ui';
 import { StepType } from './stepper.types';
 import { ButtonComponent } from '@optimistic-tanuki/common-ui';
 
 @Component({
   selector: 'app-stepper',
   standalone: true,
-  imports: [CommonModule, FormsModule, ButtonComponent],
+  imports: [CommonModule, FormsModule, ButtonComponent, TextAreaComponent],
   template: `
     <div class="stepper-container">
       <div class="stepper-header">
@@ -22,16 +23,11 @@ import { ButtonComponent } from '@optimistic-tanuki/common-ui';
       <div class="stepper-content" *ngIf="questions.length > 0">
         <div class="question">
           <ng-container *ngIf="questions[currentStep] as question">
-            <label [for]="'question-' + currentStep">{{
-              question.question
-            }}</label>
             <p class="description">{{ question.description }}</p>
-            <textarea
-              [id]="'question-' + currentStep"
+            <lib-text-area
+              [label]="question.question"
               [(ngModel)]="answers[currentStep]"
-              rows="4"
-              placeholder="Enter your response here..."
-            ></textarea>
+            />
           </ng-container>
         </div>
         <div class="analysis" *ngIf="indexHasResponse()">
@@ -42,6 +38,12 @@ import { ButtonComponent } from '@optimistic-tanuki/common-ui';
         </div>
       </div>
 
+      @if (sendsAnswer()) {
+      <p class="description">
+        AI is optional. Asking for feedback sends this answer to the AI service.
+        Use Next or Finish to skip it.
+      </p>
+      }
       <div class="stepper-actions">
         <otui-button
           [variant]="'secondary'"
@@ -50,10 +52,21 @@ import { ButtonComponent } from '@optimistic-tanuki/common-ui';
         >
           Previous
         </otui-button>
-        <otui-button [variant]="'secondary'" (action)="processStepAction()">
-          Analyze
-        </otui-button>
-        <otui-button [variant]="'primary'" (action)="nextStep()">
+        @if (offersAi()) {
+        <otui-button
+          variant="secondary"
+          [disabled]="!answers[currentStep]?.trim()"
+          (action)="processStepAction()"
+          >{{
+            sendsAnswer() ? 'Ask AI for feedback' : 'Ask AI for a suggestion'
+          }}</otui-button
+        >
+        }
+        <otui-button
+          [variant]="'primary'"
+          [disabled]="!answers[currentStep]?.trim()"
+          (action)="nextStep()"
+        >
           {{ currentStep === questions.length - 1 ? 'Finish' : 'Next' }}
         </otui-button>
       </div>
@@ -101,37 +114,10 @@ import { ButtonComponent } from '@optimistic-tanuki/common-ui';
         margin-bottom: var(--spacing-lg, 24px);
       }
 
-      label {
-        display: block;
-        font-size: 1.125rem;
-        font-weight: 600;
-        margin-bottom: var(--spacing-sm, 8px);
-        color: var(--foreground, #1f2937);
-      }
-
       .description {
         color: var(--muted, #6b7280);
         margin-bottom: var(--spacing-md, 16px);
         line-height: 1.5;
-      }
-
-      textarea {
-        width: 100%;
-        padding: var(--spacing-md, 16px);
-        border: 1px solid var(--border, #e5e7eb);
-        border-radius: var(--border-radius-md, 8px);
-        font-size: 1rem;
-        font-family: inherit;
-        resize: vertical;
-        background: var(--background, #ffffff);
-        color: var(--foreground, #1f2937);
-        transition: border-color 0.2s;
-      }
-
-      textarea:focus {
-        outline: none;
-        border-color: var(--primary, #4f46e5);
-        box-shadow: 0 0 0 3px var(--primary-light, #eef2ff);
       }
 
       .analysis {
@@ -179,12 +165,23 @@ export class StepperComponent {
   currentStep = 0;
   answers: string[] = [];
 
+  offersAi(): boolean {
+    return (
+      this.sendsAnswer() ||
+      ['affirmation', 'mindfulActivity'].includes(
+        this.questions[this.currentStep]?.name
+      )
+    );
+  }
+
+  sendsAnswer(): boolean {
+    return ['gratitude', 'judgement'].includes(
+      this.questions[this.currentStep]?.name
+    );
+  }
+
   nextStep(): void {
-    if (!this.questions[this.currentStep]?.canContinue) {
-      this.questions[this.currentStep].response =
-        'There appears to be something wrong with your response.';
-      return;
-    }
+    if (!this.answers[this.currentStep]?.trim()) return;
     if (this.currentStep < this.questions.length - 1) {
       this.currentStep++;
       this.stepChange.emit(this.currentStep);

@@ -11,6 +11,7 @@ import {
 } from '@optimistic-tanuki/models';
 import { ChannelFeed } from '../../entities/channel-feed.entity';
 import { LiveSession } from '../../entities/live-session.entity';
+import { Video } from '../../entities/video.entity';
 import { ProgramBlock } from '../../entities/program-block.entity';
 
 @Injectable()
@@ -33,10 +34,21 @@ export class BroadcastService {
   async getScheduleByCommunityId(
     communityId: string
   ): Promise<ProgramBlockDto[]> {
-    return this.blockRepository.find({
-      where: { communityId },
-      order: { startsAt: 'ASC' },
-    });
+    // A scheduled video can be made private or removed after scheduling.
+    return this.blockRepository
+      .createQueryBuilder('block')
+      .leftJoin(
+        Video,
+        'video',
+        'video.id = block.videoId AND video.channelId = block.channelId'
+      )
+      .where('block.communityId = :communityId', { communityId })
+      .andWhere(
+        '(block.videoId IS NULL OR (video.visibility = :visibility AND video.processingStatus = :ready AND video.playbackAssetId IS NOT NULL))',
+        { visibility: 'public', ready: 'ready' }
+      )
+      .orderBy('block.startsAt', 'ASC')
+      .getMany();
   }
 
   async createProgramBlock(

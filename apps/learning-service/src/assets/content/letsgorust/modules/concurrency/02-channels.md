@@ -111,3 +111,14 @@ std::thread::sleep(std::time::Duration::from_secs(1));
 println!("received {}", rx.recv().unwrap());
 println!("received {}", rx.recv().unwrap());
 ```
+
+## Practice · Explain a receiver that never finishes
+
+Clone a sender for a worker. Let the worker send one item and exit. The main thread iterates over the receiver but keeps the original sender. Explain why it displays the item and then waits.
+
+<details>
+<summary>Walk through the result</summary>
+
+The queue can be empty while a sender still exists. Drop the original sender before iterating, and make sure every worker drops its clone on exit. After queued values are consumed and all senders are gone, iteration can finish.
+
+</details>

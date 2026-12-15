@@ -143,9 +143,7 @@ export class OnboardingAnalysisService {
         return await this.llmAnalysisService.analyzeMadLib(normalizedText);
       } catch (error) {
         this.logger.warn(
-          `LLM mad-lib analysis failed, using deterministic fallback: ${
-            (error as Error).message
-          }`
+          `LLM mad-lib analysis failed, using deterministic fallback`
         );
       }
     }
@@ -188,9 +186,7 @@ export class OnboardingAnalysisService {
         }
       } catch (error) {
         this.logger.warn(
-          `LLM resume parsing failed, using deterministic fallback: ${
-            (error as Error).message
-          }`
+          `LLM resume parsing failed, using deterministic fallback`
         );
       }
     }
@@ -310,9 +306,7 @@ export class OnboardingAnalysisService {
         );
       } catch (error) {
         this.logger.warn(
-          `LLM interview question generation failed, using deterministic fallback: ${
-            (error as Error).message
-          }`
+          `LLM interview question generation failed, using deterministic fallback`
         );
       }
     }
@@ -450,19 +444,13 @@ export class OnboardingAnalysisService {
           result.topics.length >= 7
             ? result.topics
             : this.mergeTopicCollections(result.topics, deterministicTopics);
-        this.logger.log(
-          `LLM analysis complete: archetype=${result.archetype}, topics=${topics.length}`
-        );
+        this.logger.log(`LLM analysis complete: topics=${topics.length}`);
         return topics.sort((a, b) => {
           if (b.priority !== a.priority) return b.priority - a.priority;
           return b.confidence - a.confidence;
         });
       } catch (error) {
-        this.logger.warn(
-          `LLM analysis failed, falling back to deterministic: ${
-            (error as Error).message
-          }`
-        );
+        this.logger.warn(`LLM analysis failed, falling back to deterministic`);
       }
     }
 
@@ -847,9 +835,7 @@ export class OnboardingAnalysisService {
       });
     } catch (error) {
       if (error instanceof ResumeExtractionError) {
-        this.logger.warn(
-          `Resume "${request.filename}" could not be read (${error.reason}): ${error.message}`
-        );
+        this.logger.warn(`Resume extraction failed (${error.reason})`);
         // RpcException rather than an HTTP exception: this is a microservice
         // handler, and only an RpcException's payload survives the transport
         // intact. A BadRequestException thrown here reaches the gateway as an
@@ -902,9 +888,7 @@ export class OnboardingAnalysisService {
         );
       } catch (error) {
         this.logger.warn(
-          `LLM DISC assessment failed, using deterministic fallback: ${
-            (error as Error).message
-          }`
+          `LLM DISC assessment failed, using deterministic fallback`
         );
       }
     }

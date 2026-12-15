@@ -12,6 +12,7 @@ import { AppConfigurationEntity } from '../configurations/entities/app-configura
 import { AppInstanceEntity } from '../configurations/entities/app-instance.entity';
 import { AppMembershipEntity } from '../configurations/entities/app-membership.entity';
 import {
+  containsManagedLandingMedia,
   AppConfigReleaseRevision,
   AppConfigReleaseState,
   APP_ACCESS_POLICIES,
@@ -302,6 +303,7 @@ export class ConfigurationsService {
       const snapshot = candidate.release?.publishedSnapshot;
       return (
         this.hasConfirmedPublication(candidate.release) &&
+        snapshot &&
         this.normalizeCommittedDomain(snapshot?.domain) === normalizedDomain &&
         snapshot.active === true
       );
@@ -314,7 +316,7 @@ export class ConfigurationsService {
       );
     }
     const config = matches[0];
-    const snapshot = config.release?.publishedSnapshot;
+    const snapshot = this.confirmedSnapshot(config);
     const publishedVersion = config.release?.publishedVersion;
     if (!snapshot || !publishedVersion) {
       throw new NotFoundException(
@@ -521,7 +523,9 @@ export class ConfigurationsService {
     config: AppConfigurationEntity
   ): AppConfigurationSnapshot | null {
     const snapshot = config.release?.publishedSnapshot;
-    return this.hasConfirmedPublication(config.release) && snapshot
+    return this.hasConfirmedPublication(config.release) &&
+      snapshot &&
+      !containsManagedLandingMedia(snapshot.landingPage)
       ? snapshot
       : null;
   }
@@ -570,6 +574,7 @@ export class ConfigurationsService {
       const snapshot = candidate.release?.publishedSnapshot;
       return (
         this.hasConfirmedPublication(candidate.release) &&
+        snapshot &&
         this.normalizeCommittedDomain(snapshot?.domain) === normalizedDomain &&
         snapshot.active === true
       );
@@ -580,7 +585,7 @@ export class ConfigurationsService {
       );
     }
     const config = matches[0];
-    const snapshot = config.release?.publishedSnapshot;
+    const snapshot = this.confirmedSnapshot(config);
     const publishedVersion = config.release?.publishedVersion;
     if (!snapshot || !publishedVersion) {
       throw new NotFoundException(
@@ -795,6 +800,7 @@ export class ConfigurationsService {
         }
 
         const restored = targetRevision.snapshot;
+        this.assertLandingMedia(restored.landingPage);
         await this.assertCommittedDomainAvailable(
           configRepository,
           config.id,
@@ -1633,7 +1639,16 @@ export class ConfigurationsService {
     return normalized || undefined;
   }
 
+  private assertLandingMedia(landingPage: unknown): void {
+    if (containsManagedLandingMedia(landingPage)) {
+      throw new ForbiddenException(
+        'Workspace ownership of managed media cannot be verified. Use a public image URL.'
+      );
+    }
+  }
+
   private assertPublishableConfiguration(config: AppConfigurationEntity): void {
+    this.assertLandingMedia(config.landingPage);
     const errors: string[] = [];
     const isRecord = (value: unknown): value is Record<string, unknown> =>
       typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -1744,7 +1759,8 @@ export class ConfigurationsService {
     }
     if (typeof config.active !== 'boolean')
       errors.push('active must be boolean');
-    this.assertManifest(config.manifest);
+    // PostgreSQL returns null for an omitted nullable manifest.
+    this.assertManifest(config.manifest ?? undefined);
 
     if (errors.length) {
       throw new BadRequestException(

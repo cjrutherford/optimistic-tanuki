@@ -3,12 +3,16 @@ import { DeploymentService } from './deployment.service';
 
 describe('DeploymentController', () => {
   let deploymentService: jest.Mocked<
-    Pick<DeploymentService, 'getHealth' | 'getImages' | 'getRolloutHistory'>
+    Pick<
+      DeploymentService,
+      'getPublicStatus' | 'getHealth' | 'getImages' | 'getRolloutHistory'
+    >
   >;
   let controller: DeploymentController;
 
   beforeEach(() => {
     deploymentService = {
+      getPublicStatus: jest.fn(),
       getHealth: jest.fn(),
       getImages: jest.fn(),
       getRolloutHistory: jest.fn(),
@@ -16,18 +20,14 @@ describe('DeploymentController', () => {
     controller = new DeploymentController(deploymentService as any);
   });
 
-  it('getPublicStatus derives service count from images', () => {
-    deploymentService.getHealth.mockReturnValue({} as any);
-    deploymentService.getImages.mockReturnValue([
-      { serviceId: 'gateway' } as any,
-      { serviceId: 'auth' } as any,
-    ]);
-    const result = controller.getPublicStatus();
-    expect(result).toMatchObject({
-      deploymentName: 'production',
-      serviceCount: 2,
-      oauthEnabled: true,
-      oauthProviders: 0,
+  it('reports the configured public summary', () => {
+    deploymentService.getPublicStatus.mockReturnValue({
+      appCount: 20,
+      oauthProviders: 4,
+    } as any);
+    expect(controller.getPublicStatus()).toMatchObject({
+      appCount: 20,
+      oauthProviders: 4,
     });
   });
 

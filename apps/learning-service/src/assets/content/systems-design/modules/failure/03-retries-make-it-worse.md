@@ -62,3 +62,14 @@ Before wiring a retry onto any call, answer two questions honestly:
 2. Retry storms and thundering herds both come from many independent actors converging on one moment; jitter spreads that moment out, it does not remove it.
 3. Backoff and jitter reduce collisions. They do not eliminate them, and treating them as a guarantee is a planning mistake.
 4. Retrying a write is only safe when repetition itself is safe, which is a property you have to design, not one a retry library gives you for free.
+
+## Check your understanding
+
+Three layers each allow three total attempts. How many calls could reach the last dependency for one request?
+
+<details>
+<summary>Compare your answer</summary>
+
+Up to 27. Give one layer responsibility for bounded retries and account for the shared deadline before trying again.
+
+</details>

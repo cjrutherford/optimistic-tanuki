@@ -17,6 +17,7 @@ import { FinCommanderGoalEntity } from '../../entities';
 import { Account } from '../../entities/account.entity';
 import {
   FinanceScope,
+  withScopeWhere,
   withScopedFindManyOptions,
   withScopedFindOneOptions,
 } from './finance-scope';
@@ -32,19 +33,17 @@ export class FinCommanderGoalService {
 
   private async assertFundingAccount(
     fundingAccountId: string | undefined | null,
-    scope: { tenantId?: string; appScope?: string }
+    scope: FinanceScope
   ): Promise<void> {
     if (!fundingAccountId) {
       return;
     }
 
     const account = await this.accountRepo.findOne({
-      where: {
-        id: fundingAccountId,
-        tenantId: scope.tenantId,
-        appScope: scope.appScope ?? 'finance',
-        isActive: true,
-      },
+      where: withScopeWhere<Account>(
+        { id: fundingAccountId, isActive: true },
+        { ...scope, appScope: scope.appScope ?? 'finance' }
+      ),
     });
     if (!account) {
       throw new NotFoundException('Funding account not found');
@@ -56,7 +55,7 @@ export class FinCommanderGoalService {
       FinCommanderGoalEntity,
       'fundingAccountId' | 'targetAmountCents' | 'dueDate'
     >,
-    scope: { tenantId?: string; appScope?: string },
+    scope: FinanceScope,
     asOf = new Date()
   ): Promise<FinCommanderGoalFundingDirective | null> {
     if (!goal.fundingAccountId) {
@@ -64,12 +63,10 @@ export class FinCommanderGoalService {
     }
 
     const account = await this.accountRepo.findOne({
-      where: {
-        id: goal.fundingAccountId,
-        tenantId: scope.tenantId,
-        appScope: scope.appScope ?? 'finance',
-        isActive: true,
-      },
+      where: withScopeWhere<Account>(
+        { id: goal.fundingAccountId, isActive: true },
+        { ...scope, appScope: scope.appScope ?? 'finance' }
+      ),
     });
     if (!account) {
       return null;
@@ -111,7 +108,7 @@ export class FinCommanderGoalService {
       FinCommanderGoalEntity,
       'id' | 'name' | 'fundingAccountId' | 'targetAmountCents' | 'dueDate'
     >,
-    scope: { tenantId?: string; appScope?: string },
+    scope: FinanceScope,
     asOf = new Date()
   ): Promise<FinCommanderFundingDirectivePreview | null> {
     const directive = await this.getFundingDirective(goal, scope, asOf);

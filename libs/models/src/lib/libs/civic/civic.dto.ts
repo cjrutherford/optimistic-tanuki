@@ -63,6 +63,21 @@ export class CivicAgendaItemDto {
 }
 
 export class CivicAgendaDto {
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsString()
+  sourceUrl?: string;
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsString()
+  meetingVenue?: string;
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsDateString()
+  reviewedMeetingDate?: string;
+
   @ApiProperty()
   @IsUUID()
   id!: string;
@@ -117,7 +132,8 @@ export class IngestAgendaDto {
 
 export class ImportAgendaSourceDto {
   @ApiProperty({
-    description: 'ID of an HTTPS PDF source configured by Civic.',
+    description:
+      'ID of a tenant-bound PDF or reviewed image configured by Civic.',
   })
   @IsString()
   @IsNotEmpty()

@@ -179,3 +179,14 @@ separate the two questions instead of answering them together:
 Keeping these separate is what makes a new language's parameter-passing
 rules read as "one axis I already know, one axis this language answers
 differently" instead of a fresh fact to memorize per language.
+
+## Check your understanding
+
+You copy a list of references and edit the first referenced object. Which list shows the edit?
+
+<details>
+<summary>Compare your answer</summary>
+
+Both lists point to that object after a shallow copy. Replacing an element in one list is a different operation from mutating the shared object.
+
+</details>

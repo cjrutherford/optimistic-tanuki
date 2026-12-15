@@ -9,6 +9,7 @@ export {
 } from './asset.dto';
 export type {
   AssetAudienceRestriction,
+  VideoMediaRestriction,
   AssetContentAudienceReference,
   AssetOriginKind,
   GuardianMediaResourceType,

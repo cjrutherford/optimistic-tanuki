@@ -15,6 +15,7 @@ describe('AccountListComponent behaviour', () => {
   let component: AccountListComponent;
   let finance: {
     getAccounts: jest.Mock;
+    bankSandboxEnabled: jest.Mock;
     getBankConnections: jest.Mock;
     createAccount: jest.Mock;
     updateAccount: jest.Mock;
@@ -40,6 +41,7 @@ describe('AccountListComponent behaviour', () => {
     workspaceParam = 'business';
     finance = {
       getAccounts: jest.fn().mockResolvedValue([]),
+      bankSandboxEnabled: jest.fn().mockResolvedValue(true),
       getBankConnections: jest.fn().mockResolvedValue([]),
       createAccount: jest.fn().mockResolvedValue({}),
       updateAccount: jest.fn().mockResolvedValue({}),
@@ -75,6 +77,14 @@ describe('AccountListComponent behaviour', () => {
   });
 
   describe('loadAccounts', () => {
+    it('keeps manual accounts available when banking is disabled or unavailable', async () => {
+      finance.getAccounts.mockResolvedValue([account()]);
+      finance.bankSandboxEnabled.mockRejectedValue(new Error('offline'));
+      await component.loadAccounts();
+      expect(component.sandbox()).toBe(false);
+      expect(component.accounts()).toHaveLength(1);
+      expect(finance.getBankConnections).not.toHaveBeenCalled();
+    });
     it('reads the workspace from the route and loads both feeds', async () => {
       finance.getAccounts.mockResolvedValue([account()]);
       finance.getBankConnections.mockResolvedValue([{ id: 'conn-1' }]);

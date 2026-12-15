@@ -150,3 +150,14 @@ way to decide:
 4. Reach for actual inheritance only when the "is-a" relationship is
    permanent, unambiguous, and unlikely to need an exception two years from
    now, which is rarer than it feels while designing the first version.
+
+## Check your understanding
+
+A report can be filtered, sorted and exported. How can you add another filter without creating a new report subclass?
+
+<details>
+<summary>Compare your answer</summary>
+
+Compose a new filter with the existing transformations. Give each step an output the next step accepts and test the order with a small example.
+
+</details>

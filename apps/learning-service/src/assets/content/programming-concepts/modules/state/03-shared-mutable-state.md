@@ -151,3 +151,14 @@ have a window to occur in.
    to write.
 3. Expect the same three strategies to reappear, in different syntax, in
    every language you learn after this course.
+
+## Check your understanding
+
+Two screens show the same draft. One sorts its items and the other suddenly changes order. What would keep the sort local?
+
+<details>
+<summary>Compare your answer</summary>
+
+Sort a copy of the list for display. Both screens shared a mutable list, so sorting it in place changed what the other screen read.
+
+</details>

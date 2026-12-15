@@ -6,6 +6,7 @@ import { of } from 'rxjs';
 import {
   HardwareController,
   OwnerConsoleScopeGuard,
+  HardwarePreviewGuard,
 } from './hardware.controller';
 import {
   HardwareCommands,
@@ -95,43 +96,29 @@ describe('HardwareController', () => {
     );
   });
 
-  it('proxies order creation including payment method', async () => {
-    const payload = {
-      configuration: {
-        chassisId: 'hai-edge-xs',
-        chassisType: 'XS',
-        useCase: 'dev',
-        cpuId: 'cpu-1',
-        ramId: 'ram-1',
-        storageIds: ['storage-1'],
-      },
-      shippingAddress: {
-        name: 'Alex Integrator',
-        street: '204 Deployment Lane',
-        city: 'Savannah',
-        state: 'Georgia',
-        zip: '31401',
-        country: 'USA',
-      },
-      customerEmail: 'alex@hai.example',
-      paymentMethod: 'zelle' as const,
-    };
-
-    await controller.createOrder(payload);
-
-    expect(client.send).toHaveBeenCalledWith(
-      { cmd: HardwareCommands.CREATE_ORDER },
-      payload
+  it('closes order creation and ID-only reads without touching customer records', async () => {
+    await expect(controller.createOrder()).rejects.toThrow(
+      'ordering is closed'
     );
+    await expect(controller.getOrder()).rejects.toThrow(
+      'lookup is unavailable'
+    );
+    expect(client.send).not.toHaveBeenCalled();
   });
 
-  it('proxies order lookups for confirmation pages', async () => {
-    await controller.getOrder('hai-order-1');
-
-    expect(client.send).toHaveBeenCalledWith(
-      { cmd: HardwareCommands.GET_ORDER },
-      { orderId: 'hai-order-1' }
-    );
+  it('keeps all commercial actions and live sourcing behind the preview hold', () => {
+    for (const handler of [
+      HardwareController.prototype.issueCommercialQuote,
+      HardwareController.prototype.acceptCommercialQuote,
+      HardwareController.prototype.generateClientDeploymentArtifacts,
+      HardwareController.prototype.commitHardwareProposal,
+      HardwareController.prototype.searchAmazonBusinessOffers,
+    ]) {
+      expect(Reflect.getMetadata(GUARDS_METADATA, handler)).toContain(
+        HardwarePreviewGuard
+      );
+    }
+    expect(() => new HardwarePreviewGuard().canActivate()).toThrow('preview');
   });
 
   it('omits all firm pricing fields from public tiers while preserving descriptions', async () => {

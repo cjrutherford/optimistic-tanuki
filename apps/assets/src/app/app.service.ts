@@ -1,3 +1,4 @@
+import { checkVideoUploadQuota } from './video-upload-quota';
 import {
   Inject,
   Injectable,
@@ -16,6 +17,7 @@ import {
   StorageStrategy,
   AssetType,
   AssetAudienceRestriction,
+  VideoMediaRestriction,
 } from '@optimistic-tanuki/models';
 import { RpcException } from '@nestjs/microservices';
 import {
@@ -398,7 +400,10 @@ export class AppService implements OnModuleInit, OnModuleDestroy {
     });
   }
 
-  async createAsset(data: CreateAssetDto): Promise<AssetEntity> {
+  async createAsset(
+    data: CreateAssetDto,
+    video?: VideoMediaRestriction
+  ): Promise<AssetEntity> {
     let reserved: AssetEntity | undefined;
     let stored: AssetEntity | undefined;
     try {
@@ -433,6 +438,11 @@ export class AppService implements OnModuleInit, OnModuleDestroy {
         );
       }
 
+      if (video && !video.videoId) {
+        if (!Buffer.isBuffer(data.content) || !data.content.length)
+          throw new BadRequestException('Video upload content is required');
+        video = { ...video, uploadBytes: data.content.length };
+      }
       const persistedName = this.buildPersistedFilename(
         data.name,
         data.fileExtension
@@ -444,7 +454,10 @@ export class AppService implements OnModuleInit, OnModuleDestroy {
         type: data.type,
         storageStrategy: StorageStrategy.LOCAL_BLOCK_STORAGE,
         audienceCommunityIds: data.communityId ? [data.communityId] : [],
-        audienceRestrictions: data.audienceRestrictions ?? [],
+        audienceRestrictions: [
+          ...(data.audienceRestrictions ?? []),
+          ...(video ? [video] : []),
+        ],
         originKind: 'ordinary',
         originProfileId: null,
         originAppId: null,
@@ -459,9 +472,22 @@ export class AppService implements OnModuleInit, OnModuleDestroy {
           message: 'Storage adapter cannot reserve asset paths',
         });
       entityAsset.storagePath = reservationPath;
-      reserved = await this.assetRepo.save(
-        this.assetRepo.create(entityAsset) as AssetEntity
-      );
+      const reservation = this.assetRepo.create(entityAsset);
+      const uploadBytes = video?.uploadBytes;
+      reserved =
+        uploadBytes === undefined
+          ? await this.assetRepo.save(reservation)
+          : await this.assetRepo.manager.transaction(
+              'READ COMMITTED',
+              async (manager) => {
+                await checkVideoUploadQuota(
+                  manager,
+                  data.profileId,
+                  uploadBytes
+                );
+                return manager.getRepository(AssetEntity).save(reservation);
+              }
+            );
 
       return await this.assetRepo.manager.transaction(async (manager) => {
         const repo = manager.getRepository(AssetEntity);

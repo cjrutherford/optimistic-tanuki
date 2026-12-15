@@ -111,3 +111,14 @@ import (
 2. Group stdlib, then external
 3. Use aliases only when needed
 4. Keep imports clean
+
+## Practice · Resolve a name collision
+
+Suppose you need both crypto/rand and math/rand in one file. Why does importing both without aliases fail even though their paths differ?
+
+<details>
+<summary>Walk through the result</summary>
+
+Both default to the local name rand. Assign explicit aliases such as crand and mrand and update each call. An alias only changes the local spelling. It does not change which package implements a function.
+
+</details>

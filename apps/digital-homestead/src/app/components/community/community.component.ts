@@ -1,24 +1,8 @@
 import { Component } from '@angular/core';
-
-import {
-  ButtonComponent,
-  HeadingComponent,
-  TileComponent,
-  GlassContainerComponent,
-} from '@optimistic-tanuki/common-ui';
-import { ProfilePhotoComponent } from '@optimistic-tanuki/profile-ui';
-import { AuthorProfileComponent } from '@optimistic-tanuki/blogging-ui';
-
+import { HeadingComponent } from '@optimistic-tanuki/common-ui';
 @Component({
   selector: 'dh-community',
-  imports: [
-    TileComponent,
-    HeadingComponent,
-    ButtonComponent,
-    ProfilePhotoComponent,
-    AuthorProfileComponent,
-    GlassContainerComponent,
-  ],
+  imports: [HeadingComponent],
   templateUrl: './community.component.html',
   styleUrl: './community.component.scss',
 })

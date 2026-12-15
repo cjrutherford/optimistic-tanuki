@@ -4,6 +4,8 @@ import {
   Controller,
   Delete,
   Get,
+  ExecutionContext,
+  Injectable,
   HttpException,
   Inject,
   Logger,
@@ -16,6 +18,9 @@ import {
   ServiceUnavailableException,
   UseGuards,
 } from '@nestjs/common';
+import { isEmail } from 'class-validator';
+import { Throttle } from '@nestjs/throttler';
+import { IdentityThrottlerGuard } from '../learning/identity-throttler.guard';
 import { ConfigService } from '@nestjs/config';
 import { ClientProxy } from '@nestjs/microservices';
 import { ApiQuery, ApiTags } from '@nestjs/swagger';
@@ -45,10 +50,14 @@ import { User, UserDetails } from '../../decorators/user.decorator';
 import { PermissionsGuard } from '../../guards/permissions.guard';
 
 type ContactLeadRoutingEntry = {
+  notificationEmail?: string;
   profileId?: string;
   sourceLabel?: string;
 };
 
+const PORTFOLIO_SCOPE = 'christopherrutherford-net';
+const privateInboxes = new Set([PORTFOLIO_SCOPE, 'digital-homestead']);
+const notifiedSites = new Set(['hai', ...privateInboxes]);
 const OWNER_CONSOLE_SCOPE = 'owner-console';
 const OWNER_CONSOLE_ROLE_NAMES = new Set([
   'owner_console_owner',
@@ -66,6 +75,16 @@ type ContactLeadRoutingConfig = {
   defaultProfileId?: string;
   appScopes?: Record<string, ContactLeadRoutingEntry>;
 };
+
+// Other sites share this controller and retain the gateway-wide limits.
+@Injectable()
+class NotifiedIntakeGuard extends IdentityThrottlerGuard {
+  async canActivate(context: ExecutionContext) {
+    if (!notifiedSites.has(context.switchToHttp().getRequest()?.body?.appScope))
+      return true;
+    return super.canActivate(context);
+  }
+}
 
 @ApiTags('contact')
 @Controller('contact')
@@ -92,11 +111,16 @@ export class ContactController {
   // does not verify the token's signature and would let a forged
   // userId/profileId attribute the submission to an arbitrary victim.
   @Public()
-  @UseGuards(AuthGuard)
+  @UseGuards(AuthGuard, NotifiedIntakeGuard)
+  @Throttle({ long: { limit: 10, ttl: 60_000 } })
   @Post()
   async createContact(
     @Body() contactLead: PublicContactLeadIntakeDto,
-    @Req() req?: { user?: { userId?: string; profileId?: string } }
+    @Req()
+    req?: {
+      headers?: Record<string, string | string[]>;
+      user?: { userId?: string; profileId?: string };
+    }
   ) {
     try {
       if (contactLead.website?.trim()) {
@@ -109,10 +133,17 @@ export class ContactController {
         };
       }
 
+      const key = notifiedSites.has(contactLead.appScope)
+        ? req?.headers?.['idempotency-key']
+        : undefined;
+      const intakeKey =
+        typeof key === 'string' && /^[a-f0-9]{32}$/.test(key) ? key : undefined;
       const routing = await this.resolveRouting(contactLead);
       const ownerNotificationRecipients =
         contactLead.appScope === 'hai'
           ? await this.resolveOwnerNotificationRecipients()
+          : routing.notificationEmail
+          ? [routing.notificationEmail]
           : undefined;
       const linkedUserId =
         req?.user?.userId || `public-contact:${contactLead.appScope}`;
@@ -147,6 +178,7 @@ export class ContactController {
               appScope: contactLead.appScope,
             },
             ownerNotificationRecipients,
+            ...(intakeKey ? { intakeKey } : {}),
           }
         )
       );
@@ -162,9 +194,9 @@ export class ContactController {
         leadId: lead?.id ?? null,
       };
     } catch (error) {
-      this.l.error('Error creating public contact lead', error);
+      this.l.error('Error creating public contact lead');
       throw new HttpException(
-        `Failed to create contact: [${error.message}]`,
+        'Unable to accept this inquiry. Please try again later.',
         error?.status || error?.statusCode || 500
       );
     }
@@ -172,7 +204,7 @@ export class ContactController {
 
   @Get('leads')
   @UseGuards(AuthGuard, PermissionsGuard)
-  @RequirePermissions('app-config.update')
+  @RequirePermissions('contact-leads.read')
   @ApiQuery({ name: 'status', required: false })
   @ApiQuery({ name: 'source', required: false })
   @ApiQuery({ name: 'appScope', required: false })
@@ -197,7 +229,7 @@ export class ContactController {
 
   @Get('leads/:id')
   @UseGuards(AuthGuard, PermissionsGuard)
-  @RequirePermissions('app-config.update')
+  @RequirePermissions('contact-leads.read')
   async getLead(@Param('id') id: string, @User() user: UserDetails) {
     const lead = await firstValueFrom(
       this.leadService.send(
@@ -213,7 +245,7 @@ export class ContactController {
 
   @Patch('leads/:id')
   @UseGuards(AuthGuard, PermissionsGuard)
-  @RequirePermissions('app-config.update')
+  @RequirePermissions('contact-leads.update')
   async updateLead(
     @Param('id') id: string,
     @Body() updateData: UpdateLeadDto,
@@ -237,7 +269,7 @@ export class ContactController {
 
   @Post('leads/:id/respond')
   @UseGuards(AuthGuard, PermissionsGuard)
-  @RequirePermissions('app-config.update')
+  @RequirePermissions('contact-leads.respond')
   async respondToLead(
     @Param('id') id: string,
     @Body() dto: SendLeadResponseDto,
@@ -273,7 +305,7 @@ export class ContactController {
 
   @Get('hai/leads')
   @UseGuards(AuthGuard, PermissionsGuard)
-  @RequirePermissions('app-config.update')
+  @RequirePermissions('contact-leads.read')
   async findHaiOwnerLeads(
     @User() user: UserDetails,
     @Query('status') status?: string,
@@ -296,7 +328,7 @@ export class ContactController {
 
   @Get('hai/leads/:id')
   @UseGuards(AuthGuard, PermissionsGuard)
-  @RequirePermissions('app-config.update')
+  @RequirePermissions('contact-leads.read')
   async getHaiOwnerLead(@Param('id') id: string, @User() user: UserDetails) {
     await this.assertOwnerConsoleOwner(user?.profileId);
     const lead = await firstValueFrom(
@@ -317,7 +349,7 @@ export class ContactController {
 
   @Patch('hai/leads/:id')
   @UseGuards(AuthGuard, PermissionsGuard)
-  @RequirePermissions('app-config.update')
+  @RequirePermissions('contact-leads.update')
   async updateHaiOwnerLead(
     @Param('id') id: string,
     @Body() dto: UpdateLeadDto,
@@ -343,7 +375,7 @@ export class ContactController {
 
   @Post('hai/leads/:id/respond')
   @UseGuards(AuthGuard, PermissionsGuard)
-  @RequirePermissions('app-config.update')
+  @RequirePermissions('contact-leads.respond')
   async respondToHaiOwnerLead(
     @Param('id') id: string,
     @Body() dto: SendLeadResponseDto,
@@ -581,11 +613,25 @@ export class ContactController {
     return recipients;
   }
 
-  private async resolveRouting(
-    payload: PublicContactLeadIntakeDto
-  ): Promise<{ profileId: string; sourceLabel?: string }> {
+  private async resolveRouting(payload: PublicContactLeadIntakeDto): Promise<{
+    profileId: string;
+    sourceLabel?: string;
+    notificationEmail?: string;
+  }> {
     const config = this.getRoutingConfig();
     const scopedConfig = config.appScopes?.[payload.appScope];
+    if (privateInboxes.has(payload.appScope)) {
+      const profileId = scopedConfig?.profileId?.trim();
+      const notificationEmail = scopedConfig?.notificationEmail?.trim();
+      if (!profileId || !notificationEmail || !isEmail(notificationEmail)) {
+        throw new ServiceUnavailableException('Contact intake is unavailable.');
+      }
+      return {
+        profileId,
+        notificationEmail,
+        sourceLabel: scopedConfig.sourceLabel,
+      };
+    }
     const configuredProfileId =
       scopedConfig?.profileId?.trim() || config.defaultProfileId?.trim();
 

@@ -19,7 +19,6 @@ export class BlogService {
   private readonly blogging = inject(OptomisitcTanukiAPIService);
 
   createPost(data: CreateBlogPostDto): Observable<BlogPostDto> {
-    console.log(data);
     return this.blogging.postControllerCreatePost<BlogPostDto>(data);
   }
 

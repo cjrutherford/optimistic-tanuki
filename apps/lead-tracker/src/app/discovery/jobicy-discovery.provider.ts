@@ -1,3 +1,4 @@
+import { discoveryFetch } from './discovery-http';
 import { Injectable, Logger } from '@nestjs/common';
 import { LeadTopic } from '@optimistic-tanuki/models/leads-entities';
 import {
@@ -16,9 +17,12 @@ import {
   normalizeExcludedTerms,
   normalizeTopicKeywords,
   stripHtml,
+  isRecentPublication,
 } from './source-provider.util';
 
 type JobicyJob = {
+  pubDate?: string | number;
+  expiryDate?: string | number;
   jobTitle?: string;
   companyName?: string;
   jobDescription?: string;
@@ -37,7 +41,7 @@ export class JobicyDiscoveryProvider implements TopicDiscoveryProvider {
     const queryUrl = 'https://jobicy.com/api/v2/remote-jobs?count=100';
 
     try {
-      const response = await fetch(queryUrl, {
+      const response = await discoveryFetch(this.providerName, queryUrl, {
         headers: { accept: 'application/json' },
       });
       const payloadResult = await readJsonResponse<{ jobs?: JobicyJob[] }>(
@@ -57,6 +61,7 @@ export class JobicyDiscoveryProvider implements TopicDiscoveryProvider {
       const jobs = Array.isArray(payload?.jobs) ? payload.jobs : [];
       let excludedCount = 0;
       const candidates = jobs
+        .filter((job) => isRecentPublication(job.pubDate, 120, job.expiryDate))
         .map((job) => {
           const text = stripHtml(
             `${job.jobTitle || ''} ${job.companyName || ''} ${

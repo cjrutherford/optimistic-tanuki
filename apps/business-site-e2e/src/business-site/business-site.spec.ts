@@ -306,6 +306,59 @@ async function ensureBusinessTestBlogCatalog(
   return createdCatalog.id as string;
 }
 
+async function publishCatalogEntry(
+  page: Page,
+  visitor: Page,
+  token: string,
+  catalogId: string,
+  title: string,
+  description: string
+) {
+  const headers = cookieSessionHeaders(token);
+  const session = await page.request.get('/api/authentication/session', {
+    headers,
+  });
+  expect(session.ok()).toBeTruthy();
+  const authorId = (await session.json()).data.profileId;
+  const scope = '?workspaceSlug=north-star-advisory';
+  const draft = await page.request.post('/api/blog-posts' + scope, {
+    headers,
+    data: {
+      title,
+      content: `<p>${description}</p>`,
+      authorId,
+      selectedCatalogId: catalogId,
+      isDraft: true,
+    },
+  });
+  expect(draft.status()).toBe(201);
+  const { id } = await draft.json();
+  expect(id).toBeTruthy();
+  const publicPosts = async () => {
+    const response = await visitor.request.get(
+      `/api/blog/catalogs/${catalogId}/posts`
+    );
+    expect(response.status()).toBe(200);
+    return response.json();
+  };
+  expect(await publicPosts()).not.toContainEqual(
+    expect.objectContaining({ id })
+  );
+  const wrongWorkspace = await page.request.post(
+    `/api/blog-posts/${id}/publish?workspaceSlug=${OWNER_ACCOUNTS[1].slug}`,
+    { headers, data: {} }
+  );
+  expect([403, 404]).toContain(wrongWorkspace.status());
+  const publish = await page.request.post(
+    `/api/blog-posts/${id}/publish` + scope,
+    { headers, data: {} }
+  );
+  expect(publish.status()).toBe(201);
+  expect(await publicPosts()).toContainEqual(
+    expect.objectContaining({ id, title })
+  );
+}
+
 async function createLeadRequest(
   page: Page,
   input: {
@@ -463,6 +516,7 @@ async function fetchOwnerProspects(page: Page, token: string) {
     id: string;
     name: string;
     email?: string;
+    notes?: string;
     status: string;
   }>;
 }
@@ -883,8 +937,75 @@ test.describe('Business site user stories', () => {
     }
   });
 
+  test('keeps public storefront details on the enabled tenant', async ({
+    page,
+  }) => {
+    const title = 'Emberline Studio Mini Print Set';
+    await page.goto('/sites/emberline-studio');
+    const card = page.locator('store-product-card').filter({ hasText: title });
+    await card.getByRole('link', { name: 'View product' }).click();
+    await expect(page).toHaveURL(/\/sites\/emberline-studio\/products\/[^/]+$/);
+    await expect(
+      page.getByRole('heading', { name: title, level: 1 })
+    ).toBeVisible();
+    await expect(
+      page.getByRole('button', { name: /add to cart/i })
+    ).toHaveCount(0);
+    await page.goto(
+      page.url().replace('/emberline-studio/', '/north-star-advisory/')
+    );
+    await expect(
+      page.getByRole('heading', { name: 'Product not available' })
+    ).toBeVisible();
+    await expect(page.locator('body')).not.toContainText(title);
+  });
+
+  test('delivers a mobile contact inquiry only to the selected tenant', async ({
+    page,
+    ownerPage,
+  }) => {
+    const tenant = OWNER_ACCOUNTS[1];
+    const email = `contact-${randomUUID()}@example.test`;
+    const message = uniqueLabel('Request a project estimate');
+    await page.setViewportSize({ width: 375, height: 812 });
+    await page.goto('/sites/' + tenant.slug);
+    const form = page.locator('lib-contact-form');
+    const name = form.getByRole('textbox', { name: 'Name', exact: true });
+    await name.fill('Sample visitor');
+    await page.keyboard.press('Tab');
+    const address = form.getByRole('textbox', { name: 'Email Address' });
+    await expect(address).toBeFocused();
+    await address.fill(email);
+    await form.getByRole('combobox').selectOption('project');
+    await form.getByRole('textbox', { name: 'Your Message' }).fill(message);
+    expect(
+      await page.evaluate(
+        () => document.documentElement.scrollWidth <= window.innerWidth
+      )
+    ).toBe(true);
+    await form.getByRole('button').press('Enter');
+    await expect(
+      page.getByText('Message received. We will reach out with next steps.')
+    ).toBeVisible();
+    await loginOwnerWithCredentials(page, tenant.email, tenant.password);
+    await expect(page).toHaveURL(/\/owner\/dashboard$/);
+    const leads = await fetchOwnerProspects(
+      page,
+      await readSessionCookie(page)
+    );
+    expect(
+      leads.filter((lead) => lead.email === email).map((lead) => lead.notes)
+    ).toEqual([expect.stringContaining(message)]);
+    const other = await fetchOwnerProspects(
+      ownerPage,
+      await readSessionCookie(ownerPage)
+    );
+    expect(other.some((lead) => lead.email === email)).toBe(false);
+  });
+
   test('renders only the configured blog catalog on the published tenant route', async ({
     ownerPage: page,
+    page: visitor,
   }) => {
     const ownerToken = await loginOwnerApi(page);
     const original = await fetchSiteConfig(
@@ -899,20 +1020,13 @@ test.describe('Business site user stories', () => {
     const sectionTitle = uniqueLabel('Operations notes');
     const catalogPostTitle = uniqueLabel('Catalog-specific update');
 
-    await page.route(
-      `**/api/blog/catalogs/${catalogId}/posts`,
-      async (route) => {
-        await route.fulfill({
-          contentType: 'application/json',
-          body: JSON.stringify([
-            {
-              id: '4f0a7c50-41d2-434e-b7cc-bf82a3cbdc78',
-              name: catalogPostTitle,
-              description: 'This entry belongs only to the configured catalog.',
-            },
-          ]),
-        });
-      }
+    await publishCatalogEntry(
+      page,
+      visitor,
+      ownerToken,
+      catalogId,
+      catalogPostTitle,
+      'This entry belongs only to the configured catalog.'
     );
 
     try {
@@ -957,13 +1071,16 @@ test.describe('Business site user stories', () => {
         'north-star-advisory'
       );
 
-      await page.goto('/sites/north-star-advisory');
+      await visitor.goto('/sites/north-star-advisory');
       await expect(
-        page.getByRole('heading', { name: sectionTitle })
+        visitor.getByRole('heading', { name: sectionTitle })
       ).toBeVisible();
-      await expect(page.getByText(catalogPostTitle)).toBeVisible();
+      await expect(visitor.getByText(catalogPostTitle)).toBeVisible();
       await expect(
-        page.getByText('This entry belongs only to the configured catalog.')
+        visitor
+          .getByRole('article')
+          .filter({ hasText: catalogPostTitle })
+          .getByText('This entry belongs only to the configured catalog.')
       ).toBeVisible();
     } finally {
       await updateSiteConfig(
@@ -972,12 +1089,12 @@ test.describe('Business site user stories', () => {
         () => originalConfig,
         'north-star-advisory'
       );
-      await page.unroute(`**/api/blog/catalogs/${catalogId}/posts`);
     }
   });
 
   test('keeps Blog preview, published placement, and direct entry on one catalog', async ({
     ownerPage: page,
+    page: visitor,
   }) => {
     const ownerToken = await loginOwnerApi(page);
     const original = await fetchSiteConfig(
@@ -992,20 +1109,13 @@ test.describe('Business site user stories', () => {
     const sectionTitle = uniqueLabel('Preview parity notes');
     const catalogPostTitle = uniqueLabel('One catalog across every entry');
 
-    await page.route(
-      `**/api/blog/catalogs/${catalogId}/posts`,
-      async (route) => {
-        await route.fulfill({
-          contentType: 'application/json',
-          body: JSON.stringify([
-            {
-              id: '8856de43-b9a7-4e27-9f67-9fcbba79c84a',
-              name: catalogPostTitle,
-              description: 'The direct route and placement share this catalog.',
-            },
-          ]),
-        });
-      }
+    await publishCatalogEntry(
+      page,
+      visitor,
+      ownerToken,
+      catalogId,
+      catalogPostTitle,
+      'The direct route and placement share this catalog.'
     );
 
     try {
@@ -1050,11 +1160,11 @@ test.describe('Business site user stories', () => {
         'north-star-advisory'
       );
 
-      await page.goto('/sites/north-star-advisory');
-      await expect(page.getByText(catalogPostTitle)).toBeVisible();
+      await visitor.goto('/sites/north-star-advisory');
+      await expect(visitor.getByText(catalogPostTitle)).toBeVisible();
 
-      await page.goto('/sites/north-star-advisory/blog');
-      await expect(page.getByText(catalogPostTitle)).toBeVisible();
+      await visitor.goto('/sites/north-star-advisory/blog');
+      await expect(visitor.getByText(catalogPostTitle)).toBeVisible();
 
       await loginOwner(page);
       await openSiteEditor(page);
@@ -1069,7 +1179,6 @@ test.describe('Business site user stories', () => {
         () => originalConfig,
         'north-star-advisory'
       );
-      await page.unroute(`**/api/blog/catalogs/${catalogId}/posts`);
     }
   });
 
@@ -1210,10 +1319,55 @@ test.describe('Business site user stories', () => {
     expect(publicSecondAfter.config).toEqual(publicSecondBefore.config);
   });
 
+  test('protects unsaved changes on editor links and browser Back', async ({
+    ownerPage: page,
+  }, info) => {
+    await page.goto('/owner/dashboard');
+    await openSiteEditor(page);
+    const name = uniqueLabel('Draft only');
+    await businessNameInput(page).fill(name);
+    const dashboard = page
+      .getByRole('link', { name: 'Dashboard', exact: true })
+      .first();
+    const modal = page.getByRole('alertdialog', {
+      name: 'Discard unsaved changes?',
+    });
+    await dashboard.click();
+    await expect(modal).toBeVisible();
+    await expect
+      .poll(() => modal.evaluate((el) => el.contains(document.activeElement)))
+      .toBe(true);
+    await page.screenshot({ path: info.outputPath('unsaved.png') });
+    await page.keyboard.press('Escape');
+    await expect(modal).toBeHidden();
+    await page.goBack();
+    await expect(modal).toBeVisible();
+    await modal.getByText('Keep editing').click();
+    await expect(businessNameInput(page)).toHaveValue(name);
+    await dashboard.click();
+    await modal.getByRole('button', { name: 'Close modal' }).click();
+    await expect(modal).toBeHidden();
+    await dashboard.click();
+    await page
+      .locator('otui-modal .modal-overlay')
+      .click({ position: { x: 12, y: 320 } });
+    await expect(modal).toBeHidden();
+    await dashboard.click();
+    await modal.getByText('Discard changes').click();
+    await expect(page).toHaveURL(/\/owner\/dashboard$/);
+    await openSiteEditor(page);
+    await expect(businessNameInput(page)).toHaveValue(
+      OWNER_ACCOUNTS[0].publicHeading
+    );
+    await dashboard.click();
+    await expect(page).toHaveURL(/\/owner\/dashboard$/);
+  });
+
   test('applies on-change studio updates for hero, custom, image, and gallery sections', async ({
     ownerPage: page,
   }) => {
     test.setTimeout(240_000);
+    page.setDefaultTimeout(12000);
 
     const ownerToken = await loginOwnerApi(page);
     const original = await fetchSiteConfig(page);
@@ -1234,7 +1388,7 @@ test.describe('Business site user stories', () => {
     const galleryTitle = uniqueLabel('Proof Gallery');
     const galleryCaptionOne = uniqueLabel('Workshop whiteboard');
     const galleryCaptionTwo = uniqueLabel('Client delivery snapshot');
-    const imageSource = svgDataUrl('field-notes', '#1f7a63');
+
     const gallerySourceOne = svgDataUrl('gallery-one', '#2563eb');
     const gallerySourceTwo = svgDataUrl('gallery-two', '#be185d');
 
@@ -1269,9 +1423,25 @@ test.describe('Business site user stories', () => {
 
       await page.getByRole('button', { name: '+ Add image block' }).click();
       await schemaFieldControl(selectedSectionShell, 'title').fill(imageTitle);
-      await schemaFieldControl(selectedSectionShell, 'image.src').fill(
-        imageSource
+      const uploaded = page.waitForResponse(
+        (r) =>
+          new URL(r.url()).pathname === '/api/asset' &&
+          r.request().method() === 'POST'
       );
+      await selectedSectionShell
+        .locator('input[type=file]')
+        .first()
+        .setInputFiles({
+          name: 'field-notes.png',
+          mimeType: 'image/png',
+          buffer: Buffer.from(
+            'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=',
+            'base64'
+          ),
+        });
+      const asset = await uploaded;
+      expect(asset.status()).toBe(201);
+      const imageSource = '/api/asset/' + (await asset.json()).id;
       await schemaFieldControl(selectedSectionShell, 'image.alt').fill(
         'Field notes alt'
       );
@@ -1337,7 +1507,13 @@ test.describe('Business site user stories', () => {
       await expect(page.locator('body')).toContainText(galleryTitle);
       await expect(page.locator('body')).toContainText(galleryCaptionOne);
       await expect(page.locator('body')).toContainText(galleryCaptionTwo);
-      await expect(page.locator(`img[src="${imageSource}"]`)).toBeVisible();
+      const publicImage = page.locator(`img[src="${imageSource}"]`);
+      await expect(publicImage).toBeVisible();
+      await expect
+        .poll(() =>
+          publicImage.evaluate((el) => (el as HTMLImageElement).naturalWidth)
+        )
+        .toBe(1);
       await expect(
         page.locator(`img[src="${gallerySourceOne}"]`)
       ).toBeVisible();
@@ -1374,12 +1550,15 @@ test.describe('Business site user stories', () => {
 
   test('reflects owner site-config changes on the hosted tenant route', async ({
     ownerPage: page,
+    page: visitor,
   }) => {
     const ownerToken = await loginOwnerApi(page);
     const original = await fetchSiteConfig(page);
     const originalConfig = JSON.parse(
       JSON.stringify(original.config ?? {})
     ) as Record<string, any>;
+    const testimonial = originalConfig['testimonials'][0];
+    expect(testimonial.quote).toBeTruthy();
     const updatedName = uniqueLabel('North Star Studio');
     const updatedHeroHeading = uniqueLabel('Advisory systems that keep up');
 
@@ -1390,6 +1569,10 @@ test.describe('Business site user stories', () => {
           ...(config['site'] ?? {}),
           slug: 'north-star-advisory',
           status: 'published',
+        },
+        features: {
+          ...config['features'],
+          testimonials: { enabled: false },
         },
         brand: {
           ...(config['brand'] ?? {}),
@@ -1414,12 +1597,18 @@ test.describe('Business site user stories', () => {
         },
       }));
 
-      await page.goto('/sites/north-star-advisory');
-      await expect(page.locator('body')).toContainText(updatedName);
-      await expect(page.locator('body')).toContainText(updatedHeroHeading);
+      await visitor.goto('/sites/north-star-advisory');
+      await expect(visitor.locator('body')).toContainText(updatedName);
+      await expect(visitor.locator('body')).toContainText(updatedHeroHeading);
+      await expect(visitor.locator('blockquote.testimonial')).toHaveCount(0);
     } finally {
       await updateSiteConfig(page, ownerToken, () => originalConfig);
     }
+    await visitor.reload();
+    await expect(
+      visitor.locator('blockquote.testimonial').first()
+    ).toContainText(testimonial.quote);
+    await expect(visitor.locator('body')).not.toContainText(updatedHeroHeading);
   });
 
   test('routes owners with incomplete onboarding into the onboarding flow', async ({
@@ -1452,9 +1641,13 @@ test.describe('Business site user stories', () => {
     }));
   });
 
-  test('registers a new owner, completes onboarding, and re-enters on the owner dashboard', async ({
+  test('registers a new owner, completes onboarding, and publishes for a new visitor', async ({
     page,
+    browser,
+    baseURL,
   }) => {
+    test.setTimeout(75000);
+    page.setDefaultTimeout(10000);
     const email = `owner-${Date.now()}@example.test`;
     const password = `OwnerPass!${Date.now()}`;
     const businessName = uniqueLabel('Harbor Light Studio');
@@ -1471,11 +1664,19 @@ test.describe('Business site user stories', () => {
     await expect(page.locator('body')).toContainText('Guided Setup');
 
     await businessNameInput(page).fill(businessName);
+    const draftSaved = page.waitForResponse(
+      (r) =>
+        r.request().method() === 'PUT' &&
+        new URL(r.url()).pathname === '/api/business/site-config'
+    );
     await page.getByRole('button', { name: 'Save as draft' }).click();
+    const draft = (await (await draftSaved).json()).config;
+    expect(draft.site.status).toBe('draft');
     await expect(
       page.getByText('Site content saved successfully.')
     ).toBeVisible();
 
+    const priorSession = await readSessionCookie(page);
     const logoutResponse = page.waitForResponse((response) => {
       return (
         response.url().endsWith('/api/authentication/logout') &&
@@ -1487,8 +1688,116 @@ test.describe('Business site user stories', () => {
     expect(response.ok()).toBeTruthy();
     await expect(page).toHaveURL(/\/$/);
 
+    const signedOut = await page.request.get('/api/business/owner/bookings', {
+      headers: cookieSessionHeaders(priorSession),
+    });
+    expect([401, 403]).toContain(signedOut.status());
+
     await loginOwnerWithCredentials(page, email, password);
     await expect(page).toHaveURL(/\/owner\/dashboard$/);
+
+    await page.goto('/owner/site');
+    await expect(businessNameInput(page)).toHaveValue(businessName);
+    const visitor = await browser.newPage({ baseURL });
+    try {
+      visitor.setDefaultTimeout(10000);
+      expect(
+        (await fetchSiteConfig(visitor, undefined, draft.site.slug)).config
+      ).toBeNull();
+      const publishedName = uniqueLabel('Harbor Light Services');
+      await businessNameInput(page).fill(publishedName);
+      const saved = page.waitForResponse(
+        (r) =>
+          r.request().method() === 'PUT' &&
+          new URL(r.url()).pathname === '/api/business/site-config'
+      );
+      await page.getByRole('button', { name: 'Publish', exact: true }).click();
+      const response = await saved;
+      expect(response.ok()).toBeTruthy();
+      const {
+        config: { site },
+      } = await response.json();
+      expect(site.status).toBe('published');
+      expect(site.slug).toBe(draft.site.slug);
+      expect(site.slug).toBeTruthy();
+      expect(site.slug).not.toBe('my-business');
+      await visitor.goto('/sites/' + site.slug);
+      await expect(visitor.locator('body')).toContainText(publishedName);
+      const ownerToken = await readSessionCookie(page);
+      await createOwnerAvailabilityOverride(page, ownerToken, site.slug);
+      const clientEmail = 'visitor-' + randomUUID() + '@example.test';
+      const clientPassword = 'VisitorPass!' + Date.now();
+      const path = '/sites/' + site.slug;
+      await visitor.goto(path + '/client/register');
+      await visitor.getByLabel('First name').fill('New');
+      await visitor.getByLabel('Last name').fill('Visitor');
+      await visitor.getByLabel('Email').fill(clientEmail);
+      await visitor.locator('input[name="password"]').fill(clientPassword);
+      await visitor.locator('input[name="confirm"]').fill(clientPassword);
+      await visitor.getByRole('button', { name: 'Create account' }).click();
+      await expect(visitor).toHaveURL(baseURL + path + '/client/dashboard');
+      const lead = (await fetchOwnerProspects(page, ownerToken)).find(
+        (row) => row.email === clientEmail
+      );
+      expect(lead).toBeDefined();
+      const approval = await page.request.put(
+        '/api/business/owner/leads/' + lead!.id + '/approve',
+        { headers: cookieSessionHeaders(ownerToken), data: {} }
+      );
+      expect(approval.ok()).toBeTruthy();
+      const title = uniqueLabel('First consultation');
+      const offers = visitor.waitForResponse(
+        (r) => new URL(r.url()).pathname === '/api/business/offers'
+      );
+      await visitor.goto(path + '/book');
+      expect((await offers).ok()).toBeTruthy();
+      await expect(
+        visitor.getByRole('button', { name: /book session/i })
+      ).toBeVisible();
+      await selectFirstPublishedSlot(visitor);
+      await visitor.getByLabel('Primary goal').fill(title);
+      await visitor
+        .getByLabel('Context')
+        .fill('Consultation at a newly published business');
+      const booking = visitor.waitForResponse(
+        (r) =>
+          r.request().method() === 'POST' &&
+          new URL(r.url()).pathname === '/api/business/bookings'
+      );
+      await submitBookingCta(visitor);
+      const confirmed = await booking;
+      expect(confirmed.ok()).toBeTruthy();
+      const duplicate = await visitor.request.post('/api/business/bookings', {
+        headers: cookieSessionHeaders(await readSessionCookie(visitor)),
+        data: confirmed.request().postDataJSON(),
+      });
+      expect(duplicate.status()).toBe(400);
+      expect((await duplicate.json()).message).toContain('no longer available');
+      await expect(
+        visitor.getByText('Consultation request submitted.')
+      ).toBeVisible();
+      const pending = await waitForOwnerBooking(page, ownerToken, title);
+      await updateOwnerBookingStatus(page, ownerToken, pending.id, 'approve');
+      const sessions = visitor.waitForResponse(
+        (r) =>
+          new URL(r.url()).pathname === '/api/business/bookings' &&
+          r.request().method() === 'GET'
+      );
+      await visitor.goto(path + '/client/dashboard');
+      const readback = await sessions;
+      expect(new URL(readback.url()).searchParams.get('slug')).toBe(site.slug);
+      expect(await readback.json()).toEqual([
+        expect.objectContaining({ id: pending.id, title, status: 'approved' }),
+      ]);
+      await expect(
+        visitor
+          .locator('.stat')
+          .filter({ hasText: 'Upcoming sessions' })
+          .locator('strong')
+      ).toHaveText('1');
+    } finally {
+      await visitor.close();
+    }
   });
 
   test('lets an existing business client add owner access with the same login', async ({

@@ -78,3 +78,14 @@ const { data: user, loading } = useFetch<User>('/api/users/1');
 ## Summary
 
 TypeScript makes hooks strongly typed. Custom hooks especially benefit — the return type is inferred and consumers get full type safety.
+
+## Practice · Explain a stale update
+
+Start a counter at zero. Inside one event, request the next count twice using the current render’s count plus one. Compare that with two requests using an updater function. Predict the displayed values after React processes the queue.
+
+<details>
+<summary>Walk through the result</summary>
+
+Both direct requests use the same captured zero, so the last replacement is 1. With two `setCount(n => n + 1)` calls, the second updater sees the first result and yields 2. Keep updaters pure and test the result after rendering.
+
+</details>

@@ -1,3 +1,5 @@
+import { provideHttpClient } from '@angular/common/http';
+import { provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
@@ -8,7 +10,13 @@ import { CheckoutComponent } from './checkout.component';
 describe('Store checkout entry', () => {
   it('reaches checkout from a real cart without offering a fake purchase', async () => {
     localStorage.clear();
-    TestBed.configureTestingModule({ providers: [provideRouter(appRoutes)] });
+    TestBed.configureTestingModule({
+      providers: [
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        provideRouter(appRoutes),
+      ],
+    });
     TestBed.inject(CartService).add({
       id: 'actual',
       name: 'Selected product',

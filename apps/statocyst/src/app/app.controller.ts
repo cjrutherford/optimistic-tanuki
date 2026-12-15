@@ -84,6 +84,7 @@ export class AppController {
     @Payload() payload: StatocystListLibrariesPayload
   ): Promise<StatocystLibraryListDto> {
     const account = await this.accounts.ensure(payload.actor);
+    await this.devices.resolveForSync(account.id, payload.deviceKey);
     const { items, cursor } = await this.libraries.list(
       account.id,
       payload.since
@@ -96,7 +97,7 @@ export class AppController {
     @Payload() payload: StatocystUpsertLibraryPayload
   ): Promise<StatocystLibraryDto> {
     const account = await this.accounts.ensure(payload.actor);
-    const device = await this.devices.resolveForWrite(
+    const device = await this.devices.resolveForSync(
       account.id,
       payload.deviceKey
     );
@@ -115,7 +116,7 @@ export class AppController {
     @Payload() payload: StatocystDeleteLibraryPayload
   ): Promise<StatocystLibraryDto> {
     const account = await this.accounts.ensure(payload.actor);
-    const device = await this.devices.resolveForWrite(
+    const device = await this.devices.resolveForSync(
       account.id,
       payload.deviceKey
     );

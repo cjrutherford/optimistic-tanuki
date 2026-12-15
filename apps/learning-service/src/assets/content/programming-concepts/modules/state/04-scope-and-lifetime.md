@@ -163,3 +163,14 @@ mechanism recurring:
 4. A closure is a deliberate, useful version of "lifetime outlives scope,"
    made safe by the language keeping the captured value alive for exactly as
    long as the closure itself is reachable.
+
+## Check your understanding
+
+A function returns a closure over a local counter. Can the next call still see the counter after the original function returns?
+
+<details>
+<summary>Compare your answer</summary>
+
+Yes. Code outside the function cannot name that local directly, but the closure retains access to the captured state.
+
+</details>

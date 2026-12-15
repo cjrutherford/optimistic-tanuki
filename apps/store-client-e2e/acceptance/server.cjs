@@ -42,10 +42,12 @@ const products = [
     catalogId,
   },
 ];
-let forbidden = [];
+const forbidden = [];
 const api = http.createServer((req, res) => {
   const url = new URL(req.url, 'http://fixture');
   res.setHeader('content-type', 'application/json');
+  if (url.pathname === '/api/store/checkout/available')
+    return res.end(JSON.stringify({ enabled: false }));
   if (url.pathname === '/api/store/products')
     return res.end(
       JSON.stringify(

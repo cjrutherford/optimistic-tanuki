@@ -2,6 +2,12 @@
 
 Classes are the cornerstone of Object-Oriented Programming in C++. They bundle data (members) and behavior (methods) into a single unit.
 
+## Read the syntax
+
+In `class BankAccount { ... };`, the closing semicolon ends the class declaration. A public section describes operations callers can use. Private members hold details that those operations protect. Declaring the class creates a type. Constructing an instance creates an object.
+
+A constructor has the class name and no return type. The colon after its parameters begins a member initializer list. Members are initialized in declaration order before the constructor body runs.
+
 ## Defining a Class
 
 ```cpp

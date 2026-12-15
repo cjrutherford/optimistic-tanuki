@@ -1,3 +1,10 @@
+import { installQueue } from './app/services/campaign-queue.server';
+import { CampaignIntelligence } from './app/services/campaign-intelligence.server';
+import { homedir } from 'node:os';
+import {
+  renderCampaignImage,
+  renderers,
+} from './app/services/image-renderer.server';
 import {
   AngularNodeAppEngine,
   createNodeRequestHandler,
@@ -13,7 +20,8 @@ import {
   LlmConceptResult,
   MarketingEnrichmentServer,
 } from './app/services/marketing-enrichment.server';
-import { CampaignConcept, GenerationRequest } from './app/types';
+import { ModelLimit } from './app/services/model-limit';
+import { requestSchema, conceptsSchema } from './app/services/project-file';
 import { startNodeRuntimeMonitoring } from '@optimistic-tanuki/common-ui/node-performance-monitor';
 import { applySsrProxyTrust } from '@optimistic-tanuki/common-ui/ssr-config';
 
@@ -30,54 +38,28 @@ startNodeRuntimeMonitoring({
   gatewayEndpoint: gatewayUrl,
   otlpEndpoint: process.env['OTEL_EXPORTER_OTLP_ENDPOINT'],
 });
-const enrichmentServer = new MarketingEnrichmentServer();
+const modelUrl = process.env['OLLAMA_BASE_URL'];
+const modelEnabled =
+  process.env['SIGNAL_FOUNDRY_AI_ENABLED'] === 'true' &&
+  !!process.env['OLLAMA_MODEL']?.trim() &&
+  !!modelUrl &&
+  URL.canParse(modelUrl) &&
+  /^https?:$/.test(new URL(modelUrl).protocol);
+const enrichmentServer = modelEnabled ? new MarketingEnrichmentServer() : null;
+
+// A second, operator-configured model is only used on explicit selection.
+const localWriter =
+  modelEnabled && process.env['SIGNAL_FOUNDRY_LOCAL_WRITER'] === 'true'
+    ? new MarketingEnrichmentServer({ baseUrl: 'http://127.0.0.1:11434' })
+    : null;
 
 type LlmEndpoint = 'enrich' | 'generate';
 
-interface EndpointUsageCounter {
-  calls: number;
-  applied: number;
-  failed: number;
-  promptTokens: number;
-  completionTokens: number;
-  lastModel: string | null;
-}
-
-// Per-process observability only. These counters reset on restart and are not
-// a billing source of truth; they surface token usage for operators/tests.
-const usageCounters: Record<LlmEndpoint, EndpointUsageCounter> = {
-  enrich: {
-    calls: 0,
-    applied: 0,
-    failed: 0,
-    promptTokens: 0,
-    completionTokens: 0,
-    lastModel: null,
-  },
-  generate: {
-    calls: 0,
-    applied: 0,
-    failed: 0,
-    promptTokens: 0,
-    completionTokens: 0,
-    lastModel: null,
-  },
-};
-
-const recordUsage = (endpoint: LlmEndpoint, result: LlmConceptResult): void => {
-  const counter = usageCounters[endpoint];
-  counter.calls += 1;
-  if (result.applied) {
-    counter.applied += 1;
-  } else {
-    counter.failed += 1;
-  }
-  if (result.usage) {
-    counter.promptTokens += result.usage.promptTokens;
-    counter.completionTokens += result.usage.completionTokens;
-    counter.lastModel = result.usage.model;
-  }
-
+const recordUsage = (
+  endpoint: LlmEndpoint,
+  result: LlmConceptResult,
+  studioFormat?: string
+): void => {
   console.info(
     JSON.stringify({
       event: 'marketing-generator.llm-usage',
@@ -87,7 +69,10 @@ const recordUsage = (endpoint: LlmEndpoint, result: LlmConceptResult): void => {
       completionTokens: result.usage?.completionTokens ?? 0,
       totalDurationMs: result.usage?.totalDurationMs ?? 0,
       applied: result.applied,
-      failureReason: result.failureReason ?? null,
+      failed: !!result.failureReason,
+      studioFormat,
+      copyIssue: result.copyIssue,
+      correctionAttempted: result.correctionAttempted,
     })
   );
 };
@@ -113,11 +98,11 @@ const applyPublicAppSecurityHeaders: express.RequestHandler = (
       "base-uri 'self'",
       "frame-ancestors 'none'",
       "form-action 'self'",
-      "img-src 'self' data: https:",
+      "img-src 'self' blob: data: https:",
       "font-src 'self' data: https:",
       "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
       "script-src 'self' 'unsafe-inline'",
-      "connect-src 'self' http: https: ws: wss:",
+      "connect-src 'self'",
       "object-src 'none'",
     ].join('; ')
   );
@@ -135,6 +120,65 @@ const applyPublicAppSecurityHeaders: express.RequestHandler = (
 
 app.disable('x-powered-by');
 app.use(applyPublicAppSecurityHeaders);
+app.get('/healthz', (_req, res) => res.json({ status: 'ok' }));
+app.get('/assets/config.yaml', (_req, res) => res.sendStatus(404));
+app.use('/api/marketing-generator', (_req, res, next) => {
+  res.set('Cache-Control', 'no-store');
+  next();
+});
+const imageConfig = {
+  fooocus: process.env['SIGNAL_FOUNDRY_FOOOCUS_URL'],
+  comfy: process.env['SIGNAL_FOUNDRY_COMFY_URL'],
+  checkpoint: process.env['SIGNAL_FOUNDRY_COMFY_CHECKPOINT'],
+};
+const imageProviders = renderers(imageConfig);
+const imagesEnabled = imageProviders.length > 0;
+const queueEnabled =
+  (imagesEnabled || modelEnabled) &&
+  process.env['SIGNAL_FOUNDRY_QUEUE'] !== 'false';
+const vision = process.env['SIGNAL_FOUNDRY_VISION_MODEL'] ?? 'qwen3.5:4b-q8_0';
+app.get('/api/marketing-generator/capabilities', (_req, res) =>
+  res.json({
+    modelEnabled,
+    ...(queueEnabled
+      ? {
+          campaignQueue: true,
+          visionReview: !!(vision && modelEnabled && imagesEnabled),
+        }
+      : {}),
+    ...(localWriter ? { localWriter: true } : {}),
+    ...(imagesEnabled ? { imagesEnabled, imageProviders } : {}),
+  })
+);
+// Check reachability on demand without sending any brief, prompt or model job.
+app.get('/api/marketing-generator/availability', async (_req, res) => {
+  const probe = async (url: string | undefined, path: string) => {
+    if (!url) return false;
+    try {
+      const response = await fetch(new URL(path, url), {
+        redirect: 'error',
+        signal: AbortSignal.timeout(8000),
+      });
+      if (response.ok && path === '/api/tags') {
+        const { models } = await response.json();
+        const name = process.env['OLLAMA_MODEL']?.trim();
+        return (
+          Array.isArray(models) &&
+          models.some((m) => m?.name === name || m?.name === name + ':latest')
+        );
+      }
+      await response.body?.cancel();
+      return response.ok;
+    } catch {
+      return false;
+    }
+  };
+  const [writer, fooocus] = await Promise.all([
+    modelEnabled && probe(modelUrl, '/api/tags'),
+    imageProviders.includes('Fooocus') && probe(imageConfig.fooocus, '/health'),
+  ]);
+  res.json({ writer, fooocus });
+});
 app.use(
   express.static(browserDistFolder, {
     maxAge: '1y',
@@ -145,53 +189,130 @@ app.use(
 
 app.use(express.json({ limit: '1mb' }));
 
-app.post('/api/marketing-generator/enrich', async (req, res) => {
-  const body = req.body as {
-    request?: GenerationRequest;
-    concepts?: CampaignConcept[];
-  };
-
-  if (!body?.request || !Array.isArray(body.concepts)) {
-    res.status(400).json({
-      error: 'Invalid enrichment payload.',
-    });
+// The primary writer and Fooocus share GPU and host memory on Shangri-La.
+const primaryLimit = new ModelLimit();
+const imageLimit = new ModelLimit();
+if (queueEnabled)
+  installQueue(
+    app,
+    resolve(
+      process.env['SIGNAL_FOUNDRY_JOB_DIR'] ||
+        resolve(homedir(), '.signal-foundry', 'jobs')
+    ),
+    {
+      writer: enrichmentServer ?? undefined,
+      intelligence: modelEnabled
+        ? new CampaignIntelligence(
+            modelUrl!,
+            process.env['OLLAMA_MODEL']!,
+            vision
+          )
+        : undefined,
+      visionEnabled: !!vision,
+      provider: imageProviders[0],
+      render: (prompt) =>
+        renderCampaignImage(imageConfig, imageProviders[0], prompt),
+    },
+    primaryLimit
+  );
+app.post('/api/marketing-generator/artwork', async (req, res) => {
+  if (!imagesEnabled) {
+    res.sendStatus(503);
     return;
   }
-
-  const result = await enrichmentServer.enrich(body.request, body.concepts);
-  recordUsage('enrich', result);
-  res.json({
-    concepts: result.concepts,
-    enrichmentApplied: result.applied,
-    usage: result.usage,
-  });
-});
-
-app.post('/api/marketing-generator/generate', async (req, res) => {
-  const body = req.body as {
-    request?: GenerationRequest;
-    concepts?: CampaignConcept[];
-  };
-
-  if (!body?.request || !Array.isArray(body.concepts)) {
-    res.status(400).json({
-      error: 'Invalid generation payload.',
-    });
+  const provider = req.body?.provider ?? imageProviders[0];
+  if (!imageProviders.includes(provider)) {
+    res.sendStatus(400);
     return;
   }
-
-  const result = await enrichmentServer.generate(body.request, body.concepts);
-  recordUsage('generate', result);
-  res.json({
-    concepts: result.concepts,
-    generationApplied: result.applied,
-    usage: result.usage,
+  const description = req.body?.description;
+  if (
+    req.body?.consent !== true ||
+    typeof description !== 'string' ||
+    !description.trim() ||
+    description.length > 600
+  ) {
+    res.sendStatus(400);
+    return;
+  }
+  const release = (
+    provider === 'Fooocus' ? primaryLimit : imageLimit
+  ).acquire();
+  if (!release) {
+    res.set('Retry-After', '60').sendStatus(429);
+    return;
+  }
+  try {
+    res
+      .type('png')
+      .set('X-Image-Provider', provider)
+      .send(
+        await renderCampaignImage(imageConfig, provider, description.trim())
+      );
+  } catch {
+    res.sendStatus(502);
+  } finally {
+    release();
+  }
+});
+const modelLimit = new ModelLimit();
+for (const endpoint of ['generate', 'enrich'] as const) {
+  app.post('/api/marketing-generator/' + endpoint, async (req, res) => {
+    const writer =
+      req.body?.localWriter === true ? localWriter : enrichmentServer;
+    if (!writer) {
+      res.status(503).json({ error: 'AI is disabled. Use browser templates.' });
+      return;
+    }
+    const request = requestSchema.safeParse(req.body?.request);
+    const concepts = conceptsSchema.safeParse(req.body?.concepts);
+    if (
+      !request.success ||
+      !request.data.includeAiPolish ||
+      !concepts.success ||
+      !concepts.data.length ||
+      concepts.data.length > 6 ||
+      new Set(concepts.data.map((c) => c.id)).size !== concepts.data.length
+    ) {
+      res
+        .status(400)
+        .json({ error: 'A valid brief, draft and AI opt-in are required.' });
+      return;
+    }
+    const release = (
+      writer === enrichmentServer ? primaryLimit : modelLimit
+    ).acquire();
+    if (!release) {
+      res
+        .set('Retry-After', '60')
+        .status(429)
+        .json({ error: 'Model busy. Use templates or retry in one minute.' });
+      return;
+    }
+    try {
+      const result = await writer[
+        endpoint === 'generate' && req.body?.scope === 'campaign'
+          ? 'writeCampaign'
+          : endpoint
+      ](request.data, concepts.data);
+      recordUsage(endpoint, result, request.data.studioFormat);
+      res.json({
+        concepts: result.concepts,
+        ...(result.failureReason === 'invalid' && result.copyIssue
+          ? { copyIssue: result.copyIssue }
+          : {}),
+        [endpoint === 'generate' ? 'generationApplied' : 'enrichmentApplied']:
+          result.applied,
+        usage: result.usage,
+      });
+    } finally {
+      release();
+    }
   });
-});
+}
 
-app.get('/api/marketing-generator/usage', (_req, res) => {
-  res.json(usageCounters);
-});
+// Model details and traffic counters belong in operator logs.
+app.use('/api/marketing-generator', (_req, res) => res.sendStatus(404));
 
 app.use(
   '/api',

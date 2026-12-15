@@ -81,9 +81,13 @@ export class VaultTokenService {
     return this.requireClaims(claims);
   }
 
-  async revoke(rawToken: string): Promise<VaultTokenClaims> {
+  async revoke(
+    rawToken: string,
+    expectedTenantId?: string
+  ): Promise<VaultTokenClaims> {
     const claims = await this.send<VaultTokenClaims>(VAULT_REVOKE_TOKEN, {
       token: rawToken,
+      expectedTenantId,
     });
     return this.requireClaims(claims);
   }

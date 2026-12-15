@@ -19,6 +19,32 @@ export class ProjectNexusApiService {
 
   constructor(private readonly http: HttpClient) {}
 
+  projects() {
+    return this.http.get<{ id: string; name: string }[]>(
+      this.baseUrl + '/projects',
+      { withCredentials: true }
+    );
+  }
+  history(id: string) {
+    return this.http.get<
+      { createdAt: string; content: string; profileId: string }[]
+    >(this.baseUrl + '/projects/' + encodeURIComponent(id) + '/history', {
+      withCredentials: true,
+    });
+  }
+  photos(id: string) {
+    return this.http.get<InspectionPhotoResponseDto[]>(
+      this.baseUrl + '/projects/' + encodeURIComponent(id) + '/photos',
+      { withCredentials: true }
+    );
+  }
+  revise(id: string, title: string, version: string, fileBase64: string) {
+    return this.http.post<DrawingManifestDto>(
+      this.baseUrl + '/projects/' + encodeURIComponent(id) + '/drawings',
+      { title, version, fileBase64 },
+      { withCredentials: true }
+    );
+  }
   getMilestones(projectId: string): Observable<ProjectMilestoneDto[]> {
     return this.http.get<ProjectMilestoneDto[]>(
       `${this.baseUrl}/projects/${encodeURIComponent(projectId)}/milestones`,

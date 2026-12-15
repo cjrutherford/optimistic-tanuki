@@ -133,3 +133,14 @@ answering.
    rather than reimplement it.
 4. Choose 404 when existence itself is the private thing, and accept that
    it costs you diagnosability.
+
+## Check your understanding
+
+A private directory hides names but includes hidden records in its total. What can a viewer still learn?
+
+<details>
+<summary>Compare your answer</summary>
+
+The total reveals that other records exist. Apply the same audience rule to the count, page boundaries and visible rows.
+
+</details>

@@ -8,7 +8,6 @@ import {
   Chassis,
   CompatibleComponents,
   HardwareService,
-  Order,
   PriceBreakdown,
 } from '../services/hardware.service';
 import { ConfiguratorStateService } from '../state/configurator-state.service';
@@ -17,8 +16,6 @@ import { ReturnIntentService } from '../state/return-intent.service';
 import { LandingComponent } from './landing/landing.component';
 import { ConfigureComponent } from './configure/configure.component';
 import { ReviewComponent } from './review/review.component';
-import { CheckoutComponent } from './checkout/checkout.component';
-import { ConfirmationComponent } from './confirmation/confirmation.component';
 import { ProfileGateComponent } from './profile-gate/profile-gate.component';
 
 const mockChassis: Chassis = {
@@ -120,19 +117,6 @@ class MockConfiguratorStateService {
     gpuId: '',
   });
   readonly priceBreakdown = signal<PriceBreakdown | null>(mockPrice);
-  readonly checkoutDraft = signal({
-    shipping: {
-      name: 'Alex Integrator',
-      street: '204 Deployment Lane',
-      city: 'Savannah',
-      state: 'Georgia',
-      zip: '31401',
-      country: 'USA',
-    },
-    customerEmail: 'alex@hai.example',
-    paymentMethod: 'card',
-  });
-
   setDraft = jest.fn((draft) => this.draft.set(draft));
   patchDraft = jest.fn((patch) =>
     this.draft.set({
@@ -141,7 +125,6 @@ class MockConfiguratorStateService {
     })
   );
   setPriceBreakdown = jest.fn((price) => this.priceBreakdown.set(price));
-  setCheckoutDraft = jest.fn((draft) => this.checkoutDraft.set(draft));
   clear = jest.fn();
 }
 
@@ -153,8 +136,6 @@ describe('System configurator page smoke tests', () => {
     getChassisById: jest.Mock;
     getCompatibleComponents: jest.Mock;
     calculatePrice: jest.Mock;
-    createOrder: jest.Mock;
-    getOrder: jest.Mock;
   };
   let configuratorState: MockConfiguratorStateService;
 
@@ -168,62 +149,6 @@ describe('System configurator page smoke tests', () => {
         .fn()
         .mockReturnValue(of(compatibleComponents)),
       calculatePrice: jest.fn().mockReturnValue(of(mockPrice)),
-      createOrder: jest.fn().mockReturnValue(
-        of({
-          id: 'order-1',
-          configuration: {
-            chassisId: 'xs-cloud',
-            chassisType: 'XS',
-            useCase: 'cloud',
-            cpuId: 'cpu-1',
-            ramId: 'ram-1',
-            storageIds: ['storage-1'],
-            gpuId: '',
-          },
-          priceBreakdown: mockPrice,
-          shippingAddress: {
-            name: 'Alex Integrator',
-            street: '204 Deployment Lane',
-            city: 'Savannah',
-            state: 'Georgia',
-            zip: '31401',
-            country: 'USA',
-          },
-          customerEmail: 'alex@hai.example',
-          paymentMethod: 'card',
-          status: 'pending',
-          estimatedDelivery: new Date('2026-04-30T00:00:00.000Z'),
-          createdAt: new Date('2026-04-02T00:00:00.000Z'),
-        } as Order)
-      ),
-      getOrder: jest.fn().mockReturnValue(
-        of({
-          id: 'order-1',
-          configuration: {
-            chassisId: 'xs-cloud',
-            chassisType: 'XS',
-            useCase: 'cloud',
-            cpuId: 'cpu-1',
-            ramId: 'ram-1',
-            storageIds: ['storage-1'],
-            gpuId: '',
-          },
-          priceBreakdown: mockPrice,
-          shippingAddress: {
-            name: 'Alex Integrator',
-            street: '204 Deployment Lane',
-            city: 'Savannah',
-            state: 'Georgia',
-            zip: '31401',
-            country: 'USA',
-          },
-          customerEmail: 'alex@hai.example',
-          paymentMethod: 'card',
-          status: 'pending',
-          estimatedDelivery: new Date('2026-04-30T00:00:00.000Z'),
-          createdAt: new Date('2026-04-02T00:00:00.000Z'),
-        } as Order)
-      ),
     };
     configuratorState = new MockConfiguratorStateService();
   });
@@ -290,36 +215,22 @@ describe('System configurator page smoke tests', () => {
     fixture.detectChanges();
 
     expect(fixture.nativeElement.textContent).toContain('HAI Preflight');
-    expect(fixture.nativeElement.textContent).toContain(
-      'Estimated order total'
-    );
+    expect(fixture.nativeElement.textContent).toContain('Estimated build cost');
   });
 
-  it('renders the checkout page with shared form and payment components', async () => {
-    const fixture = await createComponent(CheckoutComponent);
+  it('refreshes the estimate and shares only build details in an unsent email', async () => {
+    const fixture = await createComponent(ReviewComponent);
     fixture.detectChanges();
-
-    expect(fixture.nativeElement.textContent).toContain('HAI Order Intake');
-    expect(fixture.nativeElement.textContent).toContain(
-      'Shipping and payment coordination'
+    expect(hardwareService.calculatePrice).toHaveBeenCalled();
+    const link = fixture.nativeElement.querySelector('a[href^="mailto:"]');
+    expect(link.getAttribute('href')).toContain(
+      'mailto:chris@christopherrutherford.net?'
     );
-  });
-
-  it('submits checkout with the selected payment method', async () => {
-    const fixture = await createComponent(CheckoutComponent);
-    fixture.detectChanges();
-
-    fixture.componentInstance.onPaymentMethodChange('zelle');
-    fixture.componentInstance.submitOrder();
-
-    expect(hardwareService.createOrder).toHaveBeenCalledWith(
-      configuratorState.draft(),
-      fixture.componentInstance.shipping,
-      'alex@hai.example',
-      'zelle'
+    expect(decodeURIComponent(link.getAttribute('href'))).toContain(
+      'HAI Computer · Build preview'
     );
+    expect(fixture.nativeElement.querySelector('input')).toBeNull();
   });
-
   it('renders the profile gate with profile selection and creation controls', async () => {
     await TestBed.resetTestingModule();
     await TestBed.configureTestingModule({
@@ -385,13 +296,5 @@ describe('System configurator page smoke tests', () => {
       'Finish your integrator profile'
     );
     expect(fixture.nativeElement.textContent).toContain('Create a HAI profile');
-  });
-
-  it('renders the confirmation page for a completed order', async () => {
-    const fixture = await createComponent(ConfirmationComponent);
-    fixture.detectChanges();
-
-    expect(fixture.nativeElement.textContent).toContain('HAI Confirmation');
-    expect(fixture.nativeElement.textContent).toContain('order-1');
   });
 });

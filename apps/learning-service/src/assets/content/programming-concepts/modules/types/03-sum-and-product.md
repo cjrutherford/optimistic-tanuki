@@ -199,3 +199,14 @@ several distinct possibilities that might not even share the same fields?
    and getting comfortable naming which combinator you're using at each
    level is what makes a complex type easy to read instead of a guessing
    game.
+
+## Check your understanding
+
+A ticket has a seat and a date. It is either paid or complimentary. Which pieces belong together and which are alternatives?
+
+<details>
+<summary>Compare your answer</summary>
+
+Seat and date form a product because both are required. Paid and complimentary form a sum because the ticket takes one of those forms.
+
+</details>

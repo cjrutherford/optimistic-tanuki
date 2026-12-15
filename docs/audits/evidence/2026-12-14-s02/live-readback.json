@@ -1,0 +1,70 @@
+{
+  "date": "2026-12-14",
+  "version": "sha-5a76a43",
+  "surface": "Owner Console proxy on Tanuki Central, authenticated GETs grouped by observed HTTP status. Successful status does not establish returned content or write access.",
+  "responses": {
+    "200": [
+      "/api/owner/attention",
+      "/api/owner/health",
+      "/api/privacy/operator/reports",
+      "/api/statocyst/admin/accounts?page=1",
+      "/api/profile",
+      "/api/permissions/role",
+      "/api/permissions/app-scope",
+      "/api/permissions/permission",
+      "/api/store/orders",
+      "/api/store/subscriptions",
+      "/api/donations",
+      "/api/store/appointments",
+      "/api/store/availabilities",
+      "/api/store/resources",
+      "/api/contact/leads",
+      "/api/contact/hai/leads",
+      "/api/forum/admin/reports",
+      "/api/forum/topics",
+      "/api/forum/threads",
+      "/api/forum/posts",
+      "/api/business/site-config",
+      "/api/hardware/operator/supplier-offers",
+      "/api/registry/apps",
+      "/api/registry/links",
+      "/admin-api/api/rollouts/history",
+      "/admin-api/api/rollouts/latest",
+      "/admin-api/api/deployment/images",
+      "/api/workspaces",
+      "/api/performance/summary",
+      "/api/performance/alerts",
+      "/api/performance/runtime",
+      "/api/videos/processing/overview"
+    ],
+    "400": [
+      "/api/app-config",
+      "/api/store/products",
+      "/api/privacy/admin/reports"
+    ],
+    "500": [
+      "/api/security/events",
+      "/api/security/metrics",
+      "/admin-api/api/status/public",
+      "/admin-api/api/oauth/providers",
+      "/admin-api/api/deployment/health"
+    ],
+    "503": [
+      "/api/directory/runs",
+      "/api/directory/runs/budget",
+      "/api/directory/runs/releases",
+      "/api/directory/taxonomy/cases",
+      "/api/directory/taxonomy/mappings",
+      "/api/directory/taxonomy/runs",
+      "/api/directory/reviewed-bindings",
+      "/api/directory/rights-cases",
+      "/api/directory/withdrawals",
+      "/api/directory/exports",
+      "/api/directory/operations/controls",
+      "/api/directory/operations/metrics",
+      "/api/registry/drift",
+      "/api/registry/audit-log"
+    ],
+    "503 then 200": ["/api/communities"]
+  }
+}

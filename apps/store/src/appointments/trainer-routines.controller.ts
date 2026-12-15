@@ -30,9 +30,12 @@ export class TrainerRoutinesController {
   }
 
   @MessagePattern('trainer.client.routines.complete')
-  completeRoutine(@Payload() payload: { id: string; ownerId?: string | null }) {
+  completeRoutine(
+    @Payload() payload: { id: string; userId: string; ownerId?: string | null }
+  ) {
     return this.trainerRoutinesService.completeRoutine(
       payload.id,
+      payload.userId,
       payload.ownerId ?? null
     );
   }

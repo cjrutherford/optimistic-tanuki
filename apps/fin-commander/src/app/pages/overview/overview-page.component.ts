@@ -133,9 +133,13 @@ import {
           <strong class="headline">{{ workspace.summary.headline }}</strong>
           <div class="balance-display">
             <span class="balance-label">Total balance</span>
-            <span class="balance-value">{{
-              formatBalance(workspace.summary.metrics?.totalBalance)
-            }}</span>
+            @for (total of workspace.summary.currencyTotals ?? []; track
+            total.currency) {
+            <span class="balance-value"
+              >{{ total.currency || 'Unresolved currency' }}
+              {{ formatBalance(total.totalBalance, total.currency) }}</span
+            >
+            }
           </div>
           } @else {
           <div class="empty-state">
@@ -911,11 +915,17 @@ export class OverviewPageComponent {
     }
   }
 
-  formatBalance(balance: number | undefined): string {
-    if (balance === undefined) return '$0.00';
+  formatBalance(
+    balance: number | null | undefined,
+    currency: string | null = 'USD'
+  ): string {
+    if (balance == null) return '—';
+    currency = currency?.trim().toUpperCase() ?? null;
+    if (!currency || !/^[A-Z]{3}$/.test(currency))
+      return balance.toFixed(2) + ' (currency unresolved)';
     return new Intl.NumberFormat('en-US', {
       style: 'currency',
-      currency: 'USD',
+      currency,
     }).format(balance);
   }
 

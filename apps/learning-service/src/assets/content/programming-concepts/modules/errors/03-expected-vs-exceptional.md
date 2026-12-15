@@ -154,3 +154,14 @@ expected.
 4. State which guarantee a fallible function offers (basic, strong, or
    no-throw) especially for anything that mutates shared state partway
    through
+
+## Check your understanding
+
+A visitor types letters into a quantity field. What should happen to the rest of the form?
+
+<details>
+<summary>Compare your answer</summary>
+
+Return a field-level validation result and preserve the other answers. Invalid input is an expected outcome that the caller knows how to correct.
+
+</details>

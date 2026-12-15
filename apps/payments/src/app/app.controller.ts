@@ -586,14 +586,11 @@ export class AppController {
   @MessagePattern({ cmd: 'flow.process_deposit' })
   @MessagePattern(FLOW_PROCESS_DEPOSIT)
   async processFlowDeposit(
-    @Payload() data: FlowTenantPayload<DepositPaymentDto>
+    @Payload() _data: FlowTenantPayload<DepositPaymentDto>
   ) {
-    if (!this.flowDepositService) {
-      throw new RpcException({
-        statusCode: 500,
-        message: 'FlowDepositService not initialized',
-      });
-    }
-    return this.flowDepositService.processDeposit(data);
+    throw new RpcException({
+      statusCode: 503,
+      message: 'Field Flow deposits are unavailable. No payment was taken.',
+    });
   }
 }

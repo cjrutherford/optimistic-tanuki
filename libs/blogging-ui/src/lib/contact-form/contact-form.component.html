@@ -20,11 +20,9 @@
         ></lib-text-input>
       </div>
       @if(subjects.length > 0) {
-      <label class="contact-subject-label" [for]="subjectId + '-control'">{{
-        subjectLabel
-      }}</label>
       <lib-select
         [id]="subjectId"
+        [label]="subjectLabel"
         [options]="subjects"
         [formControl]="subjectControl"
       ></lib-select>

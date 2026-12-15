@@ -113,6 +113,8 @@ services:
       dockerfile: ./apps/digital-homestead/Dockerfile
     ports:
       - '8082:4000'
+    environment:
+      DIGITAL_GRANGE_PUBLIC_URL: ${DIGITAL_GRANGE_PUBLIC_URL:-}
 
   hai-client-interface:
     container_name: hai_client_interface

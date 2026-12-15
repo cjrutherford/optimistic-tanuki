@@ -2,6 +2,12 @@
 
 Zod is a TypeScript-first schema validation library. Define your schema once and get both runtime validation and TypeScript types automatically.
 
+## Read the syntax
+
+In `z.object({ name: z.string() })`, each call creates a runtime description of acceptable data. In `z.infer<typeof schema>`, typeof asks the type checker for the type of the schema value. The generic then extracts a static result type.
+
+Apply the schema to unknown input before handing it to a typed function. If using safeParse, inspect success before reading data. The validation remains present after compilation even when the inferred type has disappeared.
+
 ## Installation
 
 ```bash

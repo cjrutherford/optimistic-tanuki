@@ -7,7 +7,9 @@ import {
 
 @Entity()
 export class DailySixEntity {
-  @PrimaryGeneratedColumn('uuid')
+  @PrimaryGeneratedColumn('uuid', {
+    primaryKeyConstraintName: 'PK_daily_six_entity_id',
+  })
   id!: string;
 
   @Column({ type: 'text' })
@@ -16,10 +18,10 @@ export class DailySixEntity {
   @Column({ type: 'text' })
   judgement!: string;
 
-  @Column({ type: 'text' })
+  @Column({ type: 'text', name: 'non_judgement' })
   nonJudgement!: string;
 
-  @Column({ type: 'text' })
+  @Column({ type: 'text', name: 'mindful_activity' })
   mindfulActivity!: string;
 
   @Column({ type: 'text' })
@@ -28,9 +30,12 @@ export class DailySixEntity {
   @Column({ default: false })
   public!: boolean;
 
-  @CreateDateColumn()
+  @Column({ type: 'text', name: 'planned_pleasurable', nullable: true })
+  plannedPleasurable!: string | null;
+
+  @CreateDateColumn({ name: 'created_at' })
   createdAt!: Date;
 
-  @Column('uuid')
+  @Column('uuid', { name: 'profile_id' })
   profileId!: string;
 }

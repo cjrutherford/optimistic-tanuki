@@ -109,3 +109,14 @@ func getType(v interface{}) string {
 2. Use default for catch-all cases
 3. No need for `break` (automatic)
 4. Consider switch for error handling too
+
+## Practice · Order overlapping cases
+
+Use a switch without a tag to classify values below zero, equal to zero and above zero. Put a less-than-or-equal condition before the zero case. Trace the result for zero.
+
+<details>
+<summary>Walk through the result</summary>
+
+The first matching case wins. A later equality check cannot rescue zero once the earlier branch handles it. Make the comparisons disjoint and test -1, 0 and 1 together.
+
+</details>

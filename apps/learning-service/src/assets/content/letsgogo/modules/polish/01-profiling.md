@@ -2,6 +2,12 @@
 
 Go includes powerful profiling tools to understand your program's performance.
 
+## Read the syntax
+
+Distinguish an import from a command. A leading underscore in a Go import asks for package initialization without creating a local name. A command beginning with `go tool` runs in the shell, outside the program being measured.
+
+CPU sampling records where active computation spends time. A goroutine blocked on a channel is waiting. Look at blocking or goroutine information if wall time is high but the CPU samples are sparse.
+
 ## pprof
 
 ```bash
@@ -131,6 +137,17 @@ Fix: Optimize algorithms, use caching
 Look for: goroutine blocking
 Fix: Use channels, sync primitives
 ```
+
+## Practice · Interpret a hot function
+
+A CPU profile shows JSON encoding taking half the samples. The endpoint also waits on a database. Can you promise that making encoding twice as fast will halve response time?
+
+<details>
+<summary>Walk through the result</summary>
+
+Even if all latency were CPU time, halving half the work saves only one quarter. Time spent waiting makes the effect on total latency smaller. Record a baseline, change one thing and compare the same workload again.
+
+</details>
 
 ## Code Playground
 

@@ -33,6 +33,7 @@ export enum NexusChangeOrderStatus {
 }
 
 export class ProjectMilestoneDto {
+  revision?: string;
   @ApiProperty()
   @IsUUID()
   id!: string;
@@ -114,6 +115,9 @@ export class CreateMilestoneDto {
 }
 
 export class UpdateMilestoneDto {
+  @IsOptional()
+  @IsString()
+  revision?: string;
   @ApiPropertyOptional({ enum: NexusMilestoneStatus })
   @IsOptional()
   @IsEnum(NexusMilestoneStatus)
@@ -141,6 +145,12 @@ export class UpdateMilestoneDto {
   @IsString()
   @MaxLength(2000)
   notes?: string;
+}
+
+export class DrawingRevisionDto {
+  @IsString() @MinLength(3) @MaxLength(255) title!: string;
+  @IsString() @MinLength(1) @MaxLength(64) version!: string;
+  @IsString() @IsNotEmpty() fileBase64!: string;
 }
 
 export class RegisterDrawingDto {
@@ -321,6 +331,8 @@ export class ChangeOrderSubmissionDto {
 }
 
 export class ChangeOrderResponseDto {
+  canApprove?: boolean;
+  hasDocument?: boolean;
   @ApiProperty()
   @IsUUID()
   id!: string;

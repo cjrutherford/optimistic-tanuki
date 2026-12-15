@@ -60,7 +60,9 @@ interface OnboardingAnalysisOutput {
 // (they still exist in the enum for historical leads) has that topic dropped
 // rather than silently configured against a provider that no longer runs.
 const VALID_SOURCES = new Set<string>(
-  ACTIVE_LEAD_DISCOVERY_SOURCES as string[]
+  ACTIVE_LEAD_DISCOVERY_SOURCES.filter(
+    (source) => source !== LeadDiscoverySource.GOOGLE_MAPS
+  ) as string[]
 );
 const VALID_INTENTS = new Set<string>(
   Object.values(LeadTopicDiscoveryIntent) as string[]
@@ -193,12 +195,19 @@ export class LlmOnboardingAnalysisService {
   private initializeModel(): void {
     try {
       const ollama = this.config.get<{
+        enabled: boolean;
         host: string;
         port: number;
         model: string;
         temperature: number;
       }>('ollama');
 
+      if (ollama?.enabled !== true) {
+        this.logger.log(
+          'Lead model processing disabled. Using deterministic generation.'
+        );
+        return;
+      }
       if (!ollama?.host || !ollama?.port) {
         this.logger.warn('Ollama config missing, LLM analysis disabled');
         return;
@@ -256,7 +265,7 @@ export class LlmOnboardingAnalysisService {
           ).join(', ')
       );
     } catch (error) {
-      this.logger.error('Failed to initialize LLM model', error);
+      this.logger.error('Failed to initialize LLM model');
       this.llm = null;
     }
   }
@@ -323,11 +332,7 @@ export class LlmOnboardingAnalysisService {
         throw error;
       }
 
-      this.logger.warn(
-        `${chosen.model} topic analysis failed (${
-          (error as Error).message
-        }); ` + `retrying on ${this.fallbackModelName}`
-      );
+      this.logger.warn(`Model topic analysis failed. Retrying with fallback.`);
       response = await ask(this.fallbackLlm);
     }
 
@@ -600,7 +605,7 @@ The JSON must have this exact structure:
       "keywords": ["<relevant search keywords>"],
       "excludedTerms": ["<terms to exclude from search>"],
       "discoveryIntent": "<one of: job-openings, service-buyers>",
-      "sources": ["<subset of: remoteok, himalayas, weworkremotely, jobicy, arbeitnow, remotive, themuse, hackernews, funding-news, google-maps>"],
+      "sources": ["<subset of: remoteok, himalayas, weworkremotely, jobicy, arbeitnow, remotive, hackernews, funding-news>"],
       "priority": <number 1-10, lower is higher priority>,
       "targetCompanies": ["<target company descriptions>"],
       "buyerPersona": "<description of ideal buyer>",
@@ -680,8 +685,8 @@ Excluded Industries: ${
       }
       return parsed;
     } catch (error) {
-      this.logger.error('Failed to parse LLM JSON response', error);
-      throw new Error(`Invalid JSON from LLM: ${(error as Error).message}`);
+      this.logger.error('Failed to parse LLM JSON response');
+      throw new Error('Invalid JSON from LLM');
     }
   }
 
@@ -711,9 +716,7 @@ Excluded Industries: ${
       .filter((s) => VALID_SOURCES.has(s)) as LeadDiscoverySource[];
 
     if (sources.length === 0) {
-      this.logger.warn(
-        `Skipping topic "${topic.name}" - no valid sources after normalization`
-      );
+      this.logger.warn(`Skipping topic - no valid sources after normalization`);
       return null;
     }
 
@@ -897,9 +900,7 @@ Excluded Industries: ${
       // conforms without coaxing costs one more call and saves the caller from
       // dropping to a scripted answer, which is what the user actually notices.
       this.logger.warn(
-        `${chosen.model} returned unusable output (${
-          (error as Error).message
-        }); retrying on ${this.fallbackModelName}`
+        `Model returned unusable output. Retrying with fallback.`
       );
       return ask(this.fallbackLlm, this.fallbackModelName);
     }

@@ -36,7 +36,7 @@ describe('UploadComponent', () => {
   it('accepts a video file within the size limit', () => {
     const okVideoFile = {
       name: 'ok-video.mp4',
-      size: 750 * 1024 * 1024,
+      size: 25 * 1024 * 1024,
     } as File;
 
     component.onVideoFileSelected({

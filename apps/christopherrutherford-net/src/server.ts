@@ -63,6 +63,18 @@ app.use(
 app.use(
   express.static(browserDistFolder, {
     maxAge: '1y',
+    setHeaders(response, file) {
+      if (file.endsWith('christopher-rutherford-resume.pdf')) {
+        response.setHeader(
+          'Content-Disposition',
+          'attachment; filename="christopher-rutherford-resume.pdf"'
+        );
+        response.setHeader(
+          'Cache-Control',
+          'public, max-age=0, must-revalidate'
+        );
+      }
+    },
     redirect: false,
     index: false,
   })

@@ -92,6 +92,15 @@ export class CommercialQuoteService {
         offer.amount,
         `Offer ${offerId} amount`
       );
+      if (
+        !unitAmountCents ||
+        !offer.sourceId?.trim() ||
+        !offer.sourceSku?.trim()
+      ) {
+        throw new BadRequestException(
+          'A positive cost and distributor source identifiers are required.'
+        );
+      }
       const observedAt = new Date(offer.observedAt);
       const ageMs = issuedAt.getTime() - observedAt.getTime();
       if (!Number.isFinite(observedAt.getTime()) || ageMs < 0) {
@@ -123,6 +132,7 @@ export class CommercialQuoteService {
       return {
         offerId: offer.id,
         vendor: offer.vendor,
+        sourceChannel: offer.sourceChannel,
         sourceId: offer.sourceId,
         sourceSku: offer.sourceSku,
         productName: offer.productName,

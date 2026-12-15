@@ -128,3 +128,14 @@ about how much it wants that control used.
 3. Defaults tend to favor more collection unless local law requires otherwise; check rather than assume.
 4. The same category of data is often governed by more than one setting, at the account, device, and browser level.
 5. Turning off future collection is a separate action from deleting data already collected.
+
+## Check your understanding
+
+A photo is visible to friends. Can a friend still show it to someone else?
+
+<details>
+<summary>Compare your answer</summary>
+
+Yes. The setting limits who can open the original through the service. It cannot recall a screenshot or prevent someone from showing their screen.
+
+</details>

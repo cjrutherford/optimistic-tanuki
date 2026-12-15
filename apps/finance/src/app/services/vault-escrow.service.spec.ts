@@ -175,7 +175,7 @@ describe('VaultEscrowService', () => {
     expect(result.beneficiary).toBe(testEscrow.beneficiary);
     expect(result.accountNumber).toBe(testEscrow.accountNumber);
     expect(result.routingNumber).toBe(testEscrow.routingNumber);
-    expect(result.complianceNotice).toContain('ALTA Pillar 3');
+    expect(result.complianceNotice).toContain('Confirm all details');
   });
 
   it('appends the wire reveal to the compliance-audit ledger over TCP', async () => {
@@ -293,38 +293,12 @@ describe('VaultEscrowService', () => {
     ).rejects.toThrow('VAULT_ENCRYPTION_SECRET is required');
   });
 
-  it('reveals wire instructions with a one-time SMS code', async () => {
+  it('refuses to rewrite an existing set of instructions', async () => {
     await registerTestEscrow();
-    const issued = await service.requestWireSmsOtp({
-      token: testEscrow.token,
-      tenantId: testEscrow.tenantId,
-      phoneNumber: '+19125550100',
-    });
-
-    expect(issued.messageId).toMatch(/^sms-/);
-    expect(issued.expiresAt.getTime()).toBeGreaterThan(Date.now());
-    const smsCode = smsDispatcher.messages[smsDispatcher.messages.length - 1];
-    expect(smsCode).toMatch(/^\d{6}$/);
-
-    const result = await service.verifyAndRevealWire({
-      token: testEscrow.token,
-      otpCode: smsCode,
-      tenantId: testEscrow.tenantId,
-    });
-    expect(result.escrowId).toBe(testEscrow.token);
-    expect(result.routingNumber).toBe(testEscrow.routingNumber);
-  });
-
-  it('refuses SMS codes for unknown or closed escrows', async () => {
     await expect(
-      service.requestWireSmsOtp({
-        token: 'no-such-escrow',
-        tenantId: testEscrow.tenantId,
-        phoneNumber: '+19125550100',
-      })
-    ).rejects.toThrow(ForbiddenException);
+      service.registerEscrowRecord({ ...testEscrow, accountNumber: 'changed' })
+    ).rejects.toThrow('cannot be replaced');
   });
-
   it('reports Twilio as unconfigured when credentials are absent', async () => {
     delete process.env['TWILIO_ACCOUNT_SID'];
     delete process.env['TWILIO_AUTH_TOKEN'];

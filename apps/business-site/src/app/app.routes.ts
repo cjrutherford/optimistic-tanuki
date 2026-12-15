@@ -1,5 +1,5 @@
 import { inject } from '@angular/core';
-import { ResolveFn, Route } from '@angular/router';
+import { CanDeactivateFn, ResolveFn, Route } from '@angular/router';
 import {
   createFinanceRoutes,
   FINANCE_HOST_CONFIG,
@@ -20,6 +20,10 @@ import {
   BusinessApiService,
   type SiteConfigResponse,
 } from '@optimistic-tanuki/business-data-access';
+
+const confirmEditorExit: CanDeactivateFn<{
+  canLeave: (url: string) => boolean;
+}> = (editor, _route, _current, next) => editor.canLeave(next.url);
 
 const businessSiteConfigResolver: ResolveFn<SiteConfigResponse> = (route) =>
   inject(BusinessApiService).getSiteConfigForSlug(
@@ -51,6 +55,7 @@ const ownerChildren: Route[] = [
   },
   {
     path: 'site',
+    canDeactivate: [confirmEditorExit],
     loadComponent: () =>
       import('@optimistic-tanuki/business-portal-ui').then(
         (m) => m.BusinessSiteEditorPageComponent
@@ -293,6 +298,7 @@ export const appRoutes: Route[] = [
   },
   {
     path: 'owner/onboarding',
+    canDeactivate: [confirmEditorExit],
     canActivate: [businessAuthGuard],
     data: {
       editorMode: 'guided',

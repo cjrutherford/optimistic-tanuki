@@ -47,6 +47,12 @@ const KATEX_CSS_ID = 'otlearn-katex-css';
         line-height: 1.7;
         overflow-wrap: break-word;
       }
+      :host ::ng-deep summary {
+        cursor: pointer;
+        color: var(--lx-accent, currentColor);
+        font-weight: 600;
+        padding-block: 0.75rem;
+      }
       :host ::ng-deep :first-child {
         margin-top: 0;
       }

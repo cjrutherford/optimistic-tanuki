@@ -6,6 +6,7 @@ export const AssetCommands = {
   READ_ACCOUNT_EXPORT_CAPTURE: 'asset.export.read',
   RELEASE_ACCOUNT_EXPORT_CAPTURE: 'asset.export.release',
   CREATE: 'asset.create',
+  CREATE_VIDEO_MEDIA: 'asset.video.create',
   REMOVE: 'asset.remove',
   RETRIEVE: 'asset.retrieve',
   READ: 'asset.read',

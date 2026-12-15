@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { JSDOM } from 'jsdom';
+
 import DOMPurify from 'isomorphic-dompurify';
 
 @Injectable()
@@ -96,24 +96,6 @@ export class SanitizationService {
     };
 
     const sanitizedContent = this.purify.sanitize(content, config);
-    console.log('Content sanitized successfully');
-    console.log(`Sanitized Content: ${sanitizedContent}`);
-    const dom = new JSDOM(sanitizedContent);
-    const componentNodes = dom.window.document.querySelectorAll(
-      'div.angular-component-node'
-    );
-
-    componentNodes.forEach((node) => {
-      const componentId = node.getAttribute('componentid');
-      const instanceId = node.getAttribute('instanceid');
-      const data = node.getAttribute('data');
-      console.log(
-        `Found component node - componentId: ${componentId}, instanceId: ${instanceId} data: ${JSON.stringify(
-          data
-        )}`
-      );
-    });
-
     return sanitizedContent;
   }
 
@@ -200,7 +182,7 @@ export class SanitizationService {
       const match = content.match(pattern);
       if (match) {
         console.warn(`Malicious pattern detected: ${pattern}`);
-        console.warn(`Matching content: ${match}`);
+
         return true;
       }
     }

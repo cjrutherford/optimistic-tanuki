@@ -104,7 +104,8 @@ export class LeadsController {
     return this.leadsService.create(
       data.dto,
       data.context,
-      data.ownerNotificationRecipients
+      data.ownerNotificationRecipients,
+      data.intakeKey
     );
   }
 
@@ -234,6 +235,18 @@ export class LeadsController {
     }
   ) {
     return this.leadsService.createFlag(data.leadId, data.dto, data.context);
+  }
+
+  @MessagePattern({ cmd: LeadOnboardingCommands.EXPORT_DATA })
+  exportData(@Payload() context: LeadAuthContext) {
+    return this.leadsService.manageOpportunityData(context, 'export');
+  }
+
+  @MessagePattern({ cmd: LeadOnboardingCommands.RETAIN_DATA })
+  retainData(
+    @Payload() data: { context: LeadAuthContext; action: 'trim' | 'erase' }
+  ) {
+    return this.leadsService.manageOpportunityData(data.context, data.action);
   }
 
   @MessagePattern({ cmd: LeadOnboardingCommands.ANALYZE })

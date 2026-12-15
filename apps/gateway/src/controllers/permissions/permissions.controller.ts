@@ -1,4 +1,6 @@
 import {
+  BadRequestException,
+  Req,
   Body,
   Controller,
   Delete,
@@ -86,12 +88,24 @@ export class PermissionsController {
   @Put('app-scope/:id')
   async updateAppScope(
     @Param('id') id: string,
-    @Body() updateAppScopeDto: UpdateAppScopeDto
+    @Body() updateAppScopeDto: UpdateAppScopeDto,
+    @Req() request: { body: Record<string, unknown> }
   ) {
+    // The global validation pipe coerces objects to strings and "false" to true.
+    const raw = request.body;
+    if (
+      !raw ||
+      raw.id !== id ||
+      (raw.description !== undefined && typeof raw.description !== 'string') ||
+      (raw.name !== undefined && typeof raw.name !== 'string') ||
+      (raw.active !== undefined && typeof raw.active !== 'boolean')
+    ) {
+      throw new BadRequestException('Invalid app scope update');
+    }
     return await firstValueFrom(
       this.client.send(
         { cmd: AppScopeCommands.Update },
-        { id, ...updateAppScopeDto }
+        { ...updateAppScopeDto, id }
       )
     );
   }
@@ -146,7 +160,7 @@ export class PermissionsController {
     return await firstValueFrom(
       this.client.send(
         { cmd: PermissionCommands.Update },
-        { id, ...updatePermissionDto }
+        { ...updatePermissionDto, id }
       )
     );
   }
@@ -199,7 +213,7 @@ export class PermissionsController {
     @Body() updateRoleDto: UpdateRoleDto
   ) {
     return await firstValueFrom(
-      this.client.send({ cmd: RoleCommands.Update }, { id, ...updateRoleDto })
+      this.client.send({ cmd: RoleCommands.Update }, { ...updateRoleDto, id })
     );
   }
 

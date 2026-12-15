@@ -1,0 +1,39 @@
+{
+  "date": "2026-12-14",
+  "host": "tanuki-central",
+  "imageTag": "sha-5a76a43",
+  "recreated": ["admin-api"],
+  "otherFirstPartyContainersRecreated": 0,
+  "checksViaPublicConsole": {
+    "login": 201,
+    "session": 200,
+    "status/public": {
+      "http": 200,
+      "serviceCount": 49,
+      "knownIssue": "Legacy tag, app and provider counts still use defaults"
+    },
+    "deployment/health": {
+      "http": 200,
+      "scope": "endpoint response only"
+    },
+    "deployment/images": {
+      "http": 200,
+      "entries": 49
+    },
+    "oauth/providers": {
+      "http": 200,
+      "configured": 4
+    },
+    "oauth/apps": {
+      "http": 200,
+      "entries": 20
+    },
+    "logout": 201
+  },
+  "excluded": [
+    "OAuth authorization and callback",
+    "workspace writes",
+    "per-service readiness",
+    "rollout or reprovisioning"
+  ]
+}

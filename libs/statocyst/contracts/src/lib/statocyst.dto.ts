@@ -199,6 +199,7 @@ export interface StatocystRevokeDevicePayload {
   deviceId: string;
 }
 export interface StatocystListLibrariesPayload {
+  deviceKey?: string;
   actor: StatocystActor;
   since?: string;
 }

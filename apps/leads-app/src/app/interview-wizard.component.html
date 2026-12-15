@@ -4,6 +4,9 @@
   (click)="allowClose && closeModal()"
   (keydown.escape)="allowClose && closeModal()"
   role="dialog"
+  [attr.aria-label]="
+    showTopicReview ? 'Review generated topics' : 'Setup interview'
+  "
   aria-modal="true"
   tabindex="-1"
 >
@@ -11,7 +14,12 @@
     <ng-container *ngIf="showTopicReview; else interviewMode">
       <div class="modal-header">
         <h2>Review Generated Topics</h2>
-        <button *ngIf="allowClose" class="close-btn" (click)="closeModal()">
+        <button
+          *ngIf="allowClose"
+          class="close-btn"
+          aria-label="Close interview"
+          (click)="closeModal()"
+        >
           ×
         </button>
       </div>
@@ -55,6 +63,13 @@
           </div>
         </div>
 
+        <lib-checkbox
+          *ngIf="hasMapsTopics"
+          name="includeMapsTopics"
+          label="Include Google Maps topics. Searches require a configured API key and may incur charges."
+          [value]="includeMapsTopics"
+          (changeEvent)="includeMapsTopics = $event"
+        ></lib-checkbox>
         <div class="topic-cards">
           <div
             class="topic-card"
@@ -71,6 +86,9 @@
               </span>
             </div>
             <h3>{{ topic.name }}</h3>
+            <p *ngIf="hasMapsSource(topic)">
+              Google Maps {{ includeMapsTopics ? 'included' : 'excluded' }}
+            </p>
             <p class="topic-desc">{{ topic.description }}</p>
 
             <div class="topic-details">
@@ -99,7 +117,7 @@
           <otui-button
             variant="primary"
             (action)="confirmAndCreate()"
-            [disabled]="confirmingTopics"
+            [disabled]="confirmingTopics || !acceptedTopics.length"
           >
             {{
               confirmingTopics
@@ -114,7 +132,12 @@
     <ng-template #interviewMode>
       <div class="modal-header">
         <h2>Setup Interview</h2>
-        <button *ngIf="allowClose" class="close-btn" (click)="closeModal()">
+        <button
+          *ngIf="allowClose"
+          class="close-btn"
+          aria-label="Close interview"
+          (click)="closeModal()"
+        >
           ×
         </button>
       </div>

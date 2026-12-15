@@ -118,3 +118,14 @@ an unexpected message from someone you know — told you to.
 3. A VPN hides your traffic and location from your local network and provider, who are replaced, not removed, by the VPN provider; it does nothing about cookies, logins, or fingerprinting.
 4. Locking your device is still a simple, high-value habit — the value is in keeping it consistently on.
 5. Don't hand over an unlocked device for a narrow task if opening the specific screen first is practical.
+
+## Check your understanding
+
+You are stepping away from a laptop in a library. Which quick action protects the open documents?
+
+<details>
+<summary>Compare your answer</summary>
+
+Lock the screen before leaving and take the laptop with you if it would be unattended. Closing one browser tab leaves other work open.
+
+</details>

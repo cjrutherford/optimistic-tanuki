@@ -33,7 +33,7 @@ describe('BroadcastService behaviour', () => {
   beforeEach(() => {
     feedRepository = { findOne: jest.fn(), create: jest.fn(), save: jest.fn() };
     blockRepository = {
-      find: jest.fn(),
+      createQueryBuilder: jest.fn(),
       findOne: jest.fn(),
       create: jest.fn(),
       save: jest.fn(),
@@ -75,14 +75,28 @@ describe('BroadcastService behaviour', () => {
     });
 
     it('returns the schedule oldest-first', async () => {
-      (blockRepository.find as jest.Mock).mockResolvedValue([]);
+      const query = {
+        leftJoin: jest.fn().mockReturnThis(),
+        where: jest.fn().mockReturnThis(),
+        andWhere: jest.fn().mockReturnThis(),
+        orderBy: jest.fn().mockReturnThis(),
+        getMany: jest.fn().mockResolvedValue([]),
+      };
+      (blockRepository.createQueryBuilder as jest.Mock).mockReturnValue(query);
 
-      await service.getScheduleByCommunityId('community-1');
+      await expect(
+        service.getScheduleByCommunityId('community-1')
+      ).resolves.toEqual([]);
 
-      expect(blockRepository.find).toHaveBeenCalledWith({
-        where: { communityId: 'community-1' },
-        order: { startsAt: 'ASC' },
-      });
+      expect(query.where).toHaveBeenCalledWith(
+        'block.communityId = :communityId',
+        { communityId: 'community-1' }
+      );
+      expect(query.andWhere).toHaveBeenCalledWith(
+        expect.stringContaining('video.playbackAssetId IS NOT NULL'),
+        { visibility: 'public', ready: 'ready' }
+      );
+      expect(query.orderBy).toHaveBeenCalledWith('block.startsAt', 'ASC');
     });
   });
 

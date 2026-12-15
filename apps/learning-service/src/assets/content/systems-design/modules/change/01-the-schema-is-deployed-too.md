@@ -139,3 +139,14 @@ The next lesson in this module looks at where the migration file itself
 comes from, and why letting it be generated from the entities, rather than
 written by hand, closes off an entire class of mistakes before you get to
 the question of rollback at all.
+
+## Check your understanding
+
+During a rolling update, which versions must be able to use the database at the same time?
+
+<details>
+<summary>Compare your answer</summary>
+
+Both the old and new application versions. Verify that each can read and write against the transitional schema before retiring old fields.
+
+</details>

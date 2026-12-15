@@ -220,8 +220,13 @@ contactLeads:
       sourceLabel: HAI
     christopherrutherford-net:
       sourceLabel: Christopher Rutherford Net
+      # Isolate email-only intake from all individual/global user profiles.
+      profileId: 'public-intake:christopherrutherford-net'
+      notificationEmail: chris@christopherrutherford.net
     digital-homestead:
-      sourceLabel: Digital Homestead
+      sourceLabel: Digital Grange
+      profileId: 'public-intake:digital-homestead'
+      notificationEmail: chris@christopherrutherford.net
     business-site:
       sourceLabel: Business Site
 

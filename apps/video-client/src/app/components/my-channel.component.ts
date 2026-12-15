@@ -2,7 +2,11 @@ import { Component, inject, OnInit } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { Router } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
-import { VideoService } from '../services/video.service';
+import {
+  ButtonComponent,
+  StateMessageComponent,
+} from '@optimistic-tanuki/common-ui';
+import { ProcessingJob, VideoService } from '../services/video.service';
 import { ProfileService } from '../services/profile.service';
 import {
   ChannelDto,
@@ -18,14 +22,19 @@ import {
 @Component({
   selector: 'app-my-channel',
   standalone: true,
-  imports: [CommonModule, ChannelHeaderComponent, VideoGridComponent],
+  imports: [
+    CommonModule,
+    ButtonComponent,
+    StateMessageComponent,
+    ChannelHeaderComponent,
+    VideoGridComponent,
+  ],
   template: `
     <div class="my-channel">
       <div class="channel-header-section" *ngIf="channel">
         <channel-header
           [channel]="channel"
-          [isSubscribed]="false"
-          (subscribe)="onSubscribe($event)"
+          [showSubscription]="false"
         ></channel-header>
       </div>
 
@@ -62,6 +71,34 @@ import {
                 + Upload Video
               </button>
             </div>
+            <otui-state-message
+              *ngIf="statusError"
+              tone="warning"
+              [headline]="statusError"
+            />
+            <section *ngFor="let job of jobs" class="job" aria-live="polite">
+              <otui-state-message
+                [headline]="job.title"
+                [tone]="job.processingStatus === 'failed' ? 'warning' : 'info'"
+                [body]="
+                  job.processingStatus === 'failed'
+                    ? 'Processing failed. Retry if the service was interrupted. If it fails again, check the file before uploading another copy.'
+                    : 'Preparing your video for playback.'
+                "
+              />
+              <otui-button
+                *ngIf="job.processingStatus === 'failed'"
+                [disabled]="refreshing"
+                (action)="refreshJobs(job.id)"
+                >Retry processing</otui-button
+              >
+            </section>
+            <otui-button
+              *ngIf="jobs.length || statusError"
+              [disabled]="refreshing"
+              (action)="refreshJobs()"
+              >Refresh status</otui-button
+            >
             <video-grid
               [videos]="videos"
               (videoClick)="onVideoClick($event)"
@@ -82,7 +119,7 @@ import {
               <div class="stat-card">
                 <h3>Subscribers</h3>
                 <p class="stat-value">
-                  {{ channel?.subscriberCount || 0 | number }}
+                  {{ channel?.subscriberCount ?? '—' }}
                 </p>
               </div>
             </div>
@@ -245,6 +282,10 @@ import {
         opacity: 0.7;
       }
 
+      .job {
+        margin-block: 1rem;
+      }
+
       .workspace-actions {
         display: flex;
         gap: 1rem;
@@ -266,6 +307,28 @@ export class MyChannelComponent implements OnInit {
   activeTab: 'videos' | 'analytics' | 'programming' = 'videos';
   loading = true;
 
+  jobs: ProcessingJob[] = [];
+  refreshing = false;
+  statusError = '';
+  async refreshJobs(retryId?: string) {
+    if (this.refreshing || !this.channel) return;
+    this.refreshing = true;
+    this.statusError = '';
+    try {
+      if (retryId)
+        await firstValueFrom(this.videoService.retryProcessing(retryId));
+      const { jobs } = await firstValueFrom(
+        this.videoService.getProcessingJobs()
+      );
+      this.jobs = jobs.filter((job) => job.processingStatus !== 'ready');
+      this.videos = await this.videoService.getChannelVideos(this.channel.id);
+    } catch {
+      this.statusError = 'Could not update processing status. Try refreshing.';
+    } finally {
+      this.refreshing = false;
+    }
+  }
+
   async ngOnInit() {
     try {
       const profile = this.profileService.getCurrentUserProfile();
@@ -273,11 +336,16 @@ export class MyChannelComponent implements OnInit {
         const channels = await firstValueFrom(
           this.videoService.getUserChannels(profile.userId)
         );
-        if (channels.length > 0) {
-          this.channel = channels[0];
-          this.videos = await this.videoService.getChannelVideos(
-            this.channel.id
-          );
+        const owned = channels.find(
+          (channel) => channel.profileId === profile.id
+        );
+        if (owned) {
+          this.channel = owned;
+          this.videoService.getChannelSubscribers(owned.id).subscribe({
+            next: (rows) => (owned.subscriberCount = rows.length),
+            error: () => (owned.subscriberCount = undefined),
+          });
+          await this.refreshJobs();
           const slugOrId = this.channel.communitySlug ?? this.channel.id;
           this.feed = await firstValueFrom(
             this.videoService.getChannelFeed(slugOrId)
@@ -329,10 +397,6 @@ export class MyChannelComponent implements OnInit {
 
   goToUpload() {
     this.router.navigate(['/upload']);
-  }
-
-  onSubscribe(channelId: string) {
-    // User can't subscribe to their own channel
   }
 
   async scheduleFeaturedVideo() {

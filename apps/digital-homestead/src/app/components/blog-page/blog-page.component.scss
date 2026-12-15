@@ -6,9 +6,9 @@
 
 .blog-layout {
   display: grid;
-  grid-template-columns: 280px 1fr;
+  grid-template-columns: 280px minmax(0, 1fr);
   gap: 2rem;
-  width: calc(100vw - 250px);
+  width: 100%;
   min-height: calc(100vh - 100px);
 }
 
@@ -324,13 +324,21 @@
 
 // Responsive adjustments
 @media (max-width: 768px) {
+  .blog-page-container {
+    margin: 0;
+    padding: 0.5rem;
+  }
+  .blog-content {
+    padding: 0;
+  }
   .blog-layout {
-    grid-template-columns: 1fr;
+    gap: 0.5rem;
+    grid-template-columns: minmax(0, 1fr);
   }
 
   .blog-sidebar {
     position: static;
-    max-height: none;
+    max-height: 35vh;
     margin-bottom: 1rem;
   }
 

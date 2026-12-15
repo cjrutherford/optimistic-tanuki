@@ -14,6 +14,10 @@ export interface WorkspaceContextRequirement {
   path: string;
   strict?: boolean;
   optional?: boolean;
+  /** Explicit target for owner-console routes managing a business site. */
+  ownerConsoleScope?: 'business-site';
+  /** Resolve the console target from the authenticated owner's active workspaces. */
+  ownerConsoleOwned?: boolean;
   sourceService?: WorkspaceSourceService;
   resource?: 'member' | 'invite';
 }

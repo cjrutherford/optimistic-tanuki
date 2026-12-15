@@ -701,6 +701,210 @@ export class OptomisitcTanukiAPIService {
     });
   }
 
+  storeControllerCheckoutAvailability<TData = void>(
+    options?: HttpClientBodyOptions
+  ): Observable<TData>;
+  storeControllerCheckoutAvailability<TData = void>(
+    options?: HttpClientEventOptions
+  ): Observable<HttpEvent<TData>>;
+  storeControllerCheckoutAvailability<TData = void>(
+    options?: HttpClientResponseOptions
+  ): Observable<AngularHttpResponse<TData>>;
+  storeControllerCheckoutAvailability<TData = void>(
+    options?: HttpClientObserveOptions
+  ): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
+    if (options?.observe === 'events') {
+      return this.http.get<TData>(`/api/store/checkout/available`, {
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'events',
+      });
+    }
+
+    if (options?.observe === 'response') {
+      return this.http.get<TData>(`/api/store/checkout/available`, {
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'response',
+      });
+    }
+
+    return this.http.get<TData>(`/api/store/checkout/available`, {
+      ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+      observe: 'body',
+    });
+  }
+
+  storeControllerStartCheckout<TData = void>(
+    options?: HttpClientBodyOptions
+  ): Observable<TData>;
+  storeControllerStartCheckout<TData = void>(
+    options?: HttpClientEventOptions
+  ): Observable<HttpEvent<TData>>;
+  storeControllerStartCheckout<TData = void>(
+    options?: HttpClientResponseOptions
+  ): Observable<AngularHttpResponse<TData>>;
+  storeControllerStartCheckout<TData = void>(
+    options?: HttpClientObserveOptions
+  ): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
+    if (options?.observe === 'events') {
+      return this.http.post<TData>(`/api/store/checkout`, undefined, {
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'events',
+      });
+    }
+
+    if (options?.observe === 'response') {
+      return this.http.post<TData>(`/api/store/checkout`, undefined, {
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'response',
+      });
+    }
+
+    return this.http.post<TData>(`/api/store/checkout`, undefined, {
+      ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+      observe: 'body',
+    });
+  }
+
+  storeControllerReceipt<TData = void>(
+    id: string,
+    options?: HttpClientBodyOptions
+  ): Observable<TData>;
+  storeControllerReceipt<TData = void>(
+    id: string,
+    options?: HttpClientEventOptions
+  ): Observable<HttpEvent<TData>>;
+  storeControllerReceipt<TData = void>(
+    id: string,
+    options?: HttpClientResponseOptions
+  ): Observable<AngularHttpResponse<TData>>;
+  storeControllerReceipt<TData = void>(
+    id: string,
+    options?: HttpClientObserveOptions
+  ): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
+    if (options?.observe === 'events') {
+      return this.http.get<TData>(`/api/store/checkout/${id}`, {
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'events',
+      });
+    }
+
+    if (options?.observe === 'response') {
+      return this.http.get<TData>(`/api/store/checkout/${id}`, {
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'response',
+      });
+    }
+
+    return this.http.get<TData>(`/api/store/checkout/${id}`, {
+      ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+      observe: 'body',
+    });
+  }
+
+  storeControllerCheckoutOperation<TData = void>(
+    id: string,
+    operation: string,
+    options?: HttpClientBodyOptions
+  ): Observable<TData>;
+  storeControllerCheckoutOperation<TData = void>(
+    id: string,
+    operation: string,
+    options?: HttpClientEventOptions
+  ): Observable<HttpEvent<TData>>;
+  storeControllerCheckoutOperation<TData = void>(
+    id: string,
+    operation: string,
+    options?: HttpClientResponseOptions
+  ): Observable<AngularHttpResponse<TData>>;
+  storeControllerCheckoutOperation<TData = void>(
+    id: string,
+    operation: string,
+    options?: HttpClientObserveOptions
+  ): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
+    if (options?.observe === 'events') {
+      return this.http.post<TData>(
+        `/api/store/checkout/${id}/${operation}`,
+        undefined,
+        {
+          ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+          observe: 'events',
+        }
+      );
+    }
+
+    if (options?.observe === 'response') {
+      return this.http.post<TData>(
+        `/api/store/checkout/${id}/${operation}`,
+        undefined,
+        {
+          ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+          observe: 'response',
+        }
+      );
+    }
+
+    return this.http.post<TData>(
+      `/api/store/checkout/${id}/${operation}`,
+      undefined,
+      {
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'body',
+      }
+    );
+  }
+
+  storeControllerCheckoutOperator<TData = void>(
+    id: string,
+    operation: string,
+    options?: HttpClientBodyOptions
+  ): Observable<TData>;
+  storeControllerCheckoutOperator<TData = void>(
+    id: string,
+    operation: string,
+    options?: HttpClientEventOptions
+  ): Observable<HttpEvent<TData>>;
+  storeControllerCheckoutOperator<TData = void>(
+    id: string,
+    operation: string,
+    options?: HttpClientResponseOptions
+  ): Observable<AngularHttpResponse<TData>>;
+  storeControllerCheckoutOperator<TData = void>(
+    id: string,
+    operation: string,
+    options?: HttpClientObserveOptions
+  ): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
+    if (options?.observe === 'events') {
+      return this.http.post<TData>(
+        `/api/store/checkout-operator/${id}/${operation}`,
+        undefined,
+        {
+          ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+          observe: 'events',
+        }
+      );
+    }
+
+    if (options?.observe === 'response') {
+      return this.http.post<TData>(
+        `/api/store/checkout-operator/${id}/${operation}`,
+        undefined,
+        {
+          ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+          observe: 'response',
+        }
+      );
+    }
+
+    return this.http.post<TData>(
+      `/api/store/checkout-operator/${id}/${operation}`,
+      undefined,
+      {
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'body',
+      }
+    );
+  }
+
   /**
    * @summary Create an order
    */

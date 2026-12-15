@@ -103,7 +103,7 @@ export class PostService {
       }
 
       const postData = {
-        ...postInput,
+        authorId: postInput.authorId,
         ...(workspaceScope
           ? {
               workspaceId: workspaceScope.workspaceId,
@@ -302,6 +302,7 @@ export class PostService {
 
     if (updatePostDto.isDraft !== undefined) {
       updateData.isDraft = updatePostDto.isDraft;
+      if (updatePostDto.isDraft) updateData.publishedAt = null;
     }
 
     // Handle publish transition

@@ -1,4 +1,5 @@
 <div
+  [class.with-picker]="colorPicker"
   class="form-field"
   [class.label-top]="labelPosition === 'top'"
   [class.label-left]="labelPosition === 'left'"
@@ -7,6 +8,16 @@
 >
   @if (label) {
   <label class="form-label" [for]="inputId">{{ label }}</label>
+  } @if(colorPicker){
+  <input
+    type="color"
+    class="color-swatch"
+    [attr.aria-label]="'Pick ' + label"
+    [value]="swatchColor"
+    [disabled]="disabled"
+    (input)="onInput($event)"
+    (blur)="onTouched?.(value)"
+  />
   }
   <input
     class="form-control"

@@ -1,5 +1,6 @@
 import {
   Component,
+  PLATFORM_ID,
   Input,
   OnInit,
   OnChanges,
@@ -13,7 +14,7 @@ import {
   ElementRef,
   inject,
 } from '@angular/core';
-import { CommonModule } from '@angular/common';
+import { CommonModule, isPlatformBrowser } from '@angular/common';
 import DOMPurify from 'dompurify';
 import { forkJoin, of } from 'rxjs';
 import { catchError } from 'rxjs/operators';
@@ -89,7 +90,7 @@ const COMPONENT_MAP: Record<string, any> = {
       <header class="blog-header">
         <h1 class="blog-title">{{ title }}</h1>
         <div class="blog-meta">
-          <span class="blog-author">By {{ authorId }}</span>
+          <span class="blog-author">Digital Grange</span>
           <span class="blog-date" *ngIf="createdAt">{{
             createdAt | date : 'medium'
           }}</span>
@@ -112,6 +113,17 @@ const COMPONENT_MAP: Record<string, any> = {
         overflow: hidden;
       }
 
+      @media (max-width: 768px) {
+        .blog-viewer {
+          padding: 0.75rem;
+        }
+        .blog-viewer .blog-title {
+          font-size: 1.75rem;
+        }
+        .blog-viewer .blog-meta {
+          flex-wrap: wrap;
+        }
+      }
       .draft-banner {
         background-color: #fff3cd;
         color: #856404;
@@ -278,6 +290,7 @@ export class BlogViewerComponent
   private readonly componentPersistence = inject(ComponentPersistenceService);
 
   loading = signal(true);
+  private readonly browser = isPlatformBrowser(inject(PLATFORM_ID));
   sanitizedContent = '';
   private componentRefs: ComponentRef<any>[] = [];
   private storedComponents: BlogComponentDto[] = [];
@@ -310,7 +323,7 @@ export class BlogViewerComponent
    * Load component data from database
    */
   private async loadComponentData(): Promise<void> {
-    if (!this.postId) {
+    if (!this.browser || !this.postId) {
       this.storedComponents = [];
       this.loading.set(false);
       return;
@@ -321,7 +334,7 @@ export class BlogViewerComponent
         .getComponentsForPost(this.postId)
         .toPromise();
       this.storedComponents = components || [];
-      console.log('Loaded stored components:', this.storedComponents);
+
       this.loading.set(false);
 
       // Reconstruct components after data is loaded
@@ -345,6 +358,7 @@ export class BlogViewerComponent
    * Reconstruct Angular components using stored database data
    */
   private sanitizeContent(html: string): string {
+    if (!this.browser) return html; // Angular sanitizes the innerHTML binding on the server.
     return DOMPurify.sanitize(html, {
       ADD_ATTR: [
         'data-angular-component',
@@ -357,7 +371,7 @@ export class BlogViewerComponent
   }
 
   private reconstructComponents(): void {
-    if (!this.contentElement || !this.contentContainer) {
+    if (!this.browser || !this.contentElement || !this.contentContainer) {
       return;
     }
 

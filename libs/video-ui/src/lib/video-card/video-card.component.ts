@@ -20,6 +20,9 @@ import { Subscription } from 'rxjs';
     <div
       class="video-card"
       tabindex="0"
+      role="link"
+      [attr.aria-label]="video.title"
+      (keydown.space)="$event.preventDefault()"
       (click)="onCardClick()"
       (keydown.enter)="onCardClick()"
       (keyup.space)="onCardClick()"

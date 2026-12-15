@@ -43,8 +43,8 @@ export const DEFAULT_HARDWARE_TIERS: HardwareTier[] = [
     powerAndProtection:
       '12W draw. CyberPower CP685AVRG (685VA / 390W) pure sine-wave UPS with USB auto-shutdown daemon.',
     targetUsers: '10 to 50 users',
-    inStock: true,
-    stockStatus: 'In stock',
+    inStock: false,
+    stockStatus: 'Supplier stock unconfirmed',
     configuratorPreset: 'tier1',
   },
   {
@@ -62,8 +62,8 @@ export const DEFAULT_HARDWARE_TIERS: HardwareTier[] = [
     powerAndProtection:
       'APC Smart-UPS SMT1500C (1500VA / 1000W) pure sine-wave UPS with automated shutdown scripts.',
     targetUsers: '50 to 250 users',
-    inStock: true,
-    stockStatus: 'In stock',
+    inStock: false,
+    stockStatus: 'Supplier stock unconfirmed',
     configuratorPreset: 'tier2',
   },
   {
@@ -82,8 +82,8 @@ export const DEFAULT_HARDWARE_TIERS: HardwareTier[] = [
     powerAndProtection:
       'Redundant dual 650W Platinum power supplies + CyberPower OL2200RTXL2U (2000VA online double-conversion) rackmount UPS.',
     targetUsers: '250+ users, municipalities, commercial builders',
-    inStock: true,
-    stockStatus: 'Available on build order',
+    inStock: false,
+    stockStatus: 'Supplier stock unconfirmed',
     configuratorPreset: 'tier3',
   },
 ];
@@ -119,6 +119,9 @@ export class HardwareCatalogService {
     map(([tiers, configuratorUrl]) =>
       tiers.map((tier) => ({
         ...tier,
+        // A legacy catalog response is not proof of distributor inventory.
+        inStock: false,
+        stockStatus: 'Supplier stock unconfirmed',
         portalUrl: configuratorUrl
           ? withPreset(configuratorUrl, tier.configuratorPreset)
           : undefined,

@@ -6,7 +6,7 @@ import { test, expect } from '@playwright/test';
 
 const PROJECT_ID = '11111111-1111-4111-8111-111111111111';
 
-test('portal renders without demo content and validates project ids', async ({
+test('portal renders without demo content and hides unavailable project links', async ({
   page,
 }) => {
   await page.goto('/');
@@ -16,23 +16,13 @@ test('portal renders without demo content and validates project ids', async ({
   const body = await page.textContent('body');
   expect(body).not.toContain('demo-project');
 
-  await page.getByLabel('Open a project').fill('not-a-uuid');
   await expect(
-    page
-      .locator('.project-open-card')
-      .getByRole('button', { name: 'Open schedule' })
-  ).toBeDisabled();
-
-  await page
-    .getByLabel('Open a project')
-    .fill('11111111-1111-4111-8111-111111111111');
-  await page
-    .locator('.project-open-card')
-    .getByRole('button', { name: 'Open schedule' })
-    .click();
-  await expect(page).toHaveURL(
-    '/projects/11111111-1111-4111-8111-111111111111/milestones'
-  );
+    page.getByText('Projects unavailable. Check your sign-in and connection.')
+  ).toBeVisible();
+  await expect(page.locator('input')).toHaveCount(0);
+  await expect(
+    page.getByRole('button', { name: 'Schedule and history' })
+  ).toHaveCount(0);
 });
 
 test('milestones show unavailable state, never fabricated rows', async ({
@@ -62,7 +52,9 @@ test('photo locker starts empty without claiming sealed evidence', async ({
 }) => {
   await page.goto(`/projects/${PROJECT_ID}/photos`);
   await expect(
-    page.getByText('No inspection photos are sealed for this project yet.')
+    page.getByText(
+      'Inspection history unavailable. Check your access and connection.'
+    )
   ).toBeVisible();
   await expect(page.locator('.photo-card')).toHaveCount(0);
   await expect(page.locator('.photo-hash')).toHaveCount(0);

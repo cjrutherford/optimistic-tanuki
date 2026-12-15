@@ -133,3 +133,14 @@ individually, would be a fine candidate for an atomic on its own.
 3. Atomics are typically faster than a lock because nothing ever blocks — there is no incomplete state to collide with
 4. Atomics make one operation indivisible; they cannot make two operations behave as one
 5. Check-then-act logic built entirely out of atomic pieces can still be a race condition: reach for a mutex once correctness spans more than a single operation
+
+## Check your understanding
+
+Two workers each read 7, add one and write 8. What should the final count be, and why is it wrong?
+
+<details>
+<summary>Compare your answer</summary>
+
+It should be 9. Both updates used the same starting value. Use one atomic increment or protect the entire read, modify and write operation.
+
+</details>

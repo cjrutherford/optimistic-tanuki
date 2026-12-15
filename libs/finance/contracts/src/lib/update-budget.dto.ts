@@ -1,9 +1,23 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { Type } from 'class-transformer';
-import { IsString, IsNumber, IsBoolean, IsOptional } from 'class-validator';
+import {
+  Matches,
+  IsString,
+  IsNumber,
+  IsBoolean,
+  IsOptional,
+} from 'class-validator';
 import { FinanceWorkspace } from './finance-workspace.type';
 
 export class UpdateBudgetDto {
+  @ApiPropertyOptional({
+    description: 'Currency code; legacy amounts are USD',
+    default: 'USD',
+  })
+  @IsOptional()
+  @Matches(/^[A-Z]{3}$/)
+  currency?: string;
+
   @ApiPropertyOptional({
     description: 'The name of the budget',
     required: false,

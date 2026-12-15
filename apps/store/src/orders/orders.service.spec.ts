@@ -216,7 +216,15 @@ describe('OrdersService', () => {
       });
       expect(query.where).toHaveBeenCalledWith(
         'LOWER(o.status) NOT IN (:...closed)',
-        { closed: ['complete', 'completed', 'fulfilled', 'cancelled'] }
+        {
+          closed: [
+            'complete',
+            'completed',
+            'fulfilled',
+            'cancelled',
+            'refunded',
+          ],
+        }
       );
       expect(orderRepository.find).not.toHaveBeenCalled();
     });

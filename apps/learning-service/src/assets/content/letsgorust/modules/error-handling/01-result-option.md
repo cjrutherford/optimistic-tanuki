@@ -2,6 +2,12 @@
 
 Rust handles errors and absence of values with `Result<T, E>` and `Option<T>`.
 
+## Read the syntax
+
+In `Option<usize>` the angle brackets name the possible payload. Some carries the index and None indicates no match. A Result carries either a success value or information about a failure.
+
+The question mark after an expression unwraps success or returns early with a compatible failure. It does not panic like an unsuccessful unwrap. Look at the surrounding function’s return type to see where that failure can go.
+
 ## Option<T>
 
 `Option` represents a value that may or may not exist:
@@ -95,3 +101,14 @@ fn read_file(path: &str) -> Result<String, io::Error> {
 ```
 
 > **Challenge**: Implement a safe division function using Result.
+
+## Practice · Keep two kinds of absence separate
+
+A settings lookup can find no timeout, a valid number or invalid text. Sketch a return type that lets callers apply a default only when the setting is absent.
+
+<details>
+<summary>Walk through the result</summary>
+
+Use `Result<Option<u32>, ParseIntError>`. Mapping parse over an Option and calling transpose puts the error outside. Check None, "0" and "slow". Treating all failures as None would hide a broken configuration.
+
+</details>

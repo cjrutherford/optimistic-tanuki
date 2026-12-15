@@ -1,0 +1,18 @@
+{
+  "id": "nashville-ga-council-2026-12-14",
+  "tenantId": "nashville-ga-trial",
+  "meetingBody": "city-council",
+  "url": "https://www.nashvillega.com/AgendaCenter/ViewFile/Agenda/_12142026-47",
+  "reviewedImage": {
+    "sha256": "774ca43b456a24f56d6382e6f598c18d4627ac6146b05f87f70f092808dc622f",
+    "title": "Nashville, Georgia · City Council regular session",
+    "meetingDate": "2026-12-14T18:00:00-05:00",
+    "venue": "City Council Chambers, 405 W Washington Ave, Nashville, GA 31639",
+    "items": [
+      "November Ripple item presented by Derrick Cooper",
+      "December Ripple item presented by Darren Cooper",
+      "Dupont Pines natural gas agreement",
+      "Water Department request to purchase a wastewater sampler"
+    ]
+  }
+}

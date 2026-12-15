@@ -15,7 +15,7 @@ import { CivicApiService } from '../../services/civic-api.service';
       <h1 class="page-title">Council and commission agendas</h1>
       <p class="page-lead">
         Searchable archive of city council and planning commission meetings.
-        Summaries are extracted automatically from the published agenda text.
+        Review the official agenda for full details and any changes.
       </p>
 
       <form
@@ -31,7 +31,7 @@ import { CivicApiService } from '../../services/civic-api.service';
             class="search-input"
             [(ngModel)]="searchText"
             name="searchText"
-            placeholder="Rezoning, variance, Bull Street..."
+            placeholder="Search by topic or street…"
             autocomplete="off"
           />
         </label>
@@ -61,17 +61,63 @@ import { CivicApiService } from '../../services/civic-api.service';
           <header class="agenda-header">
             <span class="body-pill">{{ bodyLabel(agenda) }}</span>
             <time class="meeting-date" [attr.datetime]="agenda.meetingDate">
-              {{ agenda.meetingDate | date : 'mediumDate' }}
+              {{
+                agenda.reviewedMeetingDate
+                  ? localTime(agenda.reviewedMeetingDate)
+                  : (agenda.meetingDate | date : 'mediumDate')
+              }}
             </time>
           </header>
           <h2 class="agenda-title">{{ agenda.title }}</h2>
-          <ol class="item-list">
+          @if(agenda.sourceUrl && agenda.meetingVenue){
+          <p class="source-info">
+            Reviewed summary of numbered business ·
+            <a
+              [href]="agenda.sourceUrl"
+              rel="noopener noreferrer"
+              target="_blank"
+              >Official agenda</a
+            >
+          </p>
+          <p class="source-info">
+            {{ agenda.meetingVenue }} ·
+            <a
+              [href]="mapUrl(agenda.meetingVenue)"
+              target="_blank"
+              rel="noopener noreferrer"
+              >View meeting location on map</a
+            >
+          </p>
+          @if (meetingMaps.get(agenda.meetingVenue); as map) {
+          <figure class="meeting-map">
+            <a [attr.href]="'agendas#business-' + agenda.id">
+              <img
+                [src]="map"
+                width="640"
+                height="440"
+                [alt]="
+                  'View agenda items for ' +
+                  agenda.title +
+                  ' at ' +
+                  agenda.meetingVenue
+                "
+              />
+            </a>
+            <figcaption>
+              Approximate meeting location · U.S. Census Bureau street data.
+              Select the map to jump to agenda items.
+            </figcaption>
+          </figure>
+          } }
+          <ol class="item-list" [id]="'business-' + agenda.id" tabindex="-1">
             <li *ngFor="let item of agenda.items" class="agenda-item">
               <strong *ngIf="item.itemNumber" class="item-number">
                 {{ item.itemNumber }}.
               </strong>
               <span class="item-title">{{ item.title }}</span>
-              <p class="item-summary">{{ item.summary }}</p>
+              <p *ngIf="item.summary" class="item-summary">
+                {{ item.summary }}
+              </p>
             </li>
           </ol>
         </article>
@@ -171,6 +217,25 @@ import { CivicApiService } from '../../services/civic-api.service';
         padding: 12px 16px;
         margin-bottom: 16px;
         font-weight: 600;
+      }
+      .meeting-map {
+        margin: 1rem 0;
+        max-width: 32rem;
+      }
+      .meeting-map img {
+        width: 100%;
+        height: auto;
+      }
+      .meeting-map figcaption {
+        line-height: 1.5;
+      }
+      .source-info {
+        overflow-wrap: anywhere;
+        line-height: 1.6;
+      }
+      .source-info a {
+        color: inherit;
+        text-decoration: underline;
       }
       .agenda-list {
         display: flex;
@@ -277,6 +342,26 @@ export class AgendasPageComponent implements OnInit {
     return agenda.meetingBody === 'planning-commission'
       ? 'Planning commission'
       : 'City council';
+  }
+
+  // Only display a reviewed map for an exact venue and locality match.
+  readonly meetingMaps = new Map([
+    [
+      'City Council Chambers, 405 W Washington Ave, Nashville, GA 31639',
+      '/meeting-maps/nashville-ga-council.svg',
+    ],
+  ]);
+
+  localTime(value: string) {
+    return value.slice(0, 10) + ' · ' + value.slice(11, 16) + ' local time';
+  }
+
+  mapUrl(venue: string) {
+    const address = venue.replace(/^City Council Chambers, /, '');
+    return (
+      'https://www.google.com/maps/search/?api=1&query=' +
+      encodeURIComponent(address || venue)
+    );
   }
 
   private load(): void {

@@ -431,6 +431,11 @@
       "name": "configurable_client_owner",
       "description": "Configurable-client workspace owner for app configuration",
       "appScope": "configurable-client"
+    },
+    {
+      "name": "digital_grange_moderator",
+      "description": "Manage Digital Grange forum reports and topics",
+      "appScope": "digital-homestead"
     }
   ],
   "permissions": [
@@ -3362,6 +3367,15 @@
       "appScope": "business-site"
     },
     {
+      "name": "blog.post.publish",
+      "description": "Publish workspace Blog posts",
+      "active": true,
+      "resource": "blog.post",
+      "action": "publish",
+      "targetId": null,
+      "appScope": "business-site"
+    },
+    {
       "name": "app-config.create",
       "description": "Create configurable-client app configurations",
       "active": true,
@@ -3720,6 +3734,80 @@
       "active": true,
       "resource": "registry",
       "action": "manage",
+      "appScope": "owner-console"
+    },
+    {
+      "name": "forum.topic.create",
+      "description": "Create forum topic",
+      "resource": "topic",
+      "action": "create",
+      "targetId": null,
+      "appScope": "digital-homestead"
+    },
+    {
+      "name": "forum.thread.create",
+      "description": "Create forum thread",
+      "resource": "thread",
+      "action": "create",
+      "targetId": null,
+      "appScope": "digital-homestead"
+    },
+    {
+      "name": "forum.post.create",
+      "description": "Create forum post",
+      "resource": "post",
+      "action": "create",
+      "targetId": null,
+      "appScope": "digital-homestead"
+    },
+    {
+      "name": "forum.moderate",
+      "description": "Review reports and moderate Digital Grange forum content",
+      "resource": "forum",
+      "action": "moderate",
+      "targetId": null,
+      "appScope": "digital-homestead"
+    },
+    {
+      "name": "contact-leads.read",
+      "description": "Read contact leads",
+      "resource": "contact-leads",
+      "action": "read",
+      "appScope": "owner-console"
+    },
+    {
+      "name": "contact-leads.update",
+      "description": "Update contact leads",
+      "resource": "contact-leads",
+      "action": "update",
+      "appScope": "owner-console"
+    },
+    {
+      "name": "contact-leads.respond",
+      "description": "Respond contact leads",
+      "resource": "contact-leads",
+      "action": "respond",
+      "appScope": "owner-console"
+    },
+    {
+      "name": "store.resource.create",
+      "description": "Create store resources",
+      "resource": "store.resource",
+      "action": "create",
+      "appScope": "owner-console"
+    },
+    {
+      "name": "store.resource.update",
+      "description": "Update store resources",
+      "resource": "store.resource",
+      "action": "update",
+      "appScope": "owner-console"
+    },
+    {
+      "name": "store.resource.delete",
+      "description": "Delete store resources",
+      "resource": "store.resource",
+      "action": "delete",
       "appScope": "owner-console"
     }
   ],
@@ -8210,6 +8298,11 @@
       "permissionAppScope": "business-site"
     },
     {
+      "role": "business_site_owner",
+      "permission": "blog.post.publish",
+      "permissionAppScope": "business-site"
+    },
+    {
       "role": "configurable_client_owner",
       "permission": "app-config.create",
       "permissionAppScope": "configurable-client"
@@ -8688,6 +8781,116 @@
       "role": "system_admin",
       "permission": "videos.video.update",
       "permissionAppScope": "global"
+    },
+    {
+      "role": "digital_standard_user",
+      "permission": "forum.thread.create",
+      "permissionAppScope": "digital-homestead"
+    },
+    {
+      "role": "digital_standard_user",
+      "permission": "forum.post.create",
+      "permissionAppScope": "digital-homestead"
+    },
+    {
+      "role": "digital_homesteader",
+      "permission": "forum.thread.create",
+      "permissionAppScope": "digital-homestead"
+    },
+    {
+      "role": "digital_homesteader",
+      "permission": "forum.post.create",
+      "permissionAppScope": "digital-homestead"
+    },
+    {
+      "role": "digital_follower",
+      "permission": "forum.thread.create",
+      "permissionAppScope": "digital-homestead"
+    },
+    {
+      "role": "digital_follower",
+      "permission": "forum.post.create",
+      "permissionAppScope": "digital-homestead"
+    },
+    {
+      "role": "digital_grange_moderator",
+      "permission": "forum.thread.create",
+      "permissionAppScope": "digital-homestead"
+    },
+    {
+      "role": "digital_grange_moderator",
+      "permission": "forum.post.create",
+      "permissionAppScope": "digital-homestead"
+    },
+    {
+      "role": "digital_grange_moderator",
+      "permission": "forum.topic.create",
+      "permissionAppScope": "digital-homestead"
+    },
+    {
+      "role": "digital_grange_moderator",
+      "permission": "forum.moderate",
+      "permissionAppScope": "digital-homestead"
+    },
+    {
+      "role": "owner_console_owner",
+      "permission": "contact-leads.read",
+      "permissionAppScope": "owner-console"
+    },
+    {
+      "role": "owner_console_owner",
+      "permission": "contact-leads.update",
+      "permissionAppScope": "owner-console"
+    },
+    {
+      "role": "owner_console_owner",
+      "permission": "contact-leads.respond",
+      "permissionAppScope": "owner-console"
+    },
+    {
+      "role": "owner_console_owner",
+      "permission": "store.resource.create",
+      "permissionAppScope": "owner-console"
+    },
+    {
+      "role": "owner_console_owner",
+      "permission": "store.resource.update",
+      "permissionAppScope": "owner-console"
+    },
+    {
+      "role": "owner_console_owner",
+      "permission": "store.resource.delete",
+      "permissionAppScope": "owner-console"
+    },
+    {
+      "role": "owner",
+      "permission": "contact-leads.read",
+      "permissionAppScope": "owner-console"
+    },
+    {
+      "role": "owner",
+      "permission": "contact-leads.update",
+      "permissionAppScope": "owner-console"
+    },
+    {
+      "role": "owner",
+      "permission": "contact-leads.respond",
+      "permissionAppScope": "owner-console"
+    },
+    {
+      "role": "owner",
+      "permission": "store.resource.create",
+      "permissionAppScope": "owner-console"
+    },
+    {
+      "role": "owner",
+      "permission": "store.resource.update",
+      "permissionAppScope": "owner-console"
+    },
+    {
+      "role": "owner",
+      "permission": "store.resource.delete",
+      "permissionAppScope": "owner-console"
     }
   ]
 }

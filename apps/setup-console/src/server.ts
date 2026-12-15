@@ -212,6 +212,40 @@ app.post('/api/setup/validate', async (_req, res) => {
   res.json(await setup.validate());
 });
 
+// Never fall through to Compose for an imported Kubernetes or mixed target.
+app.post(
+  [
+    '/api/setup/build',
+    '/api/setup/infra',
+    '/api/setup/db',
+    '/api/setup/deploy',
+    '/api/setup/deploy-all',
+    '/api/setup/activate',
+  ],
+  async (_req, res, next) => {
+    try {
+      const { environment } = await setup.loadConfig();
+      if (
+        environment.targets.length !== 1 ||
+        environment.targets[0] !== 'compose'
+      ) {
+        res.status(409).json({
+          success: false,
+          message: 'Setup Console launches Docker Compose only.',
+        });
+        return;
+      }
+    } catch {
+      res.status(409).json({
+        success: false,
+        message: 'Save a valid deployment configuration before launching.',
+      });
+      return;
+    }
+    next();
+  }
+);
+
 app.post('/api/setup/build', async (_req, res) => {
   res.json(await setup.buildImages());
 });

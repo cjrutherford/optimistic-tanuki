@@ -36,15 +36,8 @@ export const challenges: CodeChallenge[] = [
     starterCode: `fn main() {
     // Your code here
 }`,
-    testCode: `
-#[cfg(test)]
-mod tests {
-    #[test]
-    fn test_compiles() {
-        // Just compiling is enough for this challenge
-        assert!(true);
-    }
-}`,
+    testCode: '',
+    expectedOutput: 'Hello, Rustacean!',
     hints: [
       'Use the println! macro to print text.',
       'println!("text") prints text followed by a newline.',
@@ -597,7 +590,10 @@ mod tests {
         assert!((result - 98.6).abs() < 0.01, "Expected ~98.6, got {}", result);
     }
 }`,
-    testCode: ``,
+    testCode: `#[test]
+fn course_checks() {
+    for (c, f) in [(-40.0, -40.0), (0.0, 32.0), (37.5, 99.5), (100.0, 212.0)] { assert!((celsius_to_fahrenheit(c) - f).abs() < 1e-8); }
+}`,
     hints: [
       'The formula is: F = C * 9.0/5.0 + 32.0',
       'Make sure to use floating point arithmetic (9.0/5.0, not 9/5).',
@@ -644,7 +640,10 @@ mod tests {
         assert_eq!(fibonacci(10), 55);
     }
 }`,
-    testCode: ``,
+    testCode: `#[test]
+fn course_checks() {
+    for (n, value) in [(0,0), (1,1), (2,1), (7,13), (12,144)] { assert_eq!(fibonacci(n), value); }
+}`,
     hints: [
       'Handle the base cases: if n == 0 return 0, if n == 1 return 1.',
       'For n > 1: return fibonacci(n-1) + fibonacci(n-2)',

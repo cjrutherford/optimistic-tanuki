@@ -19,7 +19,7 @@ export interface ScheduleConfig {
   generatedLocalitiesDir: string;
   /** Kill switch (DAYLIGHT_SCHEDULE_ENABLED, default true): false means no ticks, no pipeline runs. */
   scheduleEnabled: boolean;
-  /** Most towns one tick runs (PIPELINE_MAX_TOWNS_PER_TICK), least recently run first. */
+  /** Most towns one tick runs (PIPELINE_MAX_TOWNS_PER_TICK), oldest first within each cadence. */
   maxTownsPerTick: number;
   /** Towns run at once within a tick (PIPELINE_CONCURRENCY). */
   concurrency: number;

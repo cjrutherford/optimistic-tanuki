@@ -13,3 +13,7 @@ export const NEXUS_SUBMIT_CHANGE_ORDER = 'nexus.submit_change_order';
 export const NEXUS_GET_CHANGE_ORDERS = 'nexus.get_change_orders';
 export const NEXUS_GET_CHANGE_ORDER_DOCUMENT =
   'nexus.get_change_order_document';
+export const NEXUS_LIST_PROJECTS = 'nexus.list_projects';
+export const NEXUS_HISTORY = 'nexus.history';
+export const NEXUS_GET_PHOTOS = 'nexus.get_photos';
+export const NEXUS_TRANSITION = 'nexus.transition';

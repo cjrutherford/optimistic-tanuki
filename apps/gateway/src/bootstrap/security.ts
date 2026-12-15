@@ -275,6 +275,15 @@ export const enforceTrustedBrowserOrigins = (
   next: NextFunction,
   trustedOrigins = parseConfiguredOrigins()
 ): void => {
+  // Registered player origins have already been handled by statocystOAuthCors.
+  // Reject other untrusted preflights before the CORS callback raises a 500.
+  if (request.method === 'OPTIONS' && request.path.startsWith('/api/oauth/')) {
+    const origin = request.get('origin');
+    if (origin && !isAllowedOrigin(origin, trustedOrigins)) {
+      response.status(403).json({ message: 'Browser origin is not allowed.' });
+      return;
+    }
+  }
   if (shouldRejectBrowserMutation(request, trustedOrigins)) {
     response.status(403).json({
       message: 'Cross-site browser mutations are not allowed.',

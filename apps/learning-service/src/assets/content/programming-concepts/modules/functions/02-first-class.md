@@ -158,3 +158,14 @@ signature includes another function as a parameter or a return type.
    caller without adding an interface or a class.
 4. A function returned from another function usually needs to remember
    something from its birthplace; how it remembers is the next lesson.
+
+## Check your understanding
+
+How could one list sorter support both shortest name first and alphabetical order?
+
+<details>
+<summary>Compare your answer</summary>
+
+Pass a comparison function as an argument. The sorter decides when to compare two names and the supplied function decides their order.
+
+</details>

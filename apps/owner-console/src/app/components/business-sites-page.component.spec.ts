@@ -63,6 +63,11 @@ describe('BusinessSitesPageComponent', () => {
     ) as HTMLAnchorElement;
     expect(link.textContent).toContain('Open catalog');
     expect(link.getAttribute('href')).toContain('slug=bakery');
+    expect(
+      fixture.nativeElement
+        .querySelector('a[href*="/store/products"]')
+        .getAttribute('href')
+    ).toContain('slug=bakery');
   });
 
   it('does not offer a catalog for a community', () => {

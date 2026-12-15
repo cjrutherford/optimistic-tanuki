@@ -1,10 +1,20 @@
 # Hello World in TypeScript
 
-Welcome to TypeScript! In this first lesson, you'll write your very first TypeScript program and understand what makes TypeScript different from JavaScript.
+## Why learn TypeScript?
+
+TypeScript lets a team describe what JavaScript code expects before it runs. Imagine a function that greets a customer. The user interface has a name, a number and a date. If the function requests a string, the editor can warn when you accidentally pass the number. It can also show every call that needs attention when the function changes.
+
+TypeScript usually checks an object by its shape. A function that needs a string field named name can work with objects from different sources as long as they provide that field. This works well with JavaScript libraries and gradual migration. The trade-off is that the checker can only use the information it has. Incoming JSON still needs validation.
+
+## How this program runs
+
+Start with a .ts file. A type checker reads the declarations and follows the values through expressions. In a conventional build, a compiler or bundler removes type-only syntax and emits JavaScript. A browser or Node.js then executes that JavaScript. This course’s runner uses a compiler followed by Node.js.
+
+Keep the two jobs separate in your head. Checking can report an incorrect call. Emitting can still produce JavaScript unless your build stops on diagnostics. At execution time the annotation itself is gone. A JavaScript caller cannot see a TypeScript interface to enforce it.
 
 ## What is TypeScript?
 
-TypeScript is a **statically typed superset of JavaScript** developed by Microsoft. Every valid JavaScript program is also valid TypeScript — TypeScript simply adds optional type annotations on top.
+TypeScript is a **statically typed superset of JavaScript** developed by Microsoft. You can bring JavaScript into a TypeScript project gradually. Valid JavaScript can still produce type errors. Compare these two versions in separate files, since they define the same function.
 
 ```typescript
 // JavaScript
@@ -18,7 +28,29 @@ function greet(name: string): string {
 }
 ```
 
-The type annotation `: string` tells TypeScript that `name` must be a string and that the function returns a string. If you accidentally pass a number, TypeScript will catch the mistake **before your code ever runs**.
+## Read the syntax
+
+| In the program                         | How to read it                                                                                                            |
+| -------------------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
+| `function greet(name: string): string` | Name the function greet. The first colon says what the argument must be. The second says what the function returns.       |
+| `{ }`                                  | Group the statements in the body. Defining the function does not call it.                                                 |
+| `return 'Hello, ' + name;`             | Join two strings and give the resulting string back to the caller. The semicolon ends the statement.                      |
+| `greet("Ada")`                         | Call the function with a string literal. A literal is a value written directly in the source. The result is "Hello, Ada". |
+
+## Predict before you run
+
+In the typed version try `greet(42)`. Then imagine removing the annotations and calling the resulting JavaScript. Why can one tool object while the other still produces a greeting?
+
+<details>
+<summary>Check the reasoning</summary>
+
+The checker compares number with string and flags the call. JavaScript string concatenation converts the number to text. That accidental conversion can hide an error, especially if a later version of greet calls a string method on the argument.
+
+</details>
+
+Further reading in the [language documentation](https://www.typescriptlang.org/docs/handbook/typescript-from-scratch.html).
+
+The type annotation `: string` tells TypeScript that `name` must be a string and that the function returns a string. If you accidentally pass a number, the type checker reports the mismatch. A build must be configured to stop on errors if you want to prevent execution.
 
 ## Your First Program
 
@@ -91,7 +123,7 @@ npx tsc hello.ts
 npx tsx hello.ts
 ```
 
-On this site, the **Run** button handles compilation automatically — you can focus on learning!
+In the Practice editor, use **Run** to see the output of your program. Use **Submit** when you want to check it against the exercise requirements.
 
 ## Turn On Strict Mode First
 
@@ -140,4 +172,4 @@ the course. This is the one setting worth turning on before you understand it.
 
 You've taken your first step into TypeScript! In the next lesson, you'll explore variables and the TypeScript type system in depth.
 
-**Quick tip:** Throughout this course, every code example is runnable. Click "Run" to see the output right in your browser.
+**Try it:** Change the greeting in the Practice editor and predict what will appear. Run the program and compare the result with your prediction. Examples in the reading are for reference. Some are fragments that need the rest of a project to run.

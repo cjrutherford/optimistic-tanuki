@@ -1,3 +1,6 @@
+import { MapsClient } from './maps-client';
+import { DataSource } from 'typeorm';
+import { discoveryBudget, DiscoveryRequestBudget } from './discovery-http';
 import { ConfigService } from '@nestjs/config';
 import { LeadDiscoverySource } from '@optimistic-tanuki/models/leads-contracts';
 import { LeadTopic } from '@optimistic-tanuki/models/leads-entities';
@@ -5,6 +8,13 @@ import { GoogleMapsDiscoveryProvider } from './google-maps-discovery.provider';
 
 describe('GoogleMapsDiscoveryProvider', () => {
   const originalFetch = global.fetch;
+
+  beforeEach(() => {
+    const budget = new DiscoveryRequestBudget();
+    jest
+      .spyOn(discoveryBudget, 'reserve')
+      .mockImplementation(budget.reserve.bind(budget));
+  });
 
   afterEach(() => {
     global.fetch = originalFetch;
@@ -97,13 +107,21 @@ describe('GoogleMapsDiscoveryProvider', () => {
           }),
       }) as typeof fetch;
 
-    const provider = new GoogleMapsDiscoveryProvider({
-      get: jest.fn().mockReturnValue({
-        enabled: true,
-        apiKey: 'test-key',
-        maxResults: 10,
-      }),
-    } as unknown as ConfigService);
+    const provider = new GoogleMapsDiscoveryProvider(
+      {
+        get: jest.fn().mockReturnValue({
+          enabled: true,
+          apiKey: 'test-key',
+          maxResults: 10,
+        }),
+      } as unknown as ConfigService,
+      new MapsClient(
+        {
+          query: jest.fn().mockResolvedValue([{ requests: 1 }]),
+        } as unknown as DataSource,
+        { get: () => 100 } as unknown as ConfigService
+      )
+    );
 
     const result = await provider.search(topic);
 
@@ -164,13 +182,21 @@ describe('GoogleMapsDiscoveryProvider', () => {
         }),
     }) as typeof fetch;
 
-    const provider = new GoogleMapsDiscoveryProvider({
-      get: jest.fn().mockReturnValue({
-        enabled: true,
-        apiKey: 'test-key',
-        maxResults: 10,
-      }),
-    } as unknown as ConfigService);
+    const provider = new GoogleMapsDiscoveryProvider(
+      {
+        get: jest.fn().mockReturnValue({
+          enabled: true,
+          apiKey: 'test-key',
+          maxResults: 10,
+        }),
+      } as unknown as ConfigService,
+      new MapsClient(
+        {
+          query: jest.fn().mockResolvedValue([{ requests: 1 }]),
+        } as unknown as DataSource,
+        { get: () => 100 } as unknown as ConfigService
+      )
+    );
 
     const result = await provider.search(topic);
 
@@ -211,13 +237,21 @@ describe('GoogleMapsDiscoveryProvider', () => {
   } as unknown as LeadTopic;
 
   const buildProvider = () =>
-    new GoogleMapsDiscoveryProvider({
-      get: jest.fn().mockReturnValue({
-        enabled: true,
-        apiKey: 'test-key',
-        maxResults: 10,
-      }),
-    } as unknown as ConfigService);
+    new GoogleMapsDiscoveryProvider(
+      {
+        get: jest.fn().mockReturnValue({
+          enabled: true,
+          apiKey: 'test-key',
+          maxResults: 10,
+        }),
+      } as unknown as ConfigService,
+      new MapsClient(
+        {
+          query: jest.fn().mockResolvedValue([{ requests: 1 }]),
+        } as unknown as DataSource,
+        { get: () => 100 } as unknown as ConfigService
+      )
+    );
 
   // Text Search carries ratings and review counts but never website, phone or
   // opening hours; those come from a follow-up Place Details request. The
@@ -233,6 +267,14 @@ describe('GoogleMapsDiscoveryProvider', () => {
         })
       )
       .mockResolvedValueOnce(jsonOnce({ results: [place] }));
+
+  it('reports an exhausted budget without a paid request', async () => {
+    global.fetch = jest.fn();
+    for (let i = 0; i < 10; i++) discoveryBudget.reserve('google-maps');
+    const result = await buildProvider().search(gapTopic);
+    expect(global.fetch).not.toHaveBeenCalled();
+    expect(result.warnings.join(' ')).toContain('rate limit');
+  });
 
   it('names the presence gaps that make a business worth pitching to', async () => {
     global.fetch = geocodeThenSearch({

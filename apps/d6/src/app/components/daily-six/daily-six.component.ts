@@ -2,7 +2,11 @@ import { Component, inject, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
-import { CardComponent, ButtonComponent } from '@optimistic-tanuki/common-ui';
+import {
+  CardComponent,
+  ButtonComponent,
+  ModalComponent,
+} from '@optimistic-tanuki/common-ui';
 import { StepperComponent } from '../stepper/stepper.component';
 import { StepType } from '../stepper/stepper.types';
 import {
@@ -11,7 +15,7 @@ import {
 } from '../../services/daily-six.service';
 import { AiAssistanceService } from '../../services/ai-assistance.service';
 import { MessageService } from '../../services/message.service';
-import { AuthStateService } from '../../services/auth-state.service';
+import { JournalHistoryComponent } from '../shared/journal-history.component';
 import { SpinnerComponent } from '@optimistic-tanuki/common-ui';
 import { DAILY_STEPPER_SHARED_STYLES } from '../shared/daily-stepper.styles';
 
@@ -21,6 +25,8 @@ import { DAILY_STEPPER_SHARED_STYLES } from '../shared/daily-stepper.styles';
   imports: [
     CommonModule,
     FormsModule,
+    ModalComponent,
+    JournalHistoryComponent,
     CardComponent,
     ButtonComponent,
     StepperComponent,
@@ -39,25 +45,32 @@ import { DAILY_STEPPER_SHARED_STYLES } from '../shared/daily-stepper.styles';
         </app-stepper>
       </otui-card>
 
-      <!-- Completion Modal -->
-      @if (showCompletionModal()) {
-      <div class="modal-overlay">
-        <div class="modal-content">
-          <h2>🎉 Congratulations!</h2>
-          <p>You have completed the Daily Six module.</p>
-          <p class="modal-question">
-            Would you like to make this a public post?
-          </p>
-          <div class="modal-actions">
-            <otui-button [variant]="'primary'" (action)="submitEntry(true)">
-              Yes, make it public
-            </otui-button>
-            <otui-button [variant]="'secondary'" (action)="submitEntry(false)">
-              No, keep it private
-            </otui-button>
-          </div>
+      @if(showCompletionModal()){
+      <otui-modal
+        [visible]="true"
+        heading="Save your entry"
+        [closable]="!saving()"
+        (close)="showCompletionModal.set(false)"
+      >
+        <p>
+          Sharing publishes every answer with your profile to anyone, including
+          signed-out visitors.
+        </p>
+        <div class="modal-actions" modal-footer>
+          <otui-button
+            variant="primary"
+            [disabled]="saving()"
+            (action)="submitEntry(false)"
+            >Save privately</otui-button
+          >
+          <otui-button
+            variant="secondary"
+            [disabled]="saving()"
+            (action)="submitEntry(true)"
+            >Share publicly</otui-button
+          >
         </div>
-      </div>
+      </otui-modal>
       }
 
       <!-- Loading Modal -->
@@ -75,22 +88,7 @@ import { DAILY_STEPPER_SHARED_STYLES } from '../shared/daily-stepper.styles';
       </div>
       }
 
-      <!-- Previous Entries -->
-      <otui-card class="entries-card">
-        <h2>Previous Entries</h2>
-        <div class="entries-list">
-          @for (entry of previousEntries(); track entry.id) {
-          <div class="entry-item">
-            <div class="entry-date">
-              {{ entry.createdAt | date : 'mediumDate' }}
-            </div>
-            <div class="entry-preview">{{ entry.affirmation }}</div>
-          </div>
-          } @empty {
-          <p class="empty-state">No previous entries yet</p>
-          }
-        </div>
-      </otui-card>
+      <app-journal-history kind="six" [steps]="steps()" />
     </div>
   `,
   styles: [DAILY_STEPPER_SHARED_STYLES],
@@ -99,7 +97,7 @@ export class DailySixComponent {
   private readonly dailySixService = inject(DailySixService);
   private readonly aiService = inject(AiAssistanceService);
   private readonly messageService = inject(MessageService);
-  private readonly authState = inject(AuthStateService);
+
   private readonly router = inject(Router);
 
   steps = signal<StepType[]>([
@@ -155,20 +153,16 @@ export class DailySixComponent {
 
   isLoading = signal(false);
   showCompletionModal = signal(false);
-  previousEntries = signal<any[]>([]);
+  saving = signal(false);
   private answers: string[] = [];
 
-  constructor() {
-    this.loadEntries();
-  }
-
   onStepUpdate(step: StepType): void {
-    this.isLoading.set(true);
     const currentStepIndex = this.steps().findIndex(
       (s) => s.name === step.name
     );
 
-    if (currentStepIndex !== -1 && step.answer) {
+    if (currentStepIndex !== -1 && step.answer?.trim()) {
+      this.isLoading.set(true);
       this.analyzeStepResponse(step, currentStepIndex);
     }
   }
@@ -180,7 +174,7 @@ export class DailySixComponent {
           next: (response) => {
             this.updateStepResponse(index, response.suggestion, true);
           },
-          error: (err) => this.handleAnalysisError(index, err),
+          error: () => this.handleAnalysisError(index),
         });
       },
       judgement: () => {
@@ -188,7 +182,7 @@ export class DailySixComponent {
           next: (response) => {
             this.updateStepResponse(index, response.reflection, true);
           },
-          error: (err) => this.handleAnalysisError(index, err),
+          error: () => this.handleAnalysisError(index),
         });
       },
       nonJudgement: () => {
@@ -208,7 +202,7 @@ export class DailySixComponent {
               true
             );
           },
-          error: (err) => this.handleAnalysisError(index, err),
+          error: () => this.handleAnalysisError(index),
         });
       },
       gratitude: () => {
@@ -216,7 +210,7 @@ export class DailySixComponent {
           next: (response) => {
             this.updateStepResponse(index, response.analysis, true);
           },
-          error: (err) => this.handleAnalysisError(index, err),
+          error: () => this.handleAnalysisError(index),
         });
       },
       plannedPleasurable: () => {
@@ -251,8 +245,7 @@ export class DailySixComponent {
     this.isLoading.set(false);
   }
 
-  private handleAnalysisError(index: number, error: any): void {
-    console.error('AI analysis error:', error);
+  private handleAnalysisError(index: number): void {
     const updatedSteps = [...this.steps()];
     updatedSteps[index] = {
       ...updatedSteps[index],
@@ -270,6 +263,8 @@ export class DailySixComponent {
   }
 
   submitEntry(isPublic: boolean): void {
+    if (this.saving()) return;
+    this.saving.set(true);
     const [
       affirmation,
       judgement,
@@ -294,29 +289,15 @@ export class DailySixComponent {
         this.messageService.success('Daily Six entry saved successfully!');
         this.showCompletionModal.set(false);
         this.resetForm();
-        this.loadEntries();
+
         this.router.navigate(['/dashboard']);
       },
-      error: (err) => {
-        console.error('Error saving entry:', err);
+      error: () => {
+        this.saving.set(false);
         this.messageService.error('Failed to save entry. Please try again.');
         this.showCompletionModal.set(false);
       },
     });
-  }
-
-  private loadEntries(): void {
-    const userId = this.authState.user()?.userId;
-    if (userId) {
-      this.dailySixService.getByUserId(userId).subscribe({
-        next: (entries) => {
-          this.previousEntries.set(entries);
-        },
-        error: (err) => {
-          console.error('Failed to load entries:', err);
-        },
-      });
-    }
   }
 
   private resetForm(): void {

@@ -431,7 +431,7 @@ describe('PrivacyController report workspace scope', () => {
     ).resolves.toEqual([{ id: 'report-1' }]);
     expect(socialClient.send).toHaveBeenCalledWith(
       { cmd: PrivacyCommands.GET_ALL_REPORTS },
-      { appScope: 'local-hub' }
+      { appScope: 'local-hub', workspaceId: null }
     );
     expect(
       Reflect.getMetadata(
@@ -444,7 +444,22 @@ describe('PrivacyController report workspace scope', () => {
     ).resolves.toEqual([{ id: 'report-1' }]);
     expect(socialClient.send).toHaveBeenLastCalledWith(
       { cmd: PrivacyCommands.GET_ALL_REPORTS },
-      { appScope: 'client-interface' }
+      { appScope: 'client-interface', workspaceId: null }
+    );
+    await controller.updateOperatorReportStatus(
+      'r1',
+      { status: 'dismissed' },
+      { profileId: 'reviewer' } as never,
+      'local-hub'
+    );
+    expect(socialClient.send).toHaveBeenLastCalledWith(
+      { cmd: PrivacyCommands.UPDATE_REPORT_STATUS },
+      expect.objectContaining({
+        id: 'r1',
+        appScope: 'local-hub',
+        workspaceId: null,
+        moderatedBy: 'reviewer',
+      })
     );
   });
 });

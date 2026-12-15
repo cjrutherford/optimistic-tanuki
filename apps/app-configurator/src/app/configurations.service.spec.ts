@@ -980,6 +980,41 @@ describe('ConfigurationsService', () => {
   });
 
   describe('getPublishedConfigurationByDomain', () => {
+    it('keeps unsafe legacy releases private without giving a duplicate domain to another tenant', async () => {
+      const row = (imageUrl: string) => {
+        const snapshot = {
+          name: 'Example',
+          domain: 'shared.example',
+          active: true,
+          landingPage: { sections: [{ imageUrl }] },
+        };
+        return {
+          ...mockConfigEntity,
+          release: {
+            status: 'published',
+            publishedVersion: 1,
+            publishedSnapshot: snapshot,
+            history: [{ version: 1, action: 'publish', snapshot }],
+          },
+        };
+      };
+      const legacy = row('/api/asset/unverified');
+      const safe = row('https://cdn.example/photo.jpg');
+      for (const records of [[legacy], [legacy, safe]]) {
+        repository.find.mockResolvedValue(records);
+        await expect(
+          service.getPublishedConfigurationByDomain('shared.example')
+        ).rejects.toThrow(NotFoundException);
+        await expect(
+          service.getPublishedConfigurationContextByDomain('shared.example')
+        ).rejects.toThrow(NotFoundException);
+      }
+      repository.find.mockResolvedValue([safe]);
+      await expect(
+        service.getPublishedConfigurationByDomain('shared.example')
+      ).resolves.toMatchObject({ name: 'Example' });
+    });
+
     it('returns the published snapshot rather than the editable entity', async () => {
       jest.spyOn(repository, 'find').mockResolvedValue([
         {
@@ -1218,6 +1253,46 @@ describe('ConfigurationsService', () => {
   });
 
   describe('publishConfiguration', () => {
+    it.each([
+      { backgroundImage: '/api/asset/other' },
+      { image: { sourceType: 'asset', src: 'other' } },
+      { items: [{ imageUrl: 'https://example.test/api/assets/other' }] },
+      { content: '<img src="/api/asset/other">' },
+    ])(
+      'rejects an unverified managed image on publication or rollback (%j)',
+      async (media) => {
+        const snapshot = {
+          ...mockConfigEntity,
+          landingPage: {
+            layout: 'single-column',
+            sections: [
+              { id: 'header', type: 'hero', visible: true, order: 0, ...media },
+            ],
+          },
+        };
+        repository.findOne.mockResolvedValue({
+          ...snapshot,
+          release: {
+            ...mockConfigEntity.release,
+            history: [{ version: 1, snapshot }],
+          },
+        });
+        await expect(
+          service.publishConfiguration(configurationId, {
+            expectedRevision: 1,
+            releaseNotes: 'Reject',
+          })
+        ).rejects.toThrow(ForbiddenException);
+        await expect(
+          service.rollbackConfiguration(configurationId, {
+            version: 1,
+            expectedRevision: 1,
+            releaseNotes: 'Reject',
+          })
+        ).rejects.toThrow(ForbiddenException);
+      }
+    );
+
     it('captures the plugin manifest in a published release snapshot', async () => {
       const manifest = {
         schemaVersion: 1 as const,

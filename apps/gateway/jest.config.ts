@@ -1,5 +1,6 @@
 export default {
   displayName: 'gateway',
+  roots: ['<rootDir>', '<rootDir>/../../tools/gateway-contracts'],
   preset: '../../jest.preset.js',
   testEnvironment: 'node',
   transform: {

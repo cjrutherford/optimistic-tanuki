@@ -7,7 +7,7 @@ import {
 import { provideHttpClient } from '@angular/common/http';
 import { provideHttpClientTesting } from '@angular/common/http/testing';
 import { ActivatedRoute, provideRouter, Router } from '@angular/router';
-import { BehaviorSubject, of, throwError } from 'rxjs';
+import { BehaviorSubject, NEVER, of, throwError } from 'rxjs';
 import { API_BASE_URL, BlogPostDto } from '@optimistic-tanuki/ui-models';
 import { ComponentPersistenceService } from '@optimistic-tanuki/blogging-ui';
 import { BlogPageComponent } from './blog-page.component';
@@ -28,6 +28,7 @@ describe('BlogPageComponent behaviour', () => {
 
   interface BlogMock {
     getAllPosts: jest.Mock;
+    getDraftsByAuthor: jest.Mock;
     getPost: jest.Mock;
     createPost: jest.Mock;
     updatePost: jest.Mock;
@@ -115,6 +116,7 @@ describe('BlogPageComponent behaviour', () => {
     profileId = 'author-1';
 
     blog = {
+      getDraftsByAuthor: jest.fn(() => of([])),
       getAllPosts: jest.fn().mockReturnValue(of([post()])),
       getPost: jest.fn().mockReturnValue(of(post())),
       createPost: jest.fn().mockReturnValue(of(post({ id: 'new-id' }))),
@@ -143,13 +145,28 @@ describe('BlogPageComponent behaviour', () => {
   });
 
   describe('loadAllPosts', () => {
+    it('keeps the main page available during a pending sidebar request', () => {
+      blog.getAllPosts.mockReturnValue(NEVER);
+      component.loadAllPosts();
+      expect(component.listLoading()).toBe(true);
+      expect(component.loading()).toBe(false);
+    });
+
     it('reports a load failure and stops the spinner', () => {
       blog.getAllPosts.mockReturnValue(throwError(() => new Error('offline')));
 
       component.loadAllPosts();
 
-      expect(component.error()).toBe('Failed to load posts: offline');
-      expect(component.loading()).toBe(false);
+      expect(component.error()).toBe(
+        'Articles are unavailable. Please try again.'
+      );
+      expect(component.listLoading()).toBe(false);
+      expect(component.listFailed()).toBe(true);
+
+      blog.getAllPosts.mockReturnValue(of([]));
+      component.loadAllPosts();
+      expect(component.listFailed()).toBe(false);
+      expect(component.error()).toBeNull();
     });
   });
 
@@ -177,13 +194,15 @@ describe('BlogPageComponent behaviour', () => {
       });
     }));
 
-    it('reports a failure from either request', fakeAsync(() => {
+    it('reports a failed article request', fakeAsync(() => {
       blog.getPost.mockReturnValue(throwError(() => new Error('gone')));
 
       component.loadPost('1');
       tick();
 
-      expect(component.error()).toBe('Failed to load post: gone');
+      expect(component.error()).toBe(
+        'Article unavailable. Check the link or sign in if this is your draft.'
+      );
       expect(component.loading()).toBe(false);
     }));
   });

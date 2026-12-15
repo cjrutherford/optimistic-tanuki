@@ -48,6 +48,7 @@ export interface FinCommanderFundingDirectiveDto
 }
 
 export interface FinCommanderCashFlowEvent {
+  currency: string;
   date: string;
   amountCents: number;
   kind: 'recurring-income' | 'recurring-expense' | 'goal-funding';
@@ -58,8 +59,15 @@ export interface FinCommanderCashFlowEvent {
 export interface FinCommanderCashFlowProjection {
   calculatedAt: string;
   workspace: FinanceWorkspace;
-  openingBalanceCents: number;
-  projectedBalanceCents: number;
+  openingBalanceCents: number | null;
+  projectedBalanceCents: number | null;
+  excludedInputs: number;
+  currencyProjections: Array<{
+    currency: string;
+    openingBalanceCents: number;
+    projectedBalanceCents: number;
+    dailyBalances: Array<{ date: string; closingBalanceCents: number }>;
+  }>;
   horizonDays: number;
   events: FinCommanderCashFlowEvent[];
   dailyBalances: Array<{ date: string; closingBalanceCents: number }>;

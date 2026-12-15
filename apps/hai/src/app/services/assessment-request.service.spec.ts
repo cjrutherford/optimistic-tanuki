@@ -40,10 +40,13 @@ describe('AssessmentRequestService', () => {
   });
 
   it('sends the answers through the public contact intake', () => {
-    api.contactControllerCreateContact.mockReturnValue(of({}));
+    api.contactControllerCreateContact.mockReturnValue(
+      of({ leadId: 'lead-1' })
+    );
 
     service.submit(answers, '');
 
+    expect(service.state()).toBe('sent');
     expect(api.contactControllerCreateContact).toHaveBeenCalledWith(
       expect.objectContaining({
         name: 'Ada',
@@ -55,7 +58,10 @@ describe('AssessmentRequestService', () => {
         sourcePage: '/private-cloud/assessment',
         sourceLabel: 'HAI private cloud assessment',
         website: '',
-      })
+      }),
+      {
+        headers: { 'Idempotency-Key': expect.stringMatching(/^[a-f0-9]{32}$/) },
+      }
     );
     expect(
       api.contactControllerCreateContact.mock.calls[0][0].message
@@ -76,6 +82,7 @@ describe('AssessmentRequestService', () => {
     expect(payload).not.toHaveProperty('company');
     expect(payload.subject).toBe('Private cloud assessment (home)');
     expect(payload.website).toBe('http://spam.example');
+    expect(service.state()).toBe('failed');
   });
 
   it('reports failure without throwing', () => {
