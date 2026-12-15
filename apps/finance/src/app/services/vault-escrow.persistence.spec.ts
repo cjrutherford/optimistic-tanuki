@@ -70,13 +70,13 @@ class CapturingDispatcher {
 
 describe('VaultEscrowService persistence contracts', () => {
   const originalSecret = process.env['VAULT_ENCRYPTION_SECRET'];
-  const repository = new TestRepository();
-  const otpStore = new InMemoryOtpChallengeStore();
+  let repository: TestRepository;
+  let otpStore: InMemoryOtpChallengeStore;
   const dispatcher = new CapturingDispatcher();
   const complianceAuditClient = {
     send: jest.fn().mockReturnValue(of({ id: 'audit-1' })),
   };
-  const dataSource = createDataSource(repository);
+  let dataSource: ReturnType<typeof createDataSource>;
   const persistentTotpSecret = 'JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP';
   let service: VaultEscrowService;
   let otpService: TimeLockedOtpService;
@@ -89,6 +89,9 @@ describe('VaultEscrowService persistence contracts', () => {
 
   beforeEach(() => {
     process.env['VAULT_ENCRYPTION_SECRET'] = 'test-vault-encryption-secret';
+    repository = new TestRepository();
+    dataSource = createDataSource(repository);
+    otpStore = new InMemoryOtpChallengeStore();
     complianceAuditClient.send.mockClear();
     otpService = new TimeLockedOtpService(otpStore, dispatcher);
     service = new VaultEscrowService(

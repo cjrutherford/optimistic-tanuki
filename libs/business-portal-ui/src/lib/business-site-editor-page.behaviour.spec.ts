@@ -1577,7 +1577,10 @@ describe('BusinessSiteEditorPageComponent behaviour', () => {
 
       await component.loadStoreProducts();
 
-      expect(getOwnerProducts).toHaveBeenCalledWith('owner-user-1');
+      expect(getOwnerProducts).toHaveBeenCalledWith(
+        'owner-user-1',
+        'my-business'
+      );
       expect(
         component.storeServiceProducts().map((product) => product.id)
       ).toEqual(['p1']);

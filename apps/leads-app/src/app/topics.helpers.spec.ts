@@ -51,9 +51,11 @@ describe('TopicsComponent helpers', () => {
       expect(component.getTopicSources(topic({ sources }))).toEqual(sources);
     });
 
-    it('falls back to every available source', () => {
+    it('excludes Google Maps from defaults until explicitly selected', () => {
       expect(component.getTopicSources(topic({ sources: [] }))).toEqual(
-        component.availableSources
+        component.availableSources.filter(
+          (source) => source !== LeadDiscoverySource.GOOGLE_MAPS
+        )
       );
     });
   });
