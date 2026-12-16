@@ -23,10 +23,11 @@ export const authenticationInterceptor: HttpInterceptorFn = (req, next) => {
       // global logout+redirect here turns one probe into a logout POST plus
       // a navigation that re-probes, feeding the session loop.
       const url = req.url || '';
-      const isSessionProbe =
+      const isSessionRequest =
+        url.split('?')[0].endsWith('/authentication/login') ||
         url.includes('/authentication/session') ||
         url.includes('/oauth/callback/redeem');
-      if (error.status === 401 && !isSessionProbe) {
+      if (error.status === 401 && !isSessionRequest) {
         authStateService.logout();
         router.navigate(['/login']);
       }

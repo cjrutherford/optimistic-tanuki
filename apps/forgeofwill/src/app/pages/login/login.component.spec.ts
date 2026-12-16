@@ -192,7 +192,22 @@ describe('LoginComponent', () => {
       expect(authState.setToken).not.toHaveBeenCalled();
       expect(profileService.getAllProfiles).not.toHaveBeenCalled();
       expect(router.navigate).not.toHaveBeenCalled();
-      // Note: The actual component logs to console.error but doesn't call messageService on failure
+      expect(component.errorMessage).toContain(
+        'Sign-in could not be completed'
+      );
+    });
+
+    it('directs unverified users to the verification email', async () => {
+      jest.spyOn(authState, 'login').mockRejectedValueOnce({
+        status: 422,
+        error: { code: 'EMAIL_VERIFICATION_REQUIRED' },
+      });
+      await component.onLoginSubmit(loginData);
+      fixture.detectChanges();
+      expect(
+        fixture.nativeElement.querySelector('[role=alert]').textContent
+      ).toContain('Resend verification');
+      expect(router.navigate).not.toHaveBeenCalled();
     });
   });
 

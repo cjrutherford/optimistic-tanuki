@@ -24,7 +24,10 @@ export class AuthenticationService {
   }
 
   register(data: RegisterRequest) {
-    return this.http.post('/api/authentication/register', data);
+    return this.http.post<{ data?: { verificationPending?: boolean } }>(
+      '/api/authentication/register',
+      data
+    );
   }
 
   login(data: LoginRequest) {

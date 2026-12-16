@@ -18,6 +18,7 @@ describe('LoginComponent', () => {
   let component: LoginComponent;
   let fixture: ComponentFixture<LoginComponent>;
   const authStateService = {
+    login: jest.fn(),
     restoreSession: jest.fn().mockResolvedValue(false),
     isAuthenticated: true,
     getDecodedTokenValue: jest.fn(() => ({ profileId: 'profile-1' })),
@@ -55,6 +56,27 @@ describe('LoginComponent', () => {
 
   it('should create', () => {
     expect(component).toBeTruthy();
+  });
+
+  it('renders a birth date prompt for a verified account from another app', async () => {
+    authStateService.login.mockRejectedValueOnce({
+      status: 422,
+      error: { code: 'AGE_CHECK_REQUIRED' },
+    });
+    await component.onSubmit({
+      email: 'test@example.invalid',
+      password: 'test-password',
+    });
+    fixture.detectChanges();
+    expect(
+      fixture.nativeElement.querySelector('#login-date-of-birth')
+    ).toBeTruthy();
+    expect(
+      fixture.nativeElement.querySelector('[role=alert]').textContent
+    ).toContain('date of birth');
+    expect(
+      fixture.nativeElement.querySelector('#login-guardian-email')
+    ).toBeNull();
   });
 
   it('returns magic-link sessions through login so the cookie session is restored', () => {

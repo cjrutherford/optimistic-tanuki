@@ -4,7 +4,9 @@ import { CardComponent } from '@optimistic-tanuki/common-ui';
 
 import { Component, OnInit, inject } from '@angular/core';
 import {
+  loginFeedback,
   LoginBlockComponent,
+  type LoginChallenge,
   OAuthProviderEvent,
   OAuthService,
 } from '@optimistic-tanuki/auth-ui';
@@ -49,7 +51,9 @@ export class LoginComponent implements OnInit {
     }
   }
 
+  errorMessage = '';
   async onLoginSubmit(event: LoginType) {
+    this.errorMessage = '';
     try {
       await this.authState.login(event);
       if (!(await this.authState.restoreSession())) {
@@ -61,7 +65,7 @@ export class LoginComponent implements OnInit {
       }
       await this.handlePostLogin();
     } catch (error) {
-      console.error('Forge sign-in failed.');
+      this.errorMessage = loginFeedback(error).message;
     }
   }
 

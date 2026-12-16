@@ -622,7 +622,21 @@ describe('AppService', () => {
         service.login('test@example.com', 'password'),
         'EMAIL_VERIFICATION_REQUIRED'
       );
-      expect(saltedHashService.validateHash).not.toHaveBeenCalled();
+      expect(saltedHashService.validateHash).toHaveBeenCalled();
+      expect(tokenRepo.save).not.toHaveBeenCalled();
+    });
+
+    it('does not disclose verification status for a wrong password', async () => {
+      jest.spyOn(userRepo, 'findOne').mockResolvedValue({
+        ...mockUser,
+        emailVerifiedAt: null,
+      } as UserEntity);
+      jest.spyOn(saltedHashService, 'validateHash').mockReturnValueOnce(false);
+      await expectRpcError(
+        service.login('test@example.com', 'wrong-password'),
+        'Invalid password'
+      );
+      expect(tokenRepo.save).not.toHaveBeenCalled();
     });
 
     it('verifies an existing development seed user before password login', async () => {

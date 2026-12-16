@@ -14,7 +14,9 @@ import { AuthStateService } from '../state/auth-state.service';
 import { Subscription, filter } from 'rxjs';
 import { MessageService } from '@optimistic-tanuki/message-ui';
 import {
+  loginFeedback,
   LoginBlockComponent,
+  type LoginChallenge,
   OAuthProviderEvent,
   OAuthService,
 } from '@optimistic-tanuki/auth-ui';
@@ -34,6 +36,7 @@ export class LoginComponent implements OnDestroy, OnInit {
   private readonly messageService = inject(MessageService);
   private readonly http = inject(HttpClient);
   private readonly platformId = inject(PLATFORM_ID);
+  challenge: LoginChallenge | null = null;
   errorMessage = '';
   enabledOAuthProviders: string[] = [];
   themeSub?: Subscription;
@@ -109,18 +112,10 @@ export class LoginComponent implements OnDestroy, OnInit {
       if (this.authStateService.isAuthenticated) {
         await this.completeAuthenticatedLogin();
       }
-    } catch (err: any) {
-      const detail = err?.error?.message || err?.message || '';
-      this.errorMessage =
-        err?.status === 401
-          ? 'Invalid email or password. Please try again.'
-          : String(detail).includes('AGE_CHECK_REQUIRED')
-          ? 'For this newly registered account, enter your date of birth to continue.'
-          : String(detail).includes('GUARDIAN_EMAIL_REQUIRED')
-          ? 'A parent or guardian email is required to request permission.'
-          : String(detail).includes('AGE_UNDER_13')
-          ? 'Sign in is unavailable under age 13.'
-          : 'Sign-in could not be completed. Please try again.';
+    } catch (error) {
+      const feedback = loginFeedback(error);
+      this.challenge = feedback.code;
+      this.errorMessage = feedback.message;
     }
   }
 

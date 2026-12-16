@@ -46,7 +46,8 @@ export const AuthInterceptor: HttpInterceptorFn = (req, next) => {
       // Do NOT logout on 403 (Forbidden - permission denied)
       if (
         error.status === 401 &&
-        !req.url.includes('/authentication/session')
+        !req.url.includes('/authentication/session') &&
+        !url.split('?')[0].endsWith('/authentication/login')
       ) {
         injector.get(AuthStateService).logout();
         router.navigate(['/login']);

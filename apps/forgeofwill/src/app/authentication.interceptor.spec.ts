@@ -109,6 +109,19 @@ describe('authenticationInterceptor', () => {
     tick();
   }));
 
+  it('leaves failed sign-in on the form without logging out', () => {
+    const error = jest.fn();
+    httpClient.post('/api/authentication/login', {}).subscribe({ error });
+    httpMock
+      .expectOne('/api/authentication/login')
+      .flush('Unauthorized', { status: 401, statusText: 'Unauthorized' });
+    expect(error).toHaveBeenCalledWith(
+      expect.objectContaining({ status: 401 })
+    );
+    expect(authStateService.logout).not.toHaveBeenCalled();
+    expect(router.navigate).not.toHaveBeenCalled();
+  });
+
   it('should rethrow other errors', fakeAsync(() => {
     jest.spyOn(authStateService, 'getToken').mockReturnValue('test-token');
 
