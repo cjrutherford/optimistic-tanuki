@@ -95,6 +95,30 @@ export function validateDockerWorkflowMatrix(
   const hasDynamicRef = matrixValues.some(
     (value) => typeof value === 'string' && dynamicMatrixOutput.test(value)
   );
+  const planner = producerJob?.steps?.find(
+    (step) => step.run?.trim() === 'node scripts/ci-image-plan.mjs'
+  );
+  if (planner?.id) {
+    const wiring = {
+      image_check: ['image_check_matrix', 'changed_matrix'],
+      publish_images: ['publish_matrix', 'publish_matrix'],
+    }[consumerJobName];
+    if (wiring) {
+      const [output, source] = wiring;
+      if (
+        producerJob.outputs?.[output] ===
+          '${{ steps.' + planner.id + '.outputs.' + source + ' }}' &&
+        matrix ===
+          '${{ fromJson(needs.' +
+            producerJobName +
+            '.outputs.' +
+            output +
+            ') }}'
+      )
+        return [];
+      return [label + ' must consume the image planner ' + source + ' output'];
+    }
+  }
   if (hasDynamicRef && hasDynamicMatrixResolver(producerJob)) {
     return [];
   }

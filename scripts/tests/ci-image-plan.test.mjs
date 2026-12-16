@@ -1,3 +1,4 @@
+import { validateDockerWorkflowMatrix } from '../lib/deployment-inventory-validation.mjs';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
@@ -174,5 +175,35 @@ test('workflow uses the changed matrix and only permits skipped checks for an em
   assert.match(
     publish.if,
     /needs.image_check.result == 'skipped' && needs.plan.outputs.changed_has_changes == 'false'/
+  );
+});
+
+test('deployment inventory verifies both CI image planner outputs and rejects swapped wiring', () => {
+  const workflow = yaml.load(
+    readFileSync('.github/workflows/ci-cd.yml', 'utf8')
+  );
+  for (const job of ['image_check', 'publish_images']) {
+    const validate = () =>
+      validateDockerWorkflowMatrix(job, workflow, 'plan', job, ['one', 'two']);
+    assert.deepEqual(validate(), []);
+    const strategy = workflow.jobs[job].strategy;
+    const original = strategy.matrix;
+    strategy.matrix =
+      workflow.jobs[
+        job === 'image_check' ? 'publish_images' : 'image_check'
+      ].strategy.matrix;
+    assert.equal(validate().length, 1);
+    strategy.matrix = original;
+  }
+  delete workflow.jobs.plan.outputs.publish_matrix;
+  assert.equal(
+    validateDockerWorkflowMatrix(
+      'publish',
+      workflow,
+      'plan',
+      'publish_images',
+      []
+    ).length,
+    1
   );
 });
