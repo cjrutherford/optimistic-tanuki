@@ -68,10 +68,9 @@ jobs:
     name: Plan
     runs-on: ubuntu-24.04
     outputs:
-      changed_matrix: ${{ steps.matrix.outputs.changed_matrix }}
       changed_has_changes: ${{ steps.matrix.outputs.changed_has_changes }}
-      full_matrix: ${{ steps.matrix.outputs.full_matrix }}
-      image_check_matrix: ${{ steps.flags.outputs.publish_images == 'true' && steps.matrix.outputs.full_matrix || steps.matrix.outputs.changed_matrix }}
+      publish_matrix: ${{ steps.matrix.outputs.publish_matrix }}
+      image_check_matrix: ${{ steps.matrix.outputs.changed_matrix }}
       run_docker: ${{ steps.flags.outputs.run_docker }}
       publish_images: ${{ steps.flags.outputs.publish_images }}
       run_e2e: ${{ steps.flags.outputs.run_e2e }}
@@ -103,55 +102,14 @@ jobs:
         if: github.event_name != 'workflow_dispatch'
         uses: nrwl/nx-set-shas@v4
 
-      - name: Generate changed Docker plan
-        run: |
-          mkdir -p tmp/docker-workflow
-          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
-            if [ "${{ github.event.inputs.docker_force_all }}" = "true" ]; then
-              node scripts/docker-plan-services.mjs \
-                --workspace-root "$PWD" \
-                --compose-file docker-compose.yaml \
-                --write-plan tmp/docker-workflow/changed.plan.json \
-                --force-all
-            else
-              BASE_REF="${{ github.event.inputs.docker_base_ref }}"
-              if [ -z "$BASE_REF" ]; then
-                BASE_REF="$(git rev-parse HEAD^)"
-              fi
-
-              node scripts/docker-plan-services.mjs \
-                --workspace-root "$PWD" \
-                --compose-file docker-compose.yaml \
-                --write-plan tmp/docker-workflow/changed.plan.json \
-                --base-ref "$BASE_REF" \
-                --head-ref "${GITHUB_SHA}"
-            fi
-          else
-            node scripts/docker-plan-services.mjs \
-              --workspace-root "$PWD" \
-              --compose-file docker-compose.yaml \
-              --write-plan tmp/docker-workflow/changed.plan.json \
-              --base-ref "${{ env.NX_BASE }}" \
-              --head-ref "${{ env.NX_HEAD }}"
-          fi
-
       - name: Generate full Docker plan
         run: |
+          mkdir -p tmp/docker-workflow
           node scripts/docker-plan-services.mjs \
             --workspace-root "$PWD" \
             --compose-file docker-compose.yaml \
             --write-plan tmp/docker-workflow/full.plan.json \
             --force-all
-
-      - name: Resolve plan matrices
-        id: matrix
-        run: |
-          CHANGED_MATRIX=$(node --input-type=module -e "import fs from 'node:fs'; import { resolveDockerBuildMatrix } from './scripts/lib/docker-build-matrix.mjs'; const plan = JSON.parse(fs.readFileSync('tmp/docker-workflow/changed.plan.json', 'utf8')); process.stdout.write(JSON.stringify(resolveDockerBuildMatrix({ buildApps: plan.buildApps || [] })));")
-          FULL_MATRIX=$(node --input-type=module -e "import fs from 'node:fs'; import { resolveDockerBuildMatrix } from './scripts/lib/docker-build-matrix.mjs'; const plan = JSON.parse(fs.readFileSync('tmp/docker-workflow/full.plan.json', 'utf8')); process.stdout.write(JSON.stringify(resolveDockerBuildMatrix({ buildApps: plan.buildApps || [] })));")
-          CHANGED_HAS_CHANGES=$(node --input-type=module -e "import fs from 'node:fs'; const plan = JSON.parse(fs.readFileSync('tmp/docker-workflow/changed.plan.json', 'utf8')); process.stdout.write((plan.buildApps || []).length > 0 ? 'true' : 'false');")
-          echo "changed_matrix=$CHANGED_MATRIX" >> "$GITHUB_OUTPUT"
-          echo "full_matrix=$FULL_MATRIX" >> "$GITHUB_OUTPUT"
-          echo "changed_has_changes=$CHANGED_HAS_CHANGES" >> "$GITHUB_OUTPUT"
 
       - name: Resolve publish and deploy flags
         id: flags
@@ -218,6 +176,14 @@ jobs:
           echo "e2e_fallback_tag=$FALLBACK_TAG" >> "$GITHUB_OUTPUT"
           echo "image_tag=$SHORT_SHA" >> "$GITHUB_OUTPUT"
 
+      - name: Resolve plan matrices
+        id: matrix
+        env:
+          BASE_REF: ${{ inputs.docker_base_ref }}
+          FORCE_ALL: ${{ inputs.docker_force_all }}
+          PUBLISH: ${{ steps.flags.outputs.publish_images }}
+        run: node scripts/ci-image-plan.mjs
+
       - name: Validate E2E environment and resolve target matrices
         id: e2e_matrix
         run: |
@@ -272,6 +238,7 @@ jobs:
             scripts/tests/wait-for-e2e-readiness.test.mjs \
             scripts/tests/resolve-e2e-images.test.mjs \
             scripts/tests/ui-e2e-ci-contract.test.mjs \
+            scripts/tests/ci-image-plan.test.mjs \
             scripts/tests/registry-workflow-contract.test.mjs \
             scripts/tests/ci-docker-login.test.mjs \
             scripts/tests/pull-progress.test.mjs \
@@ -600,18 +567,25 @@ jobs:
         run: docker logout docker.io
 
   publish_images:
-    name: Publish Images - ${{ matrix.app }}
+    name: Publish Images - batch ${{ matrix.batch }}
     runs-on: ubuntu-24.04
-    needs: [plan, image_check]
-    if: needs.plan.outputs.run_docker == 'true' && needs.plan.outputs.publish_images == 'true' && needs.image_check.result == 'success'
+    needs: [plan, quality, image_check]
+    if: >-
+      ${{ !cancelled() && needs.plan.result == 'success' && needs.quality.result == 'success' &&
+      needs.plan.outputs.run_docker == 'true' && needs.plan.outputs.publish_images == 'true' &&
+      (needs.image_check.result == 'success' ||
+      (needs.image_check.result == 'skipped' && needs.plan.outputs.changed_has_changes == 'false')) }}
     timeout-minutes: 60
     strategy:
       fail-fast: false
-      # Limit concurrent registry traffic without dropping any matrix entries.
       max-parallel: 2
-      matrix: ${{ fromJson(needs.plan.outputs.full_matrix) }}
+      matrix: ${{ fromJson(needs.plan.outputs.publish_matrix) }}
     steps:
       - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          package-manager-cache: false
 
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@v3
@@ -629,14 +603,11 @@ jobs:
           DOCKERHUB_USERNAME: ${{ secrets.DOCKERHUB_USERNAME }}
           DOCKERHUB_TOKEN: ${{ secrets.DOCKERHUB_TOKEN }}
 
-      - name: Promote verified Docker image
-        run: |
-          SOURCE="${{ env.IMAGE_NAME }}/optimistic_tanuki_${{ matrix.app }}:${{ needs.plan.outputs.image_tag }}"
-          TARGETS=(--tag "${{ env.IMAGE_NAME }}/optimistic_tanuki_${{ matrix.app }}:${{ github.ref_name }}")
-          if [ "${{ github.ref_name }}" = "main" ]; then
-            TARGETS+=(--tag "${{ env.IMAGE_NAME }}/optimistic_tanuki_${{ matrix.app }}:latest")
-          fi
-          docker buildx imagetools create "${TARGETS[@]}" "$SOURCE"
+      - name: Promote verified Docker images
+        env:
+          IMAGES: ${{ matrix.images }}
+          IMAGE_TAG: ${{ needs.plan.outputs.image_tag }}
+        run: node scripts/ci-promote-images.mjs
 
       - name: Log out of Docker Hub
         if: always()
