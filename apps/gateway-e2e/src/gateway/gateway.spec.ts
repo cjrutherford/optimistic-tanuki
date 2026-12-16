@@ -75,13 +75,18 @@ describe('Gateway E2E Tests', () => {
         authToken = res.data.data.newToken;
       });
 
-      it('should fail to login with invalid credentials', async () => {
+      it('rejects a wrong password with a generic 401 response', async () => {
         const res = await api.post('/authentication/login', {
           email: testUser.email,
           password: 'WrongPassword123!',
         });
 
-        expect(res.status).toBe(500);
+        expect(res.status).toBe(401);
+        expect(res.data).toEqual({
+          statusCode: 401,
+          code: 'INVALID_CREDENTIALS',
+          message: 'Invalid email or password.',
+        });
       });
 
       it('should fail to login with missing fields', async () => {

@@ -62,7 +62,7 @@ function normalizeDependsOn(dependsOn) {
   return Object.keys(dependsOn).sort();
 }
 
-function parseDockerfileCopySources(dockerfileContents) {
+export function parseDockerfileCopySources(dockerfileContents) {
   const sources = [];
   const lines = dockerfileContents.replace(/\\\s*\n\s*/g, ' ').split(/\r?\n/);
 

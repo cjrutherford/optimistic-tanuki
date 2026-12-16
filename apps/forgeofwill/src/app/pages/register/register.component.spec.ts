@@ -65,13 +65,25 @@ describe('RegisterComponent', () => {
       lastName: 'User',
     };
 
-    it('should handle successful registration', fakeAsync(() => {
+    it('confirms registration when verification is already complete', fakeAsync(() => {
+      component.onSubmit(registerData);
+      tick();
+      expect(messageService.addMessage).toHaveBeenCalledWith({
+        content: 'Registration successful!',
+        type: 'success',
+      });
+    }));
+
+    it('explains the next step when verification is pending', fakeAsync(() => {
+      jest
+        .spyOn(authService, 'register')
+        .mockReturnValue(of({ data: { verificationPending: true } }));
       component.onSubmit(registerData);
       tick();
 
       expect(authService.register).toHaveBeenCalled();
       expect(messageService.addMessage).toHaveBeenCalledWith({
-        content: 'Registration successful!',
+        content: 'Check your email to verify your account before signing in.',
         type: 'success',
       });
       expect(router.navigate).toHaveBeenCalledWith(['/login']);

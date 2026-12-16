@@ -215,15 +215,6 @@ export class AppService {
       // Per-account brute-force protection: reject while the account is locked.
       this.assertNotLocked(user);
 
-      if (!user.emailVerifiedAt && this.autoVerifyEmailsEnabled()) {
-        user.emailVerifiedAt = new Date();
-        await this.userRepo.save(user);
-      }
-
-      if (!user.emailVerifiedAt) {
-        throw new RpcException('EMAIL_VERIFICATION_REQUIRED');
-      }
-
       const { id: userId, password: storedHash, totpSecret } = user;
 
       const valid = await this.saltedHashService.validateHash(
@@ -242,6 +233,16 @@ export class AppService {
       } catch (e) {
         await this.registerFailedLogin(user);
         throw new RpcException((e as Error).message);
+      }
+
+      // Only disclose verification state after the credentials have been proved.
+      if (!user.emailVerifiedAt && this.autoVerifyEmailsEnabled()) {
+        user.emailVerifiedAt = new Date();
+        await this.userRepo.save(user);
+      }
+
+      if (!user.emailVerifiedAt) {
+        throw new RpcException('EMAIL_VERIFICATION_REQUIRED');
       }
 
       // Successful authentication clears any accumulated failed attempts.

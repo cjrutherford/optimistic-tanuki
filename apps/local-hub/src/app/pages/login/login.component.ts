@@ -3,7 +3,9 @@ import { CommonModule } from '@angular/common';
 import { HttpClient } from '@angular/common/http';
 import { ActivatedRoute, Router, RouterModule } from '@angular/router';
 import {
+  loginFeedback,
   LoginBlockComponent,
+  type LoginChallenge,
   OAuthProviderEvent,
   OAuthService,
 } from '@optimistic-tanuki/auth-ui';
@@ -41,6 +43,8 @@ import { AuthStateService } from '../../services/auth-state.service';
         <lib-login-block
           appId="local-hub"
           [ageGateEnabled]="true"
+          [challenge]="challenge"
+          [errorMessage]="error || ''"
           title="Welcome to Towne Square"
           description="Sign in to join communities and connect with your neighbors."
           heroSrc="assets/ts.png"
@@ -49,9 +53,6 @@ import { AuthStateService } from '../../services/auth-state.service';
           [enabledOAuthProviders]="enabledOAuthProviders"
           (oauthProviderSelected)="onOAuthProvider($event)"
         ></lib-login-block>
-        @if (error) {
-        <p class="error-message" role="alert">{{ error }}</p>
-        }
         <p class="register-link">
           Don't have an account?
           <a routerLink="/register">Create one</a>
@@ -148,6 +149,7 @@ export class LoginComponent {
   private route = inject(ActivatedRoute);
   private oauthService = new OAuthService(this.http, '/api');
 
+  challenge: LoginChallenge | null = null;
   error: string | null = null;
   enabledOAuthProviders: string[] = [];
 
@@ -181,18 +183,10 @@ export class LoginComponent {
       const returnUrl =
         this.route.snapshot.queryParamMap.get('returnUrl') || '/';
       this.router.navigateByUrl(returnUrl);
-    } catch (error: any) {
-      const detail = error?.error?.message || error?.message || '';
-      this.error =
-        error?.status === 401
-          ? 'Invalid email or password. Please try again.'
-          : String(detail).includes('AGE_CHECK_REQUIRED')
-          ? 'For this newly registered account, enter your date of birth to continue.'
-          : String(detail).includes('GUARDIAN_EMAIL_REQUIRED')
-          ? 'A parent or guardian email is required to request permission.'
-          : String(detail).includes('AGE_UNDER_13')
-          ? 'Sign in is unavailable under age 13.'
-          : 'Sign-in could not be completed. Please try again.';
+    } catch (error) {
+      const feedback = loginFeedback(error);
+      this.challenge = feedback.code;
+      this.error = feedback.message;
     }
   }
 

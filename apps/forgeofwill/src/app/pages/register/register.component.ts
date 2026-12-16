@@ -56,9 +56,11 @@ export class RegisterComponent implements OnInit {
   onSubmit(event: RegisterSubmitType) {
     const request = submitTypeToRegisterRequest(event);
     this.authService.register(request).subscribe({
-      next: () => {
+      next: (result) => {
         this.messageService.addMessage({
-          content: 'Registration successful!',
+          content: result?.data?.verificationPending
+            ? 'Check your email to verify your account before signing in.'
+            : 'Registration successful!',
           type: 'success',
         });
         this.router.navigate(['/login']);

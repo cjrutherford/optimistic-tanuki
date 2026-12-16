@@ -1,3 +1,4 @@
+export { loginFeedback, type LoginChallenge } from './lib/login-feedback';
 export * from './lib/auth-ui';
 export * from './lib/auth-ui/index';
 export { OAuthService } from './lib/services/oauth.service';

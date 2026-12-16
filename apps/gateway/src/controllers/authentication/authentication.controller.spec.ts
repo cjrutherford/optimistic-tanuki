@@ -584,10 +584,45 @@ describe('AuthenticationController', () => {
         { headers: { host: 'optimistic-tanuki.com' } } as any
       )
     ).rejects.toMatchObject({
-      status: 500,
+      status: 401,
     });
     expect(loginBootstrap.login).not.toHaveBeenCalled();
   });
+
+  it.each([
+    ['AGE_CHECK_REQUIRED', 422],
+    ['GUARDIAN_EMAIL_REQUIRED', 422],
+    ['AGE_ASSESSMENT_MISMATCH', 422],
+    ['AGE_UNDER_13', 422],
+    ['EMAIL_VERIFICATION_REQUIRED', 422],
+    ['User not found', 401],
+  ] as const)(
+    'returns an actionable login response for %s without a session',
+    async (code, status) => {
+      const rpc =
+        code === 'EMAIL_VERIFICATION_REQUIRED' || status === 401
+          ? { status: 'error', message: code }
+          : { error: { code } };
+      (clientProxy.send as jest.Mock).mockReturnValueOnce(
+        throwError(() => rpc)
+      );
+      await expect(
+        controller.loginUser(
+          { email: 'fresh@example.invalid', password: 'test-password' },
+          'client-interface',
+          'client-interface',
+          'https://optimistic-tanuki.com',
+          undefined,
+          undefined,
+          { headers: { host: 'optimistic-tanuki.com' } } as any
+        )
+      ).rejects.toMatchObject({
+        status,
+        response: { code: status === 401 ? 'INVALID_CREDENTIALS' : code },
+      });
+      expect(loginBootstrap.login).not.toHaveBeenCalled();
+    }
+  );
 
   it('authenticates before invoking account bootstrap', async () => {
     const callOrder: string[] = [];

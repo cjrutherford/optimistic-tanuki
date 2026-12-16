@@ -249,7 +249,7 @@ export class AuthenticationController {
   private guardianAttestationErrorResponse(
     error: unknown
   ): HttpException | null {
-    const code = this.guardianAttestationRpcCode(error);
+    const code = this.authenticationRpcCode(error);
     switch (code) {
       case 'GUARDIAN_TOKEN_INVALID':
       case 'GUARDIAN_ATTESTATION_REQUIRED':
@@ -272,8 +272,16 @@ export class AuthenticationController {
     }
   }
 
-  private guardianAttestationRpcCode(error: unknown): string | null {
+  private authenticationRpcCode(error: unknown): string | null {
     const expectedCodes = new Set([
+      'AGE_CHECK_REQUIRED',
+      'AGE_ASSESSMENT_MISMATCH',
+      'AGE_UNDER_13',
+      'GUARDIAN_EMAIL_REQUIRED',
+      'EMAIL_VERIFICATION_REQUIRED',
+      'User not found',
+      'Invalid password',
+      'A valid date of birth is required',
       'GUARDIAN_TOKEN_INVALID',
       'GUARDIAN_ATTESTATION_REQUIRED',
       'GUARDIAN_ADULT_REQUIRED',
@@ -330,7 +338,7 @@ export class AuthenticationController {
         { guardianUserId: user.userId, dependentUserId: data.dependentUserId }
       )
     ).catch((error) => {
-      const code = this.guardianAttestationRpcCode(error);
+      const code = this.authenticationRpcCode(error);
       if (code === 'GUARDIAN_CONTROL_ACCESS_DENIED') {
         throw new ForbiddenException('Guardian control is unavailable');
       }
@@ -449,7 +457,46 @@ export class AuthenticationController {
       if (error instanceof HttpException) {
         throw error;
       }
-      const errorCode = this.guardianAttestationRpcCode(error);
+      const errorCode = this.authenticationRpcCode(error);
+      if (errorCode === 'User not found' || errorCode === 'Invalid password') {
+        throw new HttpException(
+          {
+            statusCode: HttpStatus.UNAUTHORIZED,
+            code: 'INVALID_CREDENTIALS',
+            message: 'Invalid email or password.',
+          },
+          HttpStatus.UNAUTHORIZED
+        );
+      }
+      // Recoverable login challenges need their JSON body through the public proxy,
+      // which serves HTML error pages for 401, 403 and 500.
+      const challenge =
+        errorCode === 'A valid date of birth is required'
+          ? 'AGE_CHECK_REQUIRED'
+          : errorCode;
+      const instructions = new Map([
+        [
+          'EMAIL_VERIFICATION_REQUIRED',
+          'Verify your email address before signing in.',
+        ],
+        ['AGE_CHECK_REQUIRED', 'Enter your date of birth to continue.'],
+        ['AGE_ASSESSMENT_MISMATCH', 'Check the date of birth you entered.'],
+        [
+          'GUARDIAN_EMAIL_REQUIRED',
+          'Enter a parent or guardian email address.',
+        ],
+        ['AGE_UNDER_13', 'Sign in is unavailable under age 13.'],
+      ]);
+      if (challenge && instructions.has(challenge)) {
+        throw new HttpException(
+          {
+            statusCode: HttpStatus.UNPROCESSABLE_ENTITY,
+            code: challenge,
+            message: instructions.get(challenge),
+          },
+          HttpStatus.UNPROCESSABLE_ENTITY
+        );
+      }
       if (errorCode === 'GUARDIAN_PERMISSION_REQUIRED') {
         throw new HttpException(
           {

@@ -1,3 +1,4 @@
+import type { LoginChallenge } from '../../login-feedback';
 import { Component, EventEmitter, Input, Output } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormBuilder, FormGroup, ReactiveFormsModule } from '@angular/forms';
@@ -51,6 +52,7 @@ export class LoginBlockComponent extends Themeable {
   @Input() pending = false;
   @Input() showOAuth = true;
   @Input() appId = '';
+  @Input() challenge: LoginChallenge | null = null;
   @Input() ageGateEnabled = false;
   @Input() returnPath = '/';
   @Input() enabledOAuthProviders: string[] = [
@@ -112,15 +114,16 @@ export class LoginBlockComponent extends Themeable {
   get showAgeEligibilityFields(): boolean {
     return (
       this.ageGateEnabled &&
-      /AGE_CHECK_REQUIRED|AGE_UNDER_13|GUARDIAN_EMAIL_REQUIRED/.test(
-        this.errorMessage
+      /AGE_CHECK_REQUIRED|AGE_ASSESSMENT_MISMATCH|AGE_UNDER_13|GUARDIAN_EMAIL_REQUIRED/.test(
+        this.challenge ?? this.errorMessage
       )
     );
   }
 
   get showGuardianEmailField(): boolean {
     return (
-      this.ageGateEnabled && /GUARDIAN_EMAIL_REQUIRED/.test(this.errorMessage)
+      this.ageGateEnabled &&
+      /GUARDIAN_EMAIL_REQUIRED/.test(this.challenge ?? this.errorMessage)
     );
   }
 
