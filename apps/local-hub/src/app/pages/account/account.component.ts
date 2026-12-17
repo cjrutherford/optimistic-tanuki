@@ -83,7 +83,9 @@ export class AccountComponent implements OnInit {
   viewMyProfile(): void {
     const profile = this.currentProfile();
     if (profile) {
-      this.router.navigate(['/profile', profile.id]);
+      this.router.navigate(['/profile', profile.id], {
+        queryParams: { from: 'account' },
+      });
     }
   }
 

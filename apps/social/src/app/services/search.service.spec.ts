@@ -125,7 +125,10 @@ describe('SearchService (visibility scope wiring)', () => {
 
     expect(followService.getFollowing).toHaveBeenCalledWith('viewer');
     // applyVisiblePostScope adds its predicate through andWhere.
-    expect(qb.andWhere).toHaveBeenCalledTimes(1);
+    expect(qb.andWhere).toHaveBeenCalledWith('post.appScope = :appId', {
+      appId: 'client-interface',
+    });
+    expect(qb.andWhere).toHaveBeenCalledTimes(2);
     expect(qb.getMany).toHaveBeenCalled();
   });
 
@@ -134,7 +137,7 @@ describe('SearchService (visibility scope wiring)', () => {
 
     expect(profileClient.send).toHaveBeenCalledWith(
       { cmd: ProfileCommands.Search },
-      { query: 'hello', limit: 15, offset: 5 }
+      { query: 'hello', limit: 15, offset: 5, appScope: 'client-interface' }
     );
   });
 
@@ -252,14 +255,34 @@ describe('SearchService (visibility scope wiring)', () => {
     expect(historyRepo.delete).toHaveBeenCalledTimes(1);
   });
 
+  it.each([
+    ['client-interface', 'social'],
+    ['local-hub', 'local-hub'],
+  ])('isolates %s discovery before pagination', async (appId, communityApp) => {
+    await service.search('same name', { offset: 1 }, undefined, appId);
+    await service.getSuggestedCommunities(3, appId);
+    await service.getSuggestedUsers(3, 'viewer', appId);
+    for (const [, request] of profileClient.send.mock.calls)
+      expect(request.appScope).toBe(appId);
+    for (const [options] of communityRepo.find.mock.calls)
+      for (const clause of [options?.where].flat())
+        expect(clause).toMatchObject({
+          appScope: communityApp,
+          isPrivate: false,
+        });
+    for (const clause of [postRepo.find.mock.calls[0][0]?.where].flat())
+      expect(clause).toMatchObject({ appScope: appId });
+  });
+
   it('restricts community search and suggestions to public communities', async () => {
     await service.search('hello', { type: 'communities' });
     await service.getSuggestedCommunities();
     expect(communityRepo.find.mock.calls[0][0]?.where).toEqual([
-      { name: expect.anything(), isPrivate: false },
-      { description: expect.anything(), isPrivate: false },
+      { name: expect.anything(), appScope: 'social', isPrivate: false },
+      { description: expect.anything(), appScope: 'social', isPrivate: false },
     ]);
     expect(communityRepo.find.mock.calls[1][0]?.where).toEqual({
+      appScope: 'social',
       isPrivate: false,
     });
   });
@@ -275,7 +298,11 @@ describe('SearchService (visibility scope wiring)', () => {
     expect(followService.getFollowing).toHaveBeenCalledWith('viewer');
     expect(profileClient.send).toHaveBeenCalledWith(
       { cmd: ProfileCommands.Search },
-      { excludeIds: ['viewer', 'friend-a', 'friend-b'], limit: 10 }
+      {
+        excludeIds: ['viewer', 'friend-a', 'friend-b'],
+        limit: 10,
+        appScope: 'client-interface',
+      }
     );
   });
 });

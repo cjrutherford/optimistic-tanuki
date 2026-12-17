@@ -1,3 +1,4 @@
+import { notificationTemplate } from '@optimistic-tanuki/social-contracts';
 import { createHash } from 'node:crypto';
 import {
   Inject,
@@ -17,6 +18,7 @@ import {
 } from '@nestjs/websockets';
 import {
   ChatCommands,
+  NotificationCommands,
   PrivacyCommands,
   ServiceTokens,
   AIOrchestrationCommands,
@@ -349,6 +351,9 @@ export class ChatGateway {
     // The receipt is returned only after the collector's durable POST has
     // completed. Delivery fan-out may still be recovered from authorized history.
     acknowledge?.({ success: true, messageId: storedMessage.id });
+    // Retries receive the durable acknowledgement without duplicating
+    // notifications, socket events or assistant replies.
+    if (messageReceipt.replayed) return;
     const recipientIds = storedMessage.recipients ?? [];
     this.updateConnectedSockets(senderId, client, 'connect');
     this.l.log(`Sender ID: ${senderId} connected.`);
@@ -510,15 +515,40 @@ export class ChatGateway {
     );
     for (const id of recipientProfileIds) {
       this.l.log(`Notifying recipient: ${id}`);
+      let conversation: { type?: string; participants?: string[] };
       try {
-        await firstValueFrom(
+        conversation = await firstValueFrom(
           this.chatCollectorClient.send(
             { cmd: ChatCommands.GET_CONVERSATION },
-            { conversationId, requestingProfileId: id }
+            {
+              conversationId,
+              requestingProfileId: id,
+              ...(id !== senderId ? { deliverySenderId: senderId } : {}),
+            }
           )
         );
       } catch {
         continue;
+      }
+      if (
+        id !== senderId &&
+        conversation?.type === 'direct' &&
+        conversation.participants?.includes(id) &&
+        conversation.participants.includes(senderId)
+      ) {
+        // One generic alert per recipient, even when they have no open socket.
+        this.socialClient
+          .send(
+            { cmd: NotificationCommands.CREATE },
+            {
+              recipientId: id,
+              type: 'message',
+              ...notificationTemplate('message'),
+            }
+          )
+          .subscribe({
+            error: () => this.l.warn('Direct message alert failed'),
+          });
       }
       const conversations = await firstValueFrom(
         this.chatCollectorClient.send(

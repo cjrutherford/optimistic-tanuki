@@ -597,7 +597,9 @@ export class AppComponent implements OnInit, OnDestroy {
   }
 
   onNotificationClick(notification: Notification) {
-    if (notification.actionUrl) {
+    if (notification.type === 'message') {
+      this.router.navigate(['/messages']);
+    } else if (notification.actionUrl) {
       this.router.navigate([notification.actionUrl]);
     }
     if (!notification.isRead) {

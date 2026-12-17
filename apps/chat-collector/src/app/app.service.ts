@@ -40,7 +40,9 @@ export class AppService {
     private readonly projectClient: ClientProxy
   ) {}
 
-  async postMessage(data: ChatMessage): Promise<Conversation> {
+  async postMessage(
+    data: ChatMessage
+  ): Promise<Conversation & { replayed?: boolean }> {
     const conversation = await this.assertInConversation(
       data.conversationId,
       data.senderId
@@ -68,7 +70,7 @@ export class AppService {
           conversation.id,
           data.senderId
         );
-        return conversation;
+        return Object.assign(conversation, { replayed: true });
       }
     }
 
@@ -111,7 +113,7 @@ export class AppService {
         conversation.id,
         data.senderId
       );
-      return conversation;
+      return Object.assign(conversation, { replayed: true });
     }
 
     conversation.updatedAt = new Date();

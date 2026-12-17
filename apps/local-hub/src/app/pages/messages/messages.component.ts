@@ -7,7 +7,7 @@ import {
   HostListener,
 } from '@angular/core';
 import { CommonModule } from '@angular/common';
-import { Router, RouterModule } from '@angular/router';
+import { ActivatedRoute, Router, RouterModule } from '@angular/router';
 import {
   ChatUiComponent,
   ChatContact,
@@ -54,6 +54,7 @@ import { ChatService } from '../../services/chat.service';
       } @else {
       <lib-chat-ui
         [contacts]="chatContacts()"
+        [conversationToOpen]="conversationToOpen"
         [conversations]="chatConversations()"
         [connectionStatus]="connectionStatus()"
         [currentUserId]="currentProfileId || ''"
@@ -137,6 +138,11 @@ export class MessagesComponent implements OnInit, OnDestroy {
   private router = inject(Router);
   private socketChatService = inject(SocketChatService);
 
+  private readonly initialId =
+    inject(ActivatedRoute).snapshot?.queryParamMap.get('conversation');
+  readonly conversationToOpen = this.initialId
+    ? { id: this.initialId, requestId: 1 }
+    : null;
   chatContacts = signal<ChatContact[]>([]);
   chatConversations = signal<ChatConversation[]>([]);
   connectionStatus = signal<'connecting' | 'connected' | 'reconnecting'>(

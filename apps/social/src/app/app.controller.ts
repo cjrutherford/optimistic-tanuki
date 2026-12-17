@@ -1916,33 +1916,52 @@ export class AppController {
   // Search handlers
   @MessagePattern({ cmd: SearchCommands.SEARCH })
   async search(
-    @Payload() data: { query: string; options: any; profileId?: string }
+    @Payload()
+    data: {
+      appId?: string;
+      query: string;
+      options: any;
+      profileId?: string;
+    }
   ) {
     return await this.searchService.search(
       data.query,
       data.options,
-      data.profileId
+      data.profileId,
+      data.appId
     );
   }
 
   @MessagePattern({ cmd: SearchCommands.GET_TRENDING })
-  async getTrending(@Payload() data: { limit: number; profileId?: string }) {
-    return await this.searchService.getTrending(data.limit, data.profileId);
+  async getTrending(
+    @Payload() data: { appId?: string; limit: number; profileId?: string }
+  ) {
+    return await this.searchService.getTrending(
+      data.limit,
+      data.profileId,
+      data.appId
+    );
   }
 
   @MessagePattern({ cmd: SearchCommands.GET_SUGGESTED_USERS })
   async getSuggestedUsers(
-    @Payload() data: { limit: number; profileId: string }
+    @Payload() data: { appId?: string; limit: number; profileId: string }
   ) {
     return await this.searchService.getSuggestedUsers(
       data.limit,
-      data.profileId
+      data.profileId,
+      data.appId
     );
   }
 
   @MessagePattern({ cmd: SearchCommands.GET_SUGGESTED_COMMUNITIES })
-  async getSuggestedCommunities(@Payload() data: { limit: number }) {
-    return await this.searchService.getSuggestedCommunities(data.limit);
+  async getSuggestedCommunities(
+    @Payload() data: { appId?: string; limit: number }
+  ) {
+    return await this.searchService.getSuggestedCommunities(
+      data.limit,
+      data.appId
+    );
   }
 
   @MessagePattern({ cmd: SearchCommands.GET_SEARCH_HISTORY })

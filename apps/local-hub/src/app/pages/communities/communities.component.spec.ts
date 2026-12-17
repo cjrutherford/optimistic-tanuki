@@ -82,4 +82,24 @@ describe('CommunitiesComponent', () => {
     expect(freshComponent.loading()).toBe(false);
     freshFixture.destroy();
   });
+
+  it('finds cities by locality without matching mentions in unrelated descriptions', () => {
+    component.communities.set(
+      ['Nashville', 'Adel', 'Tifton'].map(
+        (name) =>
+          ({
+            name,
+            city: name,
+            adminArea: 'GA',
+            slug: name.toLowerCase(),
+            description: 'Near Tifton',
+            localityType: 'city',
+          } as LocalCommunity)
+      )
+    );
+    for (const town of ['Nashville', 'Tifton']) {
+      component.searchQuery.set(' ' + town.toUpperCase() + ' ');
+      expect(component.filteredCommunities.map((c) => c.name)).toEqual([town]);
+    }
+  });
 });

@@ -311,6 +311,7 @@ export class ProfileService {
   async searchProfiles(params: {
     query?: string;
     excludeIds?: string[];
+    appScope?: string;
     limit?: number;
     offset?: number;
   }): Promise<Profile[]> {
@@ -321,12 +322,13 @@ export class ProfileService {
     const idFilter =
       excludeIds && excludeIds.length > 0 ? { id: Not(In(excludeIds)) } : {};
 
+    const scope = params.appScope ? { appScope: params.appScope } : {};
     const where = query
       ? [
-          { ...idFilter, profileName: ILike(`%${query}%`) },
-          { ...idFilter, bio: ILike(`%${query}%`) },
+          { ...scope, ...idFilter, profileName: ILike(`%${query}%`) },
+          { ...scope, ...idFilter, bio: ILike(`%${query}%`) },
         ]
-      : { ...idFilter };
+      : { ...scope, ...idFilter };
 
     return await this.profileRepository.find({
       where,

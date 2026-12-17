@@ -538,4 +538,23 @@ describe('Social CommunityController membership lifecycle', () => {
       expect(unassign).not.toHaveBeenCalled();
     });
   });
+
+  it.each([
+    ['client-interface', 'local-hub', 'social'],
+    ['local-hub', 'social', 'local-hub'],
+  ])(
+    'uses signed %s for community discovery',
+    async (appId, requested, expected) => {
+      socialClient.send.mockReturnValue(of([]));
+      const actor = { appId, profileId: 'p', userId: 'u' } as any;
+      await controller.listCommunities(undefined, requested, actor);
+      await controller.searchCommunities({} as any, requested, actor);
+      await controller.getTopActiveCommunities(3, requested, actor);
+      await controller.getUserCommunities(actor, requested);
+      await controller.getCommunitiesByProfileId('other', requested, actor);
+      expect(socialClient.send).toHaveBeenCalledTimes(5);
+      for (const [, payload] of socialClient.send.mock.calls)
+        expect(payload).toMatchObject({ appScope: expected });
+    }
+  );
 });

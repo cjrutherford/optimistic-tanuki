@@ -94,7 +94,9 @@ export class ChatController {
     const participantIds = await this.getAuthorizedDirectParticipants(
       body.recipientProfileId,
       user,
-      appScope
+      user.appId === 'local-hub' || user.appId === 'client-interface'
+        ? user.appId
+        : appScope
     );
     await this.ensureDirectParticipantsCanInteract(participantIds);
     return this.forward(

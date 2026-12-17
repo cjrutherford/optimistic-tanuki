@@ -386,7 +386,12 @@ export class ProfileController {
     @User() user: UserDetails,
     @AppScope() appScope: string
   ) {
-    const effectiveScope = appScope === 'owner-console' ? 'global' : appScope;
+    const signedScope =
+      user.appId === 'local-hub' || user.appId === 'client-interface'
+        ? user.appId
+        : appScope;
+    const effectiveScope =
+      signedScope === 'owner-console' ? 'global' : signedScope;
     return this.client
       .send<ProfileDto[]>(
         { cmd: ProfileCommands.GetAll },

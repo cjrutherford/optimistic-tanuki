@@ -93,22 +93,31 @@ describe('NotificationListComponent', () => {
   });
 
   describe('tab filtering', () => {
+    it('renders late notifications without changing tabs', () => {
+      component.notifications().set([]);
+      fixture.detectChanges();
+      component.notifications().set([
+        {
+          id: 'test',
+          type: 'follow',
+          body: 'Someone followed you',
+          isRead: false,
+        },
+      ]);
+      fixture.detectChanges();
+      expect(component.filteredNotifications()).toHaveLength(1);
+      expect(fixture.nativeElement.textContent).not.toContain(
+        'No notifications yet'
+      );
+    });
     it('should filter by all tab', () => {
       component.activeTab.set('all');
-      component.filteredNotifications.set(component.notifications()());
-
       const filtered = component.filteredNotifications();
       expect(filtered.length).toBe(3);
     });
 
     it('should filter by unread tab', () => {
       component.activeTab.set('unread');
-      component.filteredNotifications.set(
-        component
-          .notifications()()
-          .filter((n: any) => !n.isRead)
-      );
-
       const filtered = component.filteredNotifications();
       expect(filtered.length).toBe(2);
       expect(filtered.every((n: any) => !n.isRead)).toBe(true);
@@ -116,12 +125,6 @@ describe('NotificationListComponent', () => {
 
     it('should filter by type', () => {
       component.activeTab.set('like');
-      component.filteredNotifications.set(
-        component
-          .notifications()()
-          .filter((n: any) => n.type === 'like')
-      );
-
       const filtered = component.filteredNotifications();
       expect(filtered.length).toBe(1);
       expect(filtered[0].type).toBe('like');

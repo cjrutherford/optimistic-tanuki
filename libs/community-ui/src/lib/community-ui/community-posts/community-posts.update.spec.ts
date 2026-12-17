@@ -27,6 +27,14 @@ describe('CommunityPostsComponent post editing', () => {
     userId: 'account-1',
     title: 'A post',
     content: 'Body',
+    comments: [
+      {
+        id: 'reply',
+        profileId: 'selected-profile-1',
+        content: 'Saved reply',
+        createdAt: new Date().toISOString(),
+      },
+    ],
     createdAt: new Date().toISOString(),
   };
 
@@ -83,6 +91,13 @@ describe('CommunityPostsComponent post editing', () => {
   const postComponent = () =>
     fixture.debugElement.query(By.directive(PostComponent))
       .componentInstance as PostComponent;
+
+  it('passes saved comments and their authors through to the post', () => {
+    expect(postComponent().comments).toEqual(postFixture.comments);
+    expect(postComponent().availableProfiles['selected-profile-1'].name).toBe(
+      'Me'
+    );
+  });
 
   it('persists an edit emitted by the post, replaces it and closes the editor', async () => {
     service.updatePost.mockResolvedValue({

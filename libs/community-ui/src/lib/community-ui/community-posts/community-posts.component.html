@@ -86,6 +86,8 @@
       @for (post of posts(); track post.id) {
       <lib-post
         [content]="post"
+        [comments]="post.comments || []"
+        [availableProfiles]="profiles()"
         [profile]="profiles()[post.profileId]"
         [currentUserId]="currentProfileId"
         [profileId]="currentProfileId"
