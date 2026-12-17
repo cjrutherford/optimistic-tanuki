@@ -25,6 +25,18 @@ export interface ChatMessage {
   createdAt: Date;
 }
 
+export function toChatMessage(message: ChatMessage) {
+  return {
+    id: message.id,
+    conversationId: message.conversationId,
+    senderId: message.senderId,
+    content: message.content,
+    type: message.type,
+    recipientId: message.recipients ?? [],
+    timestamp: new Date(message.createdAt),
+  };
+}
+
 export interface CreateDirectChatDto {
   recipientProfileId: string;
 }

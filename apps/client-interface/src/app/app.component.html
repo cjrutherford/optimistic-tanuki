@@ -78,7 +78,8 @@
             [conversations]="chatConversations"
             [currentUserId]="selectedProfile()?.id || ''"
             [conversationToOpen]="conversationToOpen()"
-            (messageSubmitted)="handleFloatingMessageSubmitted($event)"
+            [connectionStatus]="chatConnection()"
+            (messageSubmission)="handleFloatingMessageSubmitted($event)"
           ></lib-chat-ui>
           }
         </div>

@@ -113,9 +113,13 @@ describe('AppComponent', () => {
         {
           provide: SocketChatService,
           useValue: {
-            sendMessage: jest.fn(),
+            sendDraftMessage: jest
+              .fn()
+              .mockResolvedValue({ success: true, messageId: 'saved' }),
+            getConversations: jest.fn(),
+            onConnectionState: jest.fn(() => jest.fn()),
             destroy: jest.fn(),
-            onMessage: jest.fn(),
+            onMessage: jest.fn(() => jest.fn()),
           },
         },
         {
@@ -218,12 +222,15 @@ describe('AppComponent', () => {
     expect(compiled.querySelector('hai-about-tag')).toBeNull();
   });
 
-  it('sends floating-chat messages through the authenticated shared chat socket', () => {
+  it('sends floating-chat messages through the authenticated shared chat socket', async () => {
     const fixture = TestBed.createComponent(AppComponent);
     const app = fixture.componentInstance;
     const socketChatService = TestBed.inject(SocketChatService) as unknown as {
-      sendMessage: jest.Mock;
+      sendDraftMessage: jest.Mock;
     };
+    jest
+      .mocked(TestBed.inject(ProfileService).getCurrentUserProfile)
+      .mockReturnValue({ id: 'profile-1' } as never);
     app.selectedProfile.set({ id: 'profile-1' } as any);
     app.chatConversations = [
       {
@@ -235,12 +242,16 @@ describe('AppComponent', () => {
       },
     ];
 
-    app.handleFloatingMessageSubmitted({
+    const settle = jest.fn();
+    await app.handleFloatingMessageSubmitted({
+      settle,
       conversationId: 'conversation-1',
       content: 'hello',
     });
 
-    expect(socketChatService.sendMessage).toHaveBeenCalledWith({
+    expect(settle).toHaveBeenCalledWith(true);
+    expect(app.chatConversations[0].messages[0].id).toBe('saved');
+    expect(socketChatService.sendDraftMessage).toHaveBeenCalledWith({
       conversationId: 'conversation-1',
       content: 'hello',
       senderId: 'profile-1',
@@ -261,10 +272,16 @@ describe('AppComponent behaviour', () => {
     logout: jest.Mock;
   };
   let profileService: { getCurrentUserProfile: jest.Mock };
-  let chatService: { getConversations: jest.Mock; startDirectChat: jest.Mock };
+  let chatService: {
+    getMessages: jest.Mock;
+    getConversations: jest.Mock;
+    startDirectChat: jest.Mock;
+  };
   let socketChatService: {
     destroy: jest.Mock;
-    sendMessage: jest.Mock;
+    getConversations: jest.Mock;
+    onConnectionState: jest.Mock;
+    sendDraftMessage: jest.Mock;
     onMessage: jest.Mock;
   };
   let notificationService: {
@@ -299,14 +316,20 @@ describe('AppComponent behaviour', () => {
       getCurrentUserProfile: jest.fn().mockReturnValue({ id: 'profile-1' }),
     };
     chatService = {
+      getMessages: jest.fn().mockResolvedValue([]),
       getConversations: jest.fn().mockResolvedValue([]),
       startDirectChat: jest.fn(),
     };
     socketChatService = {
       destroy: jest.fn(),
-      sendMessage: jest.fn(),
+      sendDraftMessage: jest
+        .fn()
+        .mockResolvedValue({ success: true, messageId: 'saved' }),
+      getConversations: jest.fn(),
+      onConnectionState: jest.fn(() => jest.fn()),
       onMessage: jest.fn((cb: (message: unknown) => void) => {
         onMessage = cb;
+        return jest.fn();
       }),
     };
     notificationService = {
@@ -576,6 +599,7 @@ describe('AppComponent behaviour', () => {
     it('retains an unsent composer draft when the panel closes and reopens', async () => {
       app.isAuthenticated.set(true);
       app.chatInitialized.set(true);
+      app.selectedProfile.set({ id: 'profile-1' } as never);
       app.chatContacts = [{ id: 'draft-conversation', name: 'Contact' }];
       app.chatConversations = [
         {
@@ -618,7 +642,38 @@ describe('AppComponent behaviour', () => {
 
       expect(panel.querySelector('lib-compose-chat textarea')).toBe(textarea);
       expect(textarea.value).toBe('A message I have not sent');
-      expect(socketChatService.sendMessage).not.toHaveBeenCalled();
+      expect(socketChatService.sendDraftMessage).not.toHaveBeenCalled();
+      socketChatService.sendDraftMessage.mockRejectedValueOnce(
+        new Error('offline')
+      );
+      const send = panel.querySelector(
+        '.send-button button'
+      ) as HTMLButtonElement;
+      send.click();
+      await fixture.whenStable();
+      fixture.detectChanges();
+      expect(panel.querySelector('.compose-error')?.textContent).toContain(
+        'Your draft is still here'
+      );
+      expect(textarea.value).toBe('A message I have not sent');
+      send.click();
+      await fixture.whenStable();
+      fixture.detectChanges();
+      await fixture.whenStable();
+      expect(textarea.value).toBe('');
+      expect(socketChatService.sendDraftMessage).toHaveBeenCalledTimes(2);
+      expect(app.chatConversations[0].messages).toHaveLength(1);
+    });
+
+    it('reloads once on reconnect and keeps one message listener', async () => {
+      const connection = socketChatService.onConnectionState.mock.calls[0][0];
+      app.chatEverOpened.set(true);
+      connection(true);
+      connection(false);
+      connection(true);
+      await fixture.whenStable();
+      expect(chatService.getConversations).toHaveBeenCalledTimes(1);
+      expect(socketChatService.onMessage).toHaveBeenCalledTimes(1);
     });
 
     it('loads chat data the first time the panel opens', async () => {
@@ -673,7 +728,18 @@ describe('AppComponent behaviour', () => {
       httpMock.verify();
     });
 
-    it('names each conversation after the other participant', async () => {
+    it('loads saved history and merges live messages received while loading', async () => {
+      chatService.getMessages.mockResolvedValueOnce([
+        {
+          id: 'saved',
+          conversationId: 'c1',
+          content: 'earlier',
+          createdAt: '2026-01-01T00:00:00Z',
+          type: 'chat',
+          senderId: 'profile-2',
+        },
+      ]);
+      app.selectedProfile.set(null);
       chatService.getConversations.mockResolvedValue([
         conversation('c1', ['profile-1', 'profile-2']),
         conversation('c2', ['profile-1', 'profile-3']),
@@ -687,9 +753,25 @@ describe('AppComponent behaviour', () => {
       expect(req.request.body.ids).toEqual(
         expect.arrayContaining(['profile-1', 'profile-2', 'profile-3'])
       );
+      const live = {
+        id: 'live',
+        conversationId: 'c1',
+        content: 'later',
+        timestamp: new Date('2026-01-02'),
+      };
+      onMessage(live);
       req.flush([{ id: 'profile-2', profileName: 'Bob', profilePic: 'pic' }]);
       await pending;
 
+      onMessage(live);
+      expect(app.selectedProfile()?.id).toBe('profile-1');
+      expect(socketChatService.getConversations).toHaveBeenCalledWith(
+        'profile-1'
+      );
+      expect(app.chatConversations[0].messages.map((m) => m.id)).toEqual([
+        'saved',
+        'live',
+      ]);
       expect(app.chatContacts).toEqual([
         { id: 'c1', name: 'Bob', profilePic: 'pic' },
         { id: 'c2', name: 'Conversation c2', profilePic: undefined },
@@ -755,20 +837,45 @@ describe('AppComponent behaviour', () => {
     });
 
     it('ignores a floating message with no sender or unknown conversation', () => {
+      const settle = jest.fn();
       app.selectedProfile.set(null);
       app.handleFloatingMessageSubmitted({
+        settle,
         conversationId: 'c1',
         content: 'hi',
       });
-      expect(socketChatService.sendMessage).not.toHaveBeenCalled();
+      expect(socketChatService.sendDraftMessage).not.toHaveBeenCalled();
 
       app.selectedProfile.set({ id: 'profile-1' } as never);
       app.chatConversations = [];
       app.handleFloatingMessageSubmitted({
+        settle,
         conversationId: 'c1',
         content: 'hi',
       });
-      expect(socketChatService.sendMessage).not.toHaveBeenCalled();
+      expect(socketChatService.sendDraftMessage).not.toHaveBeenCalled();
+    });
+
+    it('retains the draft on rejection and refuses a stale sender', async () => {
+      app.selectedProfile.set({ id: 'profile-1' } as never);
+      app.chatConversations = [
+        { ...conversation('c1', ['profile-1', 'peer']), messages: [] },
+      ];
+      const event = {
+        conversationId: 'c1',
+        content: 'hello',
+        settle: jest.fn(),
+      };
+      socketChatService.sendDraftMessage.mockRejectedValueOnce(
+        new Error('timeout')
+      );
+      await app.handleFloatingMessageSubmitted(event);
+      expect(event.settle).toHaveBeenCalledWith(false);
+      expect(app.chatConversations[0].messages).toEqual([]);
+      profileService.getCurrentUserProfile.mockReturnValue({ id: 'different' });
+      await app.handleFloatingMessageSubmitted(event);
+      expect(socketChatService.sendDraftMessage).toHaveBeenCalledTimes(1);
+      expect(event.settle).toHaveBeenCalledTimes(2);
     });
 
     it('does nothing when there is no current profile to chat as', async () => {

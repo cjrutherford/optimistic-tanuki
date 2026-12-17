@@ -3,6 +3,7 @@ import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
 
+import { ButtonComponent } from '@optimistic-tanuki/common-ui';
 import { firstValueFrom } from 'rxjs';
 import { OptomisitcTanukiAPIService } from '@optimistic-tanuki/chat-ui-data-access';
 import { OptomisitcTanukiAPIService as ProfileAPIService } from '@optimistic-tanuki/profile-ui-data-access';
@@ -12,7 +13,7 @@ import { ProfileDto } from '@optimistic-tanuki/ui-models';
 @Component({
   selector: 'app-new-message',
   standalone: true,
-  imports: [CommonModule, FormsModule],
+  imports: [CommonModule, FormsModule, ButtonComponent],
   template: `
     <div class="new-message-page">
       <div class="page-header">
@@ -44,7 +45,7 @@ import { ProfileDto } from '@optimistic-tanuki/ui-models';
       } @if (!searching() && searchResults().length > 0) {
       <div class="results">
         @for (user of searchResults(); track user.id) {
-        <div class="user-result" (click)="startChat(user)">
+        <div class="user-result">
           <img
             [src]="user.profilePic || '/assets/default-avatar.png'"
             class="avatar"
@@ -52,10 +53,19 @@ import { ProfileDto } from '@optimistic-tanuki/ui-models';
           />
           <div class="user-info">
             <span class="name">{{ user.profileName }}</span>
+            <span class="bio">{{
+              user.appScope === 'local-hub' ? 'Towne Square' : 'Global profile'
+            }}</span>
             @if (user.bio) {
             <span class="bio">{{ user.bio }}</span>
             }
           </div>
+          <otui-button size="sm" emphasis="outline" (action)="viewProfile(user)"
+            >View profile</otui-button
+          >
+          <otui-button size="sm" (action)="startChat(user)">{{
+            existingPeers().has(user.id) ? 'Continue conversation' : 'Message'
+          }}</otui-button>
         </div>
         }
       </div>
@@ -140,16 +150,11 @@ import { ProfileDto } from '@optimistic-tanuki/ui-models';
 
       .user-result {
         display: flex;
+        flex-wrap: wrap;
         align-items: center;
         gap: 12px;
         padding: 12px;
         border-radius: 8px;
-        cursor: pointer;
-        transition: background 0.2s;
-
-        &:hover {
-          background: var(--hover-bg);
-        }
       }
 
       .avatar {
@@ -160,6 +165,8 @@ import { ProfileDto } from '@optimistic-tanuki/ui-models';
       }
 
       .user-info {
+        flex: 1 1 140px;
+        min-width: 0;
         display: flex;
         flex-direction: column;
         gap: 2px;
@@ -190,6 +197,8 @@ export class NewMessageComponent implements OnDestroy {
 
   searchQuery = '';
   searchResults = signal<ProfileDto[]>([]);
+  existingPeers = signal(new Set<string>());
+  private searchOwner?: string;
   searching = signal(false);
   searched = signal(false);
 
@@ -221,18 +230,62 @@ export class NewMessageComponent implements OnDestroy {
     this.searching.set(true);
     this.searchTimeout = setTimeout(async () => {
       try {
-        const results = await firstValueFrom(
-          this.profiles.profileControllerGetDiscoverableProfiles<ProfileDto[]>()
+        const actor = this.authStateService.getUserData();
+        if (!actor?.profileId) return;
+        const profileId = actor.profileId;
+        const [results, conversations] = await Promise.all([
+          firstValueFrom(
+            this.profiles.profileControllerGetDiscoverableProfiles<
+              ProfileDto[]
+            >()
+          ),
+          firstValueFrom(this.chat.chatControllerGetConversations()).catch(
+            () => []
+          ),
+        ]);
+        if (
+          generation !== this.generation ||
+          this.authStateService.getUserData()?.profileId !== actor.profileId
+        )
+          return;
+        const peers = new Set(
+          conversations
+            .filter(
+              (c) =>
+                c.type === 'direct' &&
+                !c.isDeleted &&
+                c.participants.length === 2 &&
+                c.participants.includes(profileId)
+            )
+            .flatMap((c) =>
+              c.participants.filter((id) => id !== actor.profileId)
+            )
         );
-        if (generation !== this.generation) return;
-        const currentProfileId = this.authStateService.getUserData()?.profileId;
-        this.searchResults.set(
-          results.filter(
-            (p) =>
-              p.id !== currentProfileId &&
-              p.profileName?.toLowerCase().includes(term)
+        this.existingPeers.set(peers);
+        this.searchOwner = actor.profileId;
+        // A person can have both a global and an app profile. Preserve the
+        // existing conversation first, then prefer the local identity.
+        const rank = (p: ProfileDto) =>
+          (peers.has(p.id) ? 2 : 0) + (p.appScope === 'local-hub' ? 1 : 0);
+        const choices = new Map<string, ProfileDto>();
+        for (const profile of results) {
+          if (
+            !profile.id ||
+            profile.id === actor.profileId ||
+            (profile.userId && profile.userId === actor.userId) ||
+            (profile.appScope != null &&
+              !['local-hub', 'global'].includes(profile.appScope)) ||
+            !profile.profileName?.toLowerCase().includes(term)
           )
-        );
+            continue;
+          const key = profile.userId
+            ? 'account-' + profile.userId
+            : 'profile-' + profile.id;
+          const previous = choices.get(key);
+          if (!previous || rank(profile) > rank(previous))
+            choices.set(key, profile);
+        }
+        this.searchResults.set([...choices.values()]);
       } catch (err) {
         if (generation !== this.generation) return;
         console.error('Search failed:', err);
@@ -246,9 +299,19 @@ export class NewMessageComponent implements OnDestroy {
     }, 300);
   }
 
+  viewProfile(user: ProfileDto) {
+    this.router.navigate(['/profile', user.id]);
+  }
+
   async startChat(user: ProfileDto): Promise<void> {
     const currentProfileId = this.authStateService.getUserData()?.profileId;
-    if (!currentProfileId) return;
+    if (
+      !currentProfileId ||
+      currentProfileId !== this.searchOwner ||
+      !this.searchResults().includes(user)
+    )
+      return;
+    const generation = this.generation;
 
     try {
       const conversation = await firstValueFrom(
@@ -258,6 +321,11 @@ export class NewMessageComponent implements OnDestroy {
           recipientProfileId: user.id,
         })
       );
+      if (
+        generation !== this.generation ||
+        currentProfileId !== this.authStateService.getUserData()?.profileId
+      )
+        return;
       this.router.navigate(['/messages'], {
         queryParams: { conversation: conversation.id },
       });

@@ -21,6 +21,7 @@ import { ProfileService } from '../profile.service';
 import {
   ChatService,
   ChatConversation as AppChatConversation,
+  toChatMessage,
 } from '../chat.service';
 import { PresenceService, ConversationPresence } from '../presence.service';
 import { ProfileDto } from '@optimistic-tanuki/ui-models';
@@ -444,15 +445,7 @@ export class MessagesComponent implements OnInit, OnDestroy {
       const conversationMessagesPromises = conversations.map(async (conv) => {
         try {
           const messages = await this.chatService.getMessages(conv.id);
-          const transformedMessages: ChatMessage[] = messages.map((m) => ({
-            id: m.id,
-            conversationId: m.conversationId,
-            senderId: m.senderId,
-            content: m.content,
-            type: m.type as 'chat' | 'info' | 'warning' | 'system',
-            recipientId: m.recipients || [],
-            timestamp: new Date(m.createdAt),
-          }));
+          const transformedMessages = messages.map(toChatMessage);
           return { id: conv.id, messages: transformedMessages };
         } catch (err) {
           console.error(

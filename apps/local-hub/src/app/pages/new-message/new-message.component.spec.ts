@@ -14,7 +14,43 @@ it('searches eligible peers, ignores outdated results and opens the selected thr
     .mockReturnValue(
       of([
         { id: 'me', profileName: 'Jamie' },
-        { id: 'peer', profileName: 'Jamie Test' },
+        {
+          id: 'peer',
+          userId: 'a',
+          appScope: 'global',
+          profileName: 'Jamie Test',
+        },
+        {
+          id: 'local',
+          userId: 'a',
+          appScope: 'local-hub',
+          profileName: 'Jamie Test',
+        },
+        {
+          id: 'second',
+          userId: 'b',
+          appScope: 'global',
+          profileName: 'Jamie Test',
+        },
+        {
+          id: 'second-local',
+          userId: 'b',
+          appScope: 'local-hub',
+          profileName: 'Jamie Test',
+        },
+        {
+          id: 'second-local',
+          userId: 'b',
+          appScope: 'local-hub',
+          profileName: 'Jamie Test',
+        },
+        {
+          id: 'cross',
+          userId: 'c',
+          appScope: 'client-interface',
+          profileName: 'Jamie Test',
+        },
+        { id: 'own', userId: 'self', profileName: 'Jamie Test' },
         { id: 'other', profileName: 'Taylor' },
       ])
     );
@@ -24,7 +60,7 @@ it('searches eligible peers, ignores outdated results and opens the selected thr
     providers: [
       {
         provide: AuthStateService,
-        useValue: { getUserData: () => ({ profileId: 'me' }) },
+        useValue: { getUserData: () => ({ profileId: 'me', userId: 'self' }) },
       },
       { provide: Router, useValue: { navigate } },
       {
@@ -33,7 +69,15 @@ it('searches eligible peers, ignores outdated results and opens the selected thr
       },
       {
         provide: OptomisitcTanukiAPIService,
-        useValue: { chatControllerGetOrCreateDirectChat: create },
+        useValue: {
+          chatControllerGetOrCreateDirectChat: create,
+          chatControllerGetConversations: () =>
+            of([
+              { type: 'direct', participants: ['me', 'peer'] },
+              { type: 'community', participants: ['me', 'second'] },
+              { type: 'direct', participants: ['unrelated', 'second'] },
+            ]),
+        },
       },
     ],
   });
@@ -46,7 +90,11 @@ it('searches eligible peers, ignores outdated results and opens the selected thr
   tick(300);
   late.next([{ id: 'other', profileName: 'Taylor' }]);
   tick();
-  expect(component.searchResults().map((p) => p.id)).toEqual(['peer']);
+  expect(component.searchResults().map((p) => p.id)).toEqual([
+    'peer',
+    'second-local',
+  ]);
+  expect([...component.existingPeers()]).toEqual(['peer']);
   component.startChat(component.searchResults()[0]);
   tick();
   expect(create).toHaveBeenCalledWith({ recipientProfileId: 'peer' });
