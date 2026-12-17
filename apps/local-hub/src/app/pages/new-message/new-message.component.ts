@@ -1,8 +1,8 @@
-import { Component, signal, inject, OnInit } from '@angular/core';
+import { Component, signal, inject, OnDestroy } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
-import { HttpClient } from '@angular/common/http';
+
 import { firstValueFrom } from 'rxjs';
 import { OptomisitcTanukiAPIService } from '@optimistic-tanuki/chat-ui-data-access';
 import { OptomisitcTanukiAPIService as ProfileAPIService } from '@optimistic-tanuki/profile-ui-data-access';
@@ -181,9 +181,9 @@ import { ProfileDto } from '@optimistic-tanuki/ui-models';
     `,
   ],
 })
-export class NewMessageComponent implements OnInit {
+export class NewMessageComponent implements OnDestroy {
   private authStateService = inject(AuthStateService);
-  private http = inject(HttpClient);
+
   private chat = inject(OptomisitcTanukiAPIService);
   private profiles = inject(ProfileAPIService);
   private router = inject(Router);
@@ -193,19 +193,27 @@ export class NewMessageComponent implements OnInit {
   searching = signal(false);
   searched = signal(false);
 
-  private searchTimeout: any;
+  private searchTimeout?: ReturnType<typeof setTimeout>;
 
-  ngOnInit() {}
+  private generation = 0;
+  ngOnDestroy() {
+    this.generation++;
+    clearTimeout(this.searchTimeout);
+  }
 
   onSearchChange(query: string): void {
+    const generation = ++this.generation;
     this.searchQuery = query;
+    this.searchResults.set([]);
+    const term = query.trim().toLowerCase();
 
     if (this.searchTimeout) {
       clearTimeout(this.searchTimeout);
     }
 
-    if (query.length < 2) {
+    if (term.length < 2) {
       this.searchResults.set([]);
+      this.searching.set(false);
       this.searched.set(false);
       return;
     }
@@ -214,20 +222,26 @@ export class NewMessageComponent implements OnInit {
     this.searchTimeout = setTimeout(async () => {
       try {
         const results = await firstValueFrom(
-          // `search` is forwarded but ignored server-side (the gateway reads
-          // no query params here); kept so the wire shape does not change.
-          this.profiles.profileControllerGetAllProfiles<ProfileDto[]>({
-            params: { search: query },
-          })
+          this.profiles.profileControllerGetDiscoverableProfiles<ProfileDto[]>()
         );
-        const currentUserId = this.authStateService.getUserData()?.profileId;
-        this.searchResults.set(results.filter((p) => p.id !== currentUserId));
+        if (generation !== this.generation) return;
+        const currentProfileId = this.authStateService.getUserData()?.profileId;
+        this.searchResults.set(
+          results.filter(
+            (p) =>
+              p.id !== currentProfileId &&
+              p.profileName?.toLowerCase().includes(term)
+          )
+        );
       } catch (err) {
+        if (generation !== this.generation) return;
         console.error('Search failed:', err);
         this.searchResults.set([]);
       } finally {
-        this.searching.set(false);
-        this.searched.set(true);
+        if (generation === this.generation) {
+          this.searching.set(false);
+          this.searched.set(true);
+        }
       }
     }, 300);
   }

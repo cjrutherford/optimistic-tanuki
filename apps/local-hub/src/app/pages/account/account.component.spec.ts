@@ -92,6 +92,8 @@ describe('AccountComponent profile section', () => {
   it('navigates to the public profile page', () => {
     const navigate = jest.spyOn(router, 'navigate');
     component.viewMyProfile();
-    expect(navigate).toHaveBeenCalledWith(['/profile', 'profile-1']);
+    expect(navigate).toHaveBeenCalledWith(['/profile', 'profile-1'], {
+      queryParams: { from: 'account' },
+    });
   });
 });

@@ -216,6 +216,7 @@ describe('AppService', () => {
         })
       ).resolves.toBe(conversation);
 
+      expect(conversation).toHaveProperty('replayed', true);
       expect(messageRepository.findOne).toHaveBeenCalledTimes(2);
       expect(conversationRepository.update).not.toHaveBeenCalled();
     });
@@ -246,6 +247,7 @@ describe('AppService', () => {
       });
 
       expect(result).toBe(conversation);
+      expect(result.replayed).toBe(true);
       expect(result.messages).toEqual([durableMessage]);
       expect(messageRepository.find).toHaveBeenCalledWith({
         where: { conversation: { id: conversation.id } },

@@ -30,7 +30,7 @@ export class CommunitiesComponent implements OnInit {
   error = signal<string | null>(null);
   searchQuery = signal('');
   selectedStates = signal<string[]>([]);
-  selectedLocalityTypes = signal<LocalityType[]>('all' as any);
+  selectedLocalityTypes = signal<LocalityType[]>(['all']);
 
   private loadGeneration = 0;
   private hasLoadedSuccessfully = false;
@@ -55,14 +55,14 @@ export class CommunitiesComponent implements OnInit {
   get filteredCommunities(): LocalCommunity[] {
     let results = this.communities();
 
-    const q = this.searchQuery().toLowerCase();
+    const q = this.searchQuery().trim().toLowerCase();
     if (q) {
       results = results.filter(
         (c) =>
           c.name.toLowerCase().includes(q) ||
           c.city.toLowerCase().includes(q) ||
           c.adminArea.toLowerCase().includes(q) ||
-          c.description.toLowerCase().includes(q)
+          c.slug?.toLowerCase().includes(q)
       );
     }
 
@@ -97,10 +97,7 @@ export class CommunitiesComponent implements OnInit {
       const communities = await this.communityService.getCommunities();
       if (generation !== this.loadGeneration) return;
 
-      const nonCityCommunities = communities.filter(
-        (c) => !c.localityType || c.localityType !== 'city'
-      );
-      this.communities.set(nonCityCommunities);
+      this.communities.set(communities);
       this.hasLoadedSuccessfully = true;
       this.error.set(null);
     } catch {

@@ -65,7 +65,9 @@ export class NotificationsPageComponent implements OnInit {
     }
 
     // Navigate to action URL if available
-    if (notification.actionUrl) {
+    if (notification.type === 'message') {
+      this.router.navigate(['/messages']);
+    } else if (notification.actionUrl) {
       this.router.navigate([notification.actionUrl]);
     }
   }

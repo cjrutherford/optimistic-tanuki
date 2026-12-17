@@ -88,6 +88,7 @@ export class SearchController {
           query,
           options: { type, limit, offset },
           profileId: user.profileId,
+          appId: user.appId,
         }
       )
     );
@@ -112,7 +113,7 @@ export class SearchController {
     return await firstValueFrom(
       this.socialClient.send(
         { cmd: SearchCommands.GET_TRENDING },
-        { limit, profileId: user.profileId }
+        { limit, profileId: user.profileId, appId: user.appId }
       )
     );
   }
@@ -136,7 +137,7 @@ export class SearchController {
     return await firstValueFrom(
       this.socialClient.send(
         { cmd: SearchCommands.GET_SUGGESTED_USERS },
-        { limit, profileId: user.profileId }
+        { limit, profileId: user.profileId, appId: user.appId }
       )
     );
   }
@@ -154,12 +155,13 @@ export class SearchController {
     description: 'Suggested communities retrieved successfully.',
   })
   async getSuggestedCommunities(
-    @Query('limit') limit: number = 10
+    @Query('limit') limit: number = 10,
+    @User() user: UserDetails
   ): Promise<SearchResult[]> {
     return await firstValueFrom(
       this.socialClient.send(
         { cmd: SearchCommands.GET_SUGGESTED_COMMUNITIES },
-        { limit }
+        { limit, appId: user.appId }
       )
     );
   }

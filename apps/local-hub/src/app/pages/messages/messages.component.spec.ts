@@ -4,7 +4,7 @@ import { AuthStateService } from '../../services/auth-state.service';
 import { ChatService } from '../../services/chat.service';
 import { HttpClient } from '@angular/common/http';
 import { Router } from '@angular/router';
-import { ActivatedRoute } from '@angular/router';
+import { ActivatedRoute, convertToParamMap } from '@angular/router';
 import { SocketChatService } from '@optimistic-tanuki/chat-ui';
 import { of, Subject } from 'rxjs';
 
@@ -54,7 +54,16 @@ describe('LocalHub MessagesComponent', () => {
         { provide: ChatService, useValue: chatServiceMock },
         { provide: HttpClient, useValue: httpMock },
         { provide: Router, useValue: routerMock },
-        { provide: ActivatedRoute, useValue: {} },
+        {
+          provide: ActivatedRoute,
+          useValue: {
+            snapshot: {
+              queryParamMap: convertToParamMap({
+                conversation: 'requested-room',
+              }),
+            },
+          },
+        },
         { provide: SocketChatService, useValue: socketChatServiceMock },
       ],
     }).compileComponents();
@@ -263,5 +272,8 @@ describe('LocalHub MessagesComponent', () => {
     expect(component.chatContacts()).toEqual([]);
     expect(component.chatConversations()).toEqual([]);
     expect(socketChatServiceMock.destroy).toHaveBeenCalled();
+  });
+  it('passes the inbox deep link to the shared conversation selector', () => {
+    expect(component.conversationToOpen?.id).toBe('requested-room');
   });
 });

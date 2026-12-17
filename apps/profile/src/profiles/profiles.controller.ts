@@ -77,6 +77,7 @@ export class ProfilesController {
     data: {
       query?: string;
       excludeIds?: string[];
+      appScope?: string;
       limit?: number;
       offset?: number;
     }

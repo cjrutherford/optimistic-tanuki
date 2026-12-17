@@ -173,6 +173,7 @@ describe('MessagesComponent', () => {
 
   it('creates or reuses a direct conversation with the selected profile', async () => {
     await component.startDirectConversation('profile-2');
+    expect(component.conversationToOpen()?.id).toBe('conversation-2');
 
     expect(chatService.getOrCreateDirectChat).toHaveBeenCalledWith('profile-2');
     expect(socketChatService.getConversations).toHaveBeenCalledWith(

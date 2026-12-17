@@ -447,6 +447,27 @@ describe('ProfileService', () => {
   });
 
   describe('searchProfiles', () => {
+    it('applies the app boundary to both search predicates and suggestions', async () => {
+      jest.spyOn(repository, 'find').mockResolvedValue([]);
+      await service.searchProfiles({
+        query: 'town',
+        appScope: 'client-interface',
+        offset: 3,
+      });
+      expect(repository.find).toHaveBeenCalledWith(
+        expect.objectContaining({
+          skip: 3,
+          where: [
+            { appScope: 'client-interface', profileName: ILike('%town%') },
+            { appScope: 'client-interface', bio: ILike('%town%') },
+          ],
+        })
+      );
+      await service.searchProfiles({ appScope: 'local-hub' });
+      expect(repository.find).toHaveBeenLastCalledWith(
+        expect.objectContaining({ where: { appScope: 'local-hub' } })
+      );
+    });
     it('builds an ILike where on profileName OR bio for a text query', async () => {
       jest.spyOn(repository, 'find').mockResolvedValue([]);
 

@@ -62,7 +62,11 @@ export class ProfileComponent implements OnInit, OnDestroy {
   }
 
   goBack(): void {
-    this.router.navigate(['/']);
+    this.router.navigate([
+      this.route.snapshot?.queryParamMap.get('from') === 'account'
+        ? '/account'
+        : '/',
+    ]);
   }
 
   contactSeller(): void {

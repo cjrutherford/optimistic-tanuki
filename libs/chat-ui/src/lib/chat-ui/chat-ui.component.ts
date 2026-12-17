@@ -15,7 +15,10 @@ import {
   OnChanges,
 } from '@angular/core';
 import { DatePipe, NgIf } from '@angular/common';
-import { EmptyStateComponent } from '@optimistic-tanuki/common-ui';
+import {
+  BadgeComponent,
+  EmptyStateComponent,
+} from '@optimistic-tanuki/common-ui';
 
 import { ChatConversation, ChatMessage } from '../types/message';
 
@@ -71,6 +74,7 @@ export declare type ChatContact = {
     ChatWindowComponent,
     DatePipe,
     NgIf,
+    BadgeComponent,
     EmptyStateComponent,
   ],
   templateUrl: './chat-ui.component.html',
@@ -259,16 +263,47 @@ export class ChatUiComponent implements OnInit, OnChanges {
    * Detects changes to the component's inputs and syncs the window states accordingly.
    * @param changes The changes to the component's inputs.
    */
+  private openedRequest: typeof this.conversationToOpen = null;
+  readonly previews = new Map<
+    string,
+    { text: string; time: Date; id: string; incoming: boolean }
+  >();
+  // This is an inbox-local cue. Never send read receipts or persist private
+  // conversation metadata on the device.
+  private readonly viewed = new Map<string, string>();
+
+  unseen(id: string): boolean {
+    const preview = this.previews.get(id);
+    return !!preview?.incoming && this.viewed.get(id) !== preview.id;
+  }
+
+  @HostListener('document:visibilitychange')
+  markOpenThreadViewed() {
+    const id = this.selectedConversationId();
+    if (!id || typeof document === 'undefined' || document.hidden) return;
+    const preview = this.previews.get(id);
+    if (preview) this.viewed.set(id, preview.id);
+  }
+
   ngOnChanges(changes: SimpleChanges) {
-    if (changes['contacts'] || changes['conversations']) {
+    if (changes['currentUserId']) {
+      this.viewed.clear();
+      this.selectedConversationId.set(null);
+    }
+    if (
+      changes['contacts'] ||
+      changes['conversations'] ||
+      changes['currentUserId']
+    ) {
       this.syncWindowStates();
     }
     const conversationId = this.conversationToOpen?.id;
     if (
-      changes['conversationToOpen'] &&
+      this.openedRequest !== this.conversationToOpen &&
       conversationId &&
       this.contacts.some((contact) => contact.id === conversationId)
     ) {
+      this.openedRequest = this.conversationToOpen;
       this.openChat(conversationId);
     }
   }
@@ -282,6 +317,31 @@ export class ChatUiComponent implements OnInit, OnChanges {
    * Synchronizes the window states with the contacts and conversations.
    */
   private syncWindowStates() {
+    this.previews.clear();
+    for (const thread of this.conversations) {
+      for (const message of thread.messages ?? []) {
+        const previous = this.previews.get(thread.id);
+        if (
+          !previous ||
+          new Date(message.timestamp).getTime() >= previous.time.getTime()
+        ) {
+          this.previews.set(thread.id, {
+            id: message.id,
+            incoming:
+              !!this.currentUserId &&
+              !!message.senderId &&
+              message.senderId !== this.currentUserId &&
+              !message.isDeleted &&
+              message.type === 'chat' &&
+              !message.readBy?.includes(this.currentUserId),
+            text: message.isDeleted
+              ? 'Message deleted'
+              : message.content || 'Attachment',
+            time: new Date(message.timestamp),
+          });
+        }
+      }
+    }
     const currentStates = { ...this.windowStates() };
     this.contacts.forEach((contact) => {
       const conversation =
@@ -311,6 +371,7 @@ export class ChatUiComponent implements OnInit, OnChanges {
     }
 
     this.windowStates.set(currentStates);
+    this.markOpenThreadViewed();
   }
 
   /**
@@ -339,6 +400,7 @@ export class ChatUiComponent implements OnInit, OnChanges {
     });
     this.selectedConversationId.set(contactId);
     this.windowStates.set(updatedStates);
+    this.markOpenThreadViewed();
   }
 
   /**

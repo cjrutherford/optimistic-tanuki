@@ -1331,36 +1331,56 @@ describe('AppController delegation', () => {
   });
 
   describe('search', () => {
-    it('delegates the search surface', async () => {
-      h.searchService.search.mockResolvedValue({ posts: [] });
-      h.searchService.getTrending.mockResolvedValue(['tag']);
-      h.searchService.getSuggestedUsers.mockResolvedValue(['u']);
-      h.searchService.getSuggestedCommunities.mockResolvedValue(['c']);
-      h.searchService.getSearchHistory.mockResolvedValue(['q']);
+    it.each(['client-interface', 'local-hub'])(
+      'passes %s to every discovery query',
+      async (appId) => {
+        h.searchService.search.mockResolvedValue({ posts: [] });
+        h.searchService.getTrending.mockResolvedValue(['tag']);
+        h.searchService.getSuggestedUsers.mockResolvedValue(['u']);
+        h.searchService.getSuggestedCommunities.mockResolvedValue(['c']);
+        h.searchService.getSearchHistory.mockResolvedValue(['q']);
 
-      await h.controller.search({
-        query: 'hello',
-        options: { type: 'post' },
-        profileId: 'pr1',
-      });
-      expect(h.searchService.search).toHaveBeenCalledWith(
-        'hello',
-        { type: 'post' },
-        'pr1'
-      );
+        await h.controller.search({
+          query: 'hello',
+          appId,
+          options: { type: 'post' },
+          profileId: 'pr1',
+        });
+        expect(h.searchService.search).toHaveBeenCalledWith(
+          'hello',
+          { type: 'post' },
+          'pr1',
+          appId
+        );
 
-      await h.controller.getTrending({ limit: 5, profileId: 'pr1' });
-      expect(h.searchService.getTrending).toHaveBeenCalledWith(5, 'pr1');
+        await h.controller.getTrending({ appId, limit: 5, profileId: 'pr1' });
+        expect(h.searchService.getTrending).toHaveBeenCalledWith(
+          5,
+          'pr1',
+          appId
+        );
 
-      await h.controller.getSuggestedUsers({ limit: 5, profileId: 'pr1' });
-      expect(h.searchService.getSuggestedUsers).toHaveBeenCalledWith(5, 'pr1');
+        await h.controller.getSuggestedUsers({
+          appId,
+          limit: 5,
+          profileId: 'pr1',
+        });
+        expect(h.searchService.getSuggestedUsers).toHaveBeenCalledWith(
+          5,
+          'pr1',
+          appId
+        );
 
-      await h.controller.getSuggestedCommunities({ limit: 5 });
-      expect(h.searchService.getSuggestedCommunities).toHaveBeenCalledWith(5);
+        await h.controller.getSuggestedCommunities({ appId, limit: 5 });
+        expect(h.searchService.getSuggestedCommunities).toHaveBeenCalledWith(
+          5,
+          appId
+        );
 
-      await h.controller.getSearchHistory({ profileId: 'pr1', limit: 5 });
-      expect(h.searchService.getSearchHistory).toHaveBeenCalledWith('pr1', 5);
-    });
+        await h.controller.getSearchHistory({ profileId: 'pr1', limit: 5 });
+        expect(h.searchService.getSearchHistory).toHaveBeenCalledWith('pr1', 5);
+      }
+    );
   });
 
   describe('privacy and moderation', () => {

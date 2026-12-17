@@ -70,6 +70,7 @@ import { firstValueFrom } from 'rxjs';
       <div class="messages-shell">
         <lib-chat-ui
           [contacts]="chatContacts()"
+          [conversationToOpen]="conversationToOpen()"
           [conversations]="chatConversations()"
           [connectionStatus]="connectionStatus()"
           [currentUserId]="currentProfileId || ''"
@@ -166,6 +167,10 @@ export class MessagesComponent implements OnInit, OnDestroy {
   private router = inject(Router);
   private socketChatService = inject(SocketChatService);
 
+  readonly conversationToOpen = signal<{
+    id: string;
+    requestId: number;
+  } | null>(null);
   chatContacts = signal<ChatContact[]>([]);
   chatConversations = signal<ChatConversation[]>([]);
   loading = signal(true);
@@ -229,6 +234,7 @@ export class MessagesComponent implements OnInit, OnDestroy {
 
   clearAll() {
     this.chatContacts.set([]);
+    this.conversationToOpen.set(null);
     this.chatConversations.set([]);
   }
 
@@ -279,7 +285,15 @@ export class MessagesComponent implements OnInit, OnDestroy {
     }
 
     try {
-      await this.chatService.getOrCreateDirectChat(profileId);
+      const actor = this.currentProfileId;
+      const conversation = await this.chatService.getOrCreateDirectChat(
+        profileId
+      );
+      if (this.currentProfileId !== actor) return;
+      this.conversationToOpen.set({
+        id: conversation.id,
+        requestId: (this.conversationToOpen()?.requestId ?? 0) + 1,
+      });
       this.socketChatService.getConversations(this.currentProfileId);
     } catch (err) {
       console.error('Failed to start direct conversation:', err);

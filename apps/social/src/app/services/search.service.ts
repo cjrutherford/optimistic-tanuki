@@ -18,6 +18,11 @@ import {
   visiblePostWhere,
 } from '../common/post-visibility.util';
 
+// Optimistic Tanuki communities predate the client-interface app ID.
+function communityScope(appId: string) {
+  return appId === 'client-interface' ? 'social' : appId;
+}
+
 interface Profile {
   id: string;
   profileName: string;
@@ -119,7 +124,8 @@ export class SearchService {
   async search(
     query: string,
     options: SearchOptions = {},
-    profileId?: string
+    profileId?: string,
+    appId = 'client-interface'
   ): Promise<SearchResponse> {
     if (profileId && CANONICAL_UUID.test(profileId))
       profileId = profileId.toLowerCase();
@@ -143,7 +149,7 @@ export class SearchService {
         const matchedUsers = await firstValueFrom(
           this.profileClient.send<Profile[]>(
             { cmd: ProfileCommands.Search },
-            { query, limit, offset }
+            { query, limit, offset, appScope: appId }
           )
         );
         results.users = matchedUsers.map((u) => ({
@@ -159,8 +165,14 @@ export class SearchService {
         const scope = await this.buildVisibilityScope(profileId);
         const posts = await this.postRepo.find({
           where: [
-            ...visiblePostWhere(scope, { title: ILike(`%${query}%`) }),
-            ...visiblePostWhere(scope, { content: ILike(`%${query}%`) }),
+            ...visiblePostWhere(scope, {
+              appScope: appId,
+              title: ILike(`%${query}%`),
+            }),
+            ...visiblePostWhere(scope, {
+              appScope: appId,
+              content: ILike(`%${query}%`),
+            }),
           ],
           take: limit,
           skip: offset,
@@ -177,8 +189,16 @@ export class SearchService {
       if (type === 'all' || type === 'communities') {
         const communities = await this.communityRepo.find({
           where: [
-            { name: ILike(`%${query}%`), isPrivate: false },
-            { description: ILike(`%${query}%`), isPrivate: false },
+            {
+              name: ILike(`%${query}%`),
+              isPrivate: false,
+              appScope: communityScope(appId),
+            },
+            {
+              description: ILike(`%${query}%`),
+              isPrivate: false,
+              appScope: communityScope(appId),
+            },
           ],
           take: limit,
           skip: offset,
@@ -321,7 +341,8 @@ export class SearchService {
 
   async getTrending(
     limit: number = 10,
-    profileId?: string
+    profileId?: string,
+    appId = 'client-interface'
   ): Promise<SearchResult[]> {
     const oneDayAgo = new Date();
     oneDayAgo.setDate(oneDayAgo.getDate() - 1);
@@ -332,6 +353,7 @@ export class SearchService {
       .leftJoin('post.votes', 'votes')
       .leftJoin('post.comments', 'comments')
       .where('post.createdAt >= :date', { date: oneDayAgo });
+    qb.andWhere('post.appScope = :appId', { appId });
     applyVisiblePostScope(qb, scope, 'post');
     const posts = await qb
       .groupBy('post.id')
@@ -350,7 +372,8 @@ export class SearchService {
 
   async getSuggestedUsers(
     limit: number = 10,
-    profileId: string
+    profileId: string,
+    appId = 'client-interface'
   ): Promise<SearchResult[]> {
     const following = await this.followService.getFollowing(profileId);
     const excludeIds = [profileId, ...following.map((f) => f.followeeId)];
@@ -358,7 +381,7 @@ export class SearchService {
     const users = await firstValueFrom(
       this.profileClient.send<Profile[]>(
         { cmd: ProfileCommands.Search },
-        { excludeIds, limit }
+        { excludeIds, limit, appScope: appId }
       )
     );
 
@@ -371,9 +394,12 @@ export class SearchService {
     }));
   }
 
-  async getSuggestedCommunities(limit: number = 10): Promise<SearchResult[]> {
+  async getSuggestedCommunities(
+    limit: number = 10,
+    appId = 'client-interface'
+  ): Promise<SearchResult[]> {
     const communities = await this.communityRepo.find({
-      where: { isPrivate: false },
+      where: { isPrivate: false, appScope: communityScope(appId) },
       take: limit,
       order: { memberCount: 'DESC' },
     });

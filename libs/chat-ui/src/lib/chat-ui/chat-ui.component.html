@@ -15,13 +15,30 @@
       <div class="contact-item" (click)="openChat(contact.id)">
         <lib-contact-bubble [contacts]="[contact]"></lib-contact-bubble>
         <div class="contact-info">
-          <div class="contact-name">{{ contact.name }}</div>
+          <div class="contact-name">
+            {{ contact.name }}
+            @if (unseen(contact.id)) {
+            <otui-badge
+              tone="brand"
+              size="sm"
+              title="Not yet opened in this inbox session"
+              >Unseen</otui-badge
+            >
+            }
+          </div>
           <div class="contact-preview">
-            {{ contact.lastMessage || 'No messages yet' }}
+            {{
+              previews.get(contact.id)?.text ||
+                contact.lastMessage ||
+                'No messages yet'
+            }}
           </div>
         </div>
         <div class="contact-timestamp">
-          {{ contact.lastMessageTime | date : 'shortTime' }}
+          {{
+            previews.get(contact.id)?.time ?? contact.lastMessageTime
+              | date : 'shortTime'
+          }}
         </div>
       </div>
       } }

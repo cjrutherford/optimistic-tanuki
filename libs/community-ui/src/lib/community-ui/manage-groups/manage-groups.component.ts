@@ -123,6 +123,8 @@ export class ManageGroupsComponent extends Variantable implements OnInit {
   }
 
   isOwner(community: CommunityDto): boolean {
-    return community.ownerId === this.currentUserId;
+    return (
+      !!this.currentUserId && community.ownerProfileId === this.currentUserId
+    );
   }
 }

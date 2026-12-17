@@ -137,14 +137,19 @@ describe('ProfileController', () => {
         { id: 'other-local', userId: 'user-2', appScope: 'client-interface' },
         { id: 'other-global', userId: 'user-3', appScope: 'global' },
         { id: 'other-app', userId: 'user-4', appScope: 'forgeofwill' },
+        { id: 'town-only', userId: 'user-5', appScope: 'local-hub' },
       ])
     );
 
     await expect(
       firstValueFrom(
         controller.getDiscoverableProfiles(
-          { userId: 'user-1', profileId: 'own-local' } as UserDetails,
-          'client-interface'
+          {
+            userId: 'user-1',
+            profileId: 'own-local',
+            appId: 'client-interface',
+          } as UserDetails,
+          'local-hub'
         )
       )
     ).resolves.toEqual([

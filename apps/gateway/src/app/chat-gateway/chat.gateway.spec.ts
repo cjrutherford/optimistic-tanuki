@@ -4,6 +4,7 @@ import { ChatGateway } from './chat.gateway';
 import { LoggerModule } from '@optimistic-tanuki/logger';
 import {
   ChatCommands,
+  NotificationCommands,
   PrivacyCommands,
   ServiceTokens,
 } from '@optimistic-tanuki/constants';
@@ -228,54 +229,59 @@ describe('ChatGateway', () => {
       );
     });
 
-    it('acknowledges the stable message id only after the collector saves it', async () => {
-      const payload: ChatMessage = {
-        id: 'stable-message-id',
-        senderId: 'sender-id',
-        senderName: 'Sender',
-        recipientId: ['recipient-id'],
-        recipientName: ['Recipient'],
-        conversationId: 'conv-id',
-        content: 'acknowledged',
-        timestamp: new Date(),
-        type: 'chat',
-        role: 'user',
-      };
-      const conversation = {
-        id: 'conv-id',
-        type: 'community',
-        participants: ['sender-id', 'recipient-id'],
-      };
-      const stored = {
-        id: 'stable-message-id',
-        content: 'acknowledged',
-        senderId: 'sender-id',
-        recipients: ['recipient-id'],
-        createdAt: new Date(),
-      };
-      chatCollectorService.send.mockImplementation(({ cmd }) =>
-        of(
-          cmd === ChatCommands.GET_CONVERSATION
-            ? conversation
-            : cmd === ChatCommands.POST_MESSAGE
-            ? { messages: [stored] }
-            : [{ id: 'conv-id' }]
-        )
-      );
-      telosDocsService.send.mockReturnValue(of([]));
-      const acknowledge = jest.fn();
+    it.each([false, true])(
+      'acknowledges the durable message and avoids duplicate delivery on replay (%s)',
+      async (replayed) => {
+        const delivery = jest.spyOn(gateway, 'notifyPersistedMessage');
+        const payload: ChatMessage = {
+          id: 'stable-message-id',
+          senderId: 'sender-id',
+          senderName: 'Sender',
+          recipientId: ['recipient-id'],
+          recipientName: ['Recipient'],
+          conversationId: 'conv-id',
+          content: 'acknowledged',
+          timestamp: new Date(),
+          type: 'chat',
+          role: 'user',
+        };
+        const conversation = {
+          id: 'conv-id',
+          type: 'community',
+          participants: ['sender-id', 'recipient-id'],
+        };
+        const stored = {
+          id: 'stable-message-id',
+          content: 'acknowledged',
+          senderId: 'sender-id',
+          recipients: ['recipient-id'],
+          createdAt: new Date(),
+        };
+        chatCollectorService.send.mockImplementation(({ cmd }) =>
+          of(
+            cmd === ChatCommands.GET_CONVERSATION
+              ? conversation
+              : cmd === ChatCommands.POST_MESSAGE
+              ? { messages: [stored], replayed }
+              : [{ id: 'conv-id' }]
+          )
+        );
+        telosDocsService.send.mockReturnValue(of([]));
+        const acknowledge = jest.fn();
 
-      await gateway.handleMessage(payload, socket, acknowledge);
+        await gateway.handleMessage(payload, socket, acknowledge);
 
-      expect(chatCollectorService.send).toHaveBeenCalledWith(
-        { cmd: ChatCommands.POST_MESSAGE },
-        payload
-      );
-      expect(acknowledge).toHaveBeenCalledWith({
-        success: true,
-        messageId: 'stable-message-id',
-      });
-    });
+        expect(chatCollectorService.send).toHaveBeenCalledWith(
+          { cmd: ChatCommands.POST_MESSAGE },
+          payload
+        );
+        expect(acknowledge).toHaveBeenCalledWith({
+          success: true,
+          messageId: 'stable-message-id',
+        });
+        expect(delivery).toHaveBeenCalledTimes(replayed ? 0 : 1);
+      }
+    );
 
     it('returns a sanitized status-aware acknowledgement when persistence rejects', async () => {
       const payload = {
@@ -477,5 +483,46 @@ describe('ChatGateway', () => {
       gateway.handleDisconnect(socket);
       expect(socket.disconnect).toHaveBeenCalled();
     });
+  });
+
+  it('alerts an offline direct recipient once, without message content or a self alert', async () => {
+    chatCollectorService.send.mockReturnValue(
+      of({ type: 'direct', participants: ['sender', 'other'] })
+    );
+    await gateway.notifyPersistedMessage('thread', {
+      id: 'msg',
+      senderId: 'sender',
+      recipients: ['other', 'other', 'sender'],
+    });
+    expect(socialService.send).toHaveBeenCalledTimes(1);
+    expect(socialService.send).toHaveBeenCalledWith(
+      { cmd: NotificationCommands.CREATE },
+      {
+        recipientId: 'other',
+        type: 'message',
+        title: 'New message',
+        body: 'You have a new message',
+      }
+    );
+  });
+  it('skips blocked deliveries and group alerts', async () => {
+    chatCollectorService.send.mockImplementation((_, data) =>
+      data.requestingProfileId === 'blocked'
+        ? throwError(() => new Error('blocked'))
+        : of({ type: 'group', participants: ['sender', 'other'] })
+    );
+    await gateway.notifyPersistedMessage('thread', {
+      id: 'msg',
+      senderId: 'sender',
+      recipients: ['other', 'blocked'],
+    });
+    expect(chatCollectorService.send).toHaveBeenCalledWith(
+      { cmd: ChatCommands.GET_CONVERSATION },
+      expect.objectContaining({
+        requestingProfileId: 'blocked',
+        deliverySenderId: 'sender',
+      })
+    );
+    expect(socialService.send).not.toHaveBeenCalled();
   });
 });

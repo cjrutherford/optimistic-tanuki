@@ -260,4 +260,60 @@ describe('ChatUiComponent', () => {
       value: originalWidth,
     });
   });
+
+  it('opens a requested thread when contacts arrive and previews its newest history item', () => {
+    fixture.componentRef.setInput('conversationToOpen', {
+      id: 'room',
+      requestId: 1,
+    });
+    fixture.detectChanges();
+    fixture.componentRef.setInput('contacts', [{ id: 'room', name: 'Jamie' }]);
+    fixture.componentRef.setInput('conversations', [
+      {
+        id: 'room',
+        participants: ['a', 'b'],
+        messages: [
+          { id: 'latest', content: 'Latest', timestamp: new Date(2000) },
+          { id: 'earlier', content: 'Earlier', timestamp: new Date(1000) },
+        ],
+      },
+    ]);
+    fixture.detectChanges();
+    expect(component.selectedConversationId()).toBe('room');
+    expect(
+      fixture.nativeElement.querySelector('.contact-preview').textContent.trim()
+    ).toBe('Latest');
+  });
+
+  it('only flags unopened incoming chat in this inbox session', () => {
+    fixture.componentRef.setInput('currentUserId', 'me');
+    fixture.componentRef.setInput('contacts', [{ id: 'room', name: 'Jamie' }]);
+    const thread = {
+      id: 'room',
+      participants: ['me', 'other'],
+      messages: [
+        {
+          id: 'new',
+          content: 'Hello',
+          type: 'chat',
+          senderId: 'other',
+          timestamp: new Date(),
+        },
+      ],
+    };
+    fixture.componentRef.setInput('conversations', [thread]);
+    fixture.detectChanges();
+    expect(component.unseen('room')).toBe(true);
+    component.openChat('room');
+    expect(component.unseen('room')).toBe(false);
+    component.selectedConversationId.set(null);
+    fixture.componentRef.setInput('conversations', [
+      {
+        ...thread,
+        messages: [{ ...thread.messages[0], id: 'reply', senderId: 'me' }],
+      },
+    ]);
+    fixture.detectChanges();
+    expect(component.unseen('room')).toBe(false);
+  });
 });

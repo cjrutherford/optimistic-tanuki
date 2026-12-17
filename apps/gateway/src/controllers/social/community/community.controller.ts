@@ -200,6 +200,12 @@ export class CommunityController {
     return this.communityProvisioner.provision(community, user, appScope);
   }
 
+  private discoveryScope(user?: UserDetails, requested?: string) {
+    if (user?.appId === 'client-interface') return 'social';
+    if (user?.appId === 'local-hub') return 'local-hub';
+    return requested;
+  }
+
   @Get('top-active')
   @ApiOperation({ summary: 'Get top active communities' })
   @ApiResponse({
@@ -217,7 +223,7 @@ export class CommunityController {
         { cmd: CommunityCommands.GET_TOP_ACTIVE },
         {
           limit: limit || 10,
-          appScope: appScope || 'social',
+          appScope: this.discoveryScope(user, appScope) || 'social',
           ...(user?.profileId ? { requestingProfileId: user.profileId } : {}),
         }
       )
@@ -286,7 +292,7 @@ export class CommunityController {
         { cmd: CommunityCommands.FIND_MANY },
         {
           criteria,
-          appScope,
+          appScope: this.discoveryScope(user, appScope),
           ...(user?.profileId ? { requestingProfileId: user.profileId } : {}),
         }
       )
@@ -311,7 +317,7 @@ export class CommunityController {
         { cmd: CommunityCommands.FIND_MANY },
         {
           criteria: { name },
-          appScope,
+          appScope: this.discoveryScope(user, appScope),
           ...(user?.profileId ? { requestingProfileId: user.profileId } : {}),
         }
       )
@@ -468,7 +474,7 @@ export class CommunityController {
     return await firstValueFrom(
       this.socialClient.send(
         { cmd: CommunityCommands.GET_USER_COMMUNITIES },
-        { userId: user.userId, appScope }
+        { userId: user.userId, appScope: this.discoveryScope(user, appScope) }
       )
     );
   }
@@ -489,7 +495,7 @@ export class CommunityController {
     return await firstValueFrom(
       this.socialClient.send(
         { cmd: 'getCommunitiesByProfileId' },
-        { profileId, appScope }
+        { profileId, appScope: this.discoveryScope(user, appScope) }
       )
     );
   }

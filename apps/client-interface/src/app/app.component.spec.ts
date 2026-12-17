@@ -897,6 +897,16 @@ describe('AppComponent behaviour', () => {
       expect(app.unreadCount()).toBe(3);
     });
 
+    it('opens the inbox for a generic message alert', () => {
+      app.onNotificationClick({
+        id: 'msg',
+        type: 'message',
+        isRead: false,
+      } as never);
+      expect(navigate).toHaveBeenCalledWith(['/messages']);
+      expect(notificationService.markAsRead).toHaveBeenCalledWith('msg');
+    });
+
     it('navigates to the notification target and marks it read', () => {
       app.onNotificationClick({
         id: 'n1',

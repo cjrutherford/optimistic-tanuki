@@ -385,7 +385,14 @@ export class CommunityPostsComponent extends Variantable {
   }
 
   private async loadProfiles(posts: PostDto[]) {
-    const profileIds = [...new Set(posts.map((p) => p.profileId))];
+    const profileIds = [
+      ...new Set(
+        posts.flatMap((p) => [
+          p.profileId,
+          ...(p.comments ?? []).map((c) => c.profileId),
+        ])
+      ),
+    ];
     if (profileIds.length === 0) return;
 
     try {

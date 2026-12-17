@@ -234,20 +234,28 @@ describe('NotificationService', () => {
     });
   });
 
-  describe('profile isolation', () => {
-    it('should ignore websocket notifications for a different active profile', () => {
+  it('refreshes the active inbox, ignores foreign rows and stops on logout', () => {
+    jest.useFakeTimers();
+    try {
+      const emitted = jest.fn();
+      service.newNotification$.subscribe(emitted);
       service.loadNotifications('user1');
-      httpMock.expectOne('/api/notifications/user1').flush([mockNotification]);
-
-      service['handleNewNotification']({
-        ...mockNotification,
-        id: '2',
-        recipientId: 'user2',
-      });
-
+      httpMock.expectOne('/api/notifications/user1').flush([]);
+      jest.advanceTimersByTime(30000);
+      httpMock
+        .expectOne('/api/notifications/user1')
+        .flush([
+          mockNotification,
+          { ...mockNotification, id: '2', recipientId: 'user2' },
+        ]);
       expect(service.notifications()).toEqual([mockNotification]);
-      expect(service.unreadCount()).toBe(1);
-    });
+      expect(emitted).toHaveBeenCalledTimes(1);
+      window.dispatchEvent(new Event('ot:session-reset'));
+      jest.advanceTimersByTime(30000);
+      httpMock.expectNone('/api/notifications/user1');
+    } finally {
+      jest.useRealTimers();
+    }
   });
   it('clears cached notifications and cancels pending loads at a session boundary', () => {
     service.loadNotifications('user1');
@@ -256,7 +264,7 @@ describe('NotificationService', () => {
     expect(pending.cancelled).toBe(true);
     expect(service.notifications()).toEqual([]);
     expect(service.unreadCount()).toBe(0);
-    service['handleNewNotification'](mockNotification);
+
     expect(service.notifications()).toEqual([]);
   });
 

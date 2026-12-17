@@ -2,6 +2,7 @@ import {
   Component,
   inject,
   signal,
+  computed,
   Input,
   Output,
   EventEmitter,
@@ -348,31 +349,13 @@ export class NotificationListComponent {
     { id: 'follow', label: 'Follows' },
   ]);
 
-  filteredNotifications = signal<any[]>([]);
-
-  ngOnInit(): void {
-    this.filteredNotifications.set(this.notifications()());
-  }
-
-  ngOnChanges(): void {
-    this.filterNotifications();
-  }
-
-  selectTab(tabId: string): void {
-    this.activeTab.set(tabId);
-    this.filterNotifications();
-  }
-
-  private filterNotifications(): void {
+  readonly filteredNotifications = computed(() => {
     const all = this.notifications()();
     const tab = this.activeTab();
-
-    if (tab === 'all') {
-      this.filteredNotifications.set(all);
-    } else if (tab === 'unread') {
-      this.filteredNotifications.set(all.filter((n) => !n.isRead));
-    } else {
-      this.filteredNotifications.set(all.filter((n) => n.type === tab));
-    }
+    if (tab === 'all') return all;
+    return all.filter((n) => (tab === 'unread' ? !n.isRead : n.type === tab));
+  });
+  selectTab(tabId: string): void {
+    this.activeTab.set(tabId);
   }
 }

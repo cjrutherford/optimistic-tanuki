@@ -48,20 +48,20 @@
         <div class="card-actions">
           <otui-button
             variant="secondary"
-            [routerLink]="['/communities', community.id, 'posts']"
+            [routerLink]="['/communities', community.slug, 'posts']"
           >
             View Posts
           </otui-button>
           @if (isOwner(community)) {
           <otui-button
             variant="primary"
-            [routerLink]="['/communities/manage', community.id]"
+            [routerLink]="['/communities/manage', community.slug]"
           >
             Manage
           </otui-button>
           <otui-button
             variant="primary"
-            [routerLink]="['/communities/manage', community.id, 'members']"
+            [routerLink]="['/communities/manage', community.slug, 'members']"
           >
             Manage Members
           </otui-button>
