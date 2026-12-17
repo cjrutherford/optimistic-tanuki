@@ -37,6 +37,7 @@ import {
   ChatContact,
   ChatConversation,
   ChatMessage,
+  ChatMessageSubmission,
   SocketChatService,
 } from '@optimistic-tanuki/chat-ui';
 import {
@@ -44,10 +45,7 @@ import {
   NotificationService,
   Notification,
 } from '@optimistic-tanuki/notification-ui';
-import {
-  ChatService,
-  ChatConversation as AppChatConversation,
-} from './chat.service';
+import { ChatService, toChatMessage } from './chat.service';
 import { OptomisitcTanukiAPIService } from '@optimistic-tanuki/profile-ui-data-access';
 import {
   GlobalSearchComponent,
@@ -207,6 +205,12 @@ export class AppComponent implements OnInit, OnDestroy {
   chatEverOpened = signal(false);
   conversationToOpen = signal<{ id: string; requestId: number } | null>(null);
   private conversationOpenRequestId = 0;
+  readonly chatConnection = signal<'connecting' | 'connected' | 'reconnecting'>(
+    'connecting'
+  );
+  private chatDisposers: Array<() => void> = [];
+  private chatLoad = 0;
+  private pendingMessages: ChatMessage[] | null = null;
   private sessionViewGeneration = 0;
   chatInitialized = signal(false);
   isMobileViewport = signal(false);
@@ -287,9 +291,24 @@ export class AppComponent implements OnInit, OnDestroy {
       },
     });
 
-    this.socketChatService.onMessage((message) => {
-      this.appendFloatingChatMessage(message);
-    });
+    this.chatDisposers.push(
+      this.socketChatService.onMessage((message) => {
+        this.pendingMessages?.push(message);
+        this.appendFloatingChatMessage(message);
+      }),
+      this.socketChatService.onConnectionState((connected) => {
+        const recovering = this.chatConnection() === 'reconnecting';
+        this.chatConnection.set(
+          connected
+            ? 'connected'
+            : this.chatConnection() === 'connecting'
+            ? 'connecting'
+            : 'reconnecting'
+        );
+        if (connected && recovering && this.chatEverOpened())
+          void this.loadChatData();
+      })
+    );
 
     // Subscribe to currentUrl$ to update active state
     this.currentUrl$.subscribe((url) => {
@@ -299,6 +318,7 @@ export class AppComponent implements OnInit, OnDestroy {
   }
 
   ngOnDestroy() {
+    this.chatDisposers.forEach((dispose) => dispose());
     if (this.urlSub) {
       this.urlSub.unsubscribe();
     }
@@ -307,6 +327,9 @@ export class AppComponent implements OnInit, OnDestroy {
   @HostListener('window:ot:session-reset')
   clearSessionViews() {
     this.sessionViewGeneration++;
+    this.chatLoad++;
+    this.pendingMessages = null;
+    this.chatConnection.set('connecting');
     this.selectedProfile.set(null);
     this.chatContacts = [];
     this.chatConversations = [];
@@ -384,10 +407,15 @@ export class AppComponent implements OnInit, OnDestroy {
 
     if (!this.chatInitialized()) {
       void this.loadChatData();
+    } else if (this.chatConnection() !== 'connected') {
+      const profile = this.profileService.getCurrentUserProfile();
+      if (profile && profile.id === this.selectedProfile()?.id)
+        this.socketChatService.getConversations(profile.id);
     }
   }
 
   async startChatWithUser(otherProfileId: string) {
+    const generation = this.sessionViewGeneration;
     const currentProfile = this.profileService.getCurrentUserProfile();
     if (!currentProfile) {
       console.error('No current profile found');
@@ -399,6 +427,7 @@ export class AppComponent implements OnInit, OnDestroy {
         otherProfileId
       );
 
+      if (generation !== this.sessionViewGeneration) return;
       this.showChat.set(true);
       this.chatEverOpened.set(true);
       afterNextRender(
@@ -412,11 +441,13 @@ export class AppComponent implements OnInit, OnDestroy {
         await this.loadChatData();
       }
 
+      if (generation !== this.sessionViewGeneration) return;
       const existingContact = this.chatContacts.find(
         (c) => c.id === conversation.id
       );
       if (!existingContact) {
         const profile = await this.fetchProfile(otherProfileId);
+        if (generation !== this.sessionViewGeneration) return;
         this.chatContacts = [
           ...this.chatContacts,
           {
@@ -454,27 +485,45 @@ export class AppComponent implements OnInit, OnDestroy {
     }
   }
 
-  handleFloatingMessageSubmitted(event: {
-    conversationId: string;
-    content: string;
-  }): void {
-    const senderId = this.selectedProfile()?.id;
+  async handleFloatingMessageSubmitted(
+    event: ChatMessageSubmission & { conversationId: string }
+  ) {
+    const senderId = this.profileService.getCurrentUserProfile()?.id;
     const conversation = this.chatConversations.find(
       (item) => item.id === event.conversationId
     );
-    if (!senderId || !conversation) {
+    if (
+      !senderId ||
+      senderId !== this.selectedProfile()?.id ||
+      !conversation?.participants.includes(senderId)
+    ) {
+      event.settle(false);
       return;
     }
-
-    this.socketChatService.sendMessage({
-      conversationId: event.conversationId,
+    const generation = this.sessionViewGeneration;
+    const draft = {
+      conversationId: conversation.id,
       content: event.content,
       senderId,
-      recipientId: conversation.participants.filter(
-        (participantId) => participantId !== senderId
-      ),
-      type: 'chat',
-    });
+      recipientId: conversation.participants.filter((id) => id !== senderId),
+      type: 'chat' as const,
+    };
+    try {
+      const receipt = await this.socketChatService.sendDraftMessage(draft);
+      if (!receipt.messageId || generation !== this.sessionViewGeneration) {
+        event.settle(false);
+        return;
+      }
+      // A retry can be acknowledged without another socket broadcast.
+      this.appendFloatingChatMessage({
+        ...draft,
+        id: receipt.messageId,
+        timestamp: new Date(),
+      });
+      event.settle(true);
+    } catch {
+      event.settle(false);
+    }
   }
 
   private async fetchProfile(profileId: string): Promise<ProfileDto | null> {
@@ -488,64 +537,83 @@ export class AppComponent implements OnInit, OnDestroy {
   }
 
   async loadChatData() {
-    const generation = this.sessionViewGeneration;
     const profile = this.profileService.getCurrentUserProfile();
     if (!profile) return;
-
+    if (this.selectedProfile() && this.selectedProfile()?.id !== profile.id)
+      this.clearSessionViews();
+    this.selectedProfile.set(profile);
+    const load = ++this.chatLoad;
+    const pending: ChatMessage[] = [];
+    this.pendingMessages = pending;
     try {
-      const conversations: AppChatConversation[] =
-        await this.chatService.getConversations(profile.id);
-      if (generation !== this.sessionViewGeneration) return;
-
-      const allParticipantIds = new Set<string>();
-      conversations.forEach((c) => {
-        c.participants.forEach((p) => allParticipantIds.add(p));
-      });
-
-      const participantIds = Array.from(allParticipantIds);
-      if (participantIds.length === 0) {
+      this.socketChatService.getConversations(profile.id);
+      const conversations = await this.chatService.getConversations(profile.id);
+      if (load !== this.chatLoad) return;
+      if (!conversations.length) {
         this.chatContacts = [];
-        this.chatConversations = this.mapConversations(conversations);
+        this.chatConversations = [];
         this.chatInitialized.set(true);
         return;
       }
-
-      const profiles = await this.fetchProfiles(participantIds);
-      if (generation !== this.sessionViewGeneration) return;
+      const ids = [...new Set(conversations.flatMap((c) => c.participants))];
+      const [profiles, histories] = await Promise.all([
+        ids.length ? this.fetchProfiles(ids) : [],
+        Promise.all(
+          conversations.map(async (c) => {
+            try {
+              return (await this.chatService.getMessages(c.id)).map(
+                toChatMessage
+              );
+            } catch {
+              return [];
+            }
+          })
+        ),
+      ]);
+      if (
+        load !== this.chatLoad ||
+        this.profileService.getCurrentUserProfile()?.id !== profile.id
+      )
+        return;
       const profileMap = new Map(profiles.map((p) => [p.id, p]));
-
-      this.chatContacts = conversations.map((conv) => {
-        const otherParticipantId = conv.participants.find(
-          (p) => p !== profile.id
+      this.chatConversations = conversations.map((c, index) => {
+        const previous = this.chatConversations.find(
+          (item) => item.id === c.id
         );
-        const otherProfile = otherParticipantId
-          ? profileMap.get(otherParticipantId)
-          : null;
-
+        const messages = new Map(
+          [
+            ...histories[index],
+            ...(previous?.messages ?? []),
+            ...pending.filter((m) => m.conversationId === c.id),
+          ].map((m) => [m.id, m])
+        );
         return {
-          id: conv.id,
-          name: otherProfile?.profileName || conv.title || 'Unknown',
-          profilePic: otherProfile?.profilePic,
+          id: c.id,
+          participants: c.participants,
+          createdAt: c.createdAt,
+          updatedAt: c.updatedAt,
+          messages: [...messages.values()].sort(
+            (a, b) => a.timestamp.getTime() - b.timestamp.getTime()
+          ),
         };
       });
-
-      this.chatConversations = this.mapConversations(conversations);
+      this.chatContacts = conversations
+        .filter((c) => c.participants.length)
+        .map((conv) => {
+          const other = conv.participants.find((id) => id !== profile.id);
+          const peer = other ? profileMap.get(other) : undefined;
+          return {
+            id: conv.id,
+            name: peer?.profileName || conv.title || 'Unknown',
+            profilePic: peer?.profilePic,
+          };
+        });
       this.chatInitialized.set(true);
     } catch (err) {
       console.error('Failed to load chat data:', err);
+    } finally {
+      if (load === this.chatLoad) this.pendingMessages = null;
     }
-  }
-
-  private mapConversations(
-    conversations: AppChatConversation[]
-  ): ChatConversation[] {
-    return conversations.map((c) => ({
-      id: c.id,
-      participants: c.participants,
-      messages: [],
-      createdAt: c.createdAt,
-      updatedAt: c.updatedAt,
-    }));
   }
 
   private appendFloatingChatMessage(message: ChatMessage): void {
