@@ -12,6 +12,7 @@ import {
   PLATFORM_ID,
   Inject,
   effect,
+  untracked,
   ViewChild,
 } from '@angular/core';
 import { CommonModule, isPlatformBrowser } from '@angular/common';
@@ -174,6 +175,21 @@ export class AppComponent implements OnInit, OnDestroy {
     private router: Router,
     @Inject(PLATFORM_ID) private platformId: object
   ) {
+    // Authentication can precede the profile fetch on a fresh login.
+    effect(() => {
+      if (!this.isAuthenticated()) return;
+      const profile = this.profileService.getCurrentUserProfile();
+      untracked(() => {
+        if (
+          this.selectedProfile() &&
+          this.selectedProfile()?.id !== profile?.id
+        )
+          this.clearSessionViews();
+        this.selectedProfile.set(profile);
+        if (profile && profile.id !== this.notificationProfileId)
+          this.loadNotifications();
+      });
+    });
     effect(() => {
       this.notifications.set(this.notificationService.notifications());
       this.unreadCount.set(this.notificationService.unreadCount());
@@ -283,10 +299,7 @@ export class AppComponent implements OnInit, OnDestroy {
     this.authState.isAuthenticated$.subscribe({
       next: (isAuthenticated) => {
         this.isAuthenticated.set(isAuthenticated);
-        if (isAuthenticated) {
-          this.selectedProfile.set(this.profileService.getCurrentUserProfile());
-          this.loadNotifications();
-        } else this.clearSessionViews();
+        if (!isAuthenticated) this.clearSessionViews();
         this.updateNavItems();
       },
     });
@@ -326,6 +339,8 @@ export class AppComponent implements OnInit, OnDestroy {
 
   @HostListener('window:ot:session-reset')
   clearSessionViews() {
+    this.notificationProfileId = undefined;
+    this.notificationService.reset();
     this.sessionViewGeneration++;
     this.chatLoad++;
     this.pendingMessages = null;
@@ -653,10 +668,13 @@ export class AppComponent implements OnInit, OnDestroy {
     }
   }
 
+  private notificationProfileId?: string;
+
   loadNotifications() {
     const profile = this.profileService.getCurrentUserProfile();
     if (!profile) return;
 
+    this.notificationProfileId = profile.id;
     this.notificationService.loadNotifications(profile.id);
 
     // Sync component signals with service signals

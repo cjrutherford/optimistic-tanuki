@@ -1,7 +1,9 @@
+import { PickerContext } from '../new-message/picker-context';
+import { OptomisitcTanukiAPIService as ChatAPIService } from '@optimistic-tanuki/chat-ui-data-access';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { RouterTestingModule } from '@angular/router/testing';
-import { ActivatedRoute, convertToParamMap } from '@angular/router';
-import { BehaviorSubject, of } from 'rxjs';
+import { ActivatedRoute, Router, convertToParamMap } from '@angular/router';
+import { BehaviorSubject, of, Subject, throwError } from 'rxjs';
 import { ProfileComponent } from './profile.component';
 import { OptomisitcTanukiAPIService as ProfileAPIService } from '@optimistic-tanuki/profile-ui-data-access';
 import { AuthStateService } from '../../services/auth-state.service';
@@ -29,7 +31,10 @@ describe('ProfileComponent', () => {
     created_at: new Date(),
   };
 
+  const create = jest.fn();
+  const actor = { profileId: 'profile-9', userId: 'user-9' };
   beforeEach(async () => {
+    create.mockReset().mockReturnValue(of({ id: 'room' }));
     paramMap$ = new BehaviorSubject(convertToParamMap({ id: 'profile-1' }));
     profiles = {
       profileControllerGetProfileById: jest.fn().mockReturnValue(of(profile)),
@@ -45,10 +50,17 @@ describe('ProfileComponent', () => {
           provide: ActivatedRoute,
           useValue: { paramMap: paramMap$.asObservable() },
         },
+        {
+          provide: ChatAPIService,
+          useValue: { chatControllerGetOrCreateDirectChat: create },
+        },
         { provide: ProfileAPIService, useValue: profiles },
         {
           provide: AuthStateService,
-          useValue: { getActingProfileId: () => 'profile-9' },
+          useValue: {
+            getUserData: () => actor,
+            getActingProfileId: () => 'profile-9',
+          },
         },
       ],
     }).compileComponents();
@@ -58,6 +70,57 @@ describe('ProfileComponent', () => {
     fixture.detectChanges();
     await fixture.whenStable();
     fixture.detectChanges();
+  });
+
+  it('opens only the displayed recipient on explicit Message', async () => {
+    const navigate = jest
+      .spyOn(component.router, 'navigate')
+      .mockResolvedValue(true);
+    expect(create).not.toHaveBeenCalled();
+    fixture.nativeElement.querySelector('otui-button button').click();
+    await fixture.whenStable();
+    expect(create).toHaveBeenCalledWith({ recipientProfileId: 'profile-1' });
+    expect(navigate).toHaveBeenCalledWith(['/messages'], {
+      queryParams: { conversation: 'room' },
+    });
+  });
+
+  it('returns the search only to the originating picker', () => {
+    const router = TestBed.inject(Router);
+    const info = new PickerContext('profile-9', 'profile-1', 'Ada');
+    jest
+      .spyOn(router, 'getCurrentNavigation')
+      .mockReturnValue({ extras: { info } } as ReturnType<
+        Router['getCurrentNavigation']
+      >);
+    const fromPicker = TestBed.createComponent(ProfileComponent);
+    fromPicker.detectChanges();
+    const navigate = jest.spyOn(router, 'navigate').mockResolvedValue(true);
+    fromPicker.componentInstance.goBack();
+    expect(navigate).toHaveBeenCalledWith(['/messages/new'], { info });
+    component.goBack();
+    expect(navigate).toHaveBeenLastCalledWith(['/']);
+  });
+
+  it('rejects self, respects a block and ignores a late response after navigation', async () => {
+    const navigate = jest
+      .spyOn(component.router, 'navigate')
+      .mockResolvedValue(true);
+    const peer = component.profile()!;
+    component.profile.set({ ...peer, userId: actor.userId });
+    await component.contactSeller();
+    expect(create).not.toHaveBeenCalled();
+    component.profile.set(peer);
+    create.mockReturnValueOnce(throwError(() => new Error('Forbidden')));
+    await component.contactSeller();
+    expect(component.chatError()).toBe(true);
+    const late = new Subject<{ id: string }>();
+    create.mockReturnValueOnce(late);
+    const pending = component.contactSeller();
+    paramMap$.next(convertToParamMap({ id: 'another' }));
+    late.next({ id: 'old' });
+    await pending;
+    expect(navigate).not.toHaveBeenCalled();
   });
 
   it('loads the profile from the route id', () => {
