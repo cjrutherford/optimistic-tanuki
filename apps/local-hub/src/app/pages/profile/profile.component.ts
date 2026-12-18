@@ -4,9 +4,16 @@ import {
   ButtonComponent,
   ErrorStateComponent,
 } from '@optimistic-tanuki/common-ui';
-import { Component, inject, signal, OnInit, OnDestroy } from '@angular/core';
+import {
+  Component,
+  HostListener,
+  inject,
+  signal,
+  OnInit,
+  OnDestroy,
+} from '@angular/core';
 import { CommonModule } from '@angular/common';
-import { ActivatedRoute, Router } from '@angular/router';
+import { ActivatedRoute, NavigationStart, Router } from '@angular/router';
 import { Subject, firstValueFrom } from 'rxjs';
 import { takeUntil } from 'rxjs/operators';
 import { OptomisitcTanukiAPIService as ProfileAPIService } from '@optimistic-tanuki/profile-ui-data-access';
@@ -25,6 +32,8 @@ export class ProfileComponent implements OnInit, OnDestroy {
   readonly router = inject(Router);
   private chat = inject(ChatAPIService);
   private picker = PickerContext.current(this.router);
+  private readonly origin =
+    this.router.getCurrentNavigation()?.previousNavigation?.id;
   private generation = 0;
   opening = signal(false);
   chatError = signal(false);
@@ -37,10 +46,34 @@ export class ProfileComponent implements OnInit, OnDestroy {
   error = signal<string | null>(null);
   isOwnProfile = signal(false);
 
+  @HostListener('window:ot:session-reset')
+  clearPicker() {
+    this.picker?.clear();
+    this.picker = undefined;
+  }
+
   ngOnInit(): void {
+    const origin = this.origin;
+    if (this.picker) {
+      this.router.events.pipe(takeUntil(this.destroy$)).subscribe((event) => {
+        if (!(event instanceof NavigationStart) || !this.picker) return;
+        // Angular keeps only the immediately preceding navigation. Bind its
+        // private info to the exact history entry that opened this profile.
+        if (
+          event.navigationTrigger === 'popstate' &&
+          origin !== undefined &&
+          event.restoredState?.navigationId === origin &&
+          event.url === '/messages/new'
+        ) {
+          this.picker.allowReturn(event.id);
+        } else if (PickerContext.current(this.router) !== this.picker) {
+          this.clearPicker();
+        }
+      });
+    }
     this.route.paramMap.pipe(takeUntil(this.destroy$)).subscribe((params) => {
       const id = params.get('id')?.trim() ?? '';
-      if (this.picker?.recipient !== id) this.picker = undefined;
+      if (this.picker?.recipient !== id) this.clearPicker();
       this.loadProfile(id);
     });
   }

@@ -11,6 +11,37 @@ import { AuthenticationService } from './authentication.service';
 import * as CommonUi from '@optimistic-tanuki/common-ui';
 
 describe('AuthStateService', () => {
+  it('preserves a verified session during outages and clears it on confirmed expiry', async () => {
+    const currentSession = jest
+      .fn()
+      .mockResolvedValueOnce({ data: { userId: 'actor' } })
+      .mockRejectedValueOnce({ status: 0 })
+      .mockRejectedValueOnce({ status: 503 })
+      .mockRejectedValueOnce({ status: 401 });
+    TestBed.configureTestingModule({
+      providers: [
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        { provide: AuthenticationService, useValue: { currentSession } },
+      ],
+    });
+    const service = TestBed.inject(AuthStateService);
+    await service.waitForSessionRestore();
+    const reset = jest.fn();
+    window.addEventListener('ot:session-reset', reset);
+    try {
+      await service.restoreSession();
+      await service.restoreSession();
+      expect(service.isAuthenticated).toBe(true);
+      expect(reset).not.toHaveBeenCalled();
+      await service.restoreSession();
+      expect(reset).toHaveBeenCalledTimes(1);
+      expect(service.getUserData()).toBeNull();
+    } finally {
+      window.removeEventListener('ot:session-reset', reset);
+    }
+  });
+
   it('opens RUM only after the server-verified session restore and closes it on logout', async () => {
     const eligibility = jest.spyOn(
       CommonUi,

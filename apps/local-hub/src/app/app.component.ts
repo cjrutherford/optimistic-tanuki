@@ -92,7 +92,14 @@ export class AppComponent implements OnInit, OnDestroy {
     this.authState.isAuthenticated$
       .pipe(takeUntil(this.destroy$))
       .subscribe((isAuthenticated) => {
+        const signedOut = this.isAuthenticated() && !isAuthenticated;
         this.isAuthenticated.set(isAuthenticated);
+        if (signedOut && /^\/messages(?:[/?#;]|$)/.test(this.router.url)) {
+          void this.router.navigate(['/login'], {
+            replaceUrl: true,
+            queryParams: { returnUrl: '/messages' },
+          });
+        }
         this.updateNavItems();
       });
 
