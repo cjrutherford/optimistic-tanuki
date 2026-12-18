@@ -24,15 +24,7 @@ export class NotificationService {
 
   constructor() {
     if (typeof window !== 'undefined') {
-      const reset = () => {
-        this.generation++;
-        this.loadSubscription?.unsubscribe();
-        this.activeProfileId = null;
-        this.notifications.set([]);
-        this.unreadCount.set(0);
-        clearInterval(this.refreshTimer);
-        this.refreshTimer = undefined;
-      };
+      const reset = () => this.reset();
       window.addEventListener('ot:session-reset', reset);
       document.addEventListener('visibilitychange', this.refresh);
       inject(DestroyRef).onDestroy(() => {
@@ -41,6 +33,16 @@ export class NotificationService {
         reset();
       });
     }
+  }
+
+  reset() {
+    this.generation++;
+    this.loadSubscription?.unsubscribe();
+    this.activeProfileId = null;
+    this.notifications.set([]);
+    this.unreadCount.set(0);
+    clearInterval(this.refreshTimer);
+    this.refreshTimer = undefined;
   }
 
   // Use the authenticated same-origin endpoint. Background tabs catch up
