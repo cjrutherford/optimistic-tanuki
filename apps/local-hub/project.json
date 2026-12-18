@@ -6,6 +6,16 @@
   "sourceRoot": "apps/local-hub/src",
   "tags": ["type:app"],
   "targets": {
+    "mobile": {
+      "executor": "nx:run-commands",
+      "dependsOn": ["build"],
+      "cache": false,
+      "defaultConfiguration": "android",
+      "configurations": {
+        "android": { "command": "node mobile/sync.mjs local-hub android" },
+        "ios": { "command": "node mobile/sync.mjs local-hub ios" }
+      }
+    },
     "build": {
       "executor": "@angular-devkit/build-angular:application",
       "outputs": ["{options.outputPath}"],

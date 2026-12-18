@@ -1,0 +1,7 @@
+{
+  "appId": "net.christopherrutherford.optimistictanuki.townesquare",
+  "appName": "Towne Square",
+  "loggingBehavior": "none",
+  "server": { "hostname": "towne-square.com", "androidScheme": "https" },
+  "webDir": "www"
+}

@@ -7,6 +7,7 @@ import {
   LoginBlockComponent,
   type LoginChallenge,
   OAuthProviderEvent,
+  startAndroidOAuth,
   OAuthService,
 } from '@optimistic-tanuki/auth-ui';
 import { LoginType } from '@optimistic-tanuki/ui-models';
@@ -194,6 +195,7 @@ export class LoginComponent {
     this.error = null;
 
     try {
+      if (await startAndroidOAuth(this.http, 'local-hub', event)) return;
       const result = await this.oauthService.initiateOAuthLogin(
         event.provider,
         'local-hub',

@@ -1,0 +1,10 @@
+{
+  "appId": "net.christopherrutherford.optimistictanuki.digitalgrange",
+  "appName": "Digital Grange",
+  "loggingBehavior": "none",
+  "server": {
+    "hostname": "digital-homestead.christopherrutherford.net",
+    "androidScheme": "https"
+  },
+  "webDir": "www"
+}

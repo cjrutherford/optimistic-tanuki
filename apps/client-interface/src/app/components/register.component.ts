@@ -10,6 +10,7 @@ import { AuthenticationService } from '../authentication.service';
 import {
   RegisterBlockComponent,
   OAuthProviderEvent,
+  startAndroidOAuth,
   OAuthService,
 } from '@optimistic-tanuki/auth-ui';
 import { AuthStateService } from '../state/auth-state.service';
@@ -111,6 +112,7 @@ export class RegisterComponent implements OnInit {
 
   async onOAuthProvider(event: OAuthProviderEvent) {
     try {
+      if (await startAndroidOAuth(this.http, 'client-interface', event)) return;
       const result = await this.oauthService.initiateOAuthLogin(
         event.provider,
         'client-interface',

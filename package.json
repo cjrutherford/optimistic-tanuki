@@ -67,6 +67,7 @@
     "db:setup": "sh ./scripts/setup-and-migrate.sh",
     "openapi:directory": "TS_NODE_PROJECT=tools/openapi/tsconfig.json TS_NODE_COMPILER_OPTIONS='{\"module\":\"commonjs\"}' node -r ts-node/register -r tsconfig-paths/register tools/openapi/export-directory-openapi.ts",
     "get-openapi": "TS_NODE_PROJECT=tools/openapi/tsconfig.json TS_NODE_COMPILER_OPTIONS='{\"module\":\"commonjs\"}' node -r ts-node/register -r tsconfig-paths/register tools/openapi/export-gateway-openapi.ts",
+    "validate:pwa": "NX_DAEMON=false NX_ISOLATE_PLUGINS=false node ./scripts/validate-pwa.mjs",
     "validate:typeorm-migrations": "node ./scripts/validate-typeorm-migrations.mjs",
     "dev:ssr": "ng run christopherrutherford-net:serve-ssr",
     "serve:ssr": "node dist/apps/christopherrutherford-net/server/main.js",

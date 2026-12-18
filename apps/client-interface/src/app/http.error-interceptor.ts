@@ -9,7 +9,11 @@ export const errorInterceptor: HttpInterceptorFn = (req, next) => {
 
   return next(req).pipe(
     catchError((error: HttpErrorResponse) => {
-      if (isAccountRightsRequest(req.url)) return throwError(() => error);
+      if (
+        isAccountRightsRequest(req.url) ||
+        /\/api\/oauth\/(pending\/|callback\/redeem(?:$|\?))/.test(req.url)
+      )
+        return throwError(() => error);
       // Cookie-session probes are expected to return 401 before sign-in and
       // while an OAuth callback is still redeeming. Authentication state
       // handles those responses; presenting a global expiry toast is wrong.

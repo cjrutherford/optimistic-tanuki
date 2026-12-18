@@ -1,0 +1,10 @@
+{
+  "appId": "net.christopherrutherford.optimistictanuki.d6",
+  "appName": "Daily 6",
+  "loggingBehavior": "none",
+  "server": {
+    "hostname": "d6.christopherrutherford.net",
+    "androidScheme": "https"
+  },
+  "webDir": "www"
+}

@@ -66,17 +66,19 @@ describe('client HTTP interceptors', () => {
       expect(seen?.withCredentials).toBe(true);
     });
 
-    it.each(['/api/authentication/login', '/api/authentication/session'])(
-      'does not log out on an anonymous 401 from %s',
-      (url) => {
-        runAuth(url, () =>
-          throwError(() => new HttpErrorResponse({ status: 401 }))
-        ).subscribe({ error: () => undefined });
+    it.each([
+      '/api/oauth/pending/intent/link',
+      '/api/oauth/callback/redeem',
+      '/api/authentication/login',
+      '/api/authentication/session',
+    ])('does not log out on an anonymous 401 from %s', (url) => {
+      runAuth(url, () =>
+        throwError(() => new HttpErrorResponse({ status: 401 }))
+      ).subscribe({ error: () => undefined });
 
-        expect(authState.logout).not.toHaveBeenCalled();
-        expect(router.navigate).not.toHaveBeenCalled();
-      }
-    );
+      expect(authState.logout).not.toHaveBeenCalled();
+      expect(router.navigate).not.toHaveBeenCalled();
+    });
 
     it('logs out and redirects on a 401 from a protected endpoint', () => {
       runAuth('/api/social/feed', () =>
@@ -189,7 +191,12 @@ describe('client HTTP interceptors', () => {
       });
     });
 
-    it.each(['/api/authentication/login', '/api/authentication/register'])(
+    it.each([
+      '/api/oauth/pending/intent/link',
+      '/api/oauth/callback/redeem',
+      '/api/authentication/login',
+      '/api/authentication/register',
+    ])(
       'lets the form explain errors from %s without an expiry toast',
       (url) => {
         runError(url, new HttpErrorResponse({ status: 401 }));

@@ -2,9 +2,15 @@ import { Component, OnInit, PLATFORM_ID, inject } from '@angular/core';
 import { DOCUMENT, isPlatformBrowser, CommonModule } from '@angular/common';
 import { ActivatedRoute, Route, Router } from '@angular/router';
 import { API_BASE_URL } from '@optimistic-tanuki/ui-models';
-import { HttpClient } from '@angular/common/http';
+import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { FormsModule } from '@angular/forms';
+import {
+  ButtonComponent,
+  CardComponent,
+  StateMessageComponent,
+} from '@optimistic-tanuki/common-ui';
 import { firstValueFrom } from 'rxjs';
+import { isPackagedAndroid } from '../services/android-oauth';
 import { normalizeAuthReturnTo } from './oauth-return';
 import { describeOAuthError } from './oauth-errors';
 import {
@@ -42,7 +48,14 @@ const MAX_LINK_ATTEMPTS = 5;
 @Component({
   selector: 'lib-oauth-callback',
   standalone: true,
-  imports: [CommonModule, FormsModule, DateOfBirthStepComponent],
+  imports: [
+    CommonModule,
+    FormsModule,
+    DateOfBirthStepComponent,
+    ButtonComponent,
+    CardComponent,
+    StateMessageComponent,
+  ],
   template: `
     <meta name="referrer" content="no-referrer" />
     <div class="oauth-callback-container">
@@ -123,28 +136,32 @@ const MAX_LINK_ATTEMPTS = 5;
         </form>
       </section>
       } @case ('age') {
-      <section class="step" aria-labelledby="age-title">
-        <h2 id="age-title">One more step</h2>
-        <p>
-          Enter your date of birth to finish signing up with
-          {{ providerLabel }}.
-        </p>
-        <lib-date-of-birth-step
-          [pending]="busy"
-          (submitted)="submitAge($event)"
-        ></lib-date-of-birth-step>
-        @if (stepError) {
-        <p class="inline-error" role="alert">{{ stepError }}</p>
-        }
-        <button
-          type="button"
-          class="secondary"
-          [disabled]="busy"
-          (click)="cancel()"
-        >
-          Cancel
-        </button>
-      </section>
+      <otui-card class="age-card stationary">
+        <section class="step age-step" aria-labelledby="age-title">
+          <h2 id="age-title">Verify your age</h2>
+          <p>Enter your date of birth to continue with {{ providerLabel }}.</p>
+          <lib-date-of-birth-step
+            [pending]="busy"
+            (submitted)="submitAge($event)"
+          />
+          @if (stepError) {
+          <otui-state-message
+            kind="error"
+            tone="danger"
+            [hideIcon]="true"
+            [headline]="stepError"
+          />
+          }
+          <otui-button
+            type="button"
+            variant="outlined"
+            [disabled]="busy"
+            (action)="cancel()"
+          >
+            Cancel
+          </otui-button>
+        </section>
+      </otui-card>
       } @case ('check-email') {
       <section class="step" role="status">
         <h2>Check your email</h2>
@@ -240,6 +257,40 @@ const MAX_LINK_ATTEMPTS = 5;
         max-width: 24rem;
         width: 100%;
         text-align: left;
+      }
+
+      .oauth-callback-container:has(.age-card) {
+        box-sizing: border-box;
+        min-height: auto;
+        padding: clamp(1rem, 6dvh, 4rem) 1rem 5rem;
+      }
+
+      .age-card {
+        width: min(100%, 27rem);
+        min-width: 0;
+        background: var(--background);
+        border-radius: var(
+          --personality-card-radius,
+          var(--border-radius-lg, 8px)
+        );
+      }
+
+      .age-step {
+        max-width: none;
+        gap: var(--spacing-md, 1rem);
+      }
+
+      .age-step h2 {
+        margin: 0;
+        font-family: var(--font-heading, var(--font-body, inherit));
+        font-size: var(--type-h3, 1.5rem);
+        font-weight: 700;
+      }
+
+      .age-step p {
+        margin: 0;
+        line-height: 1.5;
+        color: var(--foreground-muted, inherit);
       }
 
       .step form {
@@ -466,7 +517,11 @@ export class OAuthCallbackComponent implements OnInit {
       ) {
         throw new Error('No authentication session received');
       }
-      if (returnTarget.isCurrentOrigin) {
+      if (returnTarget.isCurrentOrigin && isPackagedAndroid()) {
+        // This WebView booted before redemption and may cache an anonymous
+        // session. Bootstrap the validated destination with the new cookie.
+        this.document.location.replace(returnTarget.href);
+      } else if (returnTarget.isCurrentOrigin) {
         this.router.navigateByUrl(returnTarget.path);
       } else {
         this.document.location.assign(returnTarget.href);
@@ -494,7 +549,7 @@ export class OAuthCallbackComponent implements OnInit {
   ): void {
     this.errorView = describeOAuthError(code, description);
     this.error = this.errorView.message;
-    this.showStartOver = startOver;
+    this.showStartOver = startOver || isPackagedAndroid();
   }
 
   private pendingUrl(suffix = ''): string {
@@ -615,6 +670,15 @@ export class OAuthCallbackComponent implements OnInit {
         this.stepError = `${describeOAuthError(code).message} ${
           left === 1 ? '1 attempt' : `${left} attempts`
         } left.`;
+      } else if (
+        err instanceof HttpErrorResponse &&
+        err.status === 401 &&
+        code === 'oauth_callback_failed'
+      ) {
+        // A proxy may replace the gateway's structured 401 with an HTML page.
+        // Don't guess at the remaining attempts or discard the pending flow.
+        this.stepError =
+          'We could not verify your password or code. Check it and try again. If the sign-in request expired, cancel and start over.';
       } else if (code === 'link_attempts_exhausted') {
         this.failPending(code, undefined, true);
       } else {

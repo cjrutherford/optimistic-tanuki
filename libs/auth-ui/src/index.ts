@@ -1,3 +1,7 @@
+export {
+  isPackagedAndroid,
+  startAndroidOAuth,
+} from './lib/services/android-oauth';
 export { loginFeedback, type LoginChallenge } from './lib/login-feedback';
 export * from './lib/auth-ui';
 export * from './lib/auth-ui/index';

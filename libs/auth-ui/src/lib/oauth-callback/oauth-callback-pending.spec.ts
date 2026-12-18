@@ -183,6 +183,38 @@ describe('OAuthCallbackComponent pending intents', () => {
       await submitted;
     });
 
+    it('keeps a code retryable after a proxy 401 and handles required verification', async () => {
+      const { fixture, http, router } = await setup(linkQuery, null);
+      http.expectOne(PENDING).flush({
+        kind: 'link_account',
+        provider: 'github',
+        methods: ['email_code'],
+      });
+      await settle(fixture);
+      const link = fixture.componentInstance;
+      const sent = link.sendEmailCode();
+      http.expectOne(`${PENDING}/link/email-code`).flush({ sent: true });
+      await sent;
+      link.emailCode = '001234';
+      const submitted = link.submitLink();
+      const request = http.expectOne(`${PENDING}/link`);
+      expect(request.request.body).toEqual({ emailCode: '001234' });
+      request.flush('<html>Unauthorized</html>', {
+        status: 401,
+        statusText: 'Unauthorized',
+      });
+      await submitted;
+      expect(link.view).toBe('link');
+      expect(link.stepError).toContain('try again');
+      expect(link.busy).toBe(false);
+      link.emailCode = '009876';
+      const retry = link.submitLink();
+      http.expectOne(`${PENDING}/link`).flush({ verificationRequired: true });
+      await retry;
+      expect(link.view).toBe('check-email');
+      expect(router.navigateByUrl).not.toHaveBeenCalled();
+    });
+
     it('shows a wrong credential inline with attempts left and stays on the step', async () => {
       const { fixture, http, opener } = await setup(linkQuery);
       http.expectOne(PENDING).flush({

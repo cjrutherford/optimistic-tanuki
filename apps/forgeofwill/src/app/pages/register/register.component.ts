@@ -12,6 +12,7 @@ import { MessageService } from '@optimistic-tanuki/message-ui';
 import {
   RegisterBlockComponent,
   OAuthProviderEvent,
+  startAndroidOAuth,
   OAuthService,
 } from '@optimistic-tanuki/auth-ui';
 import { ProfileService } from '../../profile/profile.service';
@@ -77,6 +78,7 @@ export class RegisterComponent implements OnInit {
 
   async onOAuthProvider(event: OAuthProviderEvent) {
     try {
+      if (await startAndroidOAuth(this.http, 'forgeofwill', event)) return;
       const result = await this.oauthService.initiateOAuthLogin(
         event.provider,
         'forgeofwill',

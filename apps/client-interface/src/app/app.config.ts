@@ -1,3 +1,4 @@
+import { isPackagedAndroid } from '@optimistic-tanuki/auth-ui';
 import { provideScenePersonality } from '@optimistic-tanuki/motion-ui';
 import {
   ApplicationConfig,
@@ -42,7 +43,7 @@ export const appConfig: ApplicationConfig = {
   providers: [
     provideScenePersonality(() => inject(ThemeService).personality$),
     provideProductTheme('client-interface'),
-    provideClientHydration(),
+    ...(isPackagedAndroid() ? [] : [provideClientHydration()]),
     provideZoneChangeDetection({ eventCoalescing: true }),
     provideRouter(appRoutes),
     provideAnimationsAsync(),

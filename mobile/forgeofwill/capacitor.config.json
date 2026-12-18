@@ -1,0 +1,7 @@
+{
+  "appId": "net.christopherrutherford.optimistictanuki.forgeofwill",
+  "appName": "Forge of Will",
+  "loggingBehavior": "none",
+  "server": { "hostname": "forgeofwill.com", "androidScheme": "https" },
+  "webDir": "www"
+}

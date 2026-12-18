@@ -388,6 +388,51 @@ describe('OAuthCallbackComponent', () => {
     expect(navigateByUrl).toHaveBeenCalledWith('/');
   });
 
+  it('reloads the validated destination after Android cookie redemption', async () => {
+    const original = Object.getOwnPropertyDescriptor(globalThis, 'Capacitor');
+    const replace = jest.fn();
+    const returnTo = window.location.origin + '/';
+    Object.defineProperty(window, 'opener', {
+      configurable: true,
+      value: null,
+    });
+    Object.defineProperty(globalThis, 'Capacitor', {
+      configurable: true,
+      value: { getPlatform: () => 'android' },
+    });
+    try {
+      const route = {
+        queryParams: of({ callbackCode: 'grant', returnTo }),
+        snapshot: { paramMap: { get: () => null } },
+      };
+      TestBed.configureTestingModule({
+        providers: [
+          {
+            provide: DOCUMENT,
+            useValue: { location: { href: window.location.href, replace } },
+          },
+          { provide: Router, useValue: { navigateByUrl: jest.fn() } },
+          { provide: ActivatedRoute, useValue: route },
+          {
+            provide: HttpClient,
+            useValue: {
+              post: () =>
+                of({ session: true, returnOrigin: window.location.origin }),
+            },
+          },
+        ],
+      });
+      TestBed.runInInjectionContext(() =>
+        new OAuthCallbackComponent(TestBed.inject(ActivatedRoute)).ngOnInit()
+      );
+      await Promise.resolve();
+      expect(replace).toHaveBeenCalledWith(returnTo);
+    } finally {
+      if (original) Object.defineProperty(globalThis, 'Capacitor', original);
+      else Reflect.deleteProperty(globalThis, 'Capacitor');
+    }
+  });
+
   it('redeems and restores a same-origin non-popup return with credentials', async () => {
     Object.defineProperty(window, 'opener', {
       configurable: true,

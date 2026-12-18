@@ -6,6 +6,16 @@
   "sourceRoot": "apps/forgeofwill/src",
   "tags": ["type:app"],
   "targets": {
+    "mobile": {
+      "executor": "nx:run-commands",
+      "dependsOn": ["build"],
+      "cache": false,
+      "defaultConfiguration": "android",
+      "configurations": {
+        "android": { "command": "node mobile/sync.mjs forgeofwill android" },
+        "ios": { "command": "node mobile/sync.mjs forgeofwill ios" }
+      }
+    },
     "build": {
       "executor": "@angular-devkit/build-angular:application",
       "outputs": ["{options.outputPath}"],

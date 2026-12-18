@@ -1,0 +1,123 @@
+package __PACKAGE__;
+
+import static org.junit.Assert.assertEquals;
+
+import android.content.Intent;
+import android.net.Uri;
+import android.app.Instrumentation;
+import androidx.test.platform.app.InstrumentationRegistry;
+import androidx.test.runner.lifecycle.ActivityLifecycleCallback;
+import androidx.test.runner.lifecycle.ActivityLifecycleMonitorRegistry;
+import androidx.test.runner.lifecycle.Stage;
+import java.util.function.Consumer;
+import androidx.test.ext.junit.runners.AndroidJUnit4;
+import java.util.concurrent.ArrayBlockingQueue;
+import java.util.concurrent.TimeUnit;
+import org.junit.Test;
+import org.junit.runner.RunWith;
+
+@RunWith(AndroidJUnit4.class)
+public class MobileSessionTest {
+    // Animated landing pages can keep Android's main queue busy indefinitely.
+    // Wait for the activity to resume, then check Angular readiness in the WebView.
+    private static final class RunningApp implements AutoCloseable {
+        private final Instrumentation runner = InstrumentationRegistry.getInstrumentation();
+        private final MainActivity activity;
+
+        RunningApp() throws InterruptedException {
+            ArrayBlockingQueue<MainActivity> resumed = new ArrayBlockingQueue<>(1);
+            ActivityLifecycleCallback listener = (candidate, stage) -> {
+                if (candidate instanceof MainActivity && stage == Stage.RESUMED) {
+                    resumed.offer((MainActivity) candidate);
+                }
+            };
+            ActivityLifecycleMonitorRegistry.getInstance().addLifecycleCallback(listener);
+            try {
+                runner.getTargetContext().startActivity(new Intent(runner.getTargetContext(), MainActivity.class)
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK));
+                activity = resumed.poll(12, TimeUnit.SECONDS);
+                org.junit.Assert.assertNotNull("MainActivity did not resume", activity);
+            } finally {
+                ActivityLifecycleMonitorRegistry.getInstance().removeLifecycleCallback(listener);
+            }
+        }
+
+        void onActivity(Consumer<MainActivity> action) {
+            runner.runOnMainSync(() -> action.accept(activity));
+        }
+
+        @Override public void close() {
+            runner.runOnMainSync(activity::finish);
+        }
+    }
+
+    // Live gateway probe. Malformed JSON exercises POST routing without submitting credentials. Run on a signed-out test emulator.
+    @Test(timeout = 60000)
+    public void packagedWebViewCanReadProvidersAndSession() throws Exception {
+        try (RunningApp app = new RunningApp()) {
+            ArrayBlockingQueue<String> results = new ArrayBlockingQueue<>(1);
+            long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(40);
+            String result = null;
+            while (System.nanoTime() < deadline) {
+                app.onActivity(activity -> activity.getBridge().getWebView().evaluateJavascript(
+                    "(() => { if (!document.querySelector('[ng-version]')) return 'loading';"
+                    + "if (!window.mobileProbe) { window.mobileProbe = 'pending';"
+                    + "const opts = { credentials:'include', headers:{'X-ot-appscope':'__SCOPE__',"
+                    + "'X-ot-session-mode':'cookie'} };"
+                    + "Promise.all([fetch('/api/oauth/config', opts).then(r=>r.json()),"
+                    + "fetch('/api/authentication/session', opts).then(r=>r.status),"
+                    + "fetch('/api/authentication/login', {...opts, method:'POST', body:'{',"
+                    + "headers:{...opts.headers,'Content-Type':'application/json'}}).then(r=>r.status)])"
+                    + ".then(([config,status,login])=> window.mobileProbe = location.origin + ':' +"
+                    + "Object.values(config).some(p=>p.enabled && p.clientId) + ':' + status + ':' + login)"
+                    + ".catch(e=>window.mobileProbe=String(e)); } return window.mobileProbe; })()",
+                    results::offer));
+                result = results.poll(5, TimeUnit.SECONDS);
+                if (result != null && !result.equals("\"pending\"") && !result.equals("\"loading\"")
+                        && !result.equals("null")) break;
+                Thread.sleep(250);
+            }
+            assertEquals("\"https://__HOST__:true:401:400\"", result);
+        }
+    }
+
+    @Test(timeout = 60000)
+    public void browserCancellationReturnsToPackagedCallback() throws Exception {
+        try (RunningApp app = new RunningApp()) {
+            ArrayBlockingQueue<String> results = new ArrayBlockingQueue<>(1);
+            long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(40);
+            boolean returned = false;
+            while (System.nanoTime() < deadline) {
+                app.onActivity(activity -> activity.getBridge().getWebView().evaluateJavascript(
+                    "(() => { if (!document.querySelector('[ng-version]')) return 'loading';"
+                    + "if(location.pathname==='/oauth/callback') return document.body.innerText.includes('Sign-in cancelled') ? 'callback' : 'loading';"
+                    + "if (!window.startProbe) { window.startProbe = 'pending';"
+                    + "fetch('/api/oauth/start/google',{method:'POST',credentials:'include',"
+                    + "headers:{'Content-Type':'application/json','X-ot-appscope':'__SCOPE__'},"
+                    + "body:JSON.stringify({returnTo:'https://__HOST____RETURN_PATH__',appScope:'__SCOPE__',sessionMode:'cookie'})})"
+                    + ".then(r=>r.json()).then(r=>window.startProbe=new URL(r.authorizationUrl).searchParams.get('state'))"
+                    + ".catch(()=>window.startProbe='failed'); } return window.startProbe; })()",
+                    results::offer));
+                String result = results.poll(5, TimeUnit.SECONDS);
+                if ("\"callback\"".equals(result)) {
+                    assertEquals(true, returned);
+                    return;
+                }
+                if (!returned && result != null && result.matches("\"[A-Za-z0-9_-]+\\.[A-Za-z0-9_-]+\"")) {
+                    String state = result.substring(1, result.length() - 1);
+                    app.onActivity(activity -> {
+                        MobileOAuth.pending(activity).edit().putString("provider", "google").putString("state", state).apply();
+                        Uri base = Uri.parse("https://__HOST__/api/oauth/callback/google?error=access_denied");
+                        activity.onNewIntent(new Intent(Intent.ACTION_VIEW, base.buildUpon().appendQueryParameter("state", "wrong").build()));
+                        assertEquals(true, MobileOAuth.pending(activity).contains("state"));
+                        activity.onNewIntent(new Intent(Intent.ACTION_VIEW, base.buildUpon().appendQueryParameter("state", state).build()));
+                        assertEquals(false, MobileOAuth.pending(activity).contains("state"));
+                    });
+                    returned = true;
+                }
+                Thread.sleep(250);
+            }
+            org.junit.Assert.fail(returned ? "No callback page after cancellation" : "No provider state");
+        }
+    }
+}

@@ -4,6 +4,7 @@ import { HttpClient } from '@angular/common/http';
 import { Router } from '@angular/router';
 import {
   OAuthProviderEvent,
+  startAndroidOAuth,
   OAuthService,
   RegisterBlockComponent,
 } from '@optimistic-tanuki/auth-ui';
@@ -212,6 +213,7 @@ export class RegisterComponent implements OnInit {
     this.error = null;
 
     try {
+      if (await startAndroidOAuth(this.http, 'local-hub', event)) return;
       const result = await this.oauthService.initiateOAuthLogin(
         event.provider,
         'local-hub',

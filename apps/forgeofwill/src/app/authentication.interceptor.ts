@@ -1,3 +1,4 @@
+import { nativeOrigin } from './native-origin';
 import { catchError, throwError } from 'rxjs';
 
 import { AuthStateService } from './auth-state.service';
@@ -9,6 +10,7 @@ export const authenticationInterceptor: HttpInterceptorFn = (req, next) => {
   const authStateService = inject(AuthStateService);
   const router = inject(Router);
   const clonedRequest = req.clone({
+    url: /^\/api(?:\/|\?|$)/.test(req.url) ? nativeOrigin() + req.url : req.url,
     setHeaders: {
       'x-ot-appscope': 'forgeofwill',
       'X-ot-session-mode': 'cookie',
@@ -23,7 +25,10 @@ export const authenticationInterceptor: HttpInterceptorFn = (req, next) => {
       // global logout+redirect here turns one probe into a logout POST plus
       // a navigation that re-probes, feeding the session loop.
       const url = req.url || '';
+      // Pending OAuth requests verify account ownership before a session
+      // exists. The callback screen handles retries, expiry and lockout.
       const isSessionRequest =
+        /^\/api\/oauth\/pending\/[^/?]+(?:[/?]|$)/.test(url) ||
         url.split('?')[0].endsWith('/authentication/login') ||
         url.includes('/authentication/session') ||
         url.includes('/oauth/callback/redeem');

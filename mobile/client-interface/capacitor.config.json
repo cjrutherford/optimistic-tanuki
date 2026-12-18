@@ -1,0 +1,7 @@
+{
+  "appId": "net.christopherrutherford.optimistictanuki.clientinterface",
+  "appName": "Optimistic Tanuki",
+  "loggingBehavior": "none",
+  "server": { "hostname": "optimistic-tanuki.com", "androidScheme": "https" },
+  "webDir": "www"
+}

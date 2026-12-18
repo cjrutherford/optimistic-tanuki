@@ -4,6 +4,7 @@ import {
   Input,
   Output,
   forwardRef,
+  booleanAttribute,
 } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { ControlValueAccessor, NG_VALUE_ACCESSOR } from '@angular/forms';
@@ -36,8 +37,13 @@ export class TextInputComponent
   extends Themeable
   implements ControlValueAccessor
 {
-  @Input() type: 'text' | 'password' | 'obscured' | 'date' | 'datetime-local' =
-    'text';
+  @Input() type:
+    | 'text'
+    | 'email'
+    | 'password'
+    | 'obscured'
+    | 'date'
+    | 'datetime-local' = 'text';
   @Input() colorPicker = false;
   @Input() name = '';
   @Input() label = '';
@@ -51,7 +57,8 @@ export class TextInputComponent
   @Output() valueChange = new EventEmitter<string>();
 
   value = '';
-  inputId = `text-input-${Math.random().toString(36).substr(2, 9)}`;
+  @Input({ transform: booleanAttribute }) required = false;
+  @Input() inputId = `text-input-${Math.random().toString(36).substr(2, 9)}`;
 
   onChange?: (value: string) => void = (value: string) => {
     /*console.log(value);*/

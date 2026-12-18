@@ -8,6 +8,7 @@ import {
   LoginBlockComponent,
   type LoginChallenge,
   OAuthProviderEvent,
+  startAndroidOAuth,
   OAuthService,
 } from '@optimistic-tanuki/auth-ui';
 import { LoginType } from '@optimistic-tanuki/ui-models';
@@ -71,6 +72,7 @@ export class LoginComponent implements OnInit {
 
   async onOAuthProvider(event: OAuthProviderEvent) {
     try {
+      if (await startAndroidOAuth(this.http, 'forgeofwill', event)) return;
       const result = await this.oauthService.initiateOAuthLogin(
         event.provider,
         'forgeofwill',
