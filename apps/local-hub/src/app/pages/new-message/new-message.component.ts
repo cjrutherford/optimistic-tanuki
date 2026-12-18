@@ -1,6 +1,12 @@
 import { PickerContext } from './picker-context';
 import { ProfilePhotoComponent } from '@optimistic-tanuki/profile-ui';
-import { Component, signal, inject, OnDestroy } from '@angular/core';
+import {
+  Component,
+  HostListener,
+  signal,
+  inject,
+  OnDestroy,
+} from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
@@ -202,12 +208,18 @@ export class NewMessageComponent implements OnDestroy {
 
   private generation = 0;
   constructor() {
-    const context = PickerContext.current(this.router);
-    if (
-      context &&
-      context.owner === this.authStateService.getUserData()?.profileId
-    )
-      this.onSearchChange(context.query);
+    const query = PickerContext.consume(
+      this.router,
+      this.authStateService.getUserData()?.profileId
+    );
+    if (query) this.onSearchChange(query);
+  }
+
+  @HostListener('window:ot:session-reset')
+  resetSearch() {
+    this.onSearchChange('');
+    this.searchOwner = undefined;
+    this.existingPeers.set(new Set());
   }
 
   ngOnDestroy() {

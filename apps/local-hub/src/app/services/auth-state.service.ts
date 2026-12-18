@@ -114,14 +114,14 @@ export class AuthStateService {
     }
     if (!this.sessionGeneration.isCurrent(generation))
       throw new Error('Sign-in was cancelled.');
-    await this.restoreSession();
+    await this.restoreSession(true);
     if (!this.isAuthenticated)
       throw new Error(
         'Sign-in could not restore your session. Please try again.'
       );
   }
 
-  async restoreSession(): Promise<void> {
+  async restoreSession(afterLogin = false): Promise<void> {
     if (!isPlatformBrowser(this.platformId)) return;
 
     const generation = this.sessionGeneration.next();
@@ -134,7 +134,10 @@ export class AuthStateService {
         | undefined;
       const user = sessionData?.user ?? sessionData;
       if (!user?.userId) throw new Error('Session identity is missing.');
-      if (this.userDataSubject.value?.userId !== user.userId) {
+      if (
+        this.userDataSubject.value?.userId !== user.userId ||
+        this.userDataSubject.value?.profileId !== user.profileId
+      ) {
         clearOwnedBrowserSessionKeys(
           () => localStorage,
           ['ot-local-hub-authToken', 'auth_token']
@@ -149,8 +152,18 @@ export class AuthStateService {
       setPerformanceMonitoringEligibility('local-hub', true);
       this.isAuthenticatedSubject.next(true);
       this.userDataSubject.next(user as UserData);
-    } catch {
+    } catch (error) {
       if (!this.sessionGeneration.isCurrent(generation)) return;
+      // An unreachable session endpoint does not invalidate other tabs.
+      const status = (error as { status?: number })?.status;
+      if (
+        !afterLogin &&
+        (status === 0 ||
+          status === 408 ||
+          status === 429 ||
+          (status && status >= 500))
+      )
+        return;
       clearOwnedBrowserSessionKeys(
         () => localStorage,
         ['ot-local-hub-authToken', 'auth_token']

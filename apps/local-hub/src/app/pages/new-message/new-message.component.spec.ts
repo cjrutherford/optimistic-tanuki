@@ -119,3 +119,31 @@ it('searches eligible peers, ignores outdated results and opens the selected thr
   });
   component.ngOnDestroy();
 }));
+
+it('consumes a private search only on the expected return for the same actor', () => {
+  function returning(id: number, actor: string, elapsed = 0) {
+    const info = new PickerContext('me', 'peer', 'Jamie');
+    info.allowReturn(42);
+    const router = {
+      getCurrentNavigation: () => ({
+        id,
+        trigger: 'popstate',
+        previousNavigation: { extras: { info } },
+        extras: {},
+      }),
+    } as unknown as Router;
+    jest.advanceTimersByTime(elapsed);
+    const query = PickerContext.consume(router, actor);
+    expect(PickerContext.consume(router, 'me')).toBeFalsy();
+    return query;
+  }
+  jest.useFakeTimers();
+  try {
+    expect(returning(42, 'me')).toBe('Jamie');
+    expect(returning(42, 'other')).toBeUndefined();
+    expect(returning(43, 'me')).toBeUndefined();
+    expect(returning(42, 'me', 300001)).toBeUndefined();
+  } finally {
+    jest.useRealTimers();
+  }
+});
