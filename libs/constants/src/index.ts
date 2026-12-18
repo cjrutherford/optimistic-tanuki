@@ -240,3 +240,19 @@ export * from './lib/libs/identity-oauth';
 
 /** Stable OAuth audience and profile scope, independent of the public brand. */
 export const RETUMBL_OAUTH_CLIENT_ID = 'retumbl';
+
+export const TUNER_DAEMON_OAUTH_CLIENT_ID = 'tuner-daemon';
+export interface TunerInstallation {
+  version?: string;
+  serverId: string;
+  origin: string;
+  name: string;
+  owner: string;
+}
+
+export const TunerCommands = {
+  manage: 'Tuner:Manage',
+  sync: 'Tuner:Sync',
+  social: 'Tuner:Social',
+  room: 'Tuner:Room',
+} as const;

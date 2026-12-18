@@ -1,0 +1,36 @@
+{
+  "version": 1,
+  "namespace": "/chat",
+  "authentication": "Registered Origin, server-bound OT browser cookie and fresh EdDSA tuner-room JWT. Unix seconds for iat and exp.",
+  "proofClaims": [
+    "iss",
+    "aud",
+    "iat",
+    "exp",
+    "jti",
+    "viewer",
+    "session",
+    "channel",
+    "start",
+    "stop"
+  ],
+  "client": {
+    "tuner:join": {
+      "input": ["proof"],
+      "ack": ["members", "messages", "moderator"]
+    },
+    "tuner:renew": { "input": ["proof"], "intervalSeconds": 15 },
+    "tuner:send": { "input": ["text"], "ack": ["ok"] },
+    "tuner:action": {
+      "input": ["action", "id"],
+      "actions": ["report", "remove", "timeout", "ban"]
+    },
+    "tuner:leave": { "input": [] }
+  },
+  "server": {
+    "tuner:message": ["id", "name", "text", "divider"],
+    "tuner:roster": "Array of id and name",
+    "tuner:remove": "Message ID",
+    "tuner:closed": "Leave and obtain fresh admission"
+  }
+}

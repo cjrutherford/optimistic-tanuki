@@ -1,3 +1,4 @@
+import { TunerSocialController } from './tuner-social.controller';
 import {
   ActivityRetentionService,
   activityRetentionRule,
@@ -115,6 +116,7 @@ import {
     }),
   ],
   controllers: [
+    TunerSocialController,
     ActivityRetentionController,
     AccountDeletionSnapshotController,
     SocialAccountDeletionOwnerController,

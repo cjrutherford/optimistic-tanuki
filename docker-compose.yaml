@@ -86,6 +86,22 @@ services:
         condition: service_healthy
     command: /bin/sh -c "command -v pg_isready && sh ./scripts/setup-and-migrate.sh"
     restart: 'no'
+  tuner-state:
+    profiles: [tuner]
+    image: redis:7-alpine
+    restart: unless-stopped
+    command:
+      [
+        'redis-server',
+        '--appendonly',
+        'yes',
+        '--appendfsync',
+        'always',
+        '--maxmemory-policy',
+        'noeviction',
+      ]
+    volumes:
+      - tuner_state:/data
   redis:
     image: redis:latest
     container_name: redis
@@ -116,10 +132,13 @@ services:
     ports:
       - '127.0.0.1:${AUTHENTICATION_PORT:-3001}:3001'
     environment:
+      TUNER_ENABLED: ${TUNER_ENABLED:-false}
+      TUNER_REDIS_URL: ${TUNER_REDIS_URL:-}
       <<: *service_db_env
       JWT_SECRET: ${JWT_SECRET:-}
       OT_OAUTH_ED25519_PRIVATE_KEY: ${OT_OAUTH_ED25519_PRIVATE_KEY:-}
       OT_OAUTH_RETUMBL_REDIRECTS: ${OT_OAUTH_RETUMBL_REDIRECTS:-}
+      OT_OAUTH_TUNER_INSTALLATIONS: ${OT_OAUTH_TUNER_INSTALLATIONS:-}
       OT_OAUTH_ISSUER: ${OT_OAUTH_ISSUER:-}
       OT_OAUTH_STATOCYST_EXTRA_REDIRECTS: ${OT_OAUTH_STATOCYST_EXTRA_REDIRECTS:-}
       OT_OAUTH_SANCTUARY_EXTRA_REDIRECTS: ${OT_OAUTH_SANCTUARY_EXTRA_REDIRECTS:-}
@@ -431,6 +450,8 @@ services:
       dockerfile: ./apps/gateway/Dockerfile
     image: cjrutherford/optimistic_tanuki_gateway:${PRODUCTION_IMAGE_TAG:-latest}
     environment:
+      TUNER_ENABLED: ${TUNER_ENABLED:-false}
+      TUNER_REDIS_URL: ${TUNER_REDIS_URL:-}
       CLAMAV_HOST: ${CLAMAV_HOST:-clamav}
       DIRECTORY_INTERNAL_URL: ${DIRECTORY_INTERNAL_URL:-}
       DIRECTORY_ELIGIBILITY_SECRET: ${DIRECTORY_ELIGIBILITY_SECRET:-}
@@ -755,6 +776,8 @@ services:
     ports:
       - '127.0.0.1:${PROFILE_PORT:-3002}:3002'
     environment:
+      TUNER_ENABLED: ${TUNER_ENABLED:-false}
+      TUNER_REDIS_URL: ${TUNER_REDIS_URL:-}
       <<: *service_db_env
     depends_on:
       postgres:
@@ -813,6 +836,8 @@ services:
     ports:
       - '${SOCIAL_BIND_ADDRESS:-127.0.0.1}:${SOCIAL_PORT:-3003}:3003'
     environment:
+      TUNER_ENABLED: ${TUNER_ENABLED:-false}
+      TUNER_REDIS_URL: ${TUNER_REDIS_URL:-}
       POSTGRES_DB: ${SOCIAL_DATABASE_NAME:-ot_social}
       DATABASE_NAME: ${SOCIAL_DATABASE_NAME:-ot_social}
       POSTGRES_USER: ${SOCIAL_DATABASE_USER:-${POSTGRES_USER:-postgres}}
@@ -967,6 +992,8 @@ services:
     ports:
       - '127.0.0.1:${CHAT_COLLECTOR_PORT:-3007}:3007'
     environment:
+      TUNER_ENABLED: ${TUNER_ENABLED:-false}
+      TUNER_REDIS_URL: ${TUNER_REDIS_URL:-}
       <<: *service_db_env
       SOCIAL_HOST: social
       SOCIAL_PORT: 3003
@@ -1529,6 +1556,7 @@ services:
       - learning-service
 
 volumes:
+  tuner_state:
   signal_foundry_jobs:
   postgres_data:
   project_planning_nexus_photos:

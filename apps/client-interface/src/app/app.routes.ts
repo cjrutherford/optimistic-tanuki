@@ -2,7 +2,7 @@ import {
   AccountDeletionStatusComponent,
   ReleaseInformationComponent,
 } from '@optimistic-tanuki/profile-ui';
-import { ResolveFn, Route } from '@angular/router';
+import { ResolveFn, Route, Router } from '@angular/router';
 import { AuthGuard } from './guards/auth.guard'; // Import the AuthGuard
 import { ProfileGuard } from './guards/profile.guard';
 import { inject } from '@angular/core';
@@ -174,6 +174,28 @@ export const appRoutes: Route[] = [
         )
       ),
     canActivate: [AuthGuard, ProfileGuard],
+  },
+  {
+    path: 'tuner/register',
+    loadComponent: () =>
+      import('./components/tuner.component').then((m) => m.TunerComponent),
+    canActivate: [
+      async (route) => {
+        const auth = inject(AuthStateService),
+          router = inject(Router);
+        return (
+          auth.isAuthenticated ||
+          (await auth.restoreSession()) ||
+          router.createUrlTree(['/login'], {
+            queryParams: {
+              tuner: 1,
+              origin: route.queryParams['origin'],
+              challenge: route.queryParams['challenge'],
+            },
+          })
+        );
+      },
+    ],
   },
   {
     path: 'settings',

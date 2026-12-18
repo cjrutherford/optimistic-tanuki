@@ -221,7 +221,14 @@ export class LoginComponent implements OnDestroy, OnInit {
     }
 
     this.profileService.selectProfile(sessionProfile);
-    this.router.navigate(['/feed']);
+    const query = this.router.url?.includes('tuner=1')
+      ? this.router.parseUrl(this.router.url).queryParams
+      : null;
+    if (query?.['tuner'] === '1')
+      this.router.navigate(['/tuner/register'], {
+        queryParams: { origin: query['origin'], challenge: query['challenge'] },
+      });
+    else this.router.navigate(['/feed']);
     this.messageService.addMessage({
       content: 'Login successful! Welcome back.',
       type: 'success',

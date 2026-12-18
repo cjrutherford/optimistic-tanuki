@@ -1116,3 +1116,96 @@ describe('hosted blog sign-in', () => {
     }
   );
 });
+
+describe('Tuner Daemon consent', () => {
+  const installation = {
+    serverId: 'alpha',
+    name: 'TV <script>',
+    owner: 'A & B',
+    origin: 'https://tv.example',
+  };
+  const input = {
+    ...params,
+    client_id: 'tuner-daemon',
+    server_id: 'alpha',
+    redirect_uri: installation.origin + '/api/auth/ot/callback',
+    state: TOKEN,
+  };
+  async function open() {
+    const s = setup((cmd) =>
+      cmd === AuthCommands.OAuthServerValidateAuthorize
+        ? { valid: true, installation }
+        : undefined
+    );
+    const cookies = { ot_oauth_sid: s.signer.sign('session', 'user-1', 60000) };
+    const page = fakeRes();
+    await s.controller.authorize(input, req({ cookies }), page);
+    expect(page.body).toContain('TV &lt;script&gt;');
+    expect(page.body).toContain('A &amp; B');
+    expect(page.body).toContain(installation.origin);
+    expect(
+      s.sent.some((x) => x.cmd === AuthCommands.OAuthServerIssueCode)
+    ).toBe(false);
+    const csrf = page.body.match(/name="csrf" value="([^"]+)"/)[1];
+    return {
+      ...s,
+      csrf,
+      cookies: {
+        ...cookies,
+        ot_tuner_consent: page.cookies.ot_tuner_consent.value,
+      },
+    };
+  }
+  it.each(['approve', 'deny'])(
+    'only issues a code on explicit approval (%s)',
+    async (decision) => {
+      const { controller, sent, csrf, cookies } = await open();
+      const res = fakeRes();
+      await controller.tunerConsent(
+        input,
+        { decision, csrf },
+        req({ cookies }),
+        res
+      );
+      expect(location(res).searchParams.get('state')).toBe(TOKEN);
+      const issued = sent.find(
+        (x) => x.cmd === AuthCommands.OAuthServerIssueCode
+      );
+      if (decision === 'approve') {
+        expect(issued?.payload).toMatchObject({
+          userId: 'user-1',
+          serverId: 'alpha',
+          approvedInstallation: installation,
+        });
+        expect(location(res).searchParams.get('code')).toBe('the-code');
+      } else {
+        expect(issued).toBeUndefined();
+        expect(location(res).searchParams.get('error')).toBe('access_denied');
+      }
+    }
+  );
+  it('rejects changed requests, session substitution and missing proof', async () => {
+    const { controller, sent, csrf, cookies, signer } = await open();
+    for (const [query, proof, jar] of [
+      [{ ...input, state: 'other' }, csrf, cookies],
+      [input, '', cookies],
+      [
+        input,
+        csrf,
+        { ...cookies, ot_oauth_sid: signer.sign('session', 'other', 60000) },
+      ],
+    ] as const) {
+      const res = fakeRes();
+      await controller.tunerConsent(
+        query,
+        { decision: 'approve', csrf: proof },
+        req({ cookies: jar }),
+        res
+      );
+      expect(res.statusCode).toBe(403);
+    }
+    expect(sent.some((x) => x.cmd === AuthCommands.OAuthServerIssueCode)).toBe(
+      false
+    );
+  });
+});

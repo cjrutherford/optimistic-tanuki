@@ -1,3 +1,4 @@
+import { tunerCors } from './controllers/tuner/tuner.controller';
 import { ownerConsoleAudit } from './bootstrap/owner-console-audit';
 import { installPayloadFreeLogging } from '@optimistic-tanuki/logger';
 /**
@@ -72,9 +73,10 @@ async function bootstrap() {
   app.use(ownerConsoleAudit);
   app.use(applyGatewaySecurityHeaders);
   app.use(applyDirectoryNoStore);
+  app.use(tunerCors);
   app.use(statocystOAuthCors());
   app.use((request, response, next) =>
-    isStatocystCorsHandled(request)
+    response.locals.tunerCors || isStatocystCorsHandled(request)
       ? next()
       : enforceTrustedBrowserOrigins(request, response, next, trustedOrigins)
   );
@@ -111,7 +113,10 @@ async function bootstrap() {
     optionsSuccessStatus: 204,
   };
   app.enableCors((request, callback) => {
-    if (isStatocystCorsHandled(request as never)) {
+    if (
+      (request as any).res?.locals?.tunerCors ||
+      isStatocystCorsHandled(request as never)
+    ) {
       // statocystOAuthCors already set the headers for the public OAuth paths.
       callback(null, { origin: false });
       return;

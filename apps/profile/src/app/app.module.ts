@@ -1,3 +1,4 @@
+import { TunerSyncController } from './tuner-sync.controller';
 import {
   ActivityRetentionService,
   activityRetentionRule,
@@ -56,6 +57,7 @@ import { ProfileAuditErasureService } from './audit-erasure.service';
     LoggerModule,
   ],
   controllers: [
+    TunerSyncController,
     ActivityRetentionController,
     AccountDeletionSnapshotController,
     AppController,

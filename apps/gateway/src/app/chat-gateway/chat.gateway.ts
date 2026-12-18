@@ -1,3 +1,4 @@
+import { TunerSocket, chatCors } from './tuner-socket';
 import { notificationTemplate } from '@optimistic-tanuki/social-contracts';
 import { createHash } from 'node:crypto';
 import {
@@ -51,10 +52,7 @@ export interface PersistedChatMessageNotification {
 
 @WebSocketGateway(Number(process.env.SOCKET_PORT) || 3300, {
   namespace: 'chat',
-  cors: {
-    origin: process.env.CORS_ORIGIN || '*',
-    credentials: Boolean(process.env.CORS_ORIGIN),
-  },
+  cors: chatCors,
 })
 export class ChatGateway {
   @WebSocketServer()
@@ -81,7 +79,63 @@ export class ChatGateway {
     @Inject(ServiceTokens.SOCIAL_SERVICE)
     private readonly socialClient: ClientProxy,
     private readonly socketSessionAuth: SocketSessionAuthService
-  ) {}
+  ) {
+    this.tuner = new TunerSocket(chatCollectorClient, socialClient);
+  }
+  private readonly tuner: TunerSocket;
+
+  @SubscribeMessage('tuner:join')
+  async tunerJoin(
+    @ConnectedSocket() socket: Socket,
+    @MessageBody() body: { proof: string }
+  ) {
+    try {
+      return await this.tuner.admit(socket, body?.proof);
+    } catch {
+      this.tuner.leave(socket, true);
+      return { ok: false };
+    }
+  }
+  @SubscribeMessage('tuner:renew')
+  async tunerRenew(
+    @ConnectedSocket() socket: Socket,
+    @MessageBody() body: { proof: string }
+  ) {
+    try {
+      return await this.tuner.admit(socket, body?.proof, true);
+    } catch {
+      this.tuner.leave(socket, true);
+      return { ok: false };
+    }
+  }
+  @SubscribeMessage('tuner:send')
+  async tunerSend(
+    @ConnectedSocket() socket: Socket,
+    @MessageBody() body: { text: string }
+  ) {
+    try {
+      this.assertChatWriteAllowed(socket.id);
+      return await this.tuner.event(socket, 'send', body);
+    } catch {
+      return { ok: false };
+    }
+  }
+  @SubscribeMessage('tuner:action')
+  async tunerAction(
+    @ConnectedSocket() socket: Socket,
+    @MessageBody() body: { action: string; id: string }
+  ) {
+    try {
+      this.assertChatWriteAllowed(socket.id);
+      return await this.tuner.event(socket, body.action, { id: body.id });
+    } catch {
+      return { ok: false };
+    }
+  }
+  @SubscribeMessage('tuner:leave')
+  tunerLeave(@ConnectedSocket() socket: Socket) {
+    this.tuner.leave(socket);
+  }
 
   private securityAccountKey(accountId: string): string {
     return createHash('sha256')
@@ -164,6 +218,7 @@ export class ChatGateway {
 
   async handleConnection(client: Socket): Promise<void> {
     try {
+      if (await this.tuner.accept(client)) return;
       const user = await this.socketSessionAuth.authenticate(client, true);
       await client.join(user.profileId);
       this.updateConnectedSockets(user.profileId, client, 'connect');
@@ -777,6 +832,7 @@ export class ChatGateway {
   }
 
   handleDisconnect(@ConnectedSocket() client: Socket): void {
+    this.tuner.leave(client);
     const disconnectedClient = this.connectedClients.find(
       (c) => c.client === client
     );

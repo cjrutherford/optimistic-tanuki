@@ -1,3 +1,4 @@
+import { TunerRoomController } from './tuner-room.controller';
 import {
   AccountDeletionSnapshotController,
   ACCOUNT_DELETION_SNAPSHOT_OPTIONS,
@@ -62,6 +63,7 @@ import { ChatAccountExportSnapshotController } from './account-export-snapshot.c
     }),
   ],
   controllers: [
+    TunerRoomController,
     AccountDeletionSnapshotController,
     ChatAccountDeletionOwnerController,
     AppController,
