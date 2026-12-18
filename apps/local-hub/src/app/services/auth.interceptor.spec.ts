@@ -16,7 +16,7 @@ import { AuthenticationService } from './authentication.service';
 import { authInterceptor } from './auth.interceptor';
 
 describe('authInterceptor and AuthStateService', () => {
-  it('does not log out a newer account when an older receipt or export request is denied', () => {
+  it('does not log out a newer account when an receipt, export, or OAuth request is denied', () => {
     const auth = { isAuthenticated: true, logout: jest.fn() },
       router = { navigate: jest.fn() };
     TestBed.configureTestingModule({
@@ -32,6 +32,8 @@ describe('authInterceptor and AuthStateService', () => {
     for (const path of [
       '/api/authentication/account-deletion/status',
       '/api/authentication/account-export',
+      '/api/oauth/pending/intent/link',
+      '/api/oauth/callback/redeem',
     ]) {
       http.get(path).subscribe({ error: () => undefined });
       mock

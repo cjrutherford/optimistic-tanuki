@@ -1,3 +1,4 @@
+import { nativeOrigin } from './native-origin';
 import { provideScenePersonality } from '@optimistic-tanuki/motion-ui';
 import {
   ApplicationConfig,
@@ -40,7 +41,7 @@ export const appConfig: ApplicationConfig = {
   providers: [
     provideScenePersonality(() => inject(ThemeService).personality$),
     provideProductTheme('forgeofwill'),
-    provideClientHydration(withEventReplay()),
+    ...(nativeOrigin() ? [] : [provideClientHydration(withEventReplay())]),
     provideHttpClient(
       withInterceptors([authenticationInterceptor, bugReportTraceInterceptor]),
       withFetch()
@@ -56,7 +57,7 @@ export const appConfig: ApplicationConfig = {
       useFactory: () => {
         return typeof window === 'undefined'
           ? ''
-          : (window as any)['env']?.SOCKET_URL || '';
+          : nativeOrigin() || (window as any)['env']?.SOCKET_URL || '';
       },
     },
     {

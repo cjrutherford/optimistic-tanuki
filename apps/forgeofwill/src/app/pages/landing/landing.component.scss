@@ -441,6 +441,8 @@
 // ============================================================================
 
 .forge-hero {
+  width: 100%;
+  overflow-wrap: anywhere;
   text-align: center;
   max-width: 950px;
   margin: var(--spacing-lg, 2rem) 0;
@@ -451,6 +453,7 @@
 }
 
 .hero-badge {
+  max-width: 100%;
   display: inline-flex;
   align-items: center;
   gap: var(--spacing-xs, 0.5rem);
@@ -509,8 +512,8 @@
       background: linear-gradient(
         135deg,
         var(--primary) 0%,
-        var(--warning) 50%,
-        var(--warning-4) 100%
+        var(--warning, var(--primary)) 50%,
+        var(--warning-4, var(--primary)) 100%
       );
       -webkit-background-clip: text;
       -webkit-text-fill-color: transparent;
@@ -1284,6 +1287,12 @@
   }
 
   .hero-headline {
+    .headline-line.accent {
+      background: none;
+      color: var(--primary);
+      -webkit-text-fill-color: currentColor;
+    }
+
     font-size: 1.8rem;
   }
 

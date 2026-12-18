@@ -1,0 +1,41 @@
+package __PACKAGE__;
+
+import android.net.Uri;
+import android.content.Intent;
+import android.webkit.WebResourceRequest;
+import android.webkit.WebResourceResponse;
+import android.webkit.WebView;
+import com.getcapacitor.BridgeActivity;
+import com.getcapacitor.BridgeWebViewClient;
+
+public class MainActivity extends BridgeActivity {
+    @Override
+    protected void load() {
+        registerPlugin(MobileOAuth.class);
+        super.load();
+        bridge.setWebViewClient(new BridgeWebViewClient(bridge) {
+            @Override
+            public WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest request) {
+                Uri url = request.getUrl();
+                String path = url.getEncodedPath();
+                // Let WebView handle same-origin HTTPS, including POST bodies and HttpOnly cookies.
+                // Capacitor still serves the Angular shell and all navigations from the APK.
+                if (!request.isForMainFrame() && "https".equals(url.getScheme())
+                        && "__HOST__".equals(url.getAuthority()) && path != null
+                        && (path.equals("/api") || path.startsWith("/api/")
+                            || path.startsWith("/socket.io/"))) {
+                    return null;
+                }
+                return super.shouldInterceptRequest(view, request);
+            }
+        });
+    }
+
+    @Override
+    protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        if (bridge != null && intent != null && Intent.ACTION_VIEW.equals(intent.getAction())) {
+            MobileOAuth.receive(bridge, intent.getData());
+        }
+    }
+}

@@ -53,6 +53,33 @@ describe('authenticationInterceptor', () => {
     httpMock.verify();
   });
 
+  it('routes only native API calls to Forge and retains cookie sessions', () => {
+    const original = Object.getOwnPropertyDescriptor(globalThis, 'Capacitor');
+    Object.defineProperty(globalThis, 'Capacitor', {
+      configurable: true,
+      value: { isNativePlatform: () => true },
+    });
+    try {
+      httpClient.get('/api/data?q=1').subscribe();
+      const api = httpMock.expectOne('https://forgeofwill.com/api/data?q=1');
+      expect(api.request.withCredentials).toBe(true);
+      expect(api.request.headers.get('X-ot-session-mode')).toBe('cookie');
+      api.flush({});
+
+      for (const url of [
+        '/assets/logo.png',
+        '/apiary',
+        'https://example.org/api',
+      ]) {
+        httpClient.get(url).subscribe();
+        httpMock.expectOne(url).flush({});
+      }
+    } finally {
+      if (original) Object.defineProperty(globalThis, 'Capacitor', original);
+      else Reflect.deleteProperty(globalThis, 'Capacitor');
+    }
+  });
+
   it('should use the cookie session if a token is present in legacy state', fakeAsync(() => {
     jest.spyOn(authStateService, 'getToken').mockReturnValue('test-token');
 
@@ -117,6 +144,24 @@ describe('authenticationInterceptor', () => {
       .flush('Unauthorized', { status: 401, statusText: 'Unauthorized' });
     expect(error).toHaveBeenCalledWith(
       expect.objectContaining({ status: 401 })
+    );
+    expect(authStateService.logout).not.toHaveBeenCalled();
+    expect(router.navigate).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['/api/oauth/pending/intent', 'state_invalid'],
+    ['/api/oauth/pending/intent/link/email-code', 'state_invalid'],
+    ['/api/oauth/pending/intent/link', 'link_credentials_invalid'],
+    ['/api/oauth/pending/intent/link', 'link_attempts_exhausted'],
+  ])('leaves %s errors with the linking screen (%s)', (url, code) => {
+    const error = jest.fn();
+    httpClient.post(url, {}).subscribe({ error });
+    httpMock
+      .expectOne(url)
+      .flush({ error: code }, { status: 401, statusText: 'Unauthorized' });
+    expect(error).toHaveBeenCalledWith(
+      expect.objectContaining({ error: { error: code } })
     );
     expect(authStateService.logout).not.toHaveBeenCalled();
     expect(router.navigate).not.toHaveBeenCalled();

@@ -12,6 +12,7 @@
         "outputPath": "dist/apps/setup-console",
         "index": "apps/setup-console/src/index.html",
         "browser": "apps/setup-console/src/main.ts",
+        "assets": [{ "glob": "**/*", "input": "apps/setup-console/public" }],
         "polyfills": ["zone.js"],
         "tsConfig": "apps/setup-console/tsconfig.app.json",
         "inlineStyleLanguage": "scss",

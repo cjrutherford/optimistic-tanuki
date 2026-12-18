@@ -21,7 +21,12 @@ export const AuthInterceptor: HttpInterceptorFn = (req, next) => {
 
   return next(clonedRequest).pipe(
     catchError((error) => {
-      if (error.status === 401) {
+      // Signed-out checks and OAuth challenges handle their own 401 responses.
+      const path = req.url.split('?')[0];
+      const authFlow =
+        /\/authentication\/(session|login|logout)$/.test(path) ||
+        /\/oauth\/(pending\/|callback\/redeem$)/.test(path);
+      if (error.status === 401 && !authFlow) {
         injector.get(AuthStateService).logout();
         router.navigate(['/login']);
       }

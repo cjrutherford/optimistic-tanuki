@@ -116,6 +116,17 @@ export const OAUTH_ERROR_COPY: Readonly<Record<string, OAuthErrorCopy>> = {
     message: 'We could not email you a confirmation code.',
     action: 'Try again in a moment.',
   },
+  age_check_required: {
+    title: 'Age check required',
+    message: 'This app needs to check your age before you can sign in.',
+    action: 'Start over to try the age check again.',
+  },
+  age_assessment_mismatch: {
+    title: 'Age check did not match',
+    message:
+      'The date of birth does not match the age assessment for this account.',
+    action: 'Check the date and try again or contact support.',
+  },
   age_invalid: {
     title: 'Check your date of birth',
     message: 'Enter a valid date of birth.',

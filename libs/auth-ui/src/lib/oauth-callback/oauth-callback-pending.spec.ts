@@ -70,6 +70,38 @@ describe('OAuthCallbackComponent pending intents', () => {
   });
 
   describe('link_account', () => {
+    it('continues directly from account linking to the requested age screen', async () => {
+      const { fixture, http, opener } = await setup(linkQuery);
+      http.expectOne(PENDING).flush({
+        kind: 'link_account',
+        provider: 'github',
+        methods: ['password'],
+      });
+      await settle(fixture);
+      const component = fixture.componentInstance;
+      component.password = 'test';
+      const submitted = component.submitLink();
+      http.expectOne(PENDING + '/link').flush({ ageVerificationCode: 'next' });
+      await Promise.resolve();
+      http
+        .expectOne('/api/oauth/pending/next')
+        .flush({ kind: 'age_verification', provider: 'github' });
+      await submitted;
+      await settle(fixture);
+      expect(component.password).toBe('');
+      expect(
+        fixture.nativeElement.querySelector('#dob-step-date')
+      ).toBeTruthy();
+      expect(opener?.postMessage).not.toHaveBeenCalled();
+      const done = component.submitAge({ dateOfBirth: '1990-01-01' });
+      http.expectOne('/api/oauth/pending/next/age').flush({
+        callbackCode: 'cb-3',
+        returnTo: 'http://localhost/dashboard',
+      });
+      await done;
+      expect(opener?.postMessage).toHaveBeenCalled();
+    });
+
     it('asks to link with a password and relays the callback code to the opener', async () => {
       const { fixture, http, opener } = await setup(linkQuery);
       http.expectOne(PENDING).flush({
@@ -149,6 +181,38 @@ describe('OAuthCallbackComponent pending intents', () => {
       expect(req.request.body).toEqual({ emailCode: '123456' });
       req.flush({ callbackCode: 'cb-2', returnTo: 'http://localhost/' });
       await submitted;
+    });
+
+    it('keeps a code retryable after a proxy 401 and handles required verification', async () => {
+      const { fixture, http, router } = await setup(linkQuery, null);
+      http.expectOne(PENDING).flush({
+        kind: 'link_account',
+        provider: 'github',
+        methods: ['email_code'],
+      });
+      await settle(fixture);
+      const link = fixture.componentInstance;
+      const sent = link.sendEmailCode();
+      http.expectOne(`${PENDING}/link/email-code`).flush({ sent: true });
+      await sent;
+      link.emailCode = '001234';
+      const submitted = link.submitLink();
+      const request = http.expectOne(`${PENDING}/link`);
+      expect(request.request.body).toEqual({ emailCode: '001234' });
+      request.flush('<html>Unauthorized</html>', {
+        status: 401,
+        statusText: 'Unauthorized',
+      });
+      await submitted;
+      expect(link.view).toBe('link');
+      expect(link.stepError).toContain('try again');
+      expect(link.busy).toBe(false);
+      link.emailCode = '009876';
+      const retry = link.submitLink();
+      http.expectOne(`${PENDING}/link`).flush({ verificationRequired: true });
+      await retry;
+      expect(link.view).toBe('check-email');
+      expect(router.navigateByUrl).not.toHaveBeenCalled();
     });
 
     it('shows a wrong credential inline with attempts left and stays on the step', async () => {

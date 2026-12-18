@@ -6,6 +6,16 @@
   "sourceRoot": "apps/d6/src",
   "tags": ["type:app", "scope:d6", "platform:web", "visibility:public"],
   "targets": {
+    "mobile": {
+      "executor": "nx:run-commands",
+      "dependsOn": ["build"],
+      "cache": false,
+      "defaultConfiguration": "android",
+      "configurations": {
+        "android": { "command": "node mobile/sync.mjs d6 android" },
+        "ios": { "command": "node mobile/sync.mjs d6 ios" }
+      }
+    },
     "build": {
       "executor": "@angular-devkit/build-angular:application",
       "outputs": ["{options.outputPath}"],

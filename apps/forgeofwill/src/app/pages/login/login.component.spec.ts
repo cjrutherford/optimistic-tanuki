@@ -5,7 +5,10 @@ import {
   tick,
 } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
-import { provideHttpClientTesting } from '@angular/common/http/testing';
+import {
+  HttpTestingController,
+  provideHttpClientTesting,
+} from '@angular/common/http/testing';
 import { LoginComponent } from './login.component';
 import { AuthenticationService } from '../../authentication.service';
 import { AuthStateService } from '../../auth-state.service';
@@ -209,6 +212,39 @@ describe('LoginComponent', () => {
       ).toContain('Resend verification');
       expect(router.navigate).not.toHaveBeenCalled();
     });
+  });
+
+  it('starts a cookie session and hands Android provider login to the native browser', async () => {
+    const original = Object.getOwnPropertyDescriptor(globalThis, 'Capacitor');
+    const nativePromise = jest.fn().mockResolvedValue(undefined);
+    Object.defineProperty(globalThis, 'Capacitor', {
+      configurable: true,
+      value: { getPlatform: () => 'android', nativePromise },
+    });
+    try {
+      const login = component.onOAuthProvider({ provider: 'google' });
+      const start = TestBed.inject(HttpTestingController).expectOne(
+        '/api/oauth/start/google'
+      );
+      expect(start.request.method).toBe('POST');
+      expect(start.request.withCredentials).toBe(true);
+      expect(start.request.body).toEqual({
+        appScope: 'forgeofwill',
+        sessionMode: 'cookie',
+        returnTo: window.location.origin + '/projects',
+      });
+      const authorizationUrl = 'https://accounts.google.com/o/oauth2/v2/auth';
+      start.flush({ authorizationUrl });
+      await login;
+      expect(nativePromise).toHaveBeenCalledWith('MobileOAuth', 'open', {
+        provider: 'google',
+        authorizationUrl,
+      });
+      expect(router.navigateByUrl).not.toHaveBeenCalled();
+    } finally {
+      if (original) Object.defineProperty(globalThis, 'Capacitor', original);
+      else Reflect.deleteProperty(globalThis, 'Capacitor');
+    }
   });
 
   it('restores an HttpOnly OAuth session before continuing the login flow', async () => {

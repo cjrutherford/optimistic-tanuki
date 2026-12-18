@@ -1,0 +1,115 @@
+package __PACKAGE__;
+
+import android.content.Context;
+import android.content.Intent;
+import android.content.SharedPreferences;
+import android.content.pm.verify.domain.DomainVerificationManager;
+import android.content.pm.verify.domain.DomainVerificationUserState;
+import android.net.Uri;
+import android.os.Build;
+import android.provider.Settings;
+import android.webkit.CookieManager;
+import android.widget.Toast;
+import com.getcapacitor.Bridge;
+import com.getcapacitor.Plugin;
+import com.getcapacitor.PluginCall;
+import com.getcapacitor.PluginMethod;
+import com.getcapacitor.annotation.CapacitorPlugin;
+import java.net.URL;
+import javax.net.ssl.HttpsURLConnection;
+
+@CapacitorPlugin(name = "MobileOAuth")
+public class MobileOAuth extends Plugin {
+    private static final String HOST = "__HOST__";
+    private static final String CALLBACK = "https://" + HOST + "/api/oauth/callback/";
+
+    private static String providerHost(String provider) {
+        switch (provider) {
+            case "google": return "accounts.google.com";
+            case "github": return "github.com";
+            case "microsoft": return "login.microsoftonline.com";
+            case "facebook": return "www.facebook.com";
+            default: return "";
+        }
+    }
+
+    static SharedPreferences pending(Context context) {
+        return context.getSharedPreferences("mobile-oauth", Context.MODE_PRIVATE);
+    }
+
+    private boolean canReturnToApp() throws Exception {
+        if (Build.VERSION.SDK_INT < 31) return true;
+        DomainVerificationUserState links = getContext().getSystemService(DomainVerificationManager.class)
+            .getDomainVerificationUserState(getContext().getPackageName());
+        return links != null && links.isLinkHandlingAllowed()
+            && links.getHostToStateMap().getOrDefault(HOST, 0) != DomainVerificationUserState.DOMAIN_STATE_NONE;
+    }
+
+    @PluginMethod
+    public void open(PluginCall call) {
+        String provider = call.getString("provider", "");
+        Uri url = Uri.parse(call.getString("authorizationUrl", ""));
+        String state = url.isHierarchical() ? url.getQueryParameter("state") : null;
+        if (!"https".equals(url.getScheme()) || providerHost(provider).isEmpty()
+                || !providerHost(provider).equals(url.getAuthority()) || state == null
+                || !(CALLBACK + provider).equals(url.getQueryParameter("redirect_uri"))) {
+            call.reject("The app received an unexpected provider URL.");
+            return;
+        }
+        try {
+            if (!canReturnToApp()) {
+                Intent settings = new Intent(Settings.ACTION_APP_OPEN_BY_DEFAULT_SETTINGS,
+                    Uri.parse("package:" + getContext().getPackageName()));
+                getActivity().startActivity(settings);
+                getActivity().runOnUiThread(() -> Toast.makeText(getContext(),
+                    "Enable supported links for __HOST__, then retry sign-in.", Toast.LENGTH_LONG).show());
+                call.reject("Enable supported links for __HOST__, then retry sign-in.");
+                return;
+            }
+            pending(getContext()).edit().putString("provider", provider).putString("state", state).apply();
+            getActivity().startActivity(new Intent(Intent.ACTION_VIEW, url).addCategory(Intent.CATEGORY_BROWSABLE));
+            call.resolve();
+        } catch (Exception failure) {
+            call.reject("Could not open provider sign-in. Check browser and supported link settings.");
+        }
+    }
+
+    static void receive(Bridge bridge, Uri url) {
+        if (url == null || !"https".equals(url.getScheme()) || !HOST.equals(url.getAuthority())) return;
+        SharedPreferences prefs = pending(bridge.getContext());
+        String provider = prefs.getString("provider", "");
+        String state = prefs.getString("state", "");
+        if (provider.isEmpty() || state.isEmpty() || !state.equals(url.getQueryParameter("state"))
+                || !("/api/oauth/callback/" + provider).equals(url.getEncodedPath())
+                || url.getQueryParameters("state").size() != 1) return;
+        prefs.edit().clear().apply();
+
+        // Use only the fixed gateway endpoint. Never forward cookies to a redirect
+        // or load a remote document into the Capacitor bridge.
+        String endpoint = CALLBACK + provider;
+        String cookies = CookieManager.getInstance().getCookie(endpoint);
+        Uri request = Uri.parse(endpoint).buildUpon().encodedQuery(url.getEncodedQuery()).build();
+        bridge.execute(() -> {
+            HttpsURLConnection connection = null;
+            try {
+                connection = (HttpsURLConnection) new URL(request.toString()).openConnection();
+                connection.setInstanceFollowRedirects(false);
+                connection.setConnectTimeout(10000);
+                connection.setReadTimeout(20000);
+                if (cookies != null) connection.setRequestProperty("Cookie", cookies);
+                int status = connection.getResponseCode();
+                String location = connection.getHeaderField("Location");
+                if (status != 302 || location == null) throw new IllegalStateException();
+                Uri target = Uri.parse(location);
+                if (!"https".equals(target.getScheme()) || !HOST.equals(target.getAuthority())
+                        || !"/oauth/callback".equals(target.getEncodedPath())) throw new IllegalStateException();
+                bridge.getActivity().runOnUiThread(() -> bridge.getWebView().loadUrl(location));
+            } catch (Exception failure) {
+                bridge.getActivity().runOnUiThread(() -> Toast.makeText(bridge.getContext(),
+                    "The app could not complete provider sign-in. Please try again.", Toast.LENGTH_LONG).show());
+            } finally {
+                if (connection != null) connection.disconnect();
+            }
+        });
+    }
+}

@@ -1,0 +1,12 @@
+{
+  "name": "@optimistic-tanuki/d6-mobile",
+  "private": true,
+  "dependencies": {
+    "@capacitor/android": "8.7.1",
+    "@capacitor/core": "8.7.1",
+    "@capacitor/ios": "8.7.1"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "8.7.1"
+  }
+}

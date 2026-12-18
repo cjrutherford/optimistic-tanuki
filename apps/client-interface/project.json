@@ -6,6 +6,18 @@
   "sourceRoot": "apps/client-interface/src",
   "tags": ["type:app"],
   "targets": {
+    "mobile": {
+      "executor": "nx:run-commands",
+      "dependsOn": ["build"],
+      "cache": false,
+      "defaultConfiguration": "android",
+      "configurations": {
+        "android": {
+          "command": "node mobile/sync.mjs client-interface android"
+        },
+        "ios": { "command": "node mobile/sync.mjs client-interface ios" }
+      }
+    },
     "build": {
       "executor": "@angular-devkit/build-angular:application",
       "outputs": ["{options.outputPath}"],

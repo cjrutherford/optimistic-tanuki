@@ -41,7 +41,11 @@ export const AuthInterceptor: HttpInterceptorFn = (req, next) => {
 
   return next(clonedRequest).pipe(
     catchError((error) => {
-      if (isAccountRightsRequest(req.url)) return throwError(() => error);
+      if (
+        isAccountRightsRequest(req.url) ||
+        /\/api\/oauth\/(pending\/|callback\/redeem(?:$|\?))/.test(req.url)
+      )
+        return throwError(() => error);
       // Only logout on 401 (Unauthorized - token expired/invalid)
       // Do NOT logout on 403 (Forbidden - permission denied)
       if (

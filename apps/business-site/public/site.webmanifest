@@ -1,6 +1,8 @@
 {
   "name": "Open for Business",
-  "short_name": "Open for Business",
+  "short_name": "Business",
+  "start_url": "/",
+  "scope": "/",
   "icons": [
     {
       "src": "/android-chrome-192x192.png",

@@ -27,6 +27,36 @@ describe('DateOfBirthStepComponent', () => {
     component.submitted.subscribe((r) => emitted.push(r));
   });
 
+  it('keeps labelled native date and guardian controls inside the themed form', async () => {
+    fixture.detectChanges();
+    await fixture.whenStable();
+    const root = fixture.nativeElement as HTMLElement;
+    const date = root.querySelector<HTMLInputElement>(
+      'lib-text-input #dob-step-date'
+    )!;
+    expect(date.type).toBe('date');
+    expect(date.required).toBe(true);
+    expect(date.labels?.[0].textContent).toBe('Date of birth');
+    const button = root.querySelector<HTMLButtonElement>('otui-button button')!;
+    expect(button.disabled).toBe(true);
+    date.value = `${new Date().getUTCFullYear() - 15}-01-01`;
+    date.dispatchEvent(new Event('input'));
+    fixture.detectChanges();
+    await fixture.whenStable();
+    const email = root.querySelector<HTMLInputElement>(
+      'lib-text-input #dob-step-guardian'
+    )!;
+    expect(email.type).toBe('email');
+    expect(email.required).toBe(true);
+    expect(button.textContent).toContain('Request permission');
+    email.value = 'parent@example.com';
+    email.dispatchEvent(new Event('input'));
+    button.click();
+    expect(emitted).toEqual([
+      { dateOfBirth: date.value, guardianEmail: email.value },
+    ]);
+  });
+
   it('emits the date for an adult', () => {
     component.dateOfBirth = '1990-01-01';
     component.submit();

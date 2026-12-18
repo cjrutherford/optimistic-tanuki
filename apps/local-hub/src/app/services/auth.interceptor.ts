@@ -20,7 +20,11 @@ export const authInterceptor: HttpInterceptorFn = (req, next) => {
 
   return next(clonedRequest).pipe(
     catchError((error) => {
-      if (isAccountRightsRequest(req.url)) return throwError(() => error);
+      if (
+        isAccountRightsRequest(req.url) ||
+        /\/api\/oauth\/(pending\/|callback\/redeem(?:$|\?))/.test(req.url)
+      )
+        return throwError(() => error);
       // Resolve auth state lazily. AuthStateService itself performs the
       // initial session request, so injecting it here eagerly creates a
       // circular dependency while that request is being constructed.
