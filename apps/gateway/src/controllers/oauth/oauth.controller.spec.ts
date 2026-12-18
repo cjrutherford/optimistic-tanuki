@@ -2273,6 +2273,26 @@ describe('OAuthController', () => {
       };
     }
 
+    it.each([
+      ['local-hub', 'AGE_ASSESSMENT_MISMATCH', 'age_assessment_mismatch'],
+      [
+        'local-hub',
+        'GUARDIAN_PERMISSION_REQUIRED',
+        'guardian_consent_required',
+      ],
+      ['local-hub', 'unknown failure', 'oauth_callback_failed'],
+    ])(
+      'maps provider login for %s with %s to %s',
+      async (scope, code, expected) => {
+        (authClient.send as jest.Mock).mockReturnValueOnce(
+          throwError(() => ({ error: { code } }))
+        );
+        const { url } = await startPending({}, scope);
+        expect(url.searchParams.get('error')).toBe(expected);
+        expect(url.searchParams.has('callbackCode')).toBe(false);
+      }
+    );
+
     function signedInHandlers(): Record<string, unknown> {
       (controller as any).profileClient.send.mockReturnValue(
         of([{ id: PROFILE_ID, userId: USER_ID, appScope: 'client-interface' }])
@@ -2541,6 +2561,94 @@ describe('OAuthController', () => {
     });
 
     describe('age verification', () => {
+      it.each(['client-interface', 'local-hub'])(
+        'resumes existing provider login for %s without registering or replaying',
+        async (scope) => {
+          (authClient.send as jest.Mock).mockReturnValueOnce(
+            throwError(() => ({ error: { code: 'AGE_CHECK_REQUIRED' } }))
+          );
+          const pending = await startPending({}, scope);
+          expect(pending.url.searchParams.get('pending')).toBe(
+            'age_verification'
+          );
+          expect(pending.url.searchParams.has('callbackCode')).toBe(false);
+          const handlers = signedInHandlers();
+          (controller as any).profileClient.send.mockReturnValue(
+            of([{ id: PROFILE_ID, userId: USER_ID, appScope: scope }])
+          );
+          (
+            handlers[AuthCommands.CreateOAuthCallbackSession] as any
+          ).data.appId = scope;
+          (authClient.send as jest.Mock).mockImplementation(
+            sendByCommand(handlers)
+          );
+          const finish = () =>
+            controller.completePendingAge(
+              pending.request() as any,
+              pending.pendingCode,
+              { dateOfBirth: '1990-01-01' }
+            );
+          await expect(finish()).resolves.toMatchObject({
+            callbackCode: expect.any(String),
+          });
+          expect(authClient.send).toHaveBeenCalledWith(
+            { cmd: AuthCommands.OAuthLogin },
+            expect.objectContaining({
+              appId: scope,
+              providerUserId: 'google-user-1',
+              ageEligibilityStatus: 'adult',
+            })
+          );
+          expect(
+            (controller as any).registerBootstrap.register
+          ).not.toHaveBeenCalled();
+          await expect(finish()).rejects.toMatchObject({ status: 401 });
+        }
+      );
+
+      it('moves a newly linked account to a fresh age intent bound to the same browser', async () => {
+        const pending = await startPending({
+          needsLink: true,
+          userId: USER_ID,
+          hasPassword: true,
+        });
+        const handlers = sendByCommand({
+          ...signedInHandlers(),
+          [AuthCommands.VerifyUserPassword]: { data: { valid: true } },
+        });
+        (authClient.send as jest.Mock).mockImplementation(
+          (command: { cmd: string }) =>
+            command.cmd === AuthCommands.OAuthLogin
+              ? throwError(() => new Error('AGE_CHECK_REQUIRED'))
+              : handlers(command)
+        );
+        const grant = await controller.linkPendingOAuth(
+          pending.request() as any,
+          pending.pendingCode,
+          { password: 'test' }
+        );
+        if (!('ageVerificationCode' in grant))
+          throw new Error('missing age challenge');
+        expect(grant.ageVerificationCode).not.toBe(pending.pendingCode);
+        await expect(
+          controller.getPendingOAuth(
+            { cookies: {} } as any,
+            grant.ageVerificationCode
+          )
+        ).rejects.toMatchObject({ status: 401 });
+        (authClient.send as jest.Mock).mockImplementation(handlers);
+        await expect(
+          controller.completePendingAge(
+            pending.request() as any,
+            grant.ageVerificationCode,
+            { dateOfBirth: '1990-01-01' }
+          )
+        ).resolves.toMatchObject({ callbackCode: expect.any(String) });
+        expect(
+          (controller as any).registerBootstrap.register
+        ).not.toHaveBeenCalled();
+      });
+
       async function startAge(): Promise<PendingFixture> {
         return startPending({ needsRegistration: true });
       }

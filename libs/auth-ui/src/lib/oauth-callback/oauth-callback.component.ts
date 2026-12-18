@@ -28,6 +28,7 @@ interface PendingInfo {
 }
 
 interface PendingGrant {
+  ageVerificationCode?: string;
   callbackCode?: string;
   returnTo?: string;
   verificationRequired?: boolean;
@@ -589,6 +590,16 @@ export class OAuthCallbackComponent implements OnInit {
       );
       if (grant.callbackCode) {
         await this.completePending(grant);
+      } else if (grant.ageVerificationCode) {
+        this.password = '';
+        this.emailCode = '';
+        await this.beginPending(
+          'age_verification',
+          grant.ageVerificationCode,
+          this.pendingReturnTo
+        );
+      } else if (grant.verificationRequired) {
+        this.step = 'check-email';
       } else {
         this.failPending('oauth_callback_failed');
       }

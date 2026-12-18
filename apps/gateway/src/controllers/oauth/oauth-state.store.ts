@@ -59,6 +59,8 @@ export type StoredPendingOAuthIntent = {
   appScope: string;
   returnTo: string;
   cookieSession?: boolean;
+  /** Age intents default to registration for compatibility with existing challenges. */
+  resumeLogin?: boolean;
   /** Link intents only: the local account the provider email matched. */
   userId?: string;
   hasPassword?: boolean;

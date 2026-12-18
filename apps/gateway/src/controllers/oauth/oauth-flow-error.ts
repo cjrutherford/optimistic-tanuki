@@ -49,6 +49,8 @@ export const OAUTH_ERROR_DESCRIPTIONS = {
     'A code was just sent. Please wait before requesting another.',
   email_code_send_failed: 'The confirmation code could not be sent.',
   age_ineligible: 'You are not eligible to create an account.',
+  age_check_required: 'An age check is required before sign-in.',
+  age_assessment_mismatch: 'The age check does not match this account.',
   age_invalid: 'A valid date of birth is required.',
   guardian_consent_required:
     'A parent or guardian must record permission first.',
@@ -77,6 +79,8 @@ export const OAUTH_ERROR_STATUS: Record<OAuthErrorCode, number> = {
   link_code_cooldown: HttpStatus.TOO_MANY_REQUESTS,
   email_code_send_failed: HttpStatus.SERVICE_UNAVAILABLE,
   age_ineligible: HttpStatus.FORBIDDEN,
+  age_check_required: HttpStatus.UNPROCESSABLE_ENTITY,
+  age_assessment_mismatch: HttpStatus.UNPROCESSABLE_ENTITY,
   age_invalid: HttpStatus.BAD_REQUEST,
   guardian_consent_required: HttpStatus.FORBIDDEN,
   guardian_token_invalid: HttpStatus.BAD_REQUEST,

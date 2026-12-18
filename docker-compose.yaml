@@ -448,7 +448,7 @@ services:
     build:
       context: .
       dockerfile: ./apps/gateway/Dockerfile
-    image: cjrutherford/optimistic_tanuki_gateway:${PRODUCTION_IMAGE_TAG:-latest}
+    image: cjrutherford/optimistic_tanuki_gateway:${GATEWAY_IMAGE_TAG:-${PRODUCTION_IMAGE_TAG:-latest}}
     environment:
       TUNER_ENABLED: ${TUNER_ENABLED:-false}
       TUNER_REDIS_URL: ${TUNER_REDIS_URL:-}

@@ -32,11 +32,16 @@ has_arg() {
 }
 
 if has_arg config "$@" && has_arg --services "$@"; then
+  if [ "${COMPOSE_PROFILES:-}" = tuner ]; then echo tuner-state; fi
   printf '%s\n' gateway profile assets permissions
   exit 0
 fi
 
 if has_arg config "$@" && has_arg json "$@"; then
+  if has_arg tuner-state "$@"; then
+    echo '{"services":{"gateway":{"image":"registry.example/tanuki_gateway:sha-1234567"},"tuner-state":{"image":"redis:7-alpine"}}}'
+    exit 0
+  fi
   cat <<'JSON'
 {"services":{"gateway":{"image":"registry.example/tanuki_gateway:sha-abcdef0"},"profile":{"image":"registry.example/tanuki_profile:sha-abcdef0"},"assets":{"image":"registry.example/tanuki_assets:sha-abcdef0"},"permissions":{"image":"registry.example/tanuki_permissions:sha-abcdef0"},"db-setup":{"build":{}}}}
 JSON
@@ -182,11 +187,20 @@ assert_contains 'start-phased docker-compose.yaml' "$DOCKER_LOG"
 assert_contains 'pnpm run docker:prod:seed' "$DOCKER_LOG"
 assert_contains 'image-cleanup --keep-tag sha-abcdef0' "$DOCKER_LOG"
 assert_not_contains 'db-setup' "$PULLED_LIST"
+assert_not_contains 'tuner-state' "$DOCKER_LOG"
 
 # 2. The puller receives the concurrency and no policy flag is used.
 assert_contains '--concurrency 2' "$DOCKER_LOG"
 assert_not_contains '--policy' "$DOCKER_LOG"
 assert_contains 'PARALLEL=2 args=' "$DOCKER_LOG"
+
+# The enabled profile starts its store before the gateway with its own pin.
+reset_log
+COMPOSE_PROFILES=tuner "$SCRIPT" >"$TMP_DIR/tuner.txt" 2>&1
+assert_contains 'registry.example/tanuki_gateway:sha-1234567' "$PULLED_LIST"
+assert_contains 'redis:7-alpine' "$PULLED_LIST"
+assert_contains 'up -d --no-deps --no-build --pull never tuner-state' "$DOCKER_LOG"
+awk '/up .*tuner-state/ { ready = 1 } /start-phased/ { if (!ready) exit 1; started = 1 } END { if (!started) exit 1 }' "$DOCKER_LOG"
 
 # 3. A caller-provided compose parallel limit is preserved.
 reset_log

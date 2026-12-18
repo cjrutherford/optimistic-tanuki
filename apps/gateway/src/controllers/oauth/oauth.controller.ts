@@ -1,3 +1,4 @@
+import { authenticationRpcCode } from '../authentication/authentication-rpc-code';
 import { sessionCookieOptions } from '../../auth/session-policy';
 import {
   Body,
@@ -587,22 +588,6 @@ export class OAuthController {
         );
         return;
       }
-      const loginResult = await firstValueFrom(
-        this.authClient.send(
-          { cmd: AuthCommands.OAuthLogin },
-          {
-            provider,
-            providerUserId: identity.providerUserId,
-            email: identity.email,
-            emailVerified: identity.emailVerified,
-            displayName: identity.displayName,
-            appId: statePayload.appScope,
-            ageEligibilityStatus: statePayload.ageEligibilityStatus,
-            guardianResumeToken: statePayload.guardianResumeToken,
-          }
-        )
-      );
-
       const pendingContext = {
         provider,
         identity,
@@ -612,6 +597,28 @@ export class OAuthController {
         nonce: nonce!,
         cookieSession: statePayload.cookieSession === true,
       };
+
+      const loginResult = await this.loginWithProvider(
+        pendingContext,
+        statePayload.ageEligibilityStatus,
+        statePayload.guardianResumeToken
+      );
+      if (loginResult?.data?.needsAgeCheck) {
+        const pendingCode = await this.createPendingIntent({
+          ...pendingContext,
+          kind: 'age_verification',
+          resumeLogin: true,
+        });
+        response.redirect(
+          this.withQuery(finalCallbackUrl, {
+            pending: 'age_verification',
+            pendingCode,
+            provider,
+            returnTo: statePayload.returnTo,
+          })
+        );
+        return;
+      }
 
       // D-O1: a matching local account is never linked automatically.
       if (loginResult?.data?.needsLink) {
@@ -923,7 +930,9 @@ export class OAuthController {
     @Param('code') code: string,
     @Body() body: { password?: unknown; emailCode?: unknown; mfa?: unknown }
   ): Promise<
-    { callbackCode: string; returnTo: string } | { verificationRequired: true }
+    | { callbackCode: string; returnTo: string }
+    | { verificationRequired: true }
+    | { ageVerificationCode: string }
   > {
     const { intent, binding, nonce } = await this.requirePending(
       request,
@@ -1000,19 +1009,16 @@ export class OAuthController {
       // normal linked-account path (age eligibility, verification state).
       tracker.step = 'login';
       const context = this.contextFromIntent(consumed, nonce);
-      const loginResult = await firstValueFrom(
-        this.authClient.send(
-          { cmd: AuthCommands.OAuthLogin },
-          {
-            provider: consumed.provider,
-            providerUserId: consumed.providerUserId,
-            email: consumed.email,
-            emailVerified: consumed.emailVerified,
-            displayName: consumed.displayName,
-            appId: consumed.appScope,
-          }
-        )
-      );
+      const loginResult = await this.loginWithProvider(context);
+      if (loginResult?.data?.needsAgeCheck) {
+        const ageVerificationCode = await this.createPendingIntent({
+          ...context,
+          kind: 'age_verification',
+          resumeLogin: true,
+          userId: consumed.userId,
+        });
+        return { ageVerificationCode };
+      }
       if (loginResult?.data?.verificationRequired) {
         await this.sendOAuthVerificationEmail(
           consumed.appScope,
@@ -1071,7 +1077,7 @@ export class OAuthController {
   @Public()
   @Throttle({ short: { limit: 10, ttl: 60_000 } })
   @ApiOperation({
-    summary: 'Run the age check for a pending OAuth sign-up and finish it',
+    summary: 'Complete a pending OAuth age check',
   })
   async completePendingAge(
     @Req() request: Request,
@@ -1166,13 +1172,21 @@ export class OAuthController {
         binding
       );
       if (!consumed) throw this.oauthHttpError('state_invalid');
-      tracker.step = 'register';
-      const completed = await this.completeRegistration(
-        this.contextFromIntent(consumed, nonce),
-        ageEligibilityStatus,
-        guardianResumeToken,
-        tracker
-      );
+      const context = this.contextFromIntent(consumed, nonce);
+      const completed = consumed.resumeLogin
+        ? await this.resumeProviderLogin(
+            context,
+            consumed.userId,
+            ageEligibilityStatus,
+            guardianResumeToken,
+            tracker
+          )
+        : await this.completeRegistration(
+            context,
+            ageEligibilityStatus,
+            guardianResumeToken,
+            tracker
+          );
       emitSafeDiagnostic(
         this.logger,
         'oauth.pending.completed',
@@ -1399,6 +1413,22 @@ export class OAuthController {
     if (isDeletionFenceError(failure)) {
       return new OAuthFlowError('account_deleted', step, { cause: failure });
     }
+    if (step === 'login') {
+      switch (authenticationRpcCode(failure)) {
+        case 'AGE_CHECK_REQUIRED':
+          return new OAuthFlowError('age_check_required', step, {
+            cause: failure,
+          });
+        case 'AGE_ASSESSMENT_MISMATCH':
+          return new OAuthFlowError('age_assessment_mismatch', step, {
+            cause: failure,
+          });
+        case 'GUARDIAN_PERMISSION_REQUIRED':
+          return new OAuthFlowError('guardian_consent_required', step, {
+            cause: failure,
+          });
+      }
+    }
     return new OAuthFlowError(DEFAULT_CODE_FOR_STEP[step], step, {
       cause: failure,
     });
@@ -1499,9 +1529,81 @@ export class OAuthController {
     };
   }
 
+  private async loginWithProvider(
+    context: OAuthSignInContext,
+    ageEligibilityStatus?: 'adult',
+    guardianResumeToken?: string
+  ) {
+    const { provider, identity, appScope } = context;
+    try {
+      return await firstValueFrom(
+        this.authClient.send(
+          { cmd: AuthCommands.OAuthLogin },
+          {
+            provider,
+            providerUserId: identity.providerUserId,
+            email: identity.email,
+            emailVerified: identity.emailVerified,
+            displayName: identity.displayName,
+            appId: appScope,
+            ageEligibilityStatus,
+            guardianResumeToken,
+          }
+        )
+      );
+    } catch (failure) {
+      if (
+        isAgeGatedApp(appScope) &&
+        !ageEligibilityStatus &&
+        !guardianResumeToken &&
+        authenticationRpcCode(failure) === 'AGE_CHECK_REQUIRED'
+      ) {
+        return { data: { needsAgeCheck: true } };
+      }
+      throw failure;
+    }
+  }
+
+  private async resumeProviderLogin(
+    context: OAuthSignInContext,
+    linkedUserId: string | undefined,
+    ageEligibilityStatus: 'adult' | undefined,
+    guardianResumeToken: string | undefined,
+    tracker: { step: OAuthStep }
+  ): Promise<{ callbackCode: string } | { verificationRequired: true }> {
+    tracker.step = 'login';
+    const result = await this.loginWithProvider(
+      context,
+      ageEligibilityStatus,
+      guardianResumeToken
+    );
+    if (result?.data?.verificationRequired) {
+      await this.sendOAuthVerificationEmail(
+        context.appScope,
+        context.identity.email,
+        context.returnTo
+      );
+      return { verificationRequired: true };
+    }
+    const userId = result?.data?.userId;
+    // A provider detached during the check must not trigger registration or linking.
+    if (
+      !userId ||
+      result.data.needsLink ||
+      result.data.needsRegistration ||
+      (linkedUserId && linkedUserId !== userId)
+    ) {
+      throw this.oauthHttpError('state_invalid');
+    }
+    return {
+      callbackCode: await this.finishSignIn({ ...context, userId }, tracker),
+    };
+  }
+
   private async createPendingIntent(
     context: OAuthSignInContext & {
       kind: PendingOAuthKind;
+      resumeLogin?: boolean;
       userId?: string;
       hasPassword?: boolean;
     }
@@ -1516,6 +1618,7 @@ export class OAuthController {
     const code = `${context.stateId}.${randomBytes(32).toString('base64url')}`;
     await this.oauthStateStore.createPendingIntent(code, {
       kind: context.kind,
+      ...(context.resumeLogin ? { resumeLogin: true } : {}),
       provider: context.provider,
       providerUserId: context.identity.providerUserId,
       email: context.identity.email,

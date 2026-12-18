@@ -1,3 +1,4 @@
+import { authenticationRpcCode } from './authentication-rpc-code';
 import {
   sessionCookieOptions,
   issuedSessionCookieOptions,
@@ -249,7 +250,7 @@ export class AuthenticationController {
   private guardianAttestationErrorResponse(
     error: unknown
   ): HttpException | null {
-    const code = this.authenticationRpcCode(error);
+    const code = authenticationRpcCode(error);
     switch (code) {
       case 'GUARDIAN_TOKEN_INVALID':
       case 'GUARDIAN_ATTESTATION_REQUIRED':
@@ -270,41 +271,6 @@ export class AuthenticationController {
       default:
         return null;
     }
-  }
-
-  private authenticationRpcCode(error: unknown): string | null {
-    const expectedCodes = new Set([
-      'AGE_CHECK_REQUIRED',
-      'AGE_ASSESSMENT_MISMATCH',
-      'AGE_UNDER_13',
-      'GUARDIAN_EMAIL_REQUIRED',
-      'EMAIL_VERIFICATION_REQUIRED',
-      'User not found',
-      'Invalid password',
-      'A valid date of birth is required',
-      'GUARDIAN_TOKEN_INVALID',
-      'GUARDIAN_ATTESTATION_REQUIRED',
-      'GUARDIAN_ADULT_REQUIRED',
-      'GUARDIAN_TOKEN_USED',
-      'GUARDIAN_PERMISSION_REQUIRED',
-      'GUARDIAN_CONTROL_ACCESS_DENIED',
-    ]);
-    const pending: unknown[] = [error];
-    const visited = new Set<object>();
-
-    while (pending.length) {
-      const value = pending.shift();
-      if (typeof value === 'string' && expectedCodes.has(value)) return value;
-      if (!value || typeof value !== 'object' || visited.has(value)) continue;
-      visited.add(value);
-      const record = value as Record<string, unknown>;
-      if (typeof record.code === 'string' && expectedCodes.has(record.code)) {
-        return record.code;
-      }
-      pending.push(record.error, record.message, record.response);
-    }
-
-    return null;
   }
 
   @Post('guardian-consent/withdraw')
@@ -338,7 +304,7 @@ export class AuthenticationController {
         { guardianUserId: user.userId, dependentUserId: data.dependentUserId }
       )
     ).catch((error) => {
-      const code = this.authenticationRpcCode(error);
+      const code = authenticationRpcCode(error);
       if (code === 'GUARDIAN_CONTROL_ACCESS_DENIED') {
         throw new ForbiddenException('Guardian control is unavailable');
       }
@@ -457,7 +423,7 @@ export class AuthenticationController {
       if (error instanceof HttpException) {
         throw error;
       }
-      const errorCode = this.authenticationRpcCode(error);
+      const errorCode = authenticationRpcCode(error);
       if (errorCode === 'User not found' || errorCode === 'Invalid password') {
         throw new HttpException(
           {

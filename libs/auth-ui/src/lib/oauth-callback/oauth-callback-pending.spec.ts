@@ -70,6 +70,38 @@ describe('OAuthCallbackComponent pending intents', () => {
   });
 
   describe('link_account', () => {
+    it('continues directly from account linking to the requested age screen', async () => {
+      const { fixture, http, opener } = await setup(linkQuery);
+      http.expectOne(PENDING).flush({
+        kind: 'link_account',
+        provider: 'github',
+        methods: ['password'],
+      });
+      await settle(fixture);
+      const component = fixture.componentInstance;
+      component.password = 'test';
+      const submitted = component.submitLink();
+      http.expectOne(PENDING + '/link').flush({ ageVerificationCode: 'next' });
+      await Promise.resolve();
+      http
+        .expectOne('/api/oauth/pending/next')
+        .flush({ kind: 'age_verification', provider: 'github' });
+      await submitted;
+      await settle(fixture);
+      expect(component.password).toBe('');
+      expect(
+        fixture.nativeElement.querySelector('#dob-step-date')
+      ).toBeTruthy();
+      expect(opener?.postMessage).not.toHaveBeenCalled();
+      const done = component.submitAge({ dateOfBirth: '1990-01-01' });
+      http.expectOne('/api/oauth/pending/next/age').flush({
+        callbackCode: 'cb-3',
+        returnTo: 'http://localhost/dashboard',
+      });
+      await done;
+      expect(opener?.postMessage).toHaveBeenCalled();
+    });
+
     it('asks to link with a password and relays the callback code to the opener', async () => {
       const { fixture, http, opener } = await setup(linkQuery);
       http.expectOne(PENDING).flush({
