@@ -381,6 +381,27 @@ async function verify() {
     client.disconnect();
     await ioServer.close();
   }
+  const logout = (viewer: string) =>
+    gateway.write({
+      method: 'POST',
+      path: '/api/tuner/v1/logout',
+      is: () => true,
+      cookies: { ['__Host-ot_tuner_' + two.s.serverId]: two.token },
+      get: (name: string) =>
+        ({
+          'X-Tuner-Server': two.s.serverId,
+          'X-Tuner-Viewer': viewer,
+          origin: two.s.origin,
+        }[name]),
+    } as any);
+  await assert.rejects(
+    () => logout(one.viewer),
+    (e) => (e as any).status === 403
+  );
+  assert.ok(await currentSession(two.token, two.s.origin));
+  assert.ok((await logout(two.viewer)).ok);
+  assert.equal(await currentSession(two.token, two.s.origin), null);
+  assert.equal((await gateway.sync(two.request())).changes.length, 1);
   const stale = randomUUID();
   await pendingConsent(stale, one.s, alice, issuer);
   await manage(alice, { action: 'disconnect', serverId: one.s.serverId });

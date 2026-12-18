@@ -98,7 +98,11 @@ paths:
         '426': { description: Unsupported protocol }
   /inbox:
     get: &posts
-      parameters: [{ $ref: '#/components/parameters/server' }]
+      parameters:
+        [
+          { $ref: '#/components/parameters/server' },
+          { $ref: '#/components/parameters/viewer' },
+        ]
       responses:
         '200':
           {
@@ -112,13 +116,21 @@ paths:
   /watching:
     get: *posts
     post:
-      parameters: [{ $ref: '#/components/parameters/server' }]
+      parameters:
+        [
+          { $ref: '#/components/parameters/server' },
+          { $ref: '#/components/parameters/viewer' },
+        ]
       description: Send channel and title with audience mutual. A null channel withdraws presence. Expires in 30 seconds.
       responses:
         '201': { description: Presence updated }
   /recommendations:
     post:
-      parameters: [{ $ref: '#/components/parameters/server' }]
+      parameters:
+        [
+          { $ref: '#/components/parameters/server' },
+          { $ref: '#/components/parameters/viewer' },
+        ]
       description: Send channel, title, start, audience private or followers, recipient for private, and confirmedUnlisted for unlisted links.
       responses:
         '201': { description: Recommendation saved }
@@ -126,12 +138,22 @@ paths:
         '409': { description: Unlisted address disclosure needs confirmation }
   /logout:
     post:
-      parameters: [{ $ref: '#/components/parameters/server' }]
+      parameters:
+        [
+          { $ref: '#/components/parameters/server' },
+          { $ref: '#/components/parameters/viewer' },
+        ]
       description: End the current browser session. Send an empty JSON object. Background consent remains active.
       responses:
         '201': { description: Session ended }
 components:
   parameters:
+    viewer:
+      in: header
+      name: X-Tuner-Viewer
+      description: Local viewer digest matching the OT browser session for this server.
+      required: true
+      schema: { type: string }
     server:
       in: header
       name: X-Tuner-Server

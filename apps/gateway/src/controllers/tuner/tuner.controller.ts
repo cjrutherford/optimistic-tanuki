@@ -51,7 +51,7 @@ export async function tunerCors(
       'Access-Control-Allow-Origin': origin,
       'Access-Control-Allow-Credentials': 'true',
       'Access-Control-Allow-Headers':
-        'Content-Type,X-Tuner-Server,X-Tuner-Version',
+        'Content-Type,X-Tuner-Server,X-Tuner-Viewer,X-Tuner-Version',
       'Access-Control-Allow-Methods': 'GET,POST,OPTIONS',
     });
     if (req.method === 'OPTIONS') return res.sendStatus(204);
@@ -157,10 +157,18 @@ export class TunerController {
       throw new ForbiddenException();
     const token = req.cookies?.['__Host-ot_tuner_' + id];
     const identity = await currentSession(token, req.get('origin') ?? '', id);
-    if (!identity) throw new ForbiddenException();
+    // A newer sign-in in a second tab may have replaced the OT cookie.
+    if (!identity || identity.grant.viewer !== req.get('X-Tuner-Viewer'))
+      throw new ForbiddenException();
     let action = social.exec(req.path)![1];
     if (action === 'logout') {
       await (await store()).del(sessionKey(token));
+      req.res?.clearCookie('__Host-ot_tuner_' + id, {
+        httpOnly: true,
+        secure: true,
+        sameSite: 'none',
+        path: '/',
+      });
       return { ok: true };
     }
     if (action === 'watching' && req.method === 'POST') action = 'publish';
