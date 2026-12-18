@@ -19,7 +19,8 @@ export function tunerInstallations(
           value.trim() &&
           value === value.trim() &&
           value.length <= 256 &&
-          !/[\u0000-\u001f\u007f\u202a-\u202e\u2066-\u2069]/u.test(value)
+          !Array.from(value).some((char) => char.charCodeAt(0) < 32) &&
+          !/[\u007f\u202a-\u202e\u2066-\u2069]/u.test(value)
       ) ||
       !/^[a-zA-Z0-9_-]{1,128}$/.test(serverId)
     )
