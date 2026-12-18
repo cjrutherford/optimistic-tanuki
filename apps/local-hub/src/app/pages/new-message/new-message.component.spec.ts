@@ -1,3 +1,4 @@
+import { PickerContext } from './picker-context';
 import { TestBed, fakeAsync, tick } from '@angular/core/testing';
 import { Router } from '@angular/router';
 import { of, Subject } from 'rxjs';
@@ -56,13 +57,14 @@ it('searches eligible peers, ignores outdated results and opens the selected thr
     );
   const create = jest.fn().mockReturnValue(of({ id: 'room' }));
   const navigate = jest.fn();
+  const getCurrentNavigation = jest.fn();
   TestBed.configureTestingModule({
     providers: [
       {
         provide: AuthStateService,
         useValue: { getUserData: () => ({ profileId: 'me', userId: 'self' }) },
       },
-      { provide: Router, useValue: { navigate } },
+      { provide: Router, useValue: { navigate, getCurrentNavigation } },
       {
         provide: ProfileAPIService,
         useValue: { profileControllerGetDiscoverableProfiles: discover },
@@ -95,6 +97,20 @@ it('searches eligible peers, ignores outdated results and opens the selected thr
     'second-local',
   ]);
   expect([...component.existingPeers()]).toEqual(['peer']);
+  component.viewProfile(component.searchResults()[0]);
+  const info = new PickerContext('me', 'peer', ' JAMIE ');
+  expect(navigate).toHaveBeenCalledWith(['/profile', 'peer'], { info });
+  getCurrentNavigation.mockReturnValue({ extras: { info } });
+  const restored = TestBed.createComponent(NewMessageComponent);
+  tick(300);
+  restored.detectChanges();
+  expect(restored.componentInstance.searchQuery).toBe(' JAMIE ');
+  const images = restored.nativeElement.querySelectorAll(
+    'lib-profile-photo img'
+  );
+  expect(images).toHaveLength(2);
+  for (const image of images) expect(image.src).toMatch(/^data:image\/svg/);
+  expect(create).not.toHaveBeenCalled();
   component.startChat(component.searchResults()[0]);
   tick();
   expect(create).toHaveBeenCalledWith({ recipientProfileId: 'peer' });

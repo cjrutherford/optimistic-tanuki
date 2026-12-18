@@ -1,5 +1,5 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { NO_ERRORS_SCHEMA, PLATFORM_ID } from '@angular/core';
+import { signal, NO_ERRORS_SCHEMA, PLATFORM_ID } from '@angular/core';
 import { By } from '@angular/platform-browser';
 import { AppComponent } from './app.component';
 import { Router, RouterModule } from '@angular/router';
@@ -127,6 +127,7 @@ describe('AppComponent', () => {
           useValue: {
             notifications: jest.fn().mockReturnValue([]),
             unreadCount: jest.fn().mockReturnValue(0),
+            reset: jest.fn(),
             loadNotifications: jest.fn(),
             markAsRead: jest.fn().mockReturnValue(of(void 0)),
             markAllAsRead: jest.fn().mockReturnValue(of(void 0)),
@@ -287,6 +288,7 @@ describe('AppComponent behaviour', () => {
   let notificationService: {
     notifications: jest.Mock;
     unreadCount: jest.Mock;
+    reset: jest.Mock;
     loadNotifications: jest.Mock;
     markAsRead: jest.Mock;
     markAllAsRead: jest.Mock;
@@ -335,6 +337,7 @@ describe('AppComponent behaviour', () => {
     notificationService = {
       notifications: jest.fn().mockReturnValue([]),
       unreadCount: jest.fn().mockReturnValue(0),
+      reset: jest.fn(),
       loadNotifications: jest.fn(),
       markAsRead: jest.fn().mockReturnValue(of(void 0)),
       markAllAsRead: jest.fn().mockReturnValue(of(void 0)),
@@ -428,8 +431,32 @@ describe('AppComponent behaviour', () => {
   });
 
   describe('authentication stream', () => {
+    it('follows delayed profile selection once per identity and stops on logout', () => {
+      const profile = signal<{ id: string } | null>(null);
+      profileService.getCurrentUserProfile.mockImplementation(profile);
+      isAuthenticated$.next(true);
+      fixture.detectChanges();
+      expect(notificationService.loadNotifications).not.toHaveBeenCalled();
+      for (const id of ['first', 'first', 'second']) {
+        profile.set({ id });
+        fixture.detectChanges();
+      }
+      expect(notificationService.loadNotifications.mock.calls).toEqual([
+        ['first'],
+        ['second'],
+      ]);
+      notificationService.reset.mockClear();
+      isAuthenticated$.next(false);
+      profile.set({ id: 'late' });
+      fixture.detectChanges();
+      expect(notificationService.reset).toHaveBeenCalled();
+      expect(app.selectedProfile()).toBeNull();
+      expect(notificationService.loadNotifications).toHaveBeenCalledTimes(2);
+    });
+
     it('loads the selected profile and notifications once authenticated', () => {
       isAuthenticated$.next(true);
+      fixture.detectChanges();
 
       expect(app.isAuthenticated()).toBe(true);
       expect(app.selectedProfile()).toEqual({ id: 'profile-1' });

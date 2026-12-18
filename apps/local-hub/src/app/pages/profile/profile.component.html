@@ -47,9 +47,12 @@
       <p class="details"><strong>Skills:</strong> {{ profile()!.skills }}</p>
       } @if (!isOwnProfile()) {
       <div class="profile-actions">
-        <button class="btn btn-primary" (click)="contactSeller()">
+        <otui-button [disabled]="opening()" (action)="contactSeller()">
           Message
-        </button>
+        </otui-button>
+        @if (chatError()) {
+        <otui-error-state headline="Could not open this conversation." />
+        }
       </div>
       }
     </div>

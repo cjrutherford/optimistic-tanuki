@@ -1,3 +1,5 @@
+import { PickerContext } from './picker-context';
+import { ProfilePhotoComponent } from '@optimistic-tanuki/profile-ui';
 import { Component, signal, inject, OnDestroy } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
@@ -13,7 +15,7 @@ import { ProfileDto } from '@optimistic-tanuki/ui-models';
 @Component({
   selector: 'app-new-message',
   standalone: true,
-  imports: [CommonModule, FormsModule, ButtonComponent],
+  imports: [CommonModule, FormsModule, ButtonComponent, ProfilePhotoComponent],
   template: `
     <div class="new-message-page">
       <div class="page-header">
@@ -46,10 +48,11 @@ import { ProfileDto } from '@optimistic-tanuki/ui-models';
       <div class="results">
         @for (user of searchResults(); track user.id) {
         <div class="user-result">
-          <img
-            [src]="user.profilePic || '/assets/default-avatar.png'"
-            class="avatar"
-            alt=""
+          <lib-profile-photo
+            [src]="user.profilePic || ''"
+            [name]="user.profileName || ''"
+            [size]="48"
+            aria-hidden="true"
           />
           <div class="user-info">
             <span class="name">{{ user.profileName }}</span>
@@ -157,13 +160,6 @@ import { ProfileDto } from '@optimistic-tanuki/ui-models';
         border-radius: 8px;
       }
 
-      .avatar {
-        width: 48px;
-        height: 48px;
-        border-radius: 50%;
-        object-fit: cover;
-      }
-
       .user-info {
         flex: 1 1 140px;
         min-width: 0;
@@ -205,6 +201,15 @@ export class NewMessageComponent implements OnDestroy {
   private searchTimeout?: ReturnType<typeof setTimeout>;
 
   private generation = 0;
+  constructor() {
+    const context = PickerContext.current(this.router);
+    if (
+      context &&
+      context.owner === this.authStateService.getUserData()?.profileId
+    )
+      this.onSearchChange(context.query);
+  }
+
   ngOnDestroy() {
     this.generation++;
     clearTimeout(this.searchTimeout);
@@ -300,7 +305,16 @@ export class NewMessageComponent implements OnDestroy {
   }
 
   viewProfile(user: ProfileDto) {
-    this.router.navigate(['/profile', user.id]);
+    const owner = this.authStateService.getUserData()?.profileId;
+    if (
+      !owner ||
+      owner !== this.searchOwner ||
+      !this.searchResults().includes(user)
+    )
+      return;
+    this.router.navigate(['/profile', user.id], {
+      info: new PickerContext(owner, user.id, this.searchQuery),
+    });
   }
 
   async startChat(user: ProfileDto): Promise<void> {
