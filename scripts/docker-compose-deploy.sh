@@ -172,6 +172,12 @@ fi
 
 verify_registry_images "${SERVICES[@]}"
 
+# The phased application startup uses --no-deps. Bring up the private
+# store first when the tuner profile is part of this deployment.
+if [[ -n "${SERVICE_IMAGE[tuner-state]:-}" ]]; then
+    compose_cmd up -d --no-deps --no-build --pull never tuner-state
+fi
+
 COMPOSE_ENV_FILE="$COMPOSE_ENV_FILE" \
   "$PROJECT_DIR/scripts/docker-start-phased.sh" docker-compose.yaml \
   "${DOCKER_START_PHASE_DELAY:-5}" --no-build --force-recreate

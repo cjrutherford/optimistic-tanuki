@@ -9,10 +9,13 @@
 Set these on the OT deployment and include the Compose `tuner` profile. Configure a stable `OT_OAUTH_ED25519_PRIVATE_KEY` for all authentication replicas. The example uses the private Redis instance in this Compose project.
 
 ```dotenv
+COMPOSE_PROFILES=tuner
 TUNER_ENABLED=true
 TUNER_REDIS_URL=redis://tuner-state:6379
 OT_OAUTH_ISSUER=https://id.example.test
 ```
+
+For a gateway pin, set `GATEWAY_IMAGE_TAG` in the production Compose env file to the published `sha-<short commit>` tag that includes both Tuner and the OAuth age-check fix. Leave it empty to follow the release tag. Preserve other active profiles when adding `tuner`. The production bootstrap starts the private store before the application services.
 
 The gateway, authentication, profile, social and chat-collector processes need the same settings for Tuner storage. Keep the database dedicated and private. It holds installation keys (public only), authorization state, private libraries, recommendations and chat. Compose uses a persistent volume and append-only writes. Secure and back up that volume as private account data. There are no TypeORM schema changes. OT profiles, follows, blocks, mutes and reports use their existing services and databases.
 

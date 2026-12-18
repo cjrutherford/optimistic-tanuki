@@ -137,7 +137,13 @@ const composeImageMatches = [
 ];
 const composeImageNames = composeImageMatches.map((match) => match[1]);
 const invalidComposeImageTags = composeImageMatches
-  .filter((match) => match[2] !== '${PRODUCTION_IMAGE_TAG:-latest}')
+  .filter(([_, image, tag]) => {
+    const expected =
+      image === 'cjrutherford/optimistic_tanuki_gateway'
+        ? '${GATEWAY_IMAGE_TAG:-${PRODUCTION_IMAGE_TAG:-latest}}'
+        : '${PRODUCTION_IMAGE_TAG:-latest}';
+    return tag !== expected;
+  })
   .map((match) =>
     match[2]
       ? `${match[1]} uses unexpected tag "${match[2]}"`
