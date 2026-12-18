@@ -1,3 +1,4 @@
+import { TunerCommands } from '@optimistic-tanuki/constants';
 import { Controller } from '@nestjs/common';
 import { MessagePattern, Payload } from '@nestjs/microservices';
 import { AuthCommands } from '@optimistic-tanuki/constants';
@@ -21,20 +22,20 @@ export class OAuthServerController {
     return this.app.oauthMfaStep(data.userId, data.token);
   }
 
+  @MessagePattern({ cmd: TunerCommands.manage })
+  manage(@Payload() data: { account: string; owner: string; body: any }) {
+    return this.oauth.manageTuner(data);
+  }
+
   @MessagePattern({ cmd: AuthCommands.OAuthServerValidateAuthorize })
   validateAuthorize(@Payload() data: AuthorizeParams) {
-    return this.oauth.validateAuthorizeRequest(data ?? {});
+    return this.oauth.validateRegistered(data ?? {});
   }
 
   @MessagePattern({ cmd: AuthCommands.OAuthServerIssueCode })
   issueCode(
     @Payload()
-    data: {
-      userId: string;
-      clientId: string;
-      redirectUri: string;
-      codeChallenge: string;
-    }
+    data: Parameters<OAuthServerService['issueAuthorizationCode']>[0]
   ) {
     return this.oauth.issueAuthorizationCode(data);
   }

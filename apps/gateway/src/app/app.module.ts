@@ -1,3 +1,4 @@
+import { TunerController } from '../controllers/tuner/tuner.controller';
 import {
   OAuthDeletionController,
   SocketSessionDeletionController,
@@ -417,6 +418,11 @@ const controllerEntries: Array<ValueComposableEntry<any>> =
         id: 'oauth',
         requiredServices: ['authentication', 'profile'],
         value: OAuthController,
+      },
+      {
+        id: 'tuner',
+        requiredServices: ['authentication', 'profile', 'social'],
+        value: TunerController,
       },
       {
         id: 'oauth-server',

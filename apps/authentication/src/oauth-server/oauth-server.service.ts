@@ -1,3 +1,15 @@
+import {
+  activate,
+  manage,
+  pendingConsent,
+  register,
+} from './tuner-registration';
+import {
+  byOrigin,
+  enabled,
+  Installation,
+} from '@optimistic-tanuki/tuner-server';
+import { tunerInstallations, installationBinding } from './tuner-installations';
 import { resolveOAuthIssuer } from './oauth-issuer';
 import { Inject, Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
@@ -15,6 +27,8 @@ import { LessThan, Repository } from 'typeorm';
 import {
   IDENTITY_OAUTH_CLIENTS,
   RETUMBL_OAUTH_CLIENT_ID,
+  TUNER_DAEMON_OAUTH_CLIENT_ID,
+  type TunerInstallation,
   STATOCYST_OAUTH_CLIENT_ID,
   statocystRedirectUris,
   SANCTUARY_CLIENT_ID,
@@ -117,10 +131,16 @@ export interface AuthorizeParams {
   code_challenge?: string;
   code_challenge_method?: string;
   state?: string;
+  server_id?: string;
 }
 
 const sha256Hex = (value: string) =>
   createHash('sha256').update(value).digest('hex');
+
+const codeHash = (code: string, installation?: TunerInstallation) =>
+  sha256Hex(
+    installation ? code + ':' + installationBinding(installation) : code
+  );
 
 const safeEqual = (a: string, b: string) => {
   const left = Buffer.from(a);
@@ -174,6 +194,7 @@ export class OAuthServerService {
   private readonly identityRedirects = new Map<string, ReadonlySet<string>>(
     Array.from(IDENTITY_OAUTH_CLIENTS, ([id, uris]) => [id, new Set(uris)])
   );
+  private readonly tuners: ReadonlyMap<string, TunerInstallation>;
   private readonly redirectUris: Set<string>;
 
   constructor(
@@ -213,6 +234,14 @@ export class OAuthServerService {
     if (blogRedirects.size) {
       this.identityRedirects.set(RETUMBL_OAUTH_CLIENT_ID, blogRedirects);
     }
+    this.tuners = tunerInstallations(
+      this.config.get<string>('OT_OAUTH_TUNER_INSTALLATIONS')
+    );
+    if (this.tuners.size)
+      this.identityRedirects.set(
+        TUNER_DAEMON_OAUTH_CLIENT_ID,
+        new Set(this.tuners.keys())
+      );
     this.redirectUris = statocystRedirectUris(
       this.config.get<string>('OT_OAUTH_STATOCYST_EXTRA_REDIRECTS') ??
         process.env['OT_OAUTH_STATOCYST_EXTRA_REDIRECTS']
@@ -321,13 +350,58 @@ export class OAuthServerService {
     }
   }
 
-  validateAuthorizeRequest(params: AuthorizeParams): {
+  async manageTuner({
+    account,
+    owner,
+    body,
+  }: {
+    account: string;
+    owner: string;
+    body: any;
+  }) {
+    await this.fence.assertActiveAccount(account);
+    if (body.action === 'register') {
+      if (this.tuners.has(body.origin + '/api/auth/ot/callback'))
+        throw Error('Already configured');
+      return register(this.issuer, account, owner, body);
+    }
+    return manage(account, body);
+  }
+
+  private async registration(client?: string, uri?: string) {
+    const suffix = '/api/auth/ot/callback';
+    if (
+      client !== TUNER_DAEMON_OAUTH_CLIENT_ID ||
+      !uri?.endsWith(suffix) ||
+      this.tuners.has(uri) ||
+      !enabled()
+    )
+      return;
+    const origin = uri.slice(0, -suffix.length);
+    const s = await byOrigin(origin);
+    return s?.origin === origin ? s : undefined;
+  }
+
+  async validateRegistered(params: AuthorizeParams) {
+    return this.validateAuthorizeRequest(
+      params,
+      await this.registration(params.client_id, params.redirect_uri)
+    );
+  }
+
+  validateAuthorizeRequest(
+    params: AuthorizeParams,
+    registered?: Installation
+  ): {
     valid: boolean;
     reason?: string;
     clientError?: boolean;
     redirectError?: string;
+    installation?: TunerInstallation;
   } {
-    const redirects = this.redirectsFor(params.client_id);
+    const redirects = registered
+      ? new Set([registered.origin + '/api/auth/ot/callback'])
+      : this.redirectsFor(params.client_id);
     if (!redirects) {
       return { valid: false, clientError: true, reason: 'Unknown client.' };
     }
@@ -336,6 +410,31 @@ export class OAuthServerService {
         valid: false,
         clientError: true,
         reason: 'The redirect URI is not registered for this client.',
+      };
+    }
+    const installation =
+      params.client_id === TUNER_DAEMON_OAUTH_CLIENT_ID
+        ? registered
+          ? {
+              serverId: registered.serverId,
+              owner: registered.owner,
+              origin: registered.origin,
+              name: registered.name,
+              version: registered.version,
+            }
+          : this.tuners.get(params.redirect_uri)
+        : undefined;
+    if (
+      params.client_id === TUNER_DAEMON_OAUTH_CLIENT_ID &&
+      (!installation ||
+        installation.serverId !== params.server_id ||
+        !params.state ||
+        !CHALLENGE_PATTERN.test(params.state))
+    ) {
+      return {
+        valid: false,
+        clientError: true,
+        reason: 'Invalid Tuner sign-in request.',
       };
     }
     // The redirect is trusted from here on, so protocol errors may use it.
@@ -349,7 +448,7 @@ export class OAuthServerService {
     ) {
       return { valid: false, redirectError: 'invalid_request' };
     }
-    return { valid: true };
+    return installation ? { valid: true, installation } : { valid: true };
   }
 
   async issueAuthorizationCode(input: {
@@ -357,20 +456,39 @@ export class OAuthServerService {
     clientId: string;
     redirectUri: string;
     codeChallenge: string;
-  }): Promise<{ code: string }> {
-    const check = this.validateAuthorizeRequest({
-      response_type: 'code',
-      client_id: input.clientId,
-      redirect_uri: input.redirectUri,
-      code_challenge: input.codeChallenge,
-      code_challenge_method: 'S256',
-    });
-    if (!check.valid) throw new Error('Invalid authorization request');
+    serverId?: string;
+    state?: string;
+    approvedInstallation?: TunerInstallation;
+  }): Promise<{ code: string; interactive?: string }> {
+    const registered = await this.registration(
+      input.clientId,
+      input.redirectUri
+    );
+    const check = this.validateAuthorizeRequest(
+      {
+        response_type: 'code',
+        client_id: input.clientId,
+        server_id: input.serverId,
+        state: input.state,
+        redirect_uri: input.redirectUri,
+        code_challenge: input.codeChallenge,
+        code_challenge_method: 'S256',
+      },
+      registered
+    );
+    if (
+      !check.valid ||
+      (check.installation &&
+        (!input.approvedInstallation ||
+          installationBinding(input.approvedInstallation) !==
+            installationBinding(check.installation)))
+    )
+      throw new Error('Invalid authorization request');
     await this.fence.assertActiveAccount(input.userId);
     const code = randomBytes(32).toString('base64url');
     await this.codes.save(
       this.codes.create({
-        codeHash: sha256Hex(code),
+        codeHash: codeHash(code, check.installation),
         clientId: input.clientId,
         redirectUri: input.redirectUri,
         codeChallenge: input.codeChallenge,
@@ -384,6 +502,16 @@ export class OAuthServerService {
     await this.codes.delete({
       expiresAt: LessThan(new Date(Date.now() - 3_600_000)),
     });
+    if (registered)
+      return {
+        code,
+        interactive: await pendingConsent(
+          code,
+          registered,
+          input.userId,
+          this.issuer
+        ),
+      };
     return { code };
   }
 
@@ -406,7 +534,10 @@ export class OAuthServerService {
     }
     const clientId = text(body['client_id']);
     if (!clientId) return { ok: false, error: 'invalid_request' };
-    if (this.identityRedirects.has(clientId)) {
+    if (
+      clientId === TUNER_DAEMON_OAUTH_CLIENT_ID ||
+      this.identityRedirects.has(clientId)
+    ) {
       return grantType === 'authorization_code'
         ? this.exchangeCode(body)
         : { ok: false, error: 'unsupported_grant_type' };
@@ -742,14 +873,25 @@ export class OAuthServerService {
     if (!code || !redirectUri || !verifier) {
       return { ok: false, error: 'invalid_request' };
     }
+    const registered = await this.registration(
+      text(body['client_id']),
+      redirectUri
+    );
+    const installation =
+      registered ??
+      (body['client_id'] === TUNER_DAEMON_OAUTH_CLIENT_ID
+        ? this.tuners.get(redirectUri)
+        : undefined);
+    if (body['client_id'] === TUNER_DAEMON_OAUTH_CLIENT_ID && !installation)
+      return { ok: false, error: 'invalid_grant' };
     const row = await this.codes.findOne({
-      where: { codeHash: sha256Hex(code) },
+      where: { codeHash: codeHash(code, installation) },
     });
     // Reject a mismatched client or unregistered callback before spending the code.
     if (
       !row ||
       row.clientId !== body['client_id'] ||
-      !this.redirectsFor(row.clientId)?.has(redirectUri)
+      (!registered && !this.redirectsFor(row.clientId)?.has(redirectUri))
     ) {
       return { ok: false, error: 'invalid_grant' };
     }
@@ -784,11 +926,22 @@ export class OAuthServerService {
     }
     const user = await this.activeUser(row.userId);
     if (!user) return { ok: false, error: 'invalid_grant' };
-    if (this.identityRedirects.has(row.clientId)) {
+    if (registered || this.identityRedirects.has(row.clientId)) {
+      const generation = registered
+        ? await activate(code, registered, user.id)
+        : undefined;
+      if (registered && !generation)
+        return { ok: false, error: 'invalid_grant' };
       return {
         ok: true,
         body: {
-          access_token: this.signAccessToken(user, row.clientId),
+          access_token: this.signAccessToken(
+            user,
+            row.clientId,
+            undefined,
+            installation,
+            generation
+          ),
           token_type: 'Bearer',
           expires_in: ACCESS_TOKEN_TTL_S,
           scope: row.clientId,
@@ -983,7 +1136,9 @@ export class OAuthServerService {
   private signAccessToken(
     user: UserEntity,
     clientId: string = STATOCYST_CLIENT_ID,
-    familyId?: string
+    familyId?: string,
+    installation?: TunerInstallation,
+    generation?: string
   ): string {
     const claims: Record<string, unknown> = {
       iss: this.issuer,
@@ -993,6 +1148,12 @@ export class OAuthServerService {
       jti: randomUUID(),
       client_id: clientId,
     };
+    if (clientId === TUNER_DAEMON_OAUTH_CLIENT_ID) {
+      if (!installation) throw new Error('Missing Tuner installation');
+      claims['server_id'] = installation.serverId;
+      claims['consent'] = true;
+      if (generation) claims['sync_generation'] = generation;
+    }
     if (clientId === STATOCYST_CLIENT_ID && familyId) claims['sid'] = familyId;
     if (clientId === STATOCYST_CLIENT_ID && user.email && user.emailVerifiedAt)
       claims['email'] = user.email;

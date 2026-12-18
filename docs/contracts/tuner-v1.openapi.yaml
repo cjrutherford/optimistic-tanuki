@@ -1,0 +1,168 @@
+openapi: 3.0.3
+info:
+  title: Tuner Daemon
+  version: 1.0.0
+  description: The v1 path selects protocol 1. Unsupported explicit versions are rejected. Private responses are not cacheable.
+servers:
+  - url: /api/tuner/v1
+paths:
+  /capabilities:
+    get:
+      responses:
+        '200': { description: Supported version and enabled capabilities }
+        '503': { description: Disabled }
+  /settings:
+    post:
+      security: [{ ot: [] }]
+      description: OT settings uses its verified session or access token. Registration requires the owner's public HTTPS challenge.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [action]
+              properties:
+                action:
+                  {
+                    type: string,
+                    enum:
+                      [
+                        register,
+                        list,
+                        listing,
+                        revoke,
+                        disconnect,
+                        moderator,
+                        privacy,
+                      ],
+                  }
+                challenge: { type: string }
+                origin: { type: string, format: uri }
+                name: { type: string, maxLength: 80 }
+                serverId: { type: string }
+                listed: { type: boolean }
+                profileId: { type: string, format: uuid }
+                enabled: { type: boolean }
+                policy: { type: string, enum: [following, everyone, nobody] }
+      responses:
+        '201': { description: Settings result or member-visible servers }
+  /sync:
+    post:
+      security: [{ installation: [] }]
+      description: Sign the SHA-256 digest of the exact UTF-8 body as base64url bodyHash. Retry operations with original opId and a new proof. Use Unix milliseconds.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [viewer, generation, cursor, operations]
+              properties:
+                viewer: { type: string, minLength: 43, maxLength: 43 }
+                generation: { type: string }
+                cursor: { type: string }
+                operations:
+                  type: array
+                  maxItems: 100
+                  items:
+                    type: object
+                    required: [kind, itemKey, editedAt, opId, value]
+                    properties:
+                      kind:
+                        {
+                          type: string,
+                          enum: [favorite, reminder, progress, history],
+                        }
+                      itemKey: { type: string, maxLength: 512 }
+                      editedAt: { type: integer, format: int64 }
+                      opId: { type: string }
+                      baseRevision: { type: string }
+                      value: { type: object }
+      responses:
+        '201':
+          description: Up to 100 current items since cursor
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [cursor, acknowledged, changes]
+                properties:
+                  cursor: { type: string }
+                  acknowledged: { type: array, items: { type: string } }
+                  changes: { type: array, items: { type: object } }
+        '400': { description: Invalid batch }
+        '403': { description: Invalid or replayed installation proof }
+        '410':
+          { description: Stop syncing this grant and retain the local copy }
+        '426': { description: Unsupported protocol }
+  /inbox:
+    get: &posts
+      parameters:
+        [
+          { $ref: '#/components/parameters/server' },
+          { $ref: '#/components/parameters/viewer' },
+        ]
+      responses:
+        '200':
+          {
+            description: Up to 50 eligible items with id,
+            name,
+            title and optional URL,
+          }
+        '403': { description: Sign in from this server }
+  /feed:
+    get: *posts
+  /watching:
+    get: *posts
+    post:
+      parameters:
+        [
+          { $ref: '#/components/parameters/server' },
+          { $ref: '#/components/parameters/viewer' },
+        ]
+      description: Send channel and title with audience mutual. A null channel withdraws presence. Expires in 30 seconds.
+      responses:
+        '201': { description: Presence updated }
+  /recommendations:
+    post:
+      parameters:
+        [
+          { $ref: '#/components/parameters/server' },
+          { $ref: '#/components/parameters/viewer' },
+        ]
+      description: Send channel, title, start, audience private or followers, recipient for private, and confirmedUnlisted for unlisted links.
+      responses:
+        '201': { description: Recommendation saved }
+        '403': { description: Recipient unavailable or not permitted }
+        '409': { description: Unlisted address disclosure needs confirmation }
+  /logout:
+    post:
+      parameters:
+        [
+          { $ref: '#/components/parameters/server' },
+          { $ref: '#/components/parameters/viewer' },
+        ]
+      description: End the current browser session. Send an empty JSON object. Background consent remains active.
+      responses:
+        '201': { description: Session ended }
+components:
+  parameters:
+    viewer:
+      in: header
+      name: X-Tuner-Viewer
+      description: Local viewer digest matching the OT browser session for this server.
+      required: true
+      schema: { type: string }
+    server:
+      in: header
+      name: X-Tuner-Server
+      description: Requires a matching registered Origin and the HttpOnly __Host-ot_tuner_<serverId> cookie.
+      required: true
+      schema: { type: string }
+  securitySchemes:
+    ot: { type: http, scheme: bearer }
+    installation:
+      type: http
+      scheme: bearer
+      description: EdDSA JWT with installation kid and iss, unique jti, tuner-sync audience and 30 second lifetime.

@@ -1361,3 +1361,140 @@ describe('blog OAuth client', () => {
     ).toMatchObject({ ok: false });
   });
 });
+
+describe('Tuner Daemon identity', () => {
+  const installation = {
+    serverId: 'alpha',
+    origin: 'https://tv.example',
+    owner: 'Avery',
+    name: 'Home TV',
+  };
+  const env = {
+    OT_OAUTH_TUNER_INSTALLATIONS: JSON.stringify([installation]),
+    OT_OAUTH_ISSUER: 'https://id.example.test',
+  };
+  const client_id = 'tuner-daemon';
+  const redirect_uri = installation.origin + '/api/auth/ot/callback';
+  const request = {
+    client_id,
+    redirect_uri,
+    response_type: 'code',
+    server_id: 'alpha',
+    state: 's'.repeat(43),
+    code_challenge: challenge(verifier),
+    code_challenge_method: 'S256',
+  };
+  const issue = {
+    clientId: client_id,
+    redirectUri: redirect_uri,
+    serverId: 'alpha',
+    state: request.state,
+    codeChallenge: request.code_challenge,
+    approvedInstallation: installation,
+  };
+  it('requires explicit provisioning, exact callback, state and server binding', () => {
+    expect(setup().service.validateAuthorizeRequest(request).valid).toBe(false);
+    const { service } = setup(env);
+    expect(service.validateAuthorizeRequest(request)).toEqual({
+      valid: true,
+      installation,
+    });
+    for (const change of [
+      { server_id: 'beta' },
+      { state: '' },
+      { redirect_uri: redirect_uri + '?next=evil' },
+      { code_challenge_method: 'plain' },
+    ]) {
+      expect(
+        service.validateAuthorizeRequest({ ...request, ...change }).valid
+      ).toBe(false);
+    }
+    for (const change of [
+      { serverId: 'beta', origin: 'http://tv.example' },
+      { serverId: 'beta', origin: 'https://tv.example/' },
+      { serverId: 'beta' },
+      { origin: 'https://other.example' },
+    ]) {
+      expect(() =>
+        setup({
+          OT_OAUTH_TUNER_INSTALLATIONS: JSON.stringify([
+            installation,
+            { ...installation, ...change },
+          ]),
+        })
+      ).toThrow();
+    }
+  });
+  it('invalidates unspent codes when the installation changes before exchange', async () => {
+    const before = setup(env);
+    const { code } = await before.service.issueAuthorizationCode({
+      ...issue,
+      userId: before.user.id,
+    });
+    const after = setup({
+      OT_OAUTH_TUNER_INSTALLATIONS: JSON.stringify([
+        { ...installation, owner: 'Changed' },
+      ]),
+    });
+    after.codes.rows = before.codes.rows;
+    // Both services see the same code and account during a configuration rollout.
+    after.user.id = before.user.id;
+    expect(await exchange(after, code, { client_id, redirect_uri })).toEqual({
+      ok: false,
+      error: 'invalid_grant',
+    });
+    expect(before.codes.rows[0].usedAt).toBeNull();
+  });
+  it('requires approval of the current installation and signs a single-use identity only', async () => {
+    const s = setup(env);
+    for (const approvedInstallation of [
+      undefined,
+      { ...installation, owner: 'Other' },
+    ]) {
+      await expect(
+        s.service.issueAuthorizationCode({
+          ...issue,
+          userId: s.user.id,
+          approvedInstallation,
+        })
+      ).rejects.toThrow();
+    }
+    const { code } = await s.service.issueAuthorizationCode({
+      ...issue,
+      userId: s.user.id,
+    });
+    const body = { client_id, redirect_uri };
+    expect(
+      (
+        await exchange(s, code, {
+          ...body,
+          redirect_uri: 'https://other.example/api/auth/ot/callback',
+        })
+      ).ok
+    ).toBe(false);
+    const result = await exchange(s, code, body);
+    if (!result.ok || !('access_token' in result.body))
+      throw new Error('Missing Tuner identity');
+    expect(result.body.scope).toBe(client_id);
+    expect(result.body).not.toHaveProperty('refresh_token');
+    const jwt = result.body.access_token;
+    expect(verifyJwt(s, jwt)).toBe(true);
+    const { claims } = decodeJwt(jwt);
+    expect(claims).toMatchObject({
+      iss: env.OT_OAUTH_ISSUER,
+      sub: s.user.id,
+      aud: client_id,
+      client_id,
+      server_id: 'alpha',
+      consent: true,
+    });
+    for (const field of ['email', 'sid', 'sync_generation'])
+      expect(claims).not.toHaveProperty(field);
+    expect(await s.service.statocystActor(jwt)).toBeNull();
+    expect(await s.service.sanctuaryActor(jwt)).toBeNull();
+    expect((await exchange(s, code, body)).ok).toBe(false);
+    expect(
+      await s.service.token({ client_id, grant_type: 'refresh_token' })
+    ).toMatchObject({ ok: false });
+  });
+});

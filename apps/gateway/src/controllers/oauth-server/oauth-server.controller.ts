@@ -14,6 +14,8 @@ import { ClientProxy } from '@nestjs/microservices';
 import { Throttle } from '@nestjs/throttler';
 import {
   AuthCommands,
+  TUNER_DAEMON_OAUTH_CLIENT_ID,
+  type TunerInstallation,
   RETUMBL_OAUTH_CLIENT_ID,
   ServiceTokens,
 } from '@optimistic-tanuki/constants';
@@ -30,10 +32,11 @@ import validator from 'validator';
 import { ageAtRegistration } from '../authentication/age-at-registration';
 import { GATEWAY_APP_REGISTRY } from '../registry/registry.controller';
 import { renderOAuthClientTheme } from '@optimistic-tanuki/theme-models';
-import { randomBytes, timingSafeEqual } from 'node:crypto';
+import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
 import type { Request, Response } from 'express';
 import { firstValueFrom } from 'rxjs';
 import {
+  tunerConsentPage,
   deviceConfirmPage,
   deviceEntryPage,
   deviceResultPage,
@@ -48,6 +51,7 @@ import {
 import { OAuthServerSigner } from './oauth-server-signer';
 
 const BASE = '/api/oauth';
+const TUNER_COOKIE = 'ot_tuner_consent';
 const SESSION_COOKIE = 'ot_oauth_sid';
 const CSRF_COOKIE = 'ot_oauth_csrf';
 const SESSION_TTL_MS = 12 * 60 * 60 * 1000;
@@ -60,6 +64,7 @@ const AUTHORIZE_KEYS = [
   'code_challenge',
   'code_challenge_method',
   'state',
+  'server_id',
 ] as const;
 type AuthorizeKey = (typeof AUTHORIZE_KEYS)[number];
 type AuthorizeParams = Partial<Record<AuthorizeKey, string>>;
@@ -228,6 +233,7 @@ export class OAuthServerController {
       reason?: string;
       clientError?: boolean;
       redirectError?: string;
+      installation?: TunerInstallation;
     }>(AuthCommands.OAuthServerValidateAuthorize, params);
   }
 
@@ -570,6 +576,112 @@ export class OAuthServerController {
     );
   }
 
+  private consentDigest(
+    req: Request,
+    params: AuthorizeParams,
+    installation: TunerInstallation,
+    csrf: string
+  ) {
+    return createHash('sha256')
+      .update(
+        JSON.stringify([
+          req.cookies?.[SESSION_COOKIE],
+          query(params),
+          installation.serverId,
+          installation.origin,
+          installation.name,
+          installation.owner,
+          installation.version,
+          csrf,
+        ])
+      )
+      .digest('hex');
+  }
+
+  @Post('tuner-consent')
+  @Throttle(LOGIN_THROTTLE)
+  async tunerConsent(
+    @Query() rawQuery: Record<string, unknown>,
+    @Body() body: Record<string, unknown>,
+    @Req() req: Request,
+    @Res() res: Response
+  ): Promise<void> {
+    const params = pick(rawQuery);
+    const theme = this.themeFor(params.client_id);
+    const userId = this.signer.verify('session', req.cookies?.[SESSION_COOKIE]);
+    const proof = this.signer.verify(
+      'tuner-consent',
+      req.cookies?.[TUNER_COOKIE]
+    );
+    res.clearCookie(TUNER_COOKIE, { path: BASE });
+    const invalid = () =>
+      this.page(
+        res,
+        403,
+        errorPage(theme, 'Start sign-in again from Tuner Daemon.')
+      );
+    const csrf = body?.['csrf'];
+    const decision = body?.['decision'];
+    if (
+      params.client_id !== TUNER_DAEMON_OAUTH_CLIENT_ID ||
+      !userId ||
+      !proof ||
+      typeof csrf !== 'string' ||
+      (decision !== 'approve' && decision !== 'deny')
+    )
+      return invalid();
+    const check = await this.validate(params);
+    if (
+      !check.valid ||
+      !check.installation ||
+      !params.redirect_uri ||
+      !equal(proof, this.consentDigest(req, params, check.installation, csrf))
+    )
+      return invalid();
+    if (decision === 'deny')
+      return this.redirect(
+        res,
+        303,
+        redirectTarget(params.redirect_uri, {
+          error: 'access_denied',
+          state: params.state,
+        })
+      );
+    try {
+      const { code, interactive } = await this.rpc<{
+        code: string;
+        interactive?: string;
+      }>(AuthCommands.OAuthServerIssueCode, {
+        userId,
+        clientId: params.client_id,
+        redirectUri: params.redirect_uri,
+        codeChallenge: params.code_challenge,
+        state: params.state,
+        serverId: params.server_id,
+        approvedInstallation: check.installation,
+      });
+      if (interactive)
+        res.cookie('__Host-ot_tuner_' + params.server_id, interactive, {
+          secure: true,
+          httpOnly: true,
+          sameSite: 'none',
+          path: '/',
+          maxAge: SESSION_TTL_MS,
+        });
+      return this.redirect(
+        res,
+        303,
+        redirectTarget(params.redirect_uri, { code, state: params.state })
+      );
+    } catch {
+      return this.page(
+        res,
+        503,
+        errorPage(theme, 'Could not complete sign-in. Please try again.')
+      );
+    }
+  }
+
   @Get('authorize')
   async authorize(
     @Query() rawQuery: Record<string, unknown>,
@@ -582,6 +694,32 @@ export class OAuthServerController {
 
     const userId = this.signer.verify('session', req.cookies?.[SESSION_COOKIE]);
     if (userId) {
+      if (params.client_id === TUNER_DAEMON_OAUTH_CLIENT_ID) {
+        const theme = this.themeFor(params.client_id);
+        if (!check.installation)
+          return this.page(
+            res,
+            403,
+            errorPage(theme, 'Unknown Tuner installation.')
+          );
+        const csrf = randomBytes(24).toString('base64url');
+        const proof = this.signer.sign(
+          'tuner-consent',
+          this.consentDigest(req, params, check.installation, csrf),
+          CSRF_TTL_MS
+        );
+        res.cookie(TUNER_COOKIE, proof, this.cookieOptions(req, CSRF_TTL_MS));
+        return this.page(
+          res,
+          200,
+          tunerConsentPage({
+            theme,
+            csrf,
+            installation: check.installation,
+            action: BASE + '/tuner-consent?' + query(params),
+          })
+        );
+      }
       // This path covers fresh logins and browsers with an existing OT session.
       if (params.client_id === RETUMBL_OAUTH_CLIENT_ID) {
         try {

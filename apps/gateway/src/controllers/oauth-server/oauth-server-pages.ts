@@ -299,3 +299,28 @@ export const confirmEmailPage = (opts: {
       `<input type="hidden" name="token" value="${escapeHtml(opts.token)}">` +
       `<button type="submit">Confirm email</button></form>`
   );
+
+export const tunerConsentPage = (opts: {
+  theme: PageTheme;
+  action: string;
+  csrf: string;
+  installation: import('@optimistic-tanuki/constants').TunerInstallation;
+}): string =>
+  shell(
+    opts.theme,
+    'Sign in to Tuner Daemon',
+    `<h1>Sign in to ${escapeHtml(opts.installation.name)}?</h1>` +
+      `<p>Operated by <strong>${escapeHtml(
+        opts.installation.owner
+      )}</strong> at <strong>${escapeHtml(
+        opts.installation.origin
+      )}</strong>.</p>` +
+      '<p>This server will receive your OT account ID to start a local viewing session. It can associate your activity on this server with your account.</p>' +
+      (opts.installation.version
+        ? '<p>This server can read and update your private favorites, reminders, watch history and playback progress from all linked servers. Sync continues after sign-out until you disconnect in OT settings. The server keeps its last local copy after disconnect.</p><p>Social features use your OT profile and follows. Viewing stays private unless you share. Joining chat shows your name to the room.</p>'
+        : '<p>Background sync is off. Sharing favorites, reminders, watch history or playback progress across servers will require separate permission. Signing out does not erase data already saved on this server.</p>') +
+      `<form method="post" action="${escapeHtml(opts.action)}">` +
+      `<input type="hidden" name="csrf" value="${escapeHtml(opts.csrf)}">` +
+      '<button type="submit" name="decision" value="approve">Allow sign-in</button>' +
+      '<button type="submit" name="decision" value="deny">Cancel</button></form>'
+  );

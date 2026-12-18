@@ -32,6 +32,18 @@
       </div>
     </section>
     <div settings-postlude>
+      <section class="settings-section">
+        <h2>Tuner Daemon</h2>
+        <p>
+          Find servers, manage viewing data and choose who can recommend
+          programs.
+        </p>
+        <otui-button
+          variant="outlined"
+          (click)="router.navigate(['/tuner/register'])"
+          >Manage Tuner Daemon</otui-button
+        >
+      </section>
       @if(accountId) {
       <lib-account-rights
         [accountId]="accountId"
