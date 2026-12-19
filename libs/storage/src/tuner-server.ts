@@ -141,7 +141,7 @@ export function signature(key: string, value: string, sig: string) {
 }
 export async function proof(
   jwt: string,
-  aud: 'tuner-sync' | 'tuner-room',
+  aud: 'tuner-sync' | 'tuner-room' | 'tuner-admin',
   raw?: Buffer
 ) {
   if (typeof jwt !== 'string' || jwt.length > 4096) return null;
@@ -186,3 +186,29 @@ export async function proof(
   return ok ? { installation: s, claims: p } : null;
 }
 export const ticket = () => randomUUID();
+/** First 16 hex characters of SHA-256 of the raw key, grouped 4-4-4-4. */
+export function fingerprint(key: string) {
+  const hex = createHash('sha256')
+    .update(Buffer.from(key, 'base64url'))
+    .digest('hex')
+    .slice(0, 16);
+  return hex.match(/.{4}/g)!.join('-');
+}
+/** Marks an installation revoked and frees its origin and key pointers. */
+export async function revokeInstallation(id: string) {
+  const s = await server(id);
+  if (!s) return false;
+  await change<Installation, void>(
+    serverKey(id),
+    () => {
+      throw new Error('Unknown server');
+    },
+    (v) => {
+      v.revoked = true;
+    }
+  );
+  const db = await store();
+  for (const k of [s.origin ? 'origin:' + s.origin : '', 'pubkey:' + s.key])
+    if (k && String(await db.get(k)) === id) await db.del(k);
+  return true;
+}

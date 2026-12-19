@@ -31,16 +31,7 @@ export function publicAddress(ip: string) {
     (a === 203 && b === 0 && c === 113)
   );
 }
-export async function fetchProof(origin: string, id: string) {
-  const url = new URL(origin);
-  if (
-    url.origin !== origin ||
-    url.protocol !== 'https:' ||
-    url.port ||
-    !/^[-a-z0-9.]+$/.test(url.hostname) ||
-    !/^[-\w]{43}$/.test(id)
-  )
-    throw Error('Invalid origin or challenge');
+async function pinnedGet(url: URL, path: string, unavailable: string) {
   const ips = isIPv4(url.hostname)
     ? [url.hostname]
     : await resolve4(url.hostname);
@@ -49,7 +40,7 @@ export async function fetchProof(origin: string, id: string) {
   // Pin a vetted address. TLS SNI and certificate verification still use the original host.
   return new Promise<any>((resolve, reject) => {
     const req = get(
-      new URL('/api/ot/registration/' + id, url),
+      new URL(path, url),
       {
         agent: false,
         family: 4,
@@ -59,7 +50,7 @@ export async function fetchProof(origin: string, id: string) {
       (res) => {
         if (res.statusCode !== 200) {
           res.destroy();
-          reject(Error('Challenge unavailable'));
+          reject(Error(unavailable));
           return;
         }
         let data = '';
@@ -80,6 +71,33 @@ export async function fetchProof(origin: string, id: string) {
     );
     req.on('error', reject);
   });
+}
+export function publicOrigin(origin: string) {
+  const url = new URL(origin);
+  if (
+    url.origin !== origin ||
+    url.protocol !== 'https:' ||
+    url.port ||
+    !/^[-a-z0-9.]+$/.test(url.hostname)
+  )
+    throw Error('Invalid origin');
+  return url;
+}
+export async function fetchProof(origin: string, id: string) {
+  const url = new URL(origin);
+  if (
+    url.origin !== origin ||
+    url.protocol !== 'https:' ||
+    url.port ||
+    !/^[-a-z0-9.]+$/.test(url.hostname) ||
+    !/^[-\w]{43}$/.test(id)
+  )
+    throw Error('Invalid origin or challenge');
+  return pinnedGet(url, '/api/ot/registration/' + id, 'Challenge unavailable');
+}
+/** Same safety rules as fetchProof: public IP, port 443, no redirects, short timeout. */
+export async function fetchServerKey(origin: string) {
+  return pinnedGet(publicOrigin(origin), '/api/ot/key', 'Key unavailable');
 }
 export function verifyRegistration(
   issuer: string,
@@ -304,4 +322,109 @@ export async function manage(account: string, body: any) {
       return { ok: true };
     }
   );
+}
+
+export interface PairedRequest {
+  name: string;
+  origin: string;
+  key: string;
+}
+/**
+ * Creates an active installation from an approved pairing request. One
+ * installation per public key and per origin; a different owner is refused and
+ * the same owner replaces (and revokes) the old record.
+ */
+export async function registerPaired(
+  issuer: string,
+  account: string,
+  owner: string,
+  request: PairedRequest,
+  listed: boolean,
+  keyFetcher: (origin: string) => Promise<any> = fetchServerKey
+) {
+  const { origin, key } = request;
+  const name = typeof request.name === 'string' ? request.name.trim() : '';
+  if (
+    !enabled() ||
+    !owner ||
+    !account ||
+    !name ||
+    name.length > 80 ||
+    /[\p{C}]/u.test(name) ||
+    !/^[-\w]{43}$/.test(key) ||
+    typeof origin !== 'string' ||
+    (origin && origin.length > 256)
+  )
+    throw Error('Invalid server');
+  if (origin) publicOrigin(origin);
+  if (listed) {
+    if (!origin) throw Error('Listing needs a public HTTPS address');
+    let found: any;
+    try {
+      found = await keyFetcher(origin);
+    } catch {
+      throw Error('LISTED_UNREACHABLE');
+    }
+    if (found?.public_key !== key) throw Error('LISTED_UNREACHABLE');
+  }
+  const db = await store();
+  const originId = origin
+      ? String((await db.get('origin:' + origin)) ?? '')
+      : '',
+    keyId = String((await db.get('pubkey:' + key)) ?? '');
+  const olds: { id: string; raw: string; value: Installation }[] = [];
+  for (const id of new Set([originId, keyId].filter(Boolean))) {
+    const raw = await db.get(serverKey(id));
+    if (!raw) continue;
+    const value: Installation = JSON.parse(String(raw));
+    // A revoked record no longer owns its pointers.
+    if (value.revoked) continue;
+    if (value.ownerId !== account)
+      throw Error(id === originId ? 'Origin in use' : 'Key in use');
+    olds.push({ id, raw: String(raw), value });
+  }
+  const serverId = ticket();
+  const s: Installation = {
+    serverId,
+    origin,
+    ownerId: account,
+    owner,
+    name,
+    key,
+    listed: !!origin && listed,
+    moderators: [...new Set(olds.flatMap((o) => o.value.moderators))],
+    active: true,
+    version: ticket(),
+  };
+  const result = await db.eval(
+    `
+ if (redis.call('get',KEYS[1]) or '')~=ARGV[1] or (redis.call('get',KEYS[2]) or '')~=ARGV[2] then return 0 end
+ local n=#KEYS-3
+ for i=1,n do if (redis.call('get',KEYS[3+i]) or '')~=ARGV[4+2*i] then return 0 end end
+ for i=1,n do redis.call('set',KEYS[3+i],ARGV[5+2*i]) end
+ redis.call('set',KEYS[3],ARGV[4]); redis.call('set',KEYS[2],ARGV[3]); redis.call('sadd','servers',ARGV[3])
+ if ARGV[5]=='1' then redis.call('set',KEYS[1],ARGV[3]) end
+ return 1`,
+    {
+      keys: [
+        origin ? 'origin:' + origin : 'origin-none:' + serverId,
+        'pubkey:' + key,
+        serverKey(serverId),
+        ...olds.map((o) => serverKey(o.id)),
+      ],
+      arguments: [
+        origin ? originId : '',
+        keyId,
+        serverId,
+        JSON.stringify(s),
+        origin ? '1' : '0',
+        ...olds.flatMap((o) => [
+          o.raw,
+          JSON.stringify({ ...o.value, revoked: true }),
+        ]),
+      ],
+    }
+  );
+  if (!result) throw Error('Concurrent edits, retry');
+  return { serverId, origin, issuer, listed: s.listed, owner };
 }
