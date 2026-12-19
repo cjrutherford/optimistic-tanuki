@@ -48,6 +48,9 @@ fi
 COMPOSE_FLAGS=("-f" "$COMPOSE_FILE")
 if [[ "$COMPOSE_FILE" == *"dev"* ]]; then
     COMPOSE_FLAGS=("-f" "docker-compose.yaml" "-f" "docker-compose.dev.yaml")
+elif [[ "$COMPOSE_FILE" == docker-compose.yaml && -f docker-compose.override.yaml ]]; then
+    # Match deployment preflight so recreation keeps host-local networks.
+    COMPOSE_FLAGS+=("-f" "docker-compose.override.yaml")
 fi
 if [ -n "${COMPOSE_ENV_FILE:-}" ]; then
     COMPOSE_FLAGS=("--env-file" "$COMPOSE_ENV_FILE" "${COMPOSE_FLAGS[@]}")
