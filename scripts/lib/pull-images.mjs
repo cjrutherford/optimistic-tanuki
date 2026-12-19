@@ -162,7 +162,7 @@ function splitRef(ref) {
   return { repo: ref, tag: 'latest' };
 }
 
-function loadAuthConfig(repo) {
+export function loadAuthConfig(repo) {
   const configPath = process.env.DOCKER_CONFIG
     ? path.join(process.env.DOCKER_CONFIG, 'config.json')
     : path.join(os.homedir(), '.docker', 'config.json');
@@ -176,8 +176,12 @@ function loadAuthConfig(repo) {
 
   const auths = config.auths || {};
   const first = repo.split('/')[0];
+  // Docker Hub is stored under its legacy key even when the reference names it
+  // (docker.io/...), as an IMAGE_REGISTRY=docker.io/cjrutherford rollback does.
+  const dockerHub = ['docker.io', 'index.docker.io', 'registry-1.docker.io'];
   const isRegistry =
-    first.includes('.') || first.includes(':') || first === 'localhost';
+    (first.includes('.') || first.includes(':') || first === 'localhost') &&
+    !dockerHub.includes(first);
   const server = isRegistry ? first : 'https://index.docker.io/v1/';
 
   let entry;

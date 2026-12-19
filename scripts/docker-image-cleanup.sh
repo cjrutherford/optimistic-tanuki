@@ -2,7 +2,10 @@
 set -euo pipefail
 
 KEEP_TAGS=()
-REPO_PREFIX="${DOCKER_IMAGE_REPO_PREFIX:-cjrutherford/optimistic_tanuki_}"
+# Matches both registries so images pulled before and after the GHCR migration
+# (or under an IMAGE_REGISTRY override) are all candidates for cleanup. The
+# prefix is an extended regular expression.
+REPO_PREFIX="${DOCKER_IMAGE_REPO_PREFIX:-(ghcr\\.io/|docker\\.io/)?cjrutherford/optimistic_tanuki_}"
 BUILDER_PRUNE_UNTIL="${DOCKER_BUILDER_PRUNE_UNTIL:-168h}"
 
 while [ "$#" -gt 0 ]; do
@@ -33,7 +36,7 @@ else
 fi
 
 RUNNING_IMAGES=$(docker ps --format '{{.Image}}' | sort -u || true)
-mapfile -t REPO_IMAGES < <(docker images --format '{{.Repository}}:{{.Tag}}' | grep "^${REPO_PREFIX}" | sort -u || true)
+mapfile -t REPO_IMAGES < <(docker images --format '{{.Repository}}:{{.Tag}}' | grep -E "^${REPO_PREFIX}" | sort -u || true)
 
 for image in "${REPO_IMAGES[@]}"; do
     tag="${image##*:}"

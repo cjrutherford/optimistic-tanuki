@@ -1,4 +1,4 @@
-FROM nginx:1.27-alpine
+FROM mirror.gcr.io/library/nginx:1.27-alpine
 
 RUN printf '%s\n' \
     'server {' \

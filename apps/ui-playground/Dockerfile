@@ -1,4 +1,4 @@
-FROM node:24-alpine AS builder
+FROM mirror.gcr.io/library/node:24-alpine AS builder
 
 WORKDIR /usr/src/app
 
@@ -28,7 +28,7 @@ COPY tools/stack-client/README.md ./tools/stack-client/README.md
 RUN corepack enable && corepack prepare pnpm@11.0.9 --activate && pnpm install --frozen-lockfile
 RUN pnpm exec nx build ui-playground --configuration=production
 
-FROM nginx:1.27-alpine
+FROM mirror.gcr.io/library/nginx:1.27-alpine
 
 COPY --from=builder /usr/src/app/dist/apps/ui-playground/browser /usr/share/nginx/html
 

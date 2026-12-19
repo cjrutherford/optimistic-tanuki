@@ -98,19 +98,56 @@ export function needsBuild(app, dockerfile, files, graph, affected) {
   });
 }
 
+// Looks up the digest a previous SHA tag points at on GHCR so unchanged images
+// can be reused. A missing, private-and-unauthorised or unreachable tag throws
+// or returns null, and the caller rebuilds that image instead, so the first run
+// after the migration (nothing on GHCR yet) simply builds everything.
 async function priorDigest(app, tag) {
+  const host = process.env.REGISTRY || 'ghcr.io';
+  const repository = process.env.IMAGE_NAME + '/optimistic_tanuki_' + app;
+  const signal = AbortSignal.timeout(10000);
+  const credentials =
+    process.env.GITHUB_TOKEN &&
+    Buffer.from(
+      (process.env.GITHUB_ACTOR || 'github-actions') +
+        ':' +
+        process.env.GITHUB_TOKEN
+    ).toString('base64');
+  const tokenResponse = await fetch(
+    'https://' +
+      host +
+      '/token?service=' +
+      host +
+      '&scope=repository:' +
+      repository +
+      ':pull',
+    {
+      headers: credentials ? { Authorization: 'Basic ' + credentials } : {},
+      signal,
+    }
+  );
+  if (!tokenResponse.ok)
+    throw new Error(host + ' token request returned ' + tokenResponse.status);
+  const { token } = await tokenResponse.json();
   const response = await fetch(
-    'https://hub.docker.com/v2/repositories/' +
-      process.env.IMAGE_NAME +
-      '/optimistic_tanuki_' +
-      app +
-      '/tags/' +
-      tag,
-    { signal: AbortSignal.timeout(10000) }
+    'https://' + host + '/v2/' + repository + '/manifests/' + tag,
+    {
+      method: 'HEAD',
+      headers: {
+        Authorization: 'Bearer ' + token,
+        Accept: [
+          'application/vnd.oci.image.index.v1+json',
+          'application/vnd.oci.image.manifest.v1+json',
+          'application/vnd.docker.distribution.manifest.list.v2+json',
+          'application/vnd.docker.distribution.manifest.v2+json',
+        ].join(', '),
+      },
+      signal,
+    }
   );
   if (response.status === 404) return null;
-  if (!response.ok) throw new Error('Docker Hub returned ' + response.status);
-  return (await response.json()).digest;
+  if (!response.ok) throw new Error(host + ' returned ' + response.status);
+  return response.headers.get('docker-content-digest');
 }
 
 export async function planImages({

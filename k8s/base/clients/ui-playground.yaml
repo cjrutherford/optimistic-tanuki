@@ -15,7 +15,7 @@ spec:
     spec:
       containers:
         - name: ui-playground
-          image: cjrutherford/optimistic_tanuki_ui-playground:latest
+          image: ghcr.io/cjrutherford/optimistic_tanuki_ui-playground:latest
           imagePullPolicy: Always
           ports:
             - containerPort: 4000

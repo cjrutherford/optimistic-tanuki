@@ -76,7 +76,7 @@ describe('compileClientDeploymentArtifacts', () => {
       'redis',
     ]);
     expect(compose.services['system-configurator'].image).toBe(
-      'cjrutherford/optimistic_tanuki_system-configurator:sha-2850755da05286086a098d1dbdaf74f339af2a62'
+      '${IMAGE_REGISTRY:-ghcr.io/cjrutherford}/optimistic_tanuki_system-configurator:sha-2850755da05286086a098d1dbdaf74f339af2a62'
     );
     expect(compose.services['system-configurator'].environment).toMatchObject({
       NODE_ENV: 'production',

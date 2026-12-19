@@ -257,11 +257,11 @@ describe('SetupService', () => {
       [
         'services:',
         '  gateway:',
-        '    image: cjrutherford/optimistic_tanuki_gateway:${PRODUCTION_IMAGE_TAG:-latest}',
+        '    image: ${IMAGE_REGISTRY:-ghcr.io/cjrutherford}/optimistic_tanuki_gateway:${PRODUCTION_IMAGE_TAG:-latest}',
         '  authentication:',
-        '    image: cjrutherford/optimistic_tanuki_authentication:${PRODUCTION_IMAGE_TAG:-latest}',
+        '    image: ${IMAGE_REGISTRY:-ghcr.io/cjrutherford}/optimistic_tanuki_authentication:${PRODUCTION_IMAGE_TAG:-latest}',
         '  profile:',
-        '    image: cjrutherford/optimistic_tanuki_profile:${PRODUCTION_IMAGE_TAG:-latest}',
+        '    image: ${IMAGE_REGISTRY:-ghcr.io/cjrutherford}/optimistic_tanuki_profile:${PRODUCTION_IMAGE_TAG:-latest}',
       ].join('\n')
     );
     fs.writeFileSync(

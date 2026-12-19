@@ -2,11 +2,11 @@
 
 Three deployables make up the learning platform:
 
-| Component          | Image                                     | Port | Exposure                 |
-| ------------------ | ----------------------------------------- | ---- | ------------------------ |
-| `learning`         | `cjrutherford/optimistic_tanuki_learning` | 4000 | public, via ingress      |
-| `learning-service` | `…_learning-service`                      | 3024 | in-cluster, gateway only |
-| `learning-runner`  | `…_learning-runner`                       | 3025 | learning-service only    |
+| Component          | Image                                             | Port | Exposure                 |
+| ------------------ | ------------------------------------------------- | ---- | ------------------------ |
+| `learning`         | `ghcr.io/cjrutherford/optimistic_tanuki_learning` | 4000 | public, via ingress      |
+| `learning-service` | `…_learning-service`                              | 3024 | in-cluster, gateway only |
+| `learning-runner`  | `…_learning-runner`                               | 3025 | learning-service only    |
 
 The gateway reaches `learning-service` over TCP; `learning-service` reaches
 `learning-runner` over HTTP. Nothing else may reach the runner.

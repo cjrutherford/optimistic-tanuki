@@ -118,7 +118,7 @@ test('promotion pins source, preserves the original digest and rejects changed m
     calls.push(args);
     return 'manifest';
   });
-  const repo = 'org/optimistic_tanuki_one';
+  const repo = 'ghcr.io/org/optimistic_tanuki_one';
   assert.deepEqual(calls, [
     [
       'create',
@@ -153,13 +153,13 @@ test('fresh builds promote the current SHA without overwriting it or publishing 
     }
   );
   assert.deepEqual(calls, [
-    ['inspect', '--raw', 'org/optimistic_tanuki_one:sha-abcdef0'],
+    ['inspect', '--raw', 'ghcr.io/org/optimistic_tanuki_one:sha-abcdef0'],
     [
       'create',
       '--prefer-index=false',
       '--tag',
-      'org/optimistic_tanuki_one:develop',
-      'org/optimistic_tanuki_one@' + digest,
+      'ghcr.io/org/optimistic_tanuki_one:develop',
+      'ghcr.io/org/optimistic_tanuki_one@' + digest,
     ],
   ]);
 });

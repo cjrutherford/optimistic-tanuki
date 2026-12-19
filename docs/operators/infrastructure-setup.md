@@ -206,13 +206,16 @@ Navigate to: **Settings → Secrets and variables → Actions**
 
 ### Required Secrets
 
-| Secret Name          | Description             | How to Get                                                                           |
-| -------------------- | ----------------------- | ------------------------------------------------------------------------------------ |
-| `DOCKERHUB_USERNAME` | Docker Hub username     | Your Docker Hub account                                                              |
-| `DOCKERHUB_TOKEN`    | Docker Hub access token | [Docker Hub → Account Settings → Security](https://hub.docker.com/settings/security) |
-| `KUBECONFIG`         | Kubernetes config       | See below                                                                            |
-| `ARGOCD_PASSWORD`    | ArgoCD admin password   | Same as step 4                                                                       |
-| `DOMAIN`             | Your domain             | `yourdomain.com`                                                                     |
+| Secret Name       | Description           | How to Get       |
+| ----------------- | --------------------- | ---------------- |
+| `KUBECONFIG`      | Kubernetes config     | See below        |
+| `ARGOCD_PASSWORD` | ArgoCD admin password | Same as step 4   |
+| `DOMAIN`          | Your domain           | `yourdomain.com` |
+
+> Image publishing no longer needs Docker Hub credentials: CI logs in to GHCR
+> with the built-in `GITHUB_TOKEN`. `DOCKERHUB_USERNAME` and `DOCKERHUB_TOKEN`
+> are unused but should be kept while the `IMAGE_REGISTRY=docker.io/cjrutherford`
+> rollback is possible. See [Container images on GHCR](../devops/ghcr-migration.md).
 
 ### Generate KUBECONFIG
 

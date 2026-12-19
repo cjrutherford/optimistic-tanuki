@@ -15,7 +15,7 @@ spec:
     spec:
       containers:
         - name: compliance-audit
-          image: cjrutherford/optimistic_tanuki_compliance-audit:latest
+          image: ghcr.io/cjrutherford/optimistic_tanuki_compliance-audit:latest
           imagePullPolicy: Always
           ports:
             - containerPort: 3025

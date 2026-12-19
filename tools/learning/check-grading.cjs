@@ -102,7 +102,7 @@ const result = spawnSync(
     '--entrypoint',
     'node',
     process.env.LEARNING_RUNNER_IMAGE ||
-      'cjrutherford/optimistic_tanuki_learning-runner:latest',
+      'ghcr.io/cjrutherford/optimistic_tanuki_learning-runner:latest',
     '--input-type=module',
     '-e',
     runner,

@@ -15,7 +15,7 @@ spec:
     spec:
       containers:
         - name: fin-commander
-          image: cjrutherford/optimistic_tanuki_fin-commander:latest
+          image: ghcr.io/cjrutherford/optimistic_tanuki_fin-commander:latest
           imagePullPolicy: Always
           ports:
             - containerPort: 4000

@@ -1,4 +1,4 @@
-FROM node:24-alpine as builder
+FROM mirror.gcr.io/library/node:24-alpine as builder
 
 WORKDIR /usr/src/app
 
@@ -16,7 +16,7 @@ RUN corepack enable && corepack prepare pnpm@11.0.9 --activate && pnpm install -
 
 RUN pnpm exec nx build leads-app --configuration=production
 
-FROM node:24-alpine
+FROM mirror.gcr.io/library/node:24-alpine
 RUN apk add --no-cache dumb-init
 
 WORKDIR /app

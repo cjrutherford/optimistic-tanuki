@@ -49,7 +49,7 @@ services:
 
   # ──────────────── Backend Microservices ────────────────
   authentication:
-    image: cjrutherford/optimistic_tanuki_authentication:${E2E_IMAGE_TAG:-latest}
+    image: ${IMAGE_REGISTRY:-ghcr.io/cjrutherford}/optimistic_tanuki_authentication:${E2E_IMAGE_TAG:-latest}
     build:
       context: ..
       dockerfile: ./apps/authentication/Dockerfile
@@ -84,7 +84,7 @@ services:
       retries: 12
 
   profile:
-    image: cjrutherford/optimistic_tanuki_profile:${E2E_IMAGE_TAG:-latest}
+    image: ${IMAGE_REGISTRY:-ghcr.io/cjrutherford}/optimistic_tanuki_profile:${E2E_IMAGE_TAG:-latest}
     build:
       context: ..
       dockerfile: ./apps/profile/Dockerfile
@@ -120,7 +120,7 @@ services:
         aliases: [ot_profile]
 
   social:
-    image: cjrutherford/optimistic_tanuki_social:${E2E_IMAGE_TAG:-latest}
+    image: ${IMAGE_REGISTRY:-ghcr.io/cjrutherford}/optimistic_tanuki_social:${E2E_IMAGE_TAG:-latest}
     build:
       context: ..
       dockerfile: ./apps/social/Dockerfile
@@ -151,7 +151,7 @@ services:
       retries: 12
 
   workspace:
-    image: cjrutherford/optimistic_tanuki_workspace:${E2E_IMAGE_TAG:-latest}
+    image: ${IMAGE_REGISTRY:-ghcr.io/cjrutherford}/optimistic_tanuki_workspace:${E2E_IMAGE_TAG:-latest}
     build:
       context: ..
       dockerfile: ./apps/workspace/Dockerfile
@@ -178,7 +178,7 @@ services:
         condition: service_completed_successfully
 
   assets:
-    image: cjrutherford/optimistic_tanuki_assets:${E2E_IMAGE_TAG:-latest}
+    image: ${IMAGE_REGISTRY:-ghcr.io/cjrutherford}/optimistic_tanuki_assets:${E2E_IMAGE_TAG:-latest}
     build:
       context: ..
       dockerfile: ./apps/assets/Dockerfile
@@ -211,7 +211,7 @@ services:
       retries: 12
 
   project-planning:
-    image: cjrutherford/optimistic_tanuki_project-planning:${E2E_IMAGE_TAG:-latest}
+    image: ${IMAGE_REGISTRY:-ghcr.io/cjrutherford}/optimistic_tanuki_project-planning:${E2E_IMAGE_TAG:-latest}
     build:
       context: ..
       dockerfile: ./apps/project-planning/Dockerfile
@@ -238,7 +238,7 @@ services:
       retries: 12
 
   chat-collector:
-    image: cjrutherford/optimistic_tanuki_chat-collector:${E2E_IMAGE_TAG:-latest}
+    image: ${IMAGE_REGISTRY:-ghcr.io/cjrutherford}/optimistic_tanuki_chat-collector:${E2E_IMAGE_TAG:-latest}
     build:
       context: ..
       dockerfile: ./apps/chat-collector/Dockerfile
@@ -270,7 +270,7 @@ services:
   # the compose network, and 3016 on the host already belongs to
   # oauth-provider.
   finance:
-    image: cjrutherford/optimistic_tanuki_finance:${E2E_IMAGE_TAG:-latest}
+    image: ${IMAGE_REGISTRY:-ghcr.io/cjrutherford}/optimistic_tanuki_finance:${E2E_IMAGE_TAG:-latest}
     build:
       context: ..
       dockerfile: ./apps/finance/Dockerfile
@@ -295,7 +295,7 @@ services:
         condition: service_completed_successfully
 
   forum:
-    image: cjrutherford/optimistic_tanuki_forum:${E2E_IMAGE_TAG:-latest}
+    image: ${IMAGE_REGISTRY:-ghcr.io/cjrutherford}/optimistic_tanuki_forum:${E2E_IMAGE_TAG:-latest}
     build:
       context: ..
       dockerfile: ./apps/forum/Dockerfile
@@ -324,7 +324,7 @@ services:
         condition: service_completed_successfully
 
   bug-report:
-    image: cjrutherford/optimistic_tanuki_bug-report:${E2E_IMAGE_TAG:-latest}
+    image: ${IMAGE_REGISTRY:-ghcr.io/cjrutherford}/optimistic_tanuki_bug-report:${E2E_IMAGE_TAG:-latest}
     build:
       context: ..
       dockerfile: ./apps/bug-report/Dockerfile
@@ -358,7 +358,7 @@ services:
       retries: 30
 
   telos-docs-service:
-    image: cjrutherford/optimistic_tanuki_telos-docs-service:${E2E_IMAGE_TAG:-latest}
+    image: ${IMAGE_REGISTRY:-ghcr.io/cjrutherford}/optimistic_tanuki_telos-docs-service:${E2E_IMAGE_TAG:-latest}
     build:
       context: ..
       dockerfile: ./apps/telos-docs-service/Dockerfile
@@ -385,7 +385,7 @@ services:
       retries: 12
 
   telos-persona-seed:
-    image: cjrutherford/optimistic_tanuki_telos-docs-service:${E2E_IMAGE_TAG:-latest}
+    image: ${IMAGE_REGISTRY:-ghcr.io/cjrutherford}/optimistic_tanuki_telos-docs-service:${E2E_IMAGE_TAG:-latest}
     build:
       context: ..
       dockerfile: ./apps/telos-docs-service/Dockerfile
@@ -402,7 +402,7 @@ services:
     restart: 'no'
 
   prompt-proxy:
-    image: cjrutherford/optimistic_tanuki_prompt-proxy:${E2E_IMAGE_TAG:-latest}
+    image: ${IMAGE_REGISTRY:-ghcr.io/cjrutherford}/optimistic_tanuki_prompt-proxy:${E2E_IMAGE_TAG:-latest}
     build:
       context: ..
       dockerfile: ./apps/prompt-proxy/Dockerfile
@@ -433,7 +433,7 @@ services:
       retries: 12
 
   ai-orchestrator:
-    image: cjrutherford/optimistic_tanuki_ai-orchestrator:${E2E_IMAGE_TAG:-latest}
+    image: ${IMAGE_REGISTRY:-ghcr.io/cjrutherford}/optimistic_tanuki_ai-orchestrator:${E2E_IMAGE_TAG:-latest}
     build:
       context: ..
       dockerfile: ./apps/ai-orchestrator/Dockerfile
@@ -458,7 +458,7 @@ services:
         condition: service_started
 
   blogging:
-    image: cjrutherford/optimistic_tanuki_blogging:${E2E_IMAGE_TAG:-latest}
+    image: ${IMAGE_REGISTRY:-ghcr.io/cjrutherford}/optimistic_tanuki_blogging:${E2E_IMAGE_TAG:-latest}
     build:
       context: ..
       dockerfile: ./apps/blogging/Dockerfile
@@ -485,7 +485,7 @@ services:
       retries: 12
 
   permissions:
-    image: cjrutherford/optimistic_tanuki_permissions:${E2E_IMAGE_TAG:-latest}
+    image: ${IMAGE_REGISTRY:-ghcr.io/cjrutherford}/optimistic_tanuki_permissions:${E2E_IMAGE_TAG:-latest}
     build:
       context: ..
       dockerfile: ./apps/permissions/Dockerfile
@@ -512,7 +512,7 @@ services:
       retries: 12
 
   permissions-seed:
-    image: cjrutherford/optimistic_tanuki_permissions:${E2E_IMAGE_TAG:-latest}
+    image: ${IMAGE_REGISTRY:-ghcr.io/cjrutherford}/optimistic_tanuki_permissions:${E2E_IMAGE_TAG:-latest}
     command: ['node', './seed-permissions.js']
     environment:
       DATABASE_HOST: db
@@ -528,7 +528,7 @@ services:
     restart: 'no'
 
   store:
-    image: cjrutherford/optimistic_tanuki_store:${E2E_IMAGE_TAG:-latest}
+    image: ${IMAGE_REGISTRY:-ghcr.io/cjrutherford}/optimistic_tanuki_store:${E2E_IMAGE_TAG:-latest}
     build:
       context: ..
       dockerfile: ./apps/store/Dockerfile
@@ -559,7 +559,7 @@ services:
   # never wired into the e2e stack, so every store-client catalog assertion
   # had nothing to render.
   store-seed:
-    image: cjrutherford/optimistic_tanuki_store:${E2E_IMAGE_TAG:-latest}
+    image: ${IMAGE_REGISTRY:-ghcr.io/cjrutherford}/optimistic_tanuki_store:${E2E_IMAGE_TAG:-latest}
     build:
       context: ..
       dockerfile: ./apps/store/Dockerfile
@@ -576,7 +576,7 @@ services:
     restart: 'no'
 
   app-configurator:
-    image: cjrutherford/optimistic_tanuki_app-configurator:${E2E_IMAGE_TAG:-latest}
+    image: ${IMAGE_REGISTRY:-ghcr.io/cjrutherford}/optimistic_tanuki_app-configurator:${E2E_IMAGE_TAG:-latest}
     build:
       context: ..
       dockerfile: ./apps/app-configurator/Dockerfile
@@ -616,7 +616,7 @@ services:
   # instance is unique per workspace and scope. Private Studio is seeded too so
   # the suite's "private apps stay hidden" assertion is tested, not vacuous.
   app-configurator-seed:
-    image: cjrutherford/optimistic_tanuki_app-configurator:${E2E_IMAGE_TAG:-latest}
+    image: ${IMAGE_REGISTRY:-ghcr.io/cjrutherford}/optimistic_tanuki_app-configurator:${E2E_IMAGE_TAG:-latest}
     build:
       context: ..
       dockerfile: ./apps/app-configurator/Dockerfile
@@ -656,7 +656,7 @@ services:
     restart: 'no'
 
   lead-tracker:
-    image: cjrutherford/optimistic_tanuki_lead-tracker:${E2E_IMAGE_TAG:-latest}
+    image: ${IMAGE_REGISTRY:-ghcr.io/cjrutherford}/optimistic_tanuki_lead-tracker:${E2E_IMAGE_TAG:-latest}
     build:
       context: ..
       dockerfile: ./apps/lead-tracker/Dockerfile
@@ -683,7 +683,7 @@ services:
       retries: 12
 
   gateway:
-    image: cjrutherford/optimistic_tanuki_gateway:${E2E_IMAGE_TAG:-latest}
+    image: ${IMAGE_REGISTRY:-ghcr.io/cjrutherford}/optimistic_tanuki_gateway:${E2E_IMAGE_TAG:-latest}
     build:
       context: ..
       dockerfile: ./apps/gateway/Dockerfile
@@ -817,7 +817,7 @@ services:
     # An explicit tag keeps batched CI builds and project-scoped Compose runs
     # aligned; without it Compose derives a project-specific image name that
     # Docker Bake does not produce.
-    image: cjrutherford/optimistic_tanuki_oauth-provider:${E2E_IMAGE_TAG:-latest}
+    image: ${IMAGE_REGISTRY:-ghcr.io/cjrutherford}/optimistic_tanuki_oauth-provider:${E2E_IMAGE_TAG:-latest}
     build:
       context: ..
       dockerfile: ./e2e/oauth-provider/Dockerfile
@@ -825,7 +825,7 @@ services:
       - '3016:3016'
 
   classifieds:
-    image: cjrutherford/optimistic_tanuki_classifieds:${E2E_IMAGE_TAG:-latest}
+    image: ${IMAGE_REGISTRY:-ghcr.io/cjrutherford}/optimistic_tanuki_classifieds:${E2E_IMAGE_TAG:-latest}
     build:
       context: ..
       dockerfile: ./apps/classifieds/Dockerfile
@@ -849,7 +849,7 @@ services:
       retries: 12
 
   payments:
-    image: cjrutherford/optimistic_tanuki_payments:${E2E_IMAGE_TAG:-latest}
+    image: ${IMAGE_REGISTRY:-ghcr.io/cjrutherford}/optimistic_tanuki_payments:${E2E_IMAGE_TAG:-latest}
     build:
       context: ..
       dockerfile: ./apps/payments/Dockerfile
@@ -877,7 +877,7 @@ services:
   # Model review answers from a deterministic stub (D28): every question
   # false, which the review rules read as accept.
   model-stub:
-    image: cjrutherford/optimistic_tanuki_model-stub:${E2E_IMAGE_TAG:-latest}
+    image: ${IMAGE_REGISTRY:-ghcr.io/cjrutherford}/optimistic_tanuki_model-stub:${E2E_IMAGE_TAG:-latest}
     build:
       context: ..
       dockerfile: ./e2e/model-stub/Dockerfile
@@ -893,7 +893,7 @@ services:
       retries: 12
 
   civic-briefing:
-    image: cjrutherford/optimistic_tanuki_civic-briefing:${E2E_IMAGE_TAG:-latest}
+    image: ${IMAGE_REGISTRY:-ghcr.io/cjrutherford}/optimistic_tanuki_civic-briefing:${E2E_IMAGE_TAG:-latest}
     build:
       context: ..
       dockerfile: ./apps/civic-briefing/Dockerfile
@@ -932,7 +932,7 @@ services:
   social-locality-seed:
     # The Daylight towns' pages: Adel, Tifton and Nashville with their
     # localitySlug, without chat rooms (no chat-collector in this stack).
-    image: cjrutherford/optimistic_tanuki_social:${E2E_IMAGE_TAG:-latest}
+    image: ${IMAGE_REGISTRY:-ghcr.io/cjrutherford}/optimistic_tanuki_social:${E2E_IMAGE_TAG:-latest}
     environment:
       POSTGRES_HOST: db
       SEED_LOCALITY_SLUGS: adel-ga,tifton-ga,nashville-ga
@@ -949,7 +949,7 @@ services:
     # Published briefings for the suites, through civic-briefing's own
     # entities (D28). The towns are synced from social, so it runs after
     # social-locality-seed has created them; only the briefings are fixtures.
-    image: cjrutherford/optimistic_tanuki_civic-briefing:${E2E_IMAGE_TAG:-latest}
+    image: ${IMAGE_REGISTRY:-ghcr.io/cjrutherford}/optimistic_tanuki_civic-briefing:${E2E_IMAGE_TAG:-latest}
     environment:
       POSTGRES_HOST: db
       POSTGRES_DB: ot_civic_briefing
@@ -969,7 +969,7 @@ services:
     restart: 'no'
 
   civic-contributions:
-    image: cjrutherford/optimistic_tanuki_civic-contributions:${E2E_IMAGE_TAG:-latest}
+    image: ${IMAGE_REGISTRY:-ghcr.io/cjrutherford}/optimistic_tanuki_civic-contributions:${E2E_IMAGE_TAG:-latest}
     build:
       context: ..
       dockerfile: ./apps/civic-contributions/Dockerfile
@@ -1023,7 +1023,7 @@ services:
         digital-homestead,
         local-hub,
       ]
-    image: cjrutherford/optimistic_tanuki_client-interface:${E2E_IMAGE_TAG:-latest}
+    image: ${IMAGE_REGISTRY:-ghcr.io/cjrutherford}/optimistic_tanuki_client-interface:${E2E_IMAGE_TAG:-latest}
     build:
       context: ..
       dockerfile: ./apps/client-interface/Dockerfile
@@ -1035,7 +1035,7 @@ services:
 
   local-hub:
     profiles: [local-hub]
-    image: cjrutherford/optimistic_tanuki_local-hub:${E2E_IMAGE_TAG:-latest}
+    image: ${IMAGE_REGISTRY:-ghcr.io/cjrutherford}/optimistic_tanuki_local-hub:${E2E_IMAGE_TAG:-latest}
     build:
       context: ..
       dockerfile: ./apps/local-hub/Dockerfile
@@ -1062,7 +1062,7 @@ services:
     # build-locally exceptions and are excluded from the pull list; this is
     # not one of them. The image is built and published by the same
     # Image Check / Publish Images matrix as its siblings.
-    image: cjrutherford/optimistic_tanuki_learning-runner:${E2E_IMAGE_TAG:-latest}
+    image: ${IMAGE_REGISTRY:-ghcr.io/cjrutherford}/optimistic_tanuki_learning-runner:${E2E_IMAGE_TAG:-latest}
     build:
       context: ..
       dockerfile: ./apps/learning-runner/Dockerfile
@@ -1098,7 +1098,7 @@ services:
 
   learning-service:
     profiles: [learning]
-    image: cjrutherford/optimistic_tanuki_learning-service:${E2E_IMAGE_TAG:-latest}
+    image: ${IMAGE_REGISTRY:-ghcr.io/cjrutherford}/optimistic_tanuki_learning-service:${E2E_IMAGE_TAG:-latest}
     build:
       context: ..
       dockerfile: ./apps/learning-service/Dockerfile
@@ -1132,7 +1132,7 @@ services:
 
   learning:
     profiles: [learning]
-    image: cjrutherford/optimistic_tanuki_learning:${E2E_IMAGE_TAG:-latest}
+    image: ${IMAGE_REGISTRY:-ghcr.io/cjrutherford}/optimistic_tanuki_learning:${E2E_IMAGE_TAG:-latest}
     build:
       context: ..
       dockerfile: ./apps/learning/Dockerfile
@@ -1144,7 +1144,7 @@ services:
 
   forgeofwill:
     profiles: [forgeofwill]
-    image: cjrutherford/optimistic_tanuki_forgeofwill:${E2E_IMAGE_TAG:-latest}
+    image: ${IMAGE_REGISTRY:-ghcr.io/cjrutherford}/optimistic_tanuki_forgeofwill:${E2E_IMAGE_TAG:-latest}
     build:
       context: ..
       dockerfile: ./apps/forgeofwill/Dockerfile
@@ -1156,7 +1156,7 @@ services:
 
   fin-commander:
     profiles: [fin-commander]
-    image: cjrutherford/optimistic_tanuki_fin-commander:${E2E_IMAGE_TAG:-latest}
+    image: ${IMAGE_REGISTRY:-ghcr.io/cjrutherford}/optimistic_tanuki_fin-commander:${E2E_IMAGE_TAG:-latest}
     build:
       context: ..
       dockerfile: ./apps/fin-commander/Dockerfile
@@ -1168,7 +1168,7 @@ services:
 
   digital-homestead:
     profiles: [digital-homestead]
-    image: cjrutherford/optimistic_tanuki_digital-homestead:${E2E_IMAGE_TAG:-latest}
+    image: ${IMAGE_REGISTRY:-ghcr.io/cjrutherford}/optimistic_tanuki_digital-homestead:${E2E_IMAGE_TAG:-latest}
     build:
       context: ..
       dockerfile: ./apps/digital-homestead/Dockerfile
@@ -1180,7 +1180,7 @@ services:
 
   christopherrutherford-net:
     profiles: [christopherrutherford-net]
-    image: cjrutherford/optimistic_tanuki_christopherrutherford-net:${E2E_IMAGE_TAG:-latest}
+    image: ${IMAGE_REGISTRY:-ghcr.io/cjrutherford}/optimistic_tanuki_christopherrutherford-net:${E2E_IMAGE_TAG:-latest}
     build:
       context: ..
       dockerfile: ./apps/christopherrutherford-net/Dockerfile
@@ -1192,7 +1192,7 @@ services:
 
   owner-console:
     profiles: [owner-console]
-    image: cjrutherford/optimistic_tanuki_owner-console:${E2E_IMAGE_TAG:-latest}
+    image: ${IMAGE_REGISTRY:-ghcr.io/cjrutherford}/optimistic_tanuki_owner-console:${E2E_IMAGE_TAG:-latest}
     build:
       context: ..
       dockerfile: ./apps/owner-console/Dockerfile
@@ -1204,7 +1204,7 @@ services:
 
   store-client:
     profiles: [store-client]
-    image: cjrutherford/optimistic_tanuki_store-client:${E2E_IMAGE_TAG:-latest}
+    image: ${IMAGE_REGISTRY:-ghcr.io/cjrutherford}/optimistic_tanuki_store-client:${E2E_IMAGE_TAG:-latest}
     build:
       context: ..
       dockerfile: ./apps/store-client/Dockerfile
@@ -1218,7 +1218,7 @@ services:
 
   configurable-client:
     profiles: [configurable-client]
-    image: cjrutherford/optimistic_tanuki_configurable-client:${E2E_IMAGE_TAG:-latest}
+    image: ${IMAGE_REGISTRY:-ghcr.io/cjrutherford}/optimistic_tanuki_configurable-client:${E2E_IMAGE_TAG:-latest}
     build:
       context: ..
       dockerfile: ./apps/configurable-client/Dockerfile

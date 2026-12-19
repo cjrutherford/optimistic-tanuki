@@ -15,7 +15,7 @@ spec:
     spec:
       containers:
         - name: payments
-          image: cjrutherford/optimistic_tanuki_payments:latest
+          image: ghcr.io/cjrutherford/optimistic_tanuki_payments:latest
           imagePullPolicy: Always
           ports:
             - containerPort: 3004

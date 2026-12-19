@@ -107,7 +107,7 @@ services:
         condition: service_completed_successfully
 
   permissions:
-    image: cjrutherford/optimistic_tanuki_permissions:${E2E_IMAGE_TAG:-latest}
+    image: ${IMAGE_REGISTRY:-ghcr.io/cjrutherford}/optimistic_tanuki_permissions:${E2E_IMAGE_TAG:-latest}
     container_name: e2e_permissions_fow
     build:
       context: ..
@@ -136,7 +136,7 @@ services:
         condition: service_completed_successfully
 
   permissions-seed:
-    image: cjrutherford/optimistic_tanuki_permissions:${E2E_IMAGE_TAG:-latest}
+    image: ${IMAGE_REGISTRY:-ghcr.io/cjrutherford}/optimistic_tanuki_permissions:${E2E_IMAGE_TAG:-latest}
     container_name: e2e_permissions_seed_fow
     command: ['node', './seed-permissions.js']
     environment:
@@ -417,7 +417,7 @@ services:
         condition: service_healthy
 
   oauth-provider:
-    image: cjrutherford/optimistic_tanuki_oauth-provider:${E2E_IMAGE_TAG:-latest}
+    image: ${IMAGE_REGISTRY:-ghcr.io/cjrutherford}/optimistic_tanuki_oauth-provider:${E2E_IMAGE_TAG:-latest}
     container_name: e2e_oauth_provider_fow
     build:
       context: ..

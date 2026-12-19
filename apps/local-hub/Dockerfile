@@ -1,5 +1,5 @@
 # Stage 1: Build the Angular SSR application
-FROM node:24-alpine as builder
+FROM mirror.gcr.io/library/node:24-alpine as builder
 
 WORKDIR /usr/src/app
 
@@ -34,7 +34,7 @@ RUN if [ -n "$GITHUB_RUN_ID" ] && [ -n "$GITHUB_RUN_ATTEMPT" ]; then \
     fi
 
 # Stage 2: Runtime image
-FROM node:24-alpine
+FROM mirror.gcr.io/library/node:24-alpine
 RUN apk add --no-cache dumb-init
 
 WORKDIR /app

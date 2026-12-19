@@ -15,7 +15,7 @@ spec:
     spec:
       containers:
         - name: ai-orchestration
-          image: cjrutherford/optimistic_tanuki_ai-orchestrator:latest
+          image: ghcr.io/cjrutherford/optimistic_tanuki_ai-orchestrator:latest
           imagePullPolicy: Always
           ports:
             - containerPort: 3010

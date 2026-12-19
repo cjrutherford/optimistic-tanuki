@@ -15,7 +15,7 @@ spec:
     spec:
       containers:
         - name: hai
-          image: cjrutherford/optimistic_tanuki_hai:latest
+          image: ghcr.io/cjrutherford/optimistic_tanuki_hai:latest
           imagePullPolicy: Always
           ports:
             - containerPort: 4000

@@ -29,7 +29,7 @@ for (const resource of docs) {
     const name = image.split(':')[0];
     if (
       !expected.has(name) &&
-      !name.startsWith('cjrutherford/optimistic_tanuki_')
+      !name.startsWith('ghcr.io/cjrutherford/optimistic_tanuki_')
     )
       continue;
     assert.ok(expected.has(name), 'Unknown application image in ' + id);

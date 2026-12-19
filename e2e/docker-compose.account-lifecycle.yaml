@@ -27,7 +27,7 @@ services:
     command: ['dumb-init', 'node', 'forge-artifact/main.js']
 
   browser-boundary-relay:
-    image: cjrutherford/optimistic_tanuki_gateway:latest
+    image: ${IMAGE_REGISTRY:-ghcr.io/cjrutherford}/optimistic_tanuki_gateway:latest
     container_name: e2e_browser_boundary_relay_fow
     network_mode: service:authentication
     volumes:
@@ -113,7 +113,7 @@ services:
       service: classifieds
     container_name: e2e_classifieds_fow
     # The cached gateway runner supplies the production modules for this host build.
-    image: cjrutherford/optimistic_tanuki_gateway:latest
+    image: ${IMAGE_REGISTRY:-ghcr.io/cjrutherford}/optimistic_tanuki_gateway:latest
     working_dir: /usr/src/app
     volumes:
       - ../dist/apps/classifieds:/usr/src/app/forge-artifact:ro
@@ -129,7 +129,7 @@ services:
     command: ['dumb-init', 'node', 'forge-artifact/main.js']
 
   videos:
-    image: cjrutherford/optimistic_tanuki_videos:${E2E_IMAGE_TAG:-latest}
+    image: ${IMAGE_REGISTRY:-ghcr.io/cjrutherford}/optimistic_tanuki_videos:${E2E_IMAGE_TAG:-latest}
     build: !reset null
     container_name: e2e_videos_fow
     volumes:
@@ -206,7 +206,7 @@ services:
   # Run the Nx Directory migration target against directory-db before startup;
   # this one-shot verifies the final migration is present and fails closed.
   directory-migrate:
-    image: cjrutherford/optimistic_tanuki_gateway:${E2E_IMAGE_TAG:-latest}
+    image: ${IMAGE_REGISTRY:-ghcr.io/cjrutherford}/optimistic_tanuki_gateway:${E2E_IMAGE_TAG:-latest}
     build: !reset null
     container_name: e2e_directory_migration_check_fow
     environment:
@@ -228,7 +228,7 @@ services:
     extends:
       file: ../apps/directory/compose.yaml
       service: directory
-    image: cjrutherford/optimistic_tanuki_gateway:${E2E_IMAGE_TAG:-latest}
+    image: ${IMAGE_REGISTRY:-ghcr.io/cjrutherford}/optimistic_tanuki_gateway:${E2E_IMAGE_TAG:-latest}
     build: !reset null
     container_name: e2e_directory_fow
     volumes:
@@ -284,7 +284,7 @@ services:
       - ../dist/apps/local-hub:/app/dist/apps/local-hub:ro
 
   forgeofwill-client-interface:
-    image: cjrutherford/optimistic_tanuki_forgeofwill:${E2E_IMAGE_TAG:-latest}
+    image: ${IMAGE_REGISTRY:-ghcr.io/cjrutherford}/optimistic_tanuki_forgeofwill:${E2E_IMAGE_TAG:-latest}
     build: !reset null
     volumes:
       - ../dist/apps/forgeofwill:/app/dist/apps/forgeofwill:ro

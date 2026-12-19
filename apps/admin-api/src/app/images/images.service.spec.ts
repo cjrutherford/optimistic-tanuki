@@ -48,6 +48,7 @@ describe('ImagesService', () => {
         expect.objectContaining({
           serviceId: 'gateway',
           image: 'acme/optimistic_tanuki_gateway',
+          registry: 'ghcr.io',
           pattern: 'semver',
         }),
         expect.objectContaining({ serviceId: 'auth' }),

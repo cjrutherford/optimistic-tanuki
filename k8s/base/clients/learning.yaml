@@ -15,7 +15,7 @@ spec:
     spec:
       containers:
         - name: learning
-          image: cjrutherford/optimistic_tanuki_learning:latest
+          image: ghcr.io/cjrutherford/optimistic_tanuki_learning:latest
           imagePullPolicy: Always
           ports:
             - containerPort: 4000
