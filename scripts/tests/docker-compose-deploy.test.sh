@@ -189,6 +189,8 @@ assert_contains 'image-cleanup --keep-tag sha-abcdef0' "$DOCKER_LOG"
 assert_not_contains 'db-setup' "$PULLED_LIST"
 assert_not_contains 'tuner-state' "$DOCKER_LOG"
 
+assert_not_contains 'docker-compose.override.yaml' "$DOCKER_LOG"
+
 # 2. The puller receives the concurrency and no policy flag is used.
 assert_contains '--concurrency 2' "$DOCKER_LOG"
 assert_not_contains '--policy' "$DOCKER_LOG"
@@ -196,7 +198,10 @@ assert_contains 'PARALLEL=2 args=' "$DOCKER_LOG"
 
 # The enabled profile starts its store before the gateway with its own pin.
 reset_log
-COMPOSE_PROFILES=tuner "$SCRIPT" >"$TMP_DIR/tuner.txt" 2>&1
+: >"$PROJECT_DIR/docker-compose.override.yaml"
+COMPOSE_ENV_FILE=/tmp/production.env COMPOSE_PROFILES=tuner "$SCRIPT" >"$TMP_DIR/tuner.txt" 2>&1
+assert_contains 'compose --env-file /tmp/production.env -f docker-compose.yaml -f docker-compose.override.yaml config' "$DOCKER_LOG"
+rm "$PROJECT_DIR/docker-compose.override.yaml"
 assert_contains 'registry.example/tanuki_gateway:sha-1234567' "$PULLED_LIST"
 assert_contains 'redis:7-alpine' "$PULLED_LIST"
 assert_contains 'up -d --no-deps --no-build --pull never tuner-state' "$DOCKER_LOG"
