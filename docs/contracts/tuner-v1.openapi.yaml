@@ -173,7 +173,6 @@ components:
       type: http
       scheme: bearer
       description: EdDSA JWT with installation kid and iss, unique jti, tuner-sync (or tuner-admin for disconnect) audience and 30 second lifetime.
-
 # Pairing (OAuth endpoints, not under /api/tuner/v1)
 #
 # A Tuner Daemon connects by pairing, with client_id `tuner-daemon` and install=1.
