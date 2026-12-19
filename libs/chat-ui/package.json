@@ -8,7 +8,7 @@
   },
   "dependencies": {
     "marked": "^16.4.2",
-    "tslib": "^2.3.0"
+    "tslib": "^2.9.1"
   },
   "sideEffects": false
 }
