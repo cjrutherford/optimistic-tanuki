@@ -78,3 +78,43 @@ test('explicit development scope excludes unrelated restart candidates', () => {
     fs.rmSync(root, { recursive: true, force: true });
   }
 });
+
+test('only production startup includes the host override on gateway recreation', () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'ot-start-override-'));
+  try {
+    fs.writeFileSync(path.join(root, 'docker-compose.override.yaml'), '');
+    for (const mode of ['production', 'development']) {
+      const file =
+        mode === 'production'
+          ? 'docker-compose.yaml'
+          : 'docker-compose.dev.yaml';
+      const result = spawnSync(
+        'bash',
+        [
+          path.resolve('scripts/docker-start-phased.sh'),
+          '--dry-run',
+          '--full-restart',
+          file,
+          '0',
+        ],
+        {
+          cwd: root,
+          encoding: 'utf8',
+          env: { ...process.env, COMPOSE_ENV_FILE: 'host.env' },
+        }
+      );
+      assert.equal(result.status, 0, result.stderr);
+      const gateway = result.stdout
+        .split('\n')
+        .find((line) => line.includes(' up ') && /\bgateway\b/.test(line));
+      assert.ok(gateway, result.stdout);
+      assert.ok(gateway.includes('--env-file host.env -f docker-compose.yaml'));
+      assert.equal(
+        gateway.includes('-f docker-compose.override.yaml'),
+        mode === 'production'
+      );
+    }
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+});

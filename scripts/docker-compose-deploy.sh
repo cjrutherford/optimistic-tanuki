@@ -55,13 +55,15 @@ case "$PULL_POLICY" in
         ;;
 esac
 
-
 compose_cmd() {
-    if [ -n "$COMPOSE_ENV_FILE" ]; then
-        docker compose --env-file "$COMPOSE_ENV_FILE" -f docker-compose.yaml "$@"
-    else
-        docker compose -f docker-compose.yaml "$@"
+    local flags=(-f docker-compose.yaml)
+    if [ -f docker-compose.override.yaml ]; then
+        flags+=(-f docker-compose.override.yaml)
     fi
+    if [ -n "$COMPOSE_ENV_FILE" ]; then
+        flags=(--env-file "$COMPOSE_ENV_FILE" "${flags[@]}")
+    fi
+    docker compose "${flags[@]}" "$@"
 }
 
 # Compose tolerates pull failures for services that declare a build section and

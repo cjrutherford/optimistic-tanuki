@@ -21,6 +21,7 @@ import { ThemeColors } from '@optimistic-tanuki/theme-lib';
 import { Observable, Subscription, filter } from 'rxjs';
 import { map, shareReplay, startWith } from 'rxjs/operators';
 import { firstValueFrom } from 'rxjs';
+import { AuthGuard } from './guards/auth.guard';
 import { AuthStateService } from './state/auth-state.service';
 import { ProfileContext } from './profile.context';
 import { TitleService } from './title.service';
@@ -298,9 +299,20 @@ export class AppComponent implements OnInit, OnDestroy {
 
     this.authState.isAuthenticated$.subscribe({
       next: (isAuthenticated) => {
+        const wasAuthenticated = this.isAuthenticated();
         this.isAuthenticated.set(isAuthenticated);
         if (!isAuthenticated) this.clearSessionViews();
         this.updateNavItems();
+
+        if (
+          wasAuthenticated &&
+          !isAuthenticated &&
+          this.router.routerState.snapshot.root.firstChild?.routeConfig?.canActivate?.includes(
+            AuthGuard
+          )
+        ) {
+          void this.router.navigate(['/login'], { replaceUrl: true });
+        }
       },
     });
 
@@ -659,8 +671,9 @@ export class AppComponent implements OnInit, OnDestroy {
   loginOutButton() {
     if (this.isAuthenticated()) {
       console.log('Logging out...');
-      this.authState.logout();
+      // This tab owns the navigation. Other tabs react to the auth transition.
       this.isAuthenticated.set(false);
+      this.authState.logout();
       this.router.navigate(['/login']);
     } else {
       console.log('Navigating to login page...');

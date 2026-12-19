@@ -2,6 +2,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { signal, NO_ERRORS_SCHEMA, PLATFORM_ID } from '@angular/core';
 import { By } from '@angular/platform-browser';
 import { AppComponent } from './app.component';
+import { AuthGuard } from './guards/auth.guard';
 import { Router, RouterModule } from '@angular/router';
 import { API_BASE_URL } from '@optimistic-tanuki/ui-models';
 import { provideHttpClient } from '@angular/common/http';
@@ -431,6 +432,50 @@ describe('AppComponent behaviour', () => {
   });
 
   describe('authentication stream', () => {
+    async function openProtectedPage(path: string) {
+      const router = TestBed.inject(Router);
+      router.resetConfig([
+        { path: 'messages', canActivate: [AuthGuard], children: [] },
+        { path: 'notifications', canActivate: [AuthGuard], children: [] },
+      ]);
+      isAuthenticated$.next(true);
+      await router.navigateByUrl(path);
+      navigate.mockClear();
+    }
+
+    it.each(['/messages?thread=private', '/notifications'])(
+      'redirects to login without route query after remote logout from %s',
+      async (path) => {
+        await openProtectedPage(path);
+
+        isAuthenticated$.next(false);
+
+        expect(navigate).toHaveBeenCalledWith(['/login'], { replaceUrl: true });
+        expect(navigate).toHaveBeenCalledTimes(1);
+      }
+    );
+
+    it('does not redirect from public routes or initial signed-out bootstrap', () => {
+      isAuthenticated$.next(false);
+      app.currentPath.set('/login?returnUrl=%2Fmessages');
+      isAuthenticated$.next(true);
+      navigate.mockClear();
+
+      isAuthenticated$.next(false);
+
+      expect(navigate).not.toHaveBeenCalled();
+    });
+
+    it('does not duplicate the local logout navigation', async () => {
+      await openProtectedPage('/messages');
+      authState.logout.mockImplementation(() => isAuthenticated$.next(false));
+
+      app.loginOutButton();
+
+      expect(navigate).toHaveBeenCalledTimes(1);
+      expect(navigate).toHaveBeenCalledWith(['/login']);
+    });
+
     it('follows delayed profile selection once per identity and stops on logout', () => {
       const profile = signal<{ id: string } | null>(null);
       profileService.getCurrentUserProfile.mockImplementation(profile);
