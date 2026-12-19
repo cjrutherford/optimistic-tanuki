@@ -35,11 +35,11 @@ argocd:
     path.join(dir, 'compose', 'docker-compose.yaml'),
     `services:
   gateway:
-    image: cjrutherford/optimistic_tanuki_gateway:latest
+    image: ghcr.io/cjrutherford/optimistic_tanuki_gateway:latest
     ports:
       - "3000:3000"
   authentication:
-    image: cjrutherford/optimistic_tanuki_authentication:latest
+    image: ghcr.io/cjrutherford/optimistic_tanuki_authentication:latest
     ports:
       - "3001:3001"
 `
@@ -93,13 +93,13 @@ const inventory = {
     {
       ID: 'gateway',
       ComposeServiceName: 'gateway',
-      ImageName: 'cjrutherford/optimistic_tanuki_gateway',
+      ImageName: 'ghcr.io/cjrutherford/optimistic_tanuki_gateway',
       K8sManifestPath: 'k8s/base/gateway.yaml',
     },
     {
       ID: 'authentication',
       ComposeServiceName: 'authentication',
-      ImageName: 'cjrutherford/optimistic_tanuki_authentication',
+      ImageName: 'ghcr.io/cjrutherford/optimistic_tanuki_authentication',
       K8sManifestPath: 'k8s/base/services/authentication.yaml',
     },
   ],

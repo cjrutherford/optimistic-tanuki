@@ -1,4 +1,4 @@
-FROM golang:1.24-alpine AS builder
+FROM mirror.gcr.io/library/golang:1.24-alpine AS builder
 
 WORKDIR /src
 
@@ -13,7 +13,7 @@ COPY ops ./ops
 WORKDIR /src/tools/admin-env-wizard
 RUN CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -o /out/admin-env ./cmd/admin-env
 
-FROM alpine:3.22
+FROM mirror.gcr.io/library/alpine:3.22
 
 WORKDIR /app
 

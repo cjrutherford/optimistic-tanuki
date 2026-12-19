@@ -60,7 +60,9 @@ env:
   FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
   NX_DAEMON: false
   NX_ISOLATE_PLUGINS: false
-  REGISTRY: docker.io
+  # Images live on GHCR. Docker Hub (docker.io/cjrutherford) still holds every
+  # pre-migration tag; see docs/devops/ghcr-migration.md for the rollback path.
+  REGISTRY: ghcr.io
   IMAGE_NAME: cjrutherford
 
 jobs:
@@ -114,8 +116,11 @@ jobs:
       - name: Resolve publish and deploy flags
         id: flags
         env:
-          DOCKERHUB_USERNAME: ${{ secrets.DOCKERHUB_USERNAME }}
-          DOCKERHUB_TOKEN: ${{ secrets.DOCKERHUB_TOKEN }}
+          # Forks and Dependabot get a read-only GITHUB_TOKEN, which cannot push
+          # to GHCR. Their runs must not try.
+          PR_HEAD_REPO: ${{ github.event.pull_request.head.repo.full_name }}
+          THIS_REPO: ${{ github.repository }}
+          TRIGGER_ACTOR: ${{ github.actor }}
         run: |
           SHORT_SHA="sha-${GITHUB_SHA::7}"
           RUN_DOCKER=true
@@ -158,12 +163,17 @@ jobs:
           # e2e should exercise the images this run built, not whatever the
           # base branch last published — otherwise a change to service code
           # cannot be verified until after it has already been merged. That
-          # needs image_check to push its SHA tag, which needs registry
-          # credentials; a run without them (a fork, or Dependabot, which does
-          # not receive secrets) keeps the old behaviour rather than failing.
+          # needs image_check to push its SHA tag, which needs a
+          # registry token that can write packages; a run without one (a fork, or
+          # Dependabot, whose pull-request tokens are read-only) keeps the old
+          # behaviour rather than failing.
+          CAN_PUSH=true
+          if [ "${{ github.event_name }}" = "pull_request" ] &&
+             { [ "$PR_HEAD_REPO" != "$THIS_REPO" ] || [ "$TRIGGER_ACTOR" = "dependabot[bot]" ]; }; then
+            CAN_PUSH=false
+          fi
           PUSH_E2E_IMAGES=false
-          if [ "$PUBLISH_IMAGES" != "true" ] && [ "$RUN_E2E" = "true" ] &&
-             [ -n "$DOCKERHUB_USERNAME" ] && [ -n "$DOCKERHUB_TOKEN" ]; then
+          if [ "$PUBLISH_IMAGES" != "true" ] && [ "$RUN_E2E" = "true" ] && [ "$CAN_PUSH" = "true" ]; then
             PUSH_E2E_IMAGES=true
           fi
           echo "push_e2e_images=$PUSH_E2E_IMAGES" >> "$GITHUB_OUTPUT"
@@ -182,6 +192,9 @@ jobs:
           BASE_REF: ${{ inputs.docker_base_ref }}
           FORCE_ALL: ${{ inputs.docker_force_all }}
           PUBLISH: ${{ steps.flags.outputs.publish_images }}
+          # Reads the previous SHA tag's digest from GHCR; a private package
+          # needs the token. Absent or denied, that image is simply rebuilt.
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: node scripts/ci-image-plan.mjs
 
       - name: Validate E2E environment and resolve target matrices
@@ -532,13 +545,14 @@ jobs:
       # set one on the registry side or add a step that deletes a run's SHA
       # tags once its e2e jobs have finished. Left deliberately visible here
       # rather than buried in a document.
-      - name: Log in to Docker Hub
+      - name: Log in to GitHub Container Registry
         if: needs.plan.outputs.publish_images == 'true' || needs.plan.outputs.push_e2e_images == 'true'
         timeout-minutes: 6
         run: bash scripts/ci-docker-login.sh
         env:
-          DOCKERHUB_USERNAME: ${{ secrets.DOCKERHUB_USERNAME }}
-          DOCKERHUB_TOKEN: ${{ secrets.DOCKERHUB_TOKEN }}
+          REGISTRY_HOST: ${{ env.REGISTRY }}
+          REGISTRY_USERNAME: ${{ github.actor }}
+          REGISTRY_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Build image check
         uses: docker/build-push-action@v6
@@ -546,7 +560,7 @@ jobs:
           context: .
           file: ./apps/${{ matrix.app }}/Dockerfile
           push: ${{ needs.plan.outputs.publish_images == 'true' || needs.plan.outputs.push_e2e_images == 'true' }}
-          tags: ${{ env.IMAGE_NAME }}/optimistic_tanuki_${{ matrix.app }}:${{ needs.plan.outputs.image_tag }}
+          tags: ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}/optimistic_tanuki_${{ matrix.app }}:${{ needs.plan.outputs.image_tag }}
           build-args: |
             GIT_SHA=${{ github.sha }}
             GITHUB_RUN_ID=${{ github.run_id }}
@@ -562,9 +576,9 @@ jobs:
           # push nothing remain read-only consumers of the existing GHA cache.
           cache-to: ${{ (needs.plan.outputs.publish_images == 'true' || needs.plan.outputs.push_e2e_images == 'true') && 'type=inline' || '' }}
 
-      - name: Log out of Docker Hub
+      - name: Log out of GitHub Container Registry
         if: always()
-        run: docker logout docker.io
+        run: docker logout ghcr.io
 
   publish_images:
     name: Publish Images - batch ${{ matrix.batch }}
@@ -596,12 +610,13 @@ jobs:
             [registry."docker.io"]
               mirrors = ["mirror.gcr.io"]
 
-      - name: Log in to Docker Hub
+      - name: Log in to GitHub Container Registry
         timeout-minutes: 6
         run: bash scripts/ci-docker-login.sh
         env:
-          DOCKERHUB_USERNAME: ${{ secrets.DOCKERHUB_USERNAME }}
-          DOCKERHUB_TOKEN: ${{ secrets.DOCKERHUB_TOKEN }}
+          REGISTRY_HOST: ${{ env.REGISTRY }}
+          REGISTRY_USERNAME: ${{ github.actor }}
+          REGISTRY_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Promote verified Docker images
         env:
@@ -609,9 +624,9 @@ jobs:
           IMAGE_TAG: ${{ needs.plan.outputs.image_tag }}
         run: node scripts/ci-promote-images.mjs
 
-      - name: Log out of Docker Hub
+      - name: Log out of GitHub Container Registry
         if: always()
-        run: docker logout docker.io
+        run: docker logout ghcr.io
 
   microservices_e2e:
     name: Microservices E2E - ${{ matrix.app }}
@@ -646,13 +661,14 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
-      - name: Log in to Docker Hub
-        if: needs.plan.outputs.publish_images == 'true'
+      - name: Log in to GitHub Container Registry
+        if: needs.plan.outputs.publish_images == 'true' || needs.plan.outputs.push_e2e_images == 'true'
         timeout-minutes: 6
         run: bash scripts/ci-docker-login.sh
         env:
-          DOCKERHUB_USERNAME: ${{ secrets.DOCKERHUB_USERNAME }}
-          DOCKERHUB_TOKEN: ${{ secrets.DOCKERHUB_TOKEN }}
+          REGISTRY_HOST: ${{ env.REGISTRY }}
+          REGISTRY_USERNAME: ${{ github.actor }}
+          REGISTRY_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Prepare runner Docker capacity
         run: node scripts/wait-for-e2e-readiness.mjs --prepare-runner
@@ -727,9 +743,9 @@ jobs:
         if: always()
         run: ./scripts/docker-image-cleanup.sh --keep-tag "${{ needs.plan.outputs.e2e_image_tag }}"
 
-      - name: Log out of Docker Hub
+      - name: Log out of GitHub Container Registry
         if: always()
-        run: docker logout docker.io
+        run: docker logout ghcr.io
 
   ui_e2e:
     name: UI E2E - ${{ matrix.app }}
@@ -760,13 +776,14 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
-      - name: Log in to Docker Hub
-        if: needs.plan.outputs.publish_images == 'true'
+      - name: Log in to GitHub Container Registry
+        if: needs.plan.outputs.publish_images == 'true' || needs.plan.outputs.push_e2e_images == 'true'
         timeout-minutes: 6
         run: bash scripts/ci-docker-login.sh
         env:
-          DOCKERHUB_USERNAME: ${{ secrets.DOCKERHUB_USERNAME }}
-          DOCKERHUB_TOKEN: ${{ secrets.DOCKERHUB_TOKEN }}
+          REGISTRY_HOST: ${{ env.REGISTRY }}
+          REGISTRY_USERNAME: ${{ github.actor }}
+          REGISTRY_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Prepare runner Docker capacity
         run: node scripts/wait-for-e2e-readiness.mjs --prepare-runner
@@ -855,9 +872,9 @@ jobs:
         if: always()
         run: ./scripts/docker-image-cleanup.sh --keep-tag "${{ needs.plan.outputs.e2e_image_tag }}"
 
-      - name: Log out of Docker Hub
+      - name: Log out of GitHub Container Registry
         if: always()
-        run: docker logout docker.io
+        run: docker logout ghcr.io
 
   lighthouse_performance:
     name: Lighthouse Performance - ${{ matrix.app }}
@@ -961,13 +978,14 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
-      - name: Log in to Docker Hub
-        if: needs.plan.outputs.publish_images == 'true'
+      - name: Log in to GitHub Container Registry
+        if: needs.plan.outputs.publish_images == 'true' || needs.plan.outputs.push_e2e_images == 'true'
         timeout-minutes: 6
         run: bash scripts/ci-docker-login.sh
         env:
-          DOCKERHUB_USERNAME: ${{ secrets.DOCKERHUB_USERNAME }}
-          DOCKERHUB_TOKEN: ${{ secrets.DOCKERHUB_TOKEN }}
+          REGISTRY_HOST: ${{ env.REGISTRY }}
+          REGISTRY_USERNAME: ${{ github.actor }}
+          REGISTRY_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Prepare runner Docker capacity
         run: node scripts/wait-for-e2e-readiness.mjs --prepare-runner
@@ -1078,9 +1096,9 @@ jobs:
             echo "Load test results not found." >> $GITHUB_STEP_SUMMARY
           fi
 
-      - name: Log out of Docker Hub
+      - name: Log out of GitHub Container Registry
         if: always()
-        run: docker logout docker.io
+        run: docker logout ghcr.io
 
   update_staging_overlay:
     name: Update Staging Overlay

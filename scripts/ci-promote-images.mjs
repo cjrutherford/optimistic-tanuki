@@ -10,7 +10,7 @@ function imagetools(...args) {
 
 export function promote(
   { app, reuse, digest },
-  { IMAGE_NAME, IMAGE_TAG, GITHUB_REF_NAME },
+  { REGISTRY = 'ghcr.io', IMAGE_NAME, IMAGE_TAG, GITHUB_REF_NAME },
   run = imagetools
 ) {
   if (
@@ -19,7 +19,7 @@ export function promote(
     !/^[\w][\w.-]{0,127}$/.test(GITHUB_REF_NAME)
   )
     throw new Error('Invalid image reference');
-  const repo = IMAGE_NAME + '/optimistic_tanuki_' + app;
+  const repo = REGISTRY + '/' + IMAGE_NAME + '/optimistic_tanuki_' + app;
   const release = repo + ':' + IMAGE_TAG;
   const inspect = () =>
     'sha256:' +

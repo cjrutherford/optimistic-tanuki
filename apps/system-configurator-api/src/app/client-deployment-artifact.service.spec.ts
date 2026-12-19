@@ -72,7 +72,7 @@ describe('ClientDeploymentArtifactService', () => {
     expect(artifacts['proposal.md']).toContain('**$148.50**');
     expect(artifacts['proposal.md']).not.toMatch(/month lease/i);
     expect(artifacts['docker-compose.client.yml']).toContain(
-      'cjrutherford/optimistic_tanuki_authentication:sha-2850755da05286086a098d1dbdaf74f339af2a62'
+      '${IMAGE_REGISTRY:-ghcr.io/cjrutherford}/optimistic_tanuki_authentication:sha-2850755da05286086a098d1dbdaf74f339af2a62'
     );
   });
 

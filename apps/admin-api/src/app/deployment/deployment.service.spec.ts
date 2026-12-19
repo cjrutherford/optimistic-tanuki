@@ -160,6 +160,7 @@ settings: {private: hidden}
         expect.objectContaining({
           serviceId: 'gateway',
           image: 'myowner/optimistic_tanuki_gateway',
+          registry: 'ghcr.io',
           currentTag: 'latest',
         }),
         expect.objectContaining({

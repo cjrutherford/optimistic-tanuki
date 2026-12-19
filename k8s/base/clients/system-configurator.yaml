@@ -15,7 +15,7 @@ spec:
     spec:
       containers:
         - name: system-configurator
-          image: cjrutherford/optimistic_tanuki_system-configurator:latest
+          image: ghcr.io/cjrutherford/optimistic_tanuki_system-configurator:latest
           imagePullPolicy: Always
           ports:
             - containerPort: 4000

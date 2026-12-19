@@ -15,7 +15,7 @@ spec:
     spec:
       containers:
         - name: finance
-          image: cjrutherford/optimistic_tanuki_finance:latest
+          image: ghcr.io/cjrutherford/optimistic_tanuki_finance:latest
           imagePullPolicy: Always
           ports:
             - containerPort: 3016

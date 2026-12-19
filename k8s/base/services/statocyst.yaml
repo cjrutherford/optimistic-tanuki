@@ -15,7 +15,7 @@ spec:
     spec:
       containers:
         - name: statocyst
-          image: cjrutherford/optimistic_tanuki_statocyst:latest
+          image: ghcr.io/cjrutherford/optimistic_tanuki_statocyst:latest
           imagePullPolicy: Always
           ports:
             - containerPort: 3030

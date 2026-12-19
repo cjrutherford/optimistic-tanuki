@@ -1,4 +1,4 @@
-FROM node:24-alpine AS builder
+FROM mirror.gcr.io/library/node:24-alpine AS builder
 
 WORKDIR /usr/src/app
 
@@ -24,7 +24,7 @@ RUN pnpm exec nx build learning --configuration=production
 # warning and still exits zero, so a broken fix here would sail past the build.
 RUN node scripts/prune-ngsw-phantoms.mjs dist/apps/learning/browser
 
-FROM node:24-alpine
+FROM mirror.gcr.io/library/node:24-alpine
 
 RUN apk add --no-cache dumb-init
 

@@ -1,4 +1,4 @@
-FROM docker.io/node:24-alpine AS builder
+FROM mirror.gcr.io/library/node:24-alpine AS builder
 RUN apk add --no-cache libc6-compat
 WORKDIR /usr/src/app
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml tsconfig*.json nx.json ./
@@ -7,7 +7,7 @@ COPY apps/civic-briefing/ ./apps/civic-briefing/
 RUN corepack enable && corepack prepare pnpm@11.0.9 --activate && pnpm install --frozen-lockfile
 RUN pnpm exec nx build civic-briefing --configuration=production
 
-FROM docker.io/node:24-alpine AS runner
+FROM mirror.gcr.io/library/node:24-alpine AS runner
 # The document adapter OCRs scanned PDFs with pdftoppm and tesseract.
 RUN apk add --no-cache dumb-init poppler-utils tesseract-ocr tesseract-ocr-data-eng
 ENV NODE_ENV=production

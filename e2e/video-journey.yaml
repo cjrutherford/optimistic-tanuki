@@ -48,7 +48,7 @@ services:
     cpus: '1.0'
     mem_limit: 768m
     pids_limit: 128
-    image: cjrutherford/optimistic_tanuki_videos:${E2E_IMAGE_TAG:-latest}
+    image: ${IMAGE_REGISTRY:-ghcr.io/cjrutherford}/optimistic_tanuki_videos:${E2E_IMAGE_TAG:-latest}
     build:
       context: ..
       dockerfile: apps/videos/Dockerfile
@@ -98,7 +98,7 @@ services:
       videos:
         condition: service_started
   video-client:
-    image: cjrutherford/optimistic_tanuki_video-client:${E2E_IMAGE_TAG:-latest}
+    image: ${IMAGE_REGISTRY:-ghcr.io/cjrutherford}/optimistic_tanuki_video-client:${E2E_IMAGE_TAG:-latest}
     build:
       context: ..
       dockerfile: apps/video-client/Dockerfile

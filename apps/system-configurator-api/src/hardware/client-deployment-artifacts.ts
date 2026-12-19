@@ -9,6 +9,14 @@ export const CLIENT_DEPLOYMENT_ARTIFACT_NAMES = [
   'proposal.md',
 ] as const;
 
+/**
+ * Registry prefix every generated Compose image is pulled from. Images are
+ * published to GHCR; a customer rolling back to a tag that predates that
+ * migration sets IMAGE_REGISTRY=docker.io/cjrutherford in the Compose
+ * environment (the `.env` file or the shell) to pull it from Docker Hub.
+ */
+export const CLIENT_IMAGE_REGISTRY = '${IMAGE_REGISTRY:-ghcr.io/cjrutherford}';
+
 export type ClientApplicationBundle = 'bto-appliance';
 
 export interface ClientDeploymentArtifactInput {
@@ -330,7 +338,7 @@ export function compileClientDeploymentArtifacts(
     [
       '  system-configurator:',
       `    image: ${escapeYaml(
-        `cjrutherford/optimistic_tanuki_system-configurator:${input.deployment.imageTag}`
+        `${CLIENT_IMAGE_REGISTRY}/optimistic_tanuki_system-configurator:${input.deployment.imageTag}`
       )}`,
       '    restart: unless-stopped',
       '    ports:',
@@ -351,7 +359,7 @@ export function compileClientDeploymentArtifacts(
     [
       '  system-configurator-api:',
       `    image: ${escapeYaml(
-        `cjrutherford/optimistic_tanuki_system-configurator-api:${input.deployment.imageTag}`
+        `${CLIENT_IMAGE_REGISTRY}/optimistic_tanuki_system-configurator-api:${input.deployment.imageTag}`
       )}`,
       '    restart: unless-stopped',
       '    depends_on:',
@@ -376,7 +384,7 @@ export function compileClientDeploymentArtifacts(
     [
       '  gateway:',
       `    image: ${escapeYaml(
-        `cjrutherford/optimistic_tanuki_gateway:${input.deployment.imageTag}`
+        `${CLIENT_IMAGE_REGISTRY}/optimistic_tanuki_gateway:${input.deployment.imageTag}`
       )}`,
       '    restart: unless-stopped',
       '    depends_on:',
@@ -423,7 +431,7 @@ export function compileClientDeploymentArtifacts(
     [
       '  authentication:',
       `    image: ${escapeYaml(
-        `cjrutherford/optimistic_tanuki_authentication:${input.deployment.imageTag}`
+        `${CLIENT_IMAGE_REGISTRY}/optimistic_tanuki_authentication:${input.deployment.imageTag}`
       )}`,
       '    restart: unless-stopped',
       '    depends_on:',
@@ -449,7 +457,7 @@ export function compileClientDeploymentArtifacts(
     [
       '  profile:',
       `    image: ${escapeYaml(
-        `cjrutherford/optimistic_tanuki_profile:${input.deployment.imageTag}`
+        `${CLIENT_IMAGE_REGISTRY}/optimistic_tanuki_profile:${input.deployment.imageTag}`
       )}`,
       '    restart: unless-stopped',
       '    depends_on:',
@@ -472,7 +480,7 @@ export function compileClientDeploymentArtifacts(
     [
       '  admin-api:',
       `    image: ${escapeYaml(
-        `cjrutherford/optimistic_tanuki_admin-api:${input.deployment.imageTag}`
+        `${CLIENT_IMAGE_REGISTRY}/optimistic_tanuki_admin-api:${input.deployment.imageTag}`
       )}`,
       '    restart: unless-stopped',
       '    depends_on:',
@@ -504,7 +512,7 @@ export function compileClientDeploymentArtifacts(
     [
       '  permissions:',
       `    image: ${escapeYaml(
-        `cjrutherford/optimistic_tanuki_permissions:${input.deployment.imageTag}`
+        `${CLIENT_IMAGE_REGISTRY}/optimistic_tanuki_permissions:${input.deployment.imageTag}`
       )}`,
       '    restart: unless-stopped',
       '    depends_on:',
@@ -525,7 +533,7 @@ export function compileClientDeploymentArtifacts(
     [
       '  lead-tracker:',
       `    image: ${escapeYaml(
-        `cjrutherford/optimistic_tanuki_lead-tracker:${input.deployment.imageTag}`
+        `${CLIENT_IMAGE_REGISTRY}/optimistic_tanuki_lead-tracker:${input.deployment.imageTag}`
       )}`,
       '    restart: unless-stopped',
       '    depends_on:',

@@ -128,7 +128,7 @@ services:
     build:
       context: .
       dockerfile: ./apps/authentication/Dockerfile
-    image: cjrutherford/optimistic_tanuki_authentication:${PRODUCTION_IMAGE_TAG:-latest}
+    image: ${IMAGE_REGISTRY:-ghcr.io/cjrutherford}/optimistic_tanuki_authentication:${PRODUCTION_IMAGE_TAG:-latest}
     ports:
       - '127.0.0.1:${AUTHENTICATION_PORT:-3001}:3001'
     environment:
@@ -177,7 +177,7 @@ services:
     build:
       context: .
       dockerfile: ./apps/client-interface/Dockerfile
-    image: cjrutherford/optimistic_tanuki_client-interface:${PRODUCTION_IMAGE_TAG:-latest}
+    image: ${IMAGE_REGISTRY:-ghcr.io/cjrutherford}/optimistic_tanuki_client-interface:${PRODUCTION_IMAGE_TAG:-latest}
     ports:
       - '${CLIENT_INTERFACE_PORT:-8080}:4000'
     environment:
@@ -197,7 +197,7 @@ services:
     build:
       context: .
       dockerfile: ./apps/forgeofwill/Dockerfile
-    image: cjrutherford/optimistic_tanuki_forgeofwill:${PRODUCTION_IMAGE_TAG:-latest}
+    image: ${IMAGE_REGISTRY:-ghcr.io/cjrutherford}/optimistic_tanuki_forgeofwill:${PRODUCTION_IMAGE_TAG:-latest}
     ports:
       - '${FORGE_OF_WILL_PORT:-8081}:4000'
     environment:
@@ -217,7 +217,7 @@ services:
     build:
       context: .
       dockerfile: ./apps/digital-homestead/Dockerfile
-    image: cjrutherford/optimistic_tanuki_digital-homestead:${PRODUCTION_IMAGE_TAG:-latest}
+    image: ${IMAGE_REGISTRY:-ghcr.io/cjrutherford}/optimistic_tanuki_digital-homestead:${PRODUCTION_IMAGE_TAG:-latest}
     ports:
       - '${DIGITAL_HOMESTEAD_PORT:-8082}:4000'
     environment:
@@ -230,7 +230,7 @@ services:
     build:
       context: .
       dockerfile: ./apps/hai/Dockerfile
-    image: cjrutherford/optimistic_tanuki_hai:${PRODUCTION_IMAGE_TAG:-latest}
+    image: ${IMAGE_REGISTRY:-ghcr.io/cjrutherford}/optimistic_tanuki_hai:${PRODUCTION_IMAGE_TAG:-latest}
     ports:
       - '${HAI_PORT:-8088}:4000'
     environment:
@@ -242,7 +242,7 @@ services:
     build:
       context: .
       dockerfile: ./apps/fin-commander/Dockerfile
-    image: cjrutherford/optimistic_tanuki_fin-commander:${PRODUCTION_IMAGE_TAG:-latest}
+    image: ${IMAGE_REGISTRY:-ghcr.io/cjrutherford}/optimistic_tanuki_fin-commander:${PRODUCTION_IMAGE_TAG:-latest}
     ports:
       - '${FIN_COMMANDER_PORT:-8089}:4000'
     environment:
@@ -258,7 +258,7 @@ services:
     build:
       context: .
       dockerfile: ./apps/marketing-generator/Dockerfile
-    image: cjrutherford/optimistic_tanuki_marketing-generator:${PRODUCTION_IMAGE_TAG:-latest}
+    image: ${IMAGE_REGISTRY:-ghcr.io/cjrutherford}/optimistic_tanuki_marketing-generator:${PRODUCTION_IMAGE_TAG:-latest}
     ports:
       - '${MARKETING_GENERATOR_PORT:-8092}:4000'
     environment:
@@ -286,7 +286,7 @@ services:
     build:
       context: .
       dockerfile: ./apps/ui-playground/Dockerfile
-    image: cjrutherford/optimistic_tanuki_ui-playground:${PRODUCTION_IMAGE_TAG:-latest}
+    image: ${IMAGE_REGISTRY:-ghcr.io/cjrutherford}/optimistic_tanuki_ui-playground:${PRODUCTION_IMAGE_TAG:-latest}
     ports:
       - '${UI_PLAYGROUND_PORT:-4310}:4000'
     environment:
@@ -302,7 +302,7 @@ services:
     build:
       context: .
       dockerfile: ./apps/business-site/Dockerfile
-    image: cjrutherford/optimistic_tanuki_business-site:${PRODUCTION_IMAGE_TAG:-latest}
+    image: ${IMAGE_REGISTRY:-ghcr.io/cjrutherford}/optimistic_tanuki_business-site:${PRODUCTION_IMAGE_TAG:-latest}
     ports:
       - '${BUSINESS_SITE_PORT:-8094}:4000'
     environment:
@@ -327,7 +327,7 @@ services:
     build:
       context: .
       dockerfile: ./apps/christopherrutherford-net/Dockerfile
-    image: cjrutherford/optimistic_tanuki_christopherrutherford-net:${PRODUCTION_IMAGE_TAG:-latest}
+    image: ${IMAGE_REGISTRY:-ghcr.io/cjrutherford}/optimistic_tanuki_christopherrutherford-net:${PRODUCTION_IMAGE_TAG:-latest}
     ports:
       - '${CHRISTOPHERRUTHERFORD_NET_PORT:-8083}:4000'
     environment:
@@ -341,7 +341,7 @@ services:
       dockerfile: ./apps/owner-console/Dockerfile
     ports:
       - '${OWNER_CONSOLE_PORT:-8084}:4000'
-    image: cjrutherford/optimistic_tanuki_owner-console:${PRODUCTION_IMAGE_TAG:-latest}
+    image: ${IMAGE_REGISTRY:-ghcr.io/cjrutherford}/optimistic_tanuki_owner-console:${PRODUCTION_IMAGE_TAG:-latest}
     environment:
       <<: *gateway_client_env
       ADMIN_API_URL: ${ADMIN_API_URL:-http://admin-api:8098}
@@ -355,7 +355,7 @@ services:
     build:
       context: .
       dockerfile: ./apps/admin-api/Dockerfile
-    image: cjrutherford/optimistic_tanuki_admin-api:${PRODUCTION_IMAGE_TAG:-latest}
+    image: ${IMAGE_REGISTRY:-ghcr.io/cjrutherford}/optimistic_tanuki_admin-api:${PRODUCTION_IMAGE_TAG:-latest}
     ports:
       - '127.0.0.1:${ADMIN_API_PORT:-8098}:8098'
     environment:
@@ -389,7 +389,7 @@ services:
       dockerfile: ./apps/leads-app/Dockerfile
     ports:
       - '${LEADS_APP_PORT:-8095}:4000'
-    image: cjrutherford/optimistic_tanuki_leads-app:${PRODUCTION_IMAGE_TAG:-latest}
+    image: ${IMAGE_REGISTRY:-ghcr.io/cjrutherford}/optimistic_tanuki_leads-app:${PRODUCTION_IMAGE_TAG:-latest}
     environment:
       <<: *gateway_client_env
 
@@ -399,7 +399,7 @@ services:
     build:
       context: .
       dockerfile: ./apps/business-configurator/Dockerfile
-    image: cjrutherford/optimistic_tanuki_business-configurator:${PRODUCTION_IMAGE_TAG:-latest}
+    image: ${IMAGE_REGISTRY:-ghcr.io/cjrutherford}/optimistic_tanuki_business-configurator:${PRODUCTION_IMAGE_TAG:-latest}
     ports:
       - '${BUSINESS_CONFIGURATOR_PORT:-8096}:4000'
     environment:
@@ -415,7 +415,7 @@ services:
     build:
       context: .
       dockerfile: ./apps/developer-portal/Dockerfile
-    image: cjrutherford/optimistic_tanuki_developer-portal:${PRODUCTION_IMAGE_TAG:-latest}
+    image: ${IMAGE_REGISTRY:-ghcr.io/cjrutherford}/optimistic_tanuki_developer-portal:${PRODUCTION_IMAGE_TAG:-latest}
     ports:
       - '${DEVELOPER_PORTAL_PORT:-8097}:4000'
     environment:
@@ -431,7 +431,7 @@ services:
     build:
       context: .
       dockerfile: ./apps/system-configurator/Dockerfile
-    image: cjrutherford/optimistic_tanuki_system-configurator:${PRODUCTION_IMAGE_TAG:-latest}
+    image: ${IMAGE_REGISTRY:-ghcr.io/cjrutherford}/optimistic_tanuki_system-configurator:${PRODUCTION_IMAGE_TAG:-latest}
     ports:
       - '${SYSTEM_CONFIGURATOR_PORT:-8091}:4000'
     environment:
@@ -448,7 +448,7 @@ services:
     build:
       context: .
       dockerfile: ./apps/gateway/Dockerfile
-    image: cjrutherford/optimistic_tanuki_gateway:${GATEWAY_IMAGE_TAG:-${PRODUCTION_IMAGE_TAG:-latest}}
+    image: ${IMAGE_REGISTRY:-ghcr.io/cjrutherford}/optimistic_tanuki_gateway:${GATEWAY_IMAGE_TAG:-${PRODUCTION_IMAGE_TAG:-latest}}
     environment:
       TUNER_ENABLED: ${TUNER_ENABLED:-false}
       TUNER_REDIS_URL: ${TUNER_REDIS_URL:-}
@@ -604,7 +604,7 @@ services:
     build:
       context: .
       dockerfile: ./apps/civic/Dockerfile
-    image: cjrutherford/optimistic_tanuki_civic:${PRODUCTION_IMAGE_TAG:-latest}
+    image: ${IMAGE_REGISTRY:-ghcr.io/cjrutherford}/optimistic_tanuki_civic:${PRODUCTION_IMAGE_TAG:-latest}
     ports:
       - '${CIVIC_PORT:-3026}:3026'
     environment:
@@ -626,7 +626,7 @@ services:
     build:
       context: .
       dockerfile: ./apps/civic-briefing/Dockerfile
-    image: cjrutherford/optimistic_tanuki_civic-briefing:${PRODUCTION_IMAGE_TAG:-latest}
+    image: ${IMAGE_REGISTRY:-ghcr.io/cjrutherford}/optimistic_tanuki_civic-briefing:${PRODUCTION_IMAGE_TAG:-latest}
     ports:
       - '${CIVIC_BRIEFING_PORT:-3028}:3028'
     environment:
@@ -698,7 +698,7 @@ services:
     build:
       context: .
       dockerfile: ./apps/civic-contributions/Dockerfile
-    image: cjrutherford/optimistic_tanuki_civic-contributions:${PRODUCTION_IMAGE_TAG:-latest}
+    image: ${IMAGE_REGISTRY:-ghcr.io/cjrutherford}/optimistic_tanuki_civic-contributions:${PRODUCTION_IMAGE_TAG:-latest}
     ports:
       - '${CIVIC_CONTRIBUTIONS_PORT:-3029}:3029'
     environment:
@@ -734,7 +734,7 @@ services:
     build:
       context: .
       dockerfile: ./apps/lead-tracker/Dockerfile
-    image: cjrutherford/optimistic_tanuki_lead-tracker:${PRODUCTION_IMAGE_TAG:-latest}
+    image: ${IMAGE_REGISTRY:-ghcr.io/cjrutherford}/optimistic_tanuki_lead-tracker:${PRODUCTION_IMAGE_TAG:-latest}
     ports:
       - '${LEAD_TRACKER_PORT:-3020}:3020'
     environment:
@@ -772,7 +772,7 @@ services:
     build:
       context: .
       dockerfile: ./apps/profile/Dockerfile
-    image: cjrutherford/optimistic_tanuki_profile:${PRODUCTION_IMAGE_TAG:-latest}
+    image: ${IMAGE_REGISTRY:-ghcr.io/cjrutherford}/optimistic_tanuki_profile:${PRODUCTION_IMAGE_TAG:-latest}
     ports:
       - '127.0.0.1:${PROFILE_PORT:-3002}:3002'
     environment:
@@ -832,7 +832,7 @@ services:
     build:
       context: .
       dockerfile: ./apps/social/Dockerfile
-    image: cjrutherford/optimistic_tanuki_social:${PRODUCTION_IMAGE_TAG:-latest}
+    image: ${IMAGE_REGISTRY:-ghcr.io/cjrutherford}/optimistic_tanuki_social:${PRODUCTION_IMAGE_TAG:-latest}
     ports:
       - '${SOCIAL_BIND_ADDRESS:-127.0.0.1}:${SOCIAL_PORT:-3003}:3003'
     environment:
@@ -865,7 +865,7 @@ services:
     build:
       context: .
       dockerfile: ./apps/workspace/Dockerfile
-    image: cjrutherford/optimistic_tanuki_workspace:${PRODUCTION_IMAGE_TAG:-latest}
+    image: ${IMAGE_REGISTRY:-ghcr.io/cjrutherford}/optimistic_tanuki_workspace:${PRODUCTION_IMAGE_TAG:-latest}
     ports:
       - '${WORKSPACE_PORT:-3024}:3024'
     environment:
@@ -885,7 +885,7 @@ services:
     build:
       context: .
       dockerfile: ./apps/forum/Dockerfile
-    image: cjrutherford/optimistic_tanuki_forum:${PRODUCTION_IMAGE_TAG:-latest}
+    image: ${IMAGE_REGISTRY:-ghcr.io/cjrutherford}/optimistic_tanuki_forum:${PRODUCTION_IMAGE_TAG:-latest}
     ports:
       - '127.0.0.1:${FORUM_PORT:-3015}:3015'
     environment:
@@ -902,7 +902,7 @@ services:
     build:
       context: .
       dockerfile: ./apps/finance/Dockerfile
-    image: cjrutherford/optimistic_tanuki_finance:${PRODUCTION_IMAGE_TAG:-latest}
+    image: ${IMAGE_REGISTRY:-ghcr.io/cjrutherford}/optimistic_tanuki_finance:${PRODUCTION_IMAGE_TAG:-latest}
     ports:
       - '${FINANCE_PORT:-3016}:3016'
     environment:
@@ -923,7 +923,7 @@ services:
     build:
       context: .
       dockerfile: ./apps/statocyst/Dockerfile
-    image: cjrutherford/optimistic_tanuki_statocyst:${PRODUCTION_IMAGE_TAG:-latest}
+    image: ${IMAGE_REGISTRY:-ghcr.io/cjrutherford}/optimistic_tanuki_statocyst:${PRODUCTION_IMAGE_TAG:-latest}
     environment:
       <<: *service_db_env
     depends_on:
@@ -938,7 +938,7 @@ services:
     build:
       context: .
       dockerfile: ./apps/sanctuary-sync/Dockerfile
-    image: cjrutherford/optimistic_tanuki_sanctuary-sync:${PRODUCTION_IMAGE_TAG:-latest}
+    image: ${IMAGE_REGISTRY:-ghcr.io/cjrutherford}/optimistic_tanuki_sanctuary-sync:${PRODUCTION_IMAGE_TAG:-latest}
     environment:
       <<: *service_db_env
       DATABASE_NAME: ot_sanctuary_sync
@@ -954,7 +954,7 @@ services:
     build:
       context: .
       dockerfile: ./apps/compliance-audit/Dockerfile
-    image: cjrutherford/optimistic_tanuki_compliance-audit:${PRODUCTION_IMAGE_TAG:-latest}
+    image: ${IMAGE_REGISTRY:-ghcr.io/cjrutherford}/optimistic_tanuki_compliance-audit:${PRODUCTION_IMAGE_TAG:-latest}
     ports:
       - '${COMPLIANCE_AUDIT_PORT:-3025}:3025'
     environment:
@@ -988,7 +988,7 @@ services:
     build:
       context: .
       dockerfile: ./apps/chat-collector/Dockerfile
-    image: cjrutherford/optimistic_tanuki_chat-collector:${PRODUCTION_IMAGE_TAG:-latest}
+    image: ${IMAGE_REGISTRY:-ghcr.io/cjrutherford}/optimistic_tanuki_chat-collector:${PRODUCTION_IMAGE_TAG:-latest}
     ports:
       - '127.0.0.1:${CHAT_COLLECTOR_PORT:-3007}:3007'
     environment:
@@ -1011,7 +1011,7 @@ services:
     build:
       context: .
       dockerfile: ./apps/bug-report/Dockerfile
-    image: cjrutherford/optimistic_tanuki_bug-report:${PRODUCTION_IMAGE_TAG:-latest}
+    image: ${IMAGE_REGISTRY:-ghcr.io/cjrutherford}/optimistic_tanuki_bug-report:${PRODUCTION_IMAGE_TAG:-latest}
     ports:
       - '${BUG_REPORT_PORT:-3027}:3027'
     environment:
@@ -1058,7 +1058,7 @@ services:
       dockerfile: ./apps/assets/Dockerfile
     ports:
       - '${ASSETS_PORT:-3005}:3005'
-    image: cjrutherford/optimistic_tanuki_assets:${PRODUCTION_IMAGE_TAG:-latest}
+    image: ${IMAGE_REGISTRY:-ghcr.io/cjrutherford}/optimistic_tanuki_assets:${PRODUCTION_IMAGE_TAG:-latest}
     volumes:
       - ${ASSETS_HOST_PATH:-/mnt/valhalla/media/tanuki-assets}:/usr/src/app/storage
     environment:
@@ -1085,7 +1085,7 @@ services:
     build:
       context: .
       dockerfile: ./apps/prompt-proxy/Dockerfile
-    image: cjrutherford/optimistic_tanuki_prompt-proxy:${PRODUCTION_IMAGE_TAG:-latest}
+    image: ${IMAGE_REGISTRY:-ghcr.io/cjrutherford}/optimistic_tanuki_prompt-proxy:${PRODUCTION_IMAGE_TAG:-latest}
     ports:
       - '${PROMPT_PROXY_PORT:-3009}:3009'
     environment:
@@ -1107,7 +1107,7 @@ services:
     build:
       context: .
       dockerfile: ./apps/ai-orchestrator/Dockerfile
-    image: cjrutherford/optimistic_tanuki_ai-orchestrator:${PRODUCTION_IMAGE_TAG:-latest}
+    image: ${IMAGE_REGISTRY:-ghcr.io/cjrutherford}/optimistic_tanuki_ai-orchestrator:${PRODUCTION_IMAGE_TAG:-latest}
     ports:
       - '127.0.0.1:${AI_ORCHESTRATION_PORT:-3010}:3010'
     environment:
@@ -1141,7 +1141,7 @@ services:
     build:
       context: .
       dockerfile: ./apps/telos-docs-service/Dockerfile
-    image: cjrutherford/optimistic_tanuki_telos-docs-service:${PRODUCTION_IMAGE_TAG:-latest}
+    image: ${IMAGE_REGISTRY:-ghcr.io/cjrutherford}/optimistic_tanuki_telos-docs-service:${PRODUCTION_IMAGE_TAG:-latest}
     ports:
       - '127.0.0.1:${TELOS_DOCS_PORT:-3008}:3008'
     environment:
@@ -1157,7 +1157,7 @@ services:
     build:
       context: .
       dockerfile: ./apps/blogging/Dockerfile
-    image: cjrutherford/optimistic_tanuki_blogging:${PRODUCTION_IMAGE_TAG:-latest}
+    image: ${IMAGE_REGISTRY:-ghcr.io/cjrutherford}/optimistic_tanuki_blogging:${PRODUCTION_IMAGE_TAG:-latest}
     ports:
       - '${BLOGGING_PORT:-3011}:3011'
     environment:
@@ -1174,7 +1174,7 @@ services:
     build:
       context: .
       dockerfile: ./apps/permissions/Dockerfile
-    image: cjrutherford/optimistic_tanuki_permissions:${PRODUCTION_IMAGE_TAG:-latest}
+    image: ${IMAGE_REGISTRY:-ghcr.io/cjrutherford}/optimistic_tanuki_permissions:${PRODUCTION_IMAGE_TAG:-latest}
     ports:
       - '127.0.0.1:${PERMISSIONS_PORT:-3012}:3012'
     environment:
@@ -1194,7 +1194,7 @@ services:
     build:
       context: .
       dockerfile: ./apps/project-planning/Dockerfile
-    image: cjrutherford/optimistic_tanuki_project-planning:${PRODUCTION_IMAGE_TAG:-latest}
+    image: ${IMAGE_REGISTRY:-ghcr.io/cjrutherford}/optimistic_tanuki_project-planning:${PRODUCTION_IMAGE_TAG:-latest}
     ports:
       - '127.0.0.1:${PROJECT_PLANNING_PORT:-3006}:3006'
     environment:
@@ -1217,7 +1217,7 @@ services:
     build:
       context: .
       dockerfile: ./apps/store-client/Dockerfile
-    image: cjrutherford/optimistic_tanuki_store-client:${PRODUCTION_IMAGE_TAG:-latest}
+    image: ${IMAGE_REGISTRY:-ghcr.io/cjrutherford}/optimistic_tanuki_store-client:${PRODUCTION_IMAGE_TAG:-latest}
     ports:
       - '${STORE_CLIENT_PORT:-8085}:4000'
     environment:
@@ -1230,7 +1230,7 @@ services:
     build:
       context: .
       dockerfile: ./apps/store/Dockerfile
-    image: cjrutherford/optimistic_tanuki_store:${PRODUCTION_IMAGE_TAG:-latest}
+    image: ${IMAGE_REGISTRY:-ghcr.io/cjrutherford}/optimistic_tanuki_store:${PRODUCTION_IMAGE_TAG:-latest}
     ports:
       - '${STORE_PORT:-3013}:3013'
     environment:
@@ -1247,7 +1247,7 @@ services:
     build:
       context: .
       dockerfile: ./apps/app-configurator/Dockerfile
-    image: cjrutherford/optimistic_tanuki_app-configurator:${PRODUCTION_IMAGE_TAG:-latest}
+    image: ${IMAGE_REGISTRY:-ghcr.io/cjrutherford}/optimistic_tanuki_app-configurator:${PRODUCTION_IMAGE_TAG:-latest}
     ports:
       - '${APP_CONFIGURATOR_PORT:-3014}:3014'
     environment:
@@ -1269,7 +1269,7 @@ services:
     build:
       context: .
       dockerfile: ./apps/system-configurator-api/Dockerfile
-    image: cjrutherford/optimistic_tanuki_system-configurator-api:${PRODUCTION_IMAGE_TAG:-latest}
+    image: ${IMAGE_REGISTRY:-ghcr.io/cjrutherford}/optimistic_tanuki_system-configurator-api:${PRODUCTION_IMAGE_TAG:-latest}
     ports:
       - '${SYSTEM_CONFIGURATOR_API_PORT:-3021}:3021'
     environment:
@@ -1290,7 +1290,7 @@ services:
     build:
       context: .
       dockerfile: ./apps/configurable-client/Dockerfile
-    image: cjrutherford/optimistic_tanuki_configurable-client:${PRODUCTION_IMAGE_TAG:-latest}
+    image: ${IMAGE_REGISTRY:-ghcr.io/cjrutherford}/optimistic_tanuki_configurable-client:${PRODUCTION_IMAGE_TAG:-latest}
     ports:
       - '${CONFIGURABLE_CLIENT_PORT:-8090}:4000'
     environment:
@@ -1305,7 +1305,7 @@ services:
     build:
       context: .
       dockerfile: ./apps/wellness/Dockerfile
-    image: cjrutherford/optimistic_tanuki_wellness:${PRODUCTION_IMAGE_TAG:-latest}
+    image: ${IMAGE_REGISTRY:-ghcr.io/cjrutherford}/optimistic_tanuki_wellness:${PRODUCTION_IMAGE_TAG:-latest}
     ports:
       - '${WELLNESS_PORT:-3018}:3018'
     environment:
@@ -1322,7 +1322,7 @@ services:
     build:
       context: .
       dockerfile: ./apps/classifieds/Dockerfile
-    image: cjrutherford/optimistic_tanuki_classifieds:${PRODUCTION_IMAGE_TAG:-latest}
+    image: ${IMAGE_REGISTRY:-ghcr.io/cjrutherford}/optimistic_tanuki_classifieds:${PRODUCTION_IMAGE_TAG:-latest}
     ports:
       - '${CLASSIFIEDS_PORT:-3017}:3017'
     environment:
@@ -1342,7 +1342,7 @@ services:
     build:
       context: .
       dockerfile: ./apps/payments/Dockerfile
-    image: cjrutherford/optimistic_tanuki_payments:${PRODUCTION_IMAGE_TAG:-latest}
+    image: ${IMAGE_REGISTRY:-ghcr.io/cjrutherford}/optimistic_tanuki_payments:${PRODUCTION_IMAGE_TAG:-latest}
     ports:
       - '${PAYMENTS_PORT:-3004}:3004'
     environment:
@@ -1362,7 +1362,7 @@ services:
     build:
       context: .
       dockerfile: ./apps/local-hub/Dockerfile
-    image: cjrutherford/optimistic_tanuki_local-hub:${PRODUCTION_IMAGE_TAG:-latest}
+    image: ${IMAGE_REGISTRY:-ghcr.io/cjrutherford}/optimistic_tanuki_local-hub:${PRODUCTION_IMAGE_TAG:-latest}
     ports:
       - '${LOCAL_HUB_BIND_ADDRESS:-0.0.0.0}:${LOCAL_HUB_PORT:-8087}:4000'
     environment:
@@ -1376,7 +1376,7 @@ services:
     build:
       context: .
       dockerfile: ./apps/d6/Dockerfile
-    image: cjrutherford/optimistic_tanuki_d6:${PRODUCTION_IMAGE_TAG:-latest}
+    image: ${IMAGE_REGISTRY:-ghcr.io/cjrutherford}/optimistic_tanuki_d6:${PRODUCTION_IMAGE_TAG:-latest}
     ports:
       - '${D6_PORT:-8086}:4000'
     environment:
@@ -1393,7 +1393,7 @@ services:
     build:
       context: .
       dockerfile: ./apps/videos/Dockerfile
-    image: cjrutherford/optimistic_tanuki_videos:${PRODUCTION_IMAGE_TAG:-latest}
+    image: ${IMAGE_REGISTRY:-ghcr.io/cjrutherford}/optimistic_tanuki_videos:${PRODUCTION_IMAGE_TAG:-latest}
     ports:
       - '${VIDEOS_PORT:-3022}:3022'
     environment:
@@ -1431,7 +1431,7 @@ services:
     build:
       context: .
       dockerfile: ./apps/video-transcoder-worker/Dockerfile
-    image: cjrutherford/optimistic_tanuki_video-transcoder-worker:${PRODUCTION_IMAGE_TAG:-latest}
+    image: ${IMAGE_REGISTRY:-ghcr.io/cjrutherford}/optimistic_tanuki_video-transcoder-worker:${PRODUCTION_IMAGE_TAG:-latest}
     ports:
       - '${VIDEO_TRANSCODER_PORT:-3023}:3023'
     environment:
@@ -1448,7 +1448,7 @@ services:
     build:
       context: .
       dockerfile: ./apps/video-client/Dockerfile
-    image: cjrutherford/optimistic_tanuki_video-client:${PRODUCTION_IMAGE_TAG:-latest}
+    image: ${IMAGE_REGISTRY:-ghcr.io/cjrutherford}/optimistic_tanuki_video-client:${PRODUCTION_IMAGE_TAG:-latest}
     ports:
       - '${VIDEO_CLIENT_PORT:-8093}:4000'
     environment:
@@ -1465,7 +1465,7 @@ services:
     build:
       context: .
       dockerfile: ./apps/learning-service/Dockerfile
-    image: cjrutherford/optimistic_tanuki_learning-service:${PRODUCTION_IMAGE_TAG:-latest}
+    image: ${IMAGE_REGISTRY:-ghcr.io/cjrutherford}/optimistic_tanuki_learning-service:${PRODUCTION_IMAGE_TAG:-latest}
     ports:
       - '${LEARNING_SERVICE_PORT:-3026}:3024'
     environment:
@@ -1509,7 +1509,7 @@ services:
     build:
       context: .
       dockerfile: ./apps/learning-runner/Dockerfile
-    image: cjrutherford/optimistic_tanuki_learning-runner:${PRODUCTION_IMAGE_TAG:-latest}
+    image: ${IMAGE_REGISTRY:-ghcr.io/cjrutherford}/optimistic_tanuki_learning-runner:${PRODUCTION_IMAGE_TAG:-latest}
     # Deliberately no `ports:` — the runner executes submitted code and is
     # reachable only from learning-service over the internal network.
     environment:
@@ -1544,7 +1544,7 @@ services:
     build:
       context: .
       dockerfile: ./apps/learning/Dockerfile
-    image: cjrutherford/optimistic_tanuki_learning:${PRODUCTION_IMAGE_TAG:-latest}
+    image: ${IMAGE_REGISTRY:-ghcr.io/cjrutherford}/optimistic_tanuki_learning:${PRODUCTION_IMAGE_TAG:-latest}
     ports:
       - '${LEARNING_PORT:-8099}:4000'
     environment:

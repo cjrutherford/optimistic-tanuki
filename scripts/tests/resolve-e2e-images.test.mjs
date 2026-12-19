@@ -9,16 +9,19 @@ import {
 
 test('splits a tagged reference, and defaults an untagged one', () => {
   assert.deepEqual(
-    splitImageRef('cjrutherford/optimistic_tanuki_gateway:main'),
+    splitImageRef('ghcr.io/cjrutherford/optimistic_tanuki_gateway:main'),
     {
-      repository: 'cjrutherford/optimistic_tanuki_gateway',
+      repository: 'ghcr.io/cjrutherford/optimistic_tanuki_gateway',
       tag: 'main',
     }
   );
-  assert.deepEqual(splitImageRef('cjrutherford/optimistic_tanuki_gateway'), {
-    repository: 'cjrutherford/optimistic_tanuki_gateway',
-    tag: 'latest',
-  });
+  assert.deepEqual(
+    splitImageRef('ghcr.io/cjrutherford/optimistic_tanuki_gateway'),
+    {
+      repository: 'ghcr.io/cjrutherford/optimistic_tanuki_gateway',
+      tag: 'latest',
+    }
+  );
 });
 
 test('a port in the registry host is not mistaken for a tag', () => {
@@ -38,9 +41,9 @@ test('every service gets a sha reference and a fallback', () => {
     images: new Map([
       [
         'authentication',
-        'cjrutherford/optimistic_tanuki_authentication:latest',
+        'ghcr.io/cjrutherford/optimistic_tanuki_authentication:latest',
       ],
-      ['gateway', 'cjrutherford/optimistic_tanuki_gateway:latest'],
+      ['gateway', 'ghcr.io/cjrutherford/optimistic_tanuki_gateway:latest'],
     ]),
     shaTag: 'sha-abc1234',
     fallbackTag: 'main',
@@ -49,15 +52,16 @@ test('every service gets a sha reference and a fallback', () => {
   assert.deepEqual(plan, [
     {
       service: 'authentication',
-      repository: 'cjrutherford/optimistic_tanuki_authentication',
-      shaRef: 'cjrutherford/optimistic_tanuki_authentication:sha-abc1234',
-      fallbackRef: 'cjrutherford/optimistic_tanuki_authentication:main',
+      repository: 'ghcr.io/cjrutherford/optimistic_tanuki_authentication',
+      shaRef:
+        'ghcr.io/cjrutherford/optimistic_tanuki_authentication:sha-abc1234',
+      fallbackRef: 'ghcr.io/cjrutherford/optimistic_tanuki_authentication:main',
     },
     {
       service: 'gateway',
-      repository: 'cjrutherford/optimistic_tanuki_gateway',
-      shaRef: 'cjrutherford/optimistic_tanuki_gateway:sha-abc1234',
-      fallbackRef: 'cjrutherford/optimistic_tanuki_gateway:main',
+      repository: 'ghcr.io/cjrutherford/optimistic_tanuki_gateway',
+      shaRef: 'ghcr.io/cjrutherford/optimistic_tanuki_gateway:sha-abc1234',
+      fallbackRef: 'ghcr.io/cjrutherford/optimistic_tanuki_gateway:main',
     },
   ]);
 });
@@ -70,9 +74,9 @@ test('services the workflow builds locally are left out', () => {
       ['redis', 'redis:7'],
       [
         'oauth-provider',
-        'cjrutherford/optimistic_tanuki_oauth-provider:latest',
+        'ghcr.io/cjrutherford/optimistic_tanuki_oauth-provider:latest',
       ],
-      ['gateway', 'cjrutherford/optimistic_tanuki_gateway:latest'],
+      ['gateway', 'ghcr.io/cjrutherford/optimistic_tanuki_gateway:latest'],
     ]),
     shaTag: 'sha-abc1234',
     fallbackTag: 'main',
@@ -89,7 +93,7 @@ test('third-party fixed images are not rewritten to application SHA tags', () =>
     services: [...FIXED_IMAGES, 'gateway'],
     images: new Map([
       ['learning-runner-relay', 'nginx:1.27-alpine'],
-      ['gateway', 'cjrutherford/optimistic_tanuki_gateway:latest'],
+      ['gateway', 'ghcr.io/cjrutherford/optimistic_tanuki_gateway:latest'],
     ]),
     shaTag: 'sha-abc1234',
     fallbackTag: 'main',
@@ -108,7 +112,7 @@ test('a service with no image of its own is skipped', () => {
     images: new Map([
       [
         'learning-runner',
-        'cjrutherford/optimistic_tanuki_learning-runner:latest',
+        'ghcr.io/cjrutherford/optimistic_tanuki_learning-runner:latest',
       ],
     ]),
     shaTag: 'sha-abc1234',
@@ -125,8 +129,14 @@ test('services sharing one image are pulled once', () => {
   const plan = resolveE2eImages({
     services: ['permissions', 'permissions-seed'],
     images: new Map([
-      ['permissions', 'cjrutherford/optimistic_tanuki_permissions:latest'],
-      ['permissions-seed', 'cjrutherford/optimistic_tanuki_permissions:latest'],
+      [
+        'permissions',
+        'ghcr.io/cjrutherford/optimistic_tanuki_permissions:latest',
+      ],
+      [
+        'permissions-seed',
+        'ghcr.io/cjrutherford/optimistic_tanuki_permissions:latest',
+      ],
     ]),
     shaTag: 'sha-abc1234',
     fallbackTag: 'main',

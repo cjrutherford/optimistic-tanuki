@@ -40,8 +40,12 @@ test('Go catalog pins each published deployment image and preserves staging isol
       });
   const { apps } = JSON.parse(input);
   const names = apps.map((app) => app.imageName).sort();
-  assert.ok(names.includes('cjrutherford/optimistic_tanuki_compliance-audit'));
-  assert.ok(names.includes('cjrutherford/optimistic_tanuki_sanctuary-sync'));
+  assert.ok(
+    names.includes('ghcr.io/cjrutherford/optimistic_tanuki_compliance-audit')
+  );
+  assert.ok(
+    names.includes('ghcr.io/cjrutherford/optimistic_tanuki_sanctuary-sync')
+  );
   const { images, ...base } = yaml.load(fs.readFileSync(file, 'utf8'));
   assert.deepEqual(images.map((i) => i.name).sort(), names);
   for (const tag of ['sha-123abcd', 'sha-123abcd', 'sha-7654321']) {

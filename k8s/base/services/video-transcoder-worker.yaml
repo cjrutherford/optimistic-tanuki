@@ -15,7 +15,7 @@ spec:
     spec:
       containers:
         - name: video-transcoder-worker
-          image: cjrutherford/optimistic_tanuki_video-transcoder-worker:latest
+          image: ghcr.io/cjrutherford/optimistic_tanuki_video-transcoder-worker:latest
           imagePullPolicy: Always
           ports:
             - containerPort: 3023

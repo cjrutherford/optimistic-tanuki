@@ -46,7 +46,7 @@ mkdir -p "$K8S_BASE_DIR/clients"
 generate_service_deployment() {
     local name=$1
     local port=$2
-    local image_name="cjrutherford/optimistic_tanuki_${name}"
+    local image_name="ghcr.io/cjrutherford/optimistic_tanuki_${name}"
     
     cat > "$K8S_BASE_DIR/services/${name}.yaml" << EOF
 apiVersion: apps/v1
@@ -131,7 +131,7 @@ generate_client_deployment() {
     local name=$1
     local port=$2
     local container_port=$3
-    local image_name="cjrutherford/optimistic_tanuki_${name}"
+    local image_name="ghcr.io/cjrutherford/optimistic_tanuki_${name}"
     
     cat > "$K8S_BASE_DIR/clients/${name}.yaml" << EOF
 apiVersion: apps/v1

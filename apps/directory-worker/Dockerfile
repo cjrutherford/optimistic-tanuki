@@ -1,9 +1,9 @@
-FROM node:24-slim AS builder
+FROM mirror.gcr.io/library/node:24-slim AS builder
 WORKDIR /app
 COPY . .
 RUN corepack enable && corepack prepare pnpm@11.0.9 --activate && pnpm install --frozen-lockfile \
     && NX_DAEMON=false NX_ISOLATE_PLUGINS=false NX_NO_CLOUD=true pnpm exec nx build directory-worker
-FROM node:24-slim
+FROM mirror.gcr.io/library/node:24-slim
 WORKDIR /app
 ENV NODE_ENV=production
 RUN corepack enable && corepack prepare pnpm@11.0.9 --activate

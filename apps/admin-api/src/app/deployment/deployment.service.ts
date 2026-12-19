@@ -3,6 +3,7 @@ import * as fs from 'fs';
 import * as path from 'path';
 import { Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
+import { imageRegistryHost } from '../images/image-registry';
 
 export interface RolloutState {
   deploymentName: string;
@@ -206,7 +207,7 @@ export class DeploymentService {
       currentTag,
       latestTag: currentTag,
       updateAvailable: false,
-      registry: 'docker.io',
+      registry: imageRegistryHost(),
       image: `${imageOwner}/optimistic_tanuki_${serviceId}`,
       pattern: 'latest',
     }));

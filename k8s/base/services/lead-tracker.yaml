@@ -15,7 +15,7 @@ spec:
     spec:
       containers:
         - name: lead-tracker
-          image: cjrutherford/optimistic_tanuki_lead-tracker:latest
+          image: ghcr.io/cjrutherford/optimistic_tanuki_lead-tracker:latest
           imagePullPolicy: Always
           ports:
             - containerPort: 3020

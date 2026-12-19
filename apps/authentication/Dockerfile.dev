@@ -1,4 +1,4 @@
-FROM docker.io/node:24-alpine AS runner
+FROM mirror.gcr.io/library/node:24-alpine AS runner
 RUN apk add --no-cache dumb-init libc6-compat
 
 WORKDIR /usr/src/app

@@ -593,6 +593,6 @@ test('the fake OAuth provider has a stable image tag for batched isolated builds
 
   assert.match(
     compose,
-    /oauth-provider:\n(?:.*\n)*?\s+image: cjrutherford\/optimistic_tanuki_oauth-provider:\$\{E2E_IMAGE_TAG:-latest\}/
+    /oauth-provider:\n(?:.*\n)*?\s+image: \$\{IMAGE_REGISTRY:-ghcr\.io\/cjrutherford\}\/optimistic_tanuki_oauth-provider:\$\{E2E_IMAGE_TAG:-latest\}/
   );
 });

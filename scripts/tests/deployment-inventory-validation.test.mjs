@@ -37,10 +37,10 @@ test('validateDockerWorkflowMatrix accepts dynamic matrix workflows that resolve
 
 test('validateComposeImageNames allows extra compose-only images while requiring deployable images', () => {
   const errors = validateComposeImageNames(
-    ['cjrutherford/optimistic_tanuki_gateway'],
+    ['ghcr.io/cjrutherford/optimistic_tanuki_gateway'],
     [
-      'cjrutherford/optimistic_tanuki_business-configurator',
-      'cjrutherford/optimistic_tanuki_gateway',
+      'ghcr.io/cjrutherford/optimistic_tanuki_business-configurator',
+      'ghcr.io/cjrutherford/optimistic_tanuki_gateway',
     ]
   );
 
@@ -55,7 +55,7 @@ test('normalizeDeploymentInventory adds legacy aliases for camelCase inventory a
         buildAppId: 'gateway',
         composeServiceName: 'gateway',
         dockerfile: 'apps/gateway/Dockerfile',
-        imageName: 'cjrutherford/optimistic_tanuki_gateway',
+        imageName: 'ghcr.io/cjrutherford/optimistic_tanuki_gateway',
         k8sManifestPath: 'k8s/base/gateway.yaml',
       },
     ],
@@ -66,13 +66,13 @@ test('normalizeDeploymentInventory adds legacy aliases for camelCase inventory a
     buildAppId: 'gateway',
     composeServiceName: 'gateway',
     dockerfile: 'apps/gateway/Dockerfile',
-    imageName: 'cjrutherford/optimistic_tanuki_gateway',
+    imageName: 'ghcr.io/cjrutherford/optimistic_tanuki_gateway',
     k8sManifestPath: 'k8s/base/gateway.yaml',
     ID: 'gateway',
     BuildAppID: 'gateway',
     ComposeServiceName: 'gateway',
     Dockerfile: 'apps/gateway/Dockerfile',
-    ImageName: 'cjrutherford/optimistic_tanuki_gateway',
+    ImageName: 'ghcr.io/cjrutherford/optimistic_tanuki_gateway',
     K8sManifestPath: 'k8s/base/gateway.yaml',
   });
 });

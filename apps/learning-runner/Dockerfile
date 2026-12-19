@@ -1,4 +1,4 @@
-FROM node:24-alpine AS dependencies
+FROM mirror.gcr.io/library/node:24-alpine AS dependencies
 
 WORKDIR /usr/src/app
 
@@ -12,7 +12,7 @@ RUN corepack enable && \
     cp -R apps/learning-runner/node_modules/typescript/. \
       /opt/runner/typescript/
 
-FROM node:24-alpine
+FROM mirror.gcr.io/library/node:24-alpine
 
 RUN apk add --no-cache dumb-init go g++ rust cargo curl
 

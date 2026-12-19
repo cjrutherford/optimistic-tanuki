@@ -130,16 +130,18 @@ const composeContent = fs.readFileSync(
   path.join(repoRoot, 'docker-compose.yaml'),
   'utf8'
 );
+// Compose images take their registry from IMAGE_REGISTRY so a rollback to a
+// tag that only exists on Docker Hub works; the default must be GHCR.
 const composeImageMatches = [
   ...composeContent.matchAll(
-    /image:\s*(cjrutherford\/optimistic_tanuki_[^:\s]+)(?::([^\s]+))?/g
+    /image:\s*\$\{IMAGE_REGISTRY:-(ghcr\.io\/cjrutherford)\}\/(optimistic_tanuki_[^:\s]+)(?::([^\s]+))?/g
   ),
-];
+].map(([raw, registry, name, tag]) => [raw, registry + '/' + name, tag]);
 const composeImageNames = composeImageMatches.map((match) => match[1]);
 const invalidComposeImageTags = composeImageMatches
   .filter(([_, image, tag]) => {
     const expected =
-      image === 'cjrutherford/optimistic_tanuki_gateway'
+      image === 'ghcr.io/cjrutherford/optimistic_tanuki_gateway'
         ? '${GATEWAY_IMAGE_TAG:-${PRODUCTION_IMAGE_TAG:-latest}}'
         : '${PRODUCTION_IMAGE_TAG:-latest}';
     return tag !== expected;

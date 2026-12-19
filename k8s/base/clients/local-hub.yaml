@@ -15,7 +15,7 @@ spec:
     spec:
       containers:
         - name: local-hub
-          image: cjrutherford/optimistic_tanuki_local-hub:latest
+          image: ghcr.io/cjrutherford/optimistic_tanuki_local-hub:latest
           imagePullPolicy: Always
           ports:
             - containerPort: 4000

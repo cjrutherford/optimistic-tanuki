@@ -137,7 +137,7 @@ func (c *Catalog) initServices() {
 				ServiceType:  "ClusterIP",
 				Resources:    ResourceLimits{},
 			},
-			Image: ImageMetadata{Name: "cjrutherford/optimistic_tanuki_videos", Tag: "latest"},
+			Image: ImageMetadata{Name: "ghcr.io/cjrutherford/optimistic_tanuki_videos", Tag: "latest"},
 			Dependencies: []Dependency{
 				{ServiceID: "postgres", Required: true, Database: domain.InfraPostgres},
 				{ServiceID: "assets", Required: true},
@@ -169,7 +169,7 @@ func (c *Catalog) initServices() {
 				ServiceType:  "ClusterIP",
 				Resources:    ResourceLimits{},
 			},
-			Image:        ImageMetadata{Name: "cjrutherford/optimistic_tanuki_video-transcoder-worker", Tag: "latest"},
+			Image:        ImageMetadata{Name: "ghcr.io/cjrutherford/optimistic_tanuki_video-transcoder-worker", Tag: "latest"},
 			Dependencies: []Dependency{},
 		},
 		{
@@ -204,7 +204,7 @@ func (c *Catalog) initServices() {
 					Readiness: ProbeConfig{Path: "/api/mcp/sse", Port: 3000, Initial: 30, Period: 5},
 				},
 			},
-			Image: ImageMetadata{Name: "cjrutherford/optimistic_tanuki_gateway", Tag: "latest"},
+			Image: ImageMetadata{Name: "ghcr.io/cjrutherford/optimistic_tanuki_gateway", Tag: "latest"},
 			Dependencies: []Dependency{
 				{ServiceID: "authentication", Required: true},
 				{ServiceID: "profile", Required: false},
@@ -252,7 +252,7 @@ func (c *Catalog) initServices() {
 					Limits:   MemoryCPU{Memory: "512Mi", CPU: "500m"},
 				},
 			},
-			Image: ImageMetadata{Name: "cjrutherford/optimistic_tanuki_authentication", Tag: "latest"},
+			Image: ImageMetadata{Name: "ghcr.io/cjrutherford/optimistic_tanuki_authentication", Tag: "latest"},
 			Dependencies: []Dependency{
 				{ServiceID: "postgres", Required: true, Database: domain.InfraPostgres},
 			},
@@ -275,7 +275,7 @@ func (c *Catalog) initServices() {
 				ServiceType:  "ClusterIP",
 				Resources:    ResourceLimits{},
 			},
-			Image: ImageMetadata{Name: "cjrutherford/optimistic_tanuki_profile", Tag: "latest"},
+			Image: ImageMetadata{Name: "ghcr.io/cjrutherford/optimistic_tanuki_profile", Tag: "latest"},
 			Dependencies: []Dependency{
 				{ServiceID: "postgres", Required: true, Database: domain.InfraPostgres},
 			},
@@ -298,7 +298,7 @@ func (c *Catalog) initServices() {
 				ServiceType:  "ClusterIP",
 				Resources:    ResourceLimits{},
 			},
-			Image: ImageMetadata{Name: "cjrutherford/optimistic_tanuki_social", Tag: "latest"},
+			Image: ImageMetadata{Name: "ghcr.io/cjrutherford/optimistic_tanuki_social", Tag: "latest"},
 			Dependencies: []Dependency{
 				{ServiceID: "postgres", Required: true, Database: domain.InfraPostgres},
 			},
@@ -321,7 +321,7 @@ func (c *Catalog) initServices() {
 				ServiceType:  "ClusterIP",
 				Resources:    ResourceLimits{},
 			},
-			Image: ImageMetadata{Name: "cjrutherford/optimistic_tanuki_app-configurator", Tag: "latest"},
+			Image: ImageMetadata{Name: "ghcr.io/cjrutherford/optimistic_tanuki_app-configurator", Tag: "latest"},
 			Dependencies: []Dependency{
 				{ServiceID: "postgres", Required: true, Database: domain.InfraPostgres},
 				{ServiceID: "redis", Required: true, Database: domain.InfraRedis},
@@ -355,7 +355,7 @@ func (c *Catalog) initServices() {
 				EnvFrom:      []string{"DB_HOST", "DB_PORT", "DB_USER", "DB_PASSWORD", "DB_NAME"},
 				Resources:    ResourceLimits{},
 			},
-			Image: ImageMetadata{Name: "cjrutherford/optimistic_tanuki_system-configurator-api", Tag: "latest"},
+			Image: ImageMetadata{Name: "ghcr.io/cjrutherford/optimistic_tanuki_system-configurator-api", Tag: "latest"},
 			Dependencies: []Dependency{
 				{ServiceID: "postgres", Required: true, Database: domain.InfraPostgres},
 			},
@@ -378,7 +378,7 @@ func (c *Catalog) initServices() {
 				ServiceType:  "ClusterIP",
 				Resources:    ResourceLimits{},
 			},
-			Image: ImageMetadata{Name: "cjrutherford/optimistic_tanuki_chat-collector", Tag: "latest"},
+			Image: ImageMetadata{Name: "ghcr.io/cjrutherford/optimistic_tanuki_chat-collector", Tag: "latest"},
 			Dependencies: []Dependency{
 				{ServiceID: "postgres", Required: true, Database: domain.InfraPostgres},
 			},
@@ -404,7 +404,7 @@ func (c *Catalog) initServices() {
 				ServiceType:  "ClusterIP",
 				Resources:    ResourceLimits{},
 			},
-			Image: ImageMetadata{Name: "cjrutherford/optimistic_tanuki_assets", Tag: "latest"},
+			Image: ImageMetadata{Name: "ghcr.io/cjrutherford/optimistic_tanuki_assets", Tag: "latest"},
 			Dependencies: []Dependency{
 				{ServiceID: "postgres", Required: true, Database: domain.InfraPostgres},
 			},
@@ -427,7 +427,7 @@ func (c *Catalog) initServices() {
 				ServiceType:  "ClusterIP",
 				Resources:    ResourceLimits{},
 			},
-			Image: ImageMetadata{Name: "cjrutherford/optimistic_tanuki_ai-orchestrator", Tag: "latest"},
+			Image: ImageMetadata{Name: "ghcr.io/cjrutherford/optimistic_tanuki_ai-orchestrator", Tag: "latest"},
 			Dependencies: []Dependency{
 				{ServiceID: "postgres", Required: true, Database: domain.InfraPostgres},
 				{ServiceID: "prompt-proxy", Required: false},
@@ -452,7 +452,7 @@ func (c *Catalog) initServices() {
 				ServiceType:  "ClusterIP",
 				Resources:    ResourceLimits{},
 			},
-			Image: ImageMetadata{Name: "cjrutherford/optimistic_tanuki_prompt-proxy", Tag: "latest"},
+			Image: ImageMetadata{Name: "ghcr.io/cjrutherford/optimistic_tanuki_prompt-proxy", Tag: "latest"},
 			Dependencies: []Dependency{
 				{ServiceID: "postgres", Required: true, Database: domain.InfraPostgres},
 			},
@@ -475,7 +475,7 @@ func (c *Catalog) initServices() {
 				ServiceType:  "ClusterIP",
 				Resources:    ResourceLimits{},
 			},
-			Image: ImageMetadata{Name: "cjrutherford/optimistic_tanuki_telos-docs-service", Tag: "latest"},
+			Image: ImageMetadata{Name: "ghcr.io/cjrutherford/optimistic_tanuki_telos-docs-service", Tag: "latest"},
 			Dependencies: []Dependency{
 				{ServiceID: "postgres", Required: true, Database: domain.InfraPostgres},
 			},
@@ -498,7 +498,7 @@ func (c *Catalog) initServices() {
 				ServiceType:  "ClusterIP",
 				Resources:    ResourceLimits{},
 			},
-			Image: ImageMetadata{Name: "cjrutherford/optimistic_tanuki_blogging", Tag: "latest"},
+			Image: ImageMetadata{Name: "ghcr.io/cjrutherford/optimistic_tanuki_blogging", Tag: "latest"},
 			Dependencies: []Dependency{
 				{ServiceID: "postgres", Required: true, Database: domain.InfraPostgres},
 			},
@@ -521,7 +521,7 @@ func (c *Catalog) initServices() {
 				ServiceType:  "ClusterIP",
 				Resources:    ResourceLimits{},
 			},
-			Image: ImageMetadata{Name: "cjrutherford/optimistic_tanuki_permissions", Tag: "latest"},
+			Image: ImageMetadata{Name: "ghcr.io/cjrutherford/optimistic_tanuki_permissions", Tag: "latest"},
 			Dependencies: []Dependency{
 				{ServiceID: "postgres", Required: true, Database: domain.InfraPostgres},
 			},
@@ -544,7 +544,7 @@ func (c *Catalog) initServices() {
 				ServiceType:  "ClusterIP",
 				Resources:    ResourceLimits{},
 			},
-			Image: ImageMetadata{Name: "cjrutherford/optimistic_tanuki_project-planning", Tag: "latest"},
+			Image: ImageMetadata{Name: "ghcr.io/cjrutherford/optimistic_tanuki_project-planning", Tag: "latest"},
 			Dependencies: []Dependency{
 				{ServiceID: "postgres", Required: true, Database: domain.InfraPostgres},
 			},
@@ -567,7 +567,7 @@ func (c *Catalog) initServices() {
 				ServiceType:  "ClusterIP",
 				Resources:    ResourceLimits{},
 			},
-			Image: ImageMetadata{Name: "cjrutherford/optimistic_tanuki_forum", Tag: "latest"},
+			Image: ImageMetadata{Name: "ghcr.io/cjrutherford/optimistic_tanuki_forum", Tag: "latest"},
 			Dependencies: []Dependency{
 				{ServiceID: "postgres", Required: true, Database: domain.InfraPostgres},
 			},
@@ -590,7 +590,7 @@ func (c *Catalog) initServices() {
 				ServiceType:  "ClusterIP",
 				Resources:    ResourceLimits{},
 			},
-			Image: ImageMetadata{Name: "cjrutherford/optimistic_tanuki_wellness", Tag: "latest"},
+			Image: ImageMetadata{Name: "ghcr.io/cjrutherford/optimistic_tanuki_wellness", Tag: "latest"},
 			Dependencies: []Dependency{
 				{ServiceID: "postgres", Required: true, Database: domain.InfraPostgres},
 			},
@@ -613,7 +613,7 @@ func (c *Catalog) initServices() {
 				ServiceType:  "ClusterIP",
 				Resources:    ResourceLimits{},
 			},
-			Image: ImageMetadata{Name: "cjrutherford/optimistic_tanuki_classifieds", Tag: "latest"},
+			Image: ImageMetadata{Name: "ghcr.io/cjrutherford/optimistic_tanuki_classifieds", Tag: "latest"},
 			Dependencies: []Dependency{
 				{ServiceID: "postgres", Required: true, Database: domain.InfraPostgres},
 			},
@@ -641,7 +641,7 @@ func (c *Catalog) initServices() {
 				ServiceType:  "ClusterIP",
 				Resources:    ResourceLimits{},
 			},
-			Image: ImageMetadata{Name: "cjrutherford/optimistic_tanuki_civic", Tag: "latest"},
+			Image: ImageMetadata{Name: "ghcr.io/cjrutherford/optimistic_tanuki_civic", Tag: "latest"},
 			Dependencies: []Dependency{
 				{ServiceID: "postgres", Required: true, Database: domain.InfraPostgres},
 			},
@@ -672,7 +672,7 @@ func (c *Catalog) initServices() {
 				ServiceType:  "ClusterIP",
 				Resources:    ResourceLimits{},
 			},
-			Image: ImageMetadata{Name: "cjrutherford/optimistic_tanuki_civic-briefing", Tag: "latest"},
+			Image: ImageMetadata{Name: "ghcr.io/cjrutherford/optimistic_tanuki_civic-briefing", Tag: "latest"},
 			Dependencies: []Dependency{
 				{ServiceID: "postgres", Required: true, Database: domain.InfraPostgres},
 				{ServiceID: "clamav", Required: true},
@@ -706,7 +706,7 @@ func (c *Catalog) initServices() {
 				ServiceType:  "ClusterIP",
 				Resources:    ResourceLimits{},
 			},
-			Image: ImageMetadata{Name: "cjrutherford/optimistic_tanuki_civic-contributions", Tag: "latest"},
+			Image: ImageMetadata{Name: "ghcr.io/cjrutherford/optimistic_tanuki_civic-contributions", Tag: "latest"},
 			Dependencies: []Dependency{
 				{ServiceID: "postgres", Required: true, Database: domain.InfraPostgres},
 				{ServiceID: "clamav", Required: true},
@@ -742,7 +742,7 @@ func (c *Catalog) initServices() {
 					Readiness: ProbeConfig{Port: 3016, Initial: 10, Period: 5},
 				},
 			},
-			Image: ImageMetadata{Name: "cjrutherford/optimistic_tanuki_finance", Tag: "latest"},
+			Image: ImageMetadata{Name: "ghcr.io/cjrutherford/optimistic_tanuki_finance", Tag: "latest"},
 			Dependencies: []Dependency{
 				{ServiceID: "postgres", Required: true, Database: domain.InfraPostgres},
 			},
@@ -777,7 +777,7 @@ func (c *Catalog) initServices() {
 					Readiness: ProbeConfig{Port: 3025, Initial: 10, Period: 5},
 				},
 			},
-			Image: ImageMetadata{Name: "cjrutherford/optimistic_tanuki_compliance-audit", Tag: "latest"},
+			Image: ImageMetadata{Name: "ghcr.io/cjrutherford/optimistic_tanuki_compliance-audit", Tag: "latest"},
 			Dependencies: []Dependency{
 				{ServiceID: "postgres", Required: true, Database: domain.InfraPostgres},
 			},
@@ -810,7 +810,7 @@ func (c *Catalog) initServices() {
 					Readiness: ProbeConfig{Port: 3030, Initial: 10, Period: 5},
 				},
 			},
-			Image: ImageMetadata{Name: "cjrutherford/optimistic_tanuki_statocyst", Tag: "latest"},
+			Image: ImageMetadata{Name: "ghcr.io/cjrutherford/optimistic_tanuki_statocyst", Tag: "latest"},
 			Dependencies: []Dependency{
 				{ServiceID: "postgres", Required: true, Database: domain.InfraPostgres},
 			},
@@ -844,7 +844,7 @@ func (c *Catalog) initServices() {
 					Readiness: ProbeConfig{Port: 3031, Initial: 10, Period: 5},
 				},
 			},
-			Image: ImageMetadata{Name: "cjrutherford/optimistic_tanuki_sanctuary-sync", Tag: "latest"},
+			Image: ImageMetadata{Name: "ghcr.io/cjrutherford/optimistic_tanuki_sanctuary-sync", Tag: "latest"},
 			Dependencies: []Dependency{
 				{ServiceID: "postgres", Required: true, Database: domain.InfraPostgres},
 			},
@@ -867,7 +867,7 @@ func (c *Catalog) initServices() {
 				ServiceType:  "ClusterIP",
 				Resources:    ResourceLimits{},
 			},
-			Image: ImageMetadata{Name: "cjrutherford/optimistic_tanuki_payments", Tag: "latest"},
+			Image: ImageMetadata{Name: "ghcr.io/cjrutherford/optimistic_tanuki_payments", Tag: "latest"},
 			Dependencies: []Dependency{
 				{ServiceID: "postgres", Required: true, Database: domain.InfraPostgres},
 			},
@@ -890,7 +890,7 @@ func (c *Catalog) initServices() {
 				ServiceType:  "ClusterIP",
 				Resources:    ResourceLimits{},
 			},
-			Image: ImageMetadata{Name: "cjrutherford/optimistic_tanuki_store", Tag: "latest"},
+			Image: ImageMetadata{Name: "ghcr.io/cjrutherford/optimistic_tanuki_store", Tag: "latest"},
 			Dependencies: []Dependency{
 				{ServiceID: "postgres", Required: true, Database: domain.InfraPostgres},
 			},
@@ -913,7 +913,7 @@ func (c *Catalog) initServices() {
 				ServiceType:  "ClusterIP",
 				Resources:    ResourceLimits{},
 			},
-			Image: ImageMetadata{Name: "cjrutherford/optimistic_tanuki_lead-tracker", Tag: "latest"},
+			Image: ImageMetadata{Name: "ghcr.io/cjrutherford/optimistic_tanuki_lead-tracker", Tag: "latest"},
 			Dependencies: []Dependency{
 				{ServiceID: "postgres", Required: true, Database: domain.InfraPostgres},
 			},
@@ -939,7 +939,7 @@ func (c *Catalog) initServices() {
 				ServiceType:  "ClusterIP",
 				Resources:    ResourceLimits{},
 			},
-			Image: ImageMetadata{Name: "cjrutherford/optimistic_tanuki_learning-service", Tag: "latest"},
+			Image: ImageMetadata{Name: "ghcr.io/cjrutherford/optimistic_tanuki_learning-service", Tag: "latest"},
 			Dependencies: []Dependency{
 				{ServiceID: "postgres", Required: true, Database: domain.InfraPostgres},
 				{ServiceID: "learning-runner", Required: true},
@@ -990,7 +990,7 @@ func (c *Catalog) initServices() {
 				InternalNetwork: "learning-internal",
 				IngressFrom:     []string{"learning-service"},
 			},
-			Image: ImageMetadata{Name: "cjrutherford/optimistic_tanuki_learning-runner", Tag: "latest"},
+			Image: ImageMetadata{Name: "ghcr.io/cjrutherford/optimistic_tanuki_learning-runner", Tag: "latest"},
 		},
 		{
 			ID:          "admin-api",
@@ -1030,7 +1030,7 @@ func (c *Catalog) initServices() {
 					Readiness: ProbeConfig{Port: 8098, Initial: 10, Period: 5},
 				},
 			},
-			Image: ImageMetadata{Name: "cjrutherford/optimistic_tanuki_admin-api", Tag: "latest"},
+			Image: ImageMetadata{Name: "ghcr.io/cjrutherford/optimistic_tanuki_admin-api", Tag: "latest"},
 			Dependencies: []Dependency{
 				{ServiceID: "gateway", Required: true},
 				{ServiceID: "authentication", Required: true},
@@ -1067,7 +1067,7 @@ func (c *Catalog) initClients() {
 				ServiceType:  "ClusterIP",
 				Resources:    ResourceLimits{},
 			},
-			Image: ImageMetadata{Name: "cjrutherford/optimistic_tanuki_client-interface", Tag: "latest"},
+			Image: ImageMetadata{Name: "ghcr.io/cjrutherford/optimistic_tanuki_client-interface", Tag: "latest"},
 			Dependencies: []Dependency{
 				{ServiceID: "gateway", Required: true, ServicePoint: true},
 			},
@@ -1091,7 +1091,7 @@ func (c *Catalog) initClients() {
 				ServiceType:  "ClusterIP",
 				Resources:    ResourceLimits{},
 			},
-			Image: ImageMetadata{Name: "cjrutherford/optimistic_tanuki_forgeofwill", Tag: "latest"},
+			Image: ImageMetadata{Name: "ghcr.io/cjrutherford/optimistic_tanuki_forgeofwill", Tag: "latest"},
 			Dependencies: []Dependency{
 				{ServiceID: "gateway", Required: true, ServicePoint: true},
 			},
@@ -1115,7 +1115,7 @@ func (c *Catalog) initClients() {
 				ServiceType:  "ClusterIP",
 				Resources:    ResourceLimits{},
 			},
-			Image: ImageMetadata{Name: "cjrutherford/optimistic_tanuki_digital-homestead", Tag: "latest"},
+			Image: ImageMetadata{Name: "ghcr.io/cjrutherford/optimistic_tanuki_digital-homestead", Tag: "latest"},
 			Dependencies: []Dependency{
 				{ServiceID: "gateway", Required: true, ServicePoint: true},
 			},
@@ -1139,7 +1139,7 @@ func (c *Catalog) initClients() {
 				ServiceType:  "ClusterIP",
 				Resources:    ResourceLimits{},
 			},
-			Image: ImageMetadata{Name: "cjrutherford/optimistic_tanuki_hai", Tag: "latest"},
+			Image: ImageMetadata{Name: "ghcr.io/cjrutherford/optimistic_tanuki_hai", Tag: "latest"},
 			Dependencies: []Dependency{
 				{ServiceID: "gateway", Required: true, ServicePoint: true},
 			},
@@ -1163,7 +1163,7 @@ func (c *Catalog) initClients() {
 				ServiceType:  "ClusterIP",
 				Resources:    ResourceLimits{},
 			},
-			Image: ImageMetadata{Name: "cjrutherford/optimistic_tanuki_christopherrutherford-net", Tag: "latest"},
+			Image: ImageMetadata{Name: "ghcr.io/cjrutherford/optimistic_tanuki_christopherrutherford-net", Tag: "latest"},
 			Dependencies: []Dependency{
 				{ServiceID: "gateway", Required: true, ServicePoint: true},
 			},
@@ -1190,7 +1190,7 @@ func (c *Catalog) initClients() {
 				ServiceType:  "LoadBalancer",
 				Resources:    ResourceLimits{},
 			},
-			Image: ImageMetadata{Name: "cjrutherford/optimistic_tanuki_business-site", Tag: "latest"},
+			Image: ImageMetadata{Name: "ghcr.io/cjrutherford/optimistic_tanuki_business-site", Tag: "latest"},
 			Dependencies: []Dependency{
 				{ServiceID: "gateway", Required: true, ServicePoint: true},
 			},
@@ -1213,7 +1213,7 @@ func (c *Catalog) initClients() {
 				ServiceType:  "ClusterIP",
 				Resources:    ResourceLimits{},
 			},
-			Image: ImageMetadata{Name: "cjrutherford/optimistic_tanuki_owner-console", Tag: "latest"},
+			Image: ImageMetadata{Name: "ghcr.io/cjrutherford/optimistic_tanuki_owner-console", Tag: "latest"},
 			Dependencies: []Dependency{
 				{ServiceID: "gateway", Required: true, ServicePoint: true},
 			},
@@ -1247,7 +1247,7 @@ func (c *Catalog) initClients() {
 					Readiness: ProbeConfig{Port: 4000, Initial: 10, Period: 5},
 				},
 			},
-			Image: ImageMetadata{Name: "cjrutherford/optimistic_tanuki_fin-commander", Tag: "latest"},
+			Image: ImageMetadata{Name: "ghcr.io/cjrutherford/optimistic_tanuki_fin-commander", Tag: "latest"},
 			Dependencies: []Dependency{
 				{ServiceID: "gateway", Required: true, ServicePoint: true},
 			},
@@ -1274,7 +1274,7 @@ func (c *Catalog) initClients() {
 				ServiceType:  "ClusterIP",
 				Resources:    ResourceLimits{},
 			},
-			Image: ImageMetadata{Name: "cjrutherford/optimistic_tanuki_marketing-generator", Tag: "latest"},
+			Image: ImageMetadata{Name: "ghcr.io/cjrutherford/optimistic_tanuki_marketing-generator", Tag: "latest"},
 			Dependencies: []Dependency{
 				{ServiceID: "gateway", Required: true, ServicePoint: true},
 			},
@@ -1308,7 +1308,7 @@ func (c *Catalog) initClients() {
 					Readiness: ProbeConfig{Port: 4000, Initial: 10, Period: 5},
 				},
 			},
-			Image: ImageMetadata{Name: "cjrutherford/optimistic_tanuki_ui-playground", Tag: "latest"},
+			Image: ImageMetadata{Name: "ghcr.io/cjrutherford/optimistic_tanuki_ui-playground", Tag: "latest"},
 			Dependencies: []Dependency{
 				{ServiceID: "gateway", Required: true, ServicePoint: true},
 			},
@@ -1331,7 +1331,7 @@ func (c *Catalog) initClients() {
 				ServiceType:  "ClusterIP",
 				Resources:    ResourceLimits{},
 			},
-			Image: ImageMetadata{Name: "cjrutherford/optimistic_tanuki_store-client", Tag: "latest"},
+			Image: ImageMetadata{Name: "ghcr.io/cjrutherford/optimistic_tanuki_store-client", Tag: "latest"},
 			Dependencies: []Dependency{
 				{ServiceID: "gateway", Required: true, ServicePoint: true},
 			},
@@ -1354,7 +1354,7 @@ func (c *Catalog) initClients() {
 				ServiceType:  "ClusterIP",
 				Resources:    ResourceLimits{},
 			},
-			Image: ImageMetadata{Name: "cjrutherford/optimistic_tanuki_configurable-client", Tag: "latest"},
+			Image: ImageMetadata{Name: "ghcr.io/cjrutherford/optimistic_tanuki_configurable-client", Tag: "latest"},
 			Dependencies: []Dependency{
 				{ServiceID: "gateway", Required: true, ServicePoint: true},
 				{ServiceID: "app-configurator", Required: false},
@@ -1382,7 +1382,7 @@ func (c *Catalog) initClients() {
 				ServiceType:  "ClusterIP",
 				Resources:    ResourceLimits{},
 			},
-			Image: ImageMetadata{Name: "cjrutherford/optimistic_tanuki_system-configurator", Tag: "latest"},
+			Image: ImageMetadata{Name: "ghcr.io/cjrutherford/optimistic_tanuki_system-configurator", Tag: "latest"},
 			Dependencies: []Dependency{
 				{ServiceID: "gateway", Required: true, ServicePoint: true},
 				{ServiceID: "system-configurator-api", Required: false},
@@ -1406,7 +1406,7 @@ func (c *Catalog) initClients() {
 				ServiceType:  "ClusterIP",
 				Resources:    ResourceLimits{},
 			},
-			Image: ImageMetadata{Name: "cjrutherford/optimistic_tanuki_d6", Tag: "latest"},
+			Image: ImageMetadata{Name: "ghcr.io/cjrutherford/optimistic_tanuki_d6", Tag: "latest"},
 			Dependencies: []Dependency{
 				{ServiceID: "gateway", Required: true, ServicePoint: true},
 			},
@@ -1433,7 +1433,7 @@ func (c *Catalog) initClients() {
 				ServiceType:  "ClusterIP",
 				Resources:    ResourceLimits{},
 			},
-			Image: ImageMetadata{Name: "cjrutherford/optimistic_tanuki_local-hub", Tag: "latest"},
+			Image: ImageMetadata{Name: "ghcr.io/cjrutherford/optimistic_tanuki_local-hub", Tag: "latest"},
 			Dependencies: []Dependency{
 				{ServiceID: "gateway", Required: true, ServicePoint: true},
 			},
@@ -1460,7 +1460,7 @@ func (c *Catalog) initClients() {
 				ServiceType:  "LoadBalancer",
 				Resources:    ResourceLimits{},
 			},
-			Image: ImageMetadata{Name: "cjrutherford/optimistic_tanuki_video-client", Tag: "latest"},
+			Image: ImageMetadata{Name: "ghcr.io/cjrutherford/optimistic_tanuki_video-client", Tag: "latest"},
 			Dependencies: []Dependency{
 				{ServiceID: "gateway", Required: true, ServicePoint: true},
 				{ServiceID: "videos", Required: false},
@@ -1484,7 +1484,7 @@ func (c *Catalog) initClients() {
 				ServiceType:  "ClusterIP",
 				Resources:    ResourceLimits{},
 			},
-			Image: ImageMetadata{Name: "cjrutherford/optimistic_tanuki_leads-app", Tag: "latest"},
+			Image: ImageMetadata{Name: "ghcr.io/cjrutherford/optimistic_tanuki_leads-app", Tag: "latest"},
 			Dependencies: []Dependency{
 				{ServiceID: "gateway", Required: true, ServicePoint: true},
 			},
@@ -1511,7 +1511,7 @@ func (c *Catalog) initClients() {
 				ServiceType:  "ClusterIP",
 				Resources:    ResourceLimits{},
 			},
-			Image: ImageMetadata{Name: "cjrutherford/optimistic_tanuki_learning", Tag: "latest"},
+			Image: ImageMetadata{Name: "ghcr.io/cjrutherford/optimistic_tanuki_learning", Tag: "latest"},
 			Dependencies: []Dependency{
 				{ServiceID: "gateway", Required: true, ServicePoint: true},
 				{ServiceID: "learning-service", Required: true},

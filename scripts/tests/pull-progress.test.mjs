@@ -40,7 +40,7 @@ test('formatDuration renders mm:ss', () => {
 
 test('shortName strips registry, tag and product prefix', () => {
   assert.equal(
-    shortName('cjrutherford/optimistic_tanuki_assets:sha-a97ff1f'),
+    shortName('ghcr.io/cjrutherford/optimistic_tanuki_assets:sha-a97ff1f'),
     'assets'
   );
   assert.equal(shortName('postgres:17'), 'postgres');
@@ -105,7 +105,7 @@ test('applyMessage aggregates layer bytes and counts completions once', () => {
 
 test('statusLine shows image counter, bar, name and bytes', () => {
   const state = createProgress(
-    'cjrutherford/optimistic_tanuki_assets:sha-a97ff1f',
+    'ghcr.io/cjrutherford/optimistic_tanuki_assets:sha-a97ff1f',
     3,
     12
   );
@@ -133,7 +133,7 @@ test('applyMessage surfaces errors and up-to-date status', () => {
 
 test('preparingLine reports the registry phase and queued layers', () => {
   const state = createProgress(
-    'cjrutherford/optimistic_tanuki_gateway:sha-a97ff1f',
+    'ghcr.io/cjrutherford/optimistic_tanuki_gateway:sha-a97ff1f',
     3,
     35
   );
