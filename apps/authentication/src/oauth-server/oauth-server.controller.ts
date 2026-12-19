@@ -46,7 +46,10 @@ export class OAuthServerController {
   }
 
   @MessagePattern({ cmd: AuthCommands.OAuthServerDeviceCode })
-  deviceCode(@Payload() data: { client_id?: unknown; client_name?: unknown }) {
+  deviceCode(
+    @Payload()
+    data: Parameters<OAuthServerService['createDeviceCode']>[0]
+  ) {
     return this.oauth.createDeviceCode(data ?? {});
   }
 
@@ -62,6 +65,8 @@ export class OAuthServerController {
       user_code?: unknown;
       userId?: unknown;
       approve?: unknown;
+      owner?: unknown;
+      listed?: unknown;
     }
   ) {
     return this.oauth.decideDeviceCode(data ?? {});

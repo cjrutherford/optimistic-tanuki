@@ -14,7 +14,7 @@ paths:
   /settings:
     post:
       security: [{ ot: [] }]
-      description: OT settings uses its verified session or access token. Registration requires the owner's public HTTPS challenge.
+      description: OT settings uses its verified session or access token. Registration requires the owner's public HTTPS challenge. The register action is deprecated in favour of pairing and stays for one release.
       requestBody:
         required: true
         content:
@@ -96,6 +96,13 @@ paths:
         '410':
           { description: Stop syncing this grant and retain the local copy }
         '426': { description: Unsupported protocol }
+  /disconnect:
+    post:
+      security: [{ installation: [] }]
+      description: A paired server disconnects itself. Sign a JWT with the tuner-admin audience. The installation is revoked and its origin and key are released. Send an empty JSON object.
+      responses:
+        '201': { description: 'Installation revoked, `{ ok: true }`' }
+        '403': { description: Missing, invalid or replayed proof }
   /inbox:
     get: &posts
       parameters:
@@ -165,4 +172,35 @@ components:
     installation:
       type: http
       scheme: bearer
-      description: EdDSA JWT with installation kid and iss, unique jti, tuner-sync audience and 30 second lifetime.
+      description: EdDSA JWT with installation kid and iss, unique jti, tuner-sync (or tuner-admin for disconnect) audience and 30 second lifetime.
+# Pairing (OAuth endpoints, not under /api/tuner/v1)
+#
+# A Tuner Daemon connects by pairing, with client_id `tuner-daemon` and install=1.
+# Every request carries `proof`: a compact EdDSA JWS signed by the installation key
+# with aud `tuner-pair`, iss the OT issuer origin, origin (empty for LAN-only),
+# public_key, nonce (>= 128 bits, single use), iat and exp (exp - iat <= 60 s).
+# Token requests also carry code_hash, the base64url SHA-256 of the device_code or code.
+#
+# POST /api/oauth/device/code (form-encoded)
+#   client_id=tuner-daemon, install=1, client_name (<= 64), origin (optional),
+#   public_key (base64url raw Ed25519), proof, listed (true|false)
+#   -> device_code, user_code, verification_uri, verification_uri_complete,
+#      expires_in 600, interval 5
+# GET /api/oauth/authorize
+#   response_type=code, client_id=tuner-daemon, install=1,
+#   redirect_uri = origin + /api/ot/connect/callback (origin must be https),
+#   state, code_challenge (S256), client_name, origin, public_key, listed, proof
+#   -> redirects back with code and state, or error=access_denied
+# POST /api/oauth/token
+#   grant_type=urn:ietf:params:oauth:grant-type:device_code (device_code) or
+#   authorization_code (code, code_verifier, redirect_uri), plus client_id and proof
+#   -> device errors authorization_pending, slow_down, access_denied, expired_token
+#   -> success, with no access or refresh token:
+#      { token_type: tuner_installation,
+#        installation: { server_id, issuer, origin, listed, owner: { handle } } }
+#
+# The approver sees the server name, origin (or "home network only"), the key
+# fingerprint (first 16 hex characters of SHA-256 of the raw key, grouped 4-4-4-4)
+# and chooses Listed or Unlisted. Listed needs OT to fetch {origin}/api/ot/key and
+# read a matching public_key. One installation per public key. An origin owned by a
+# different account is refused. The same owner re-pairing replaces the old record.

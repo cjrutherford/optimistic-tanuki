@@ -164,31 +164,100 @@ export const deviceEntryPage = (opts: {
       `<button type="submit">Continue</button></form>`
   );
 
+/** What the approver of a Tuner Daemon pairing sees, from either flow. */
+export interface PairingView {
+  name: string;
+  /** '' for a server on a home network only. */
+  origin: string;
+  fingerprint: string;
+  /** The listing the server's admin asked for. */
+  listed: boolean;
+}
+
+const pairingBlock = (p: PairingView): string =>
+  `<p>Server name: <strong>${escapeHtml(p.name)}</strong></p>` +
+  `<p>Address: <strong>${
+    p.origin ? escapeHtml(p.origin) : 'home network only'
+  }</strong></p>` +
+  `<p>Key fingerprint: <strong>${escapeHtml(
+    p.fingerprint
+  )}</strong><br><small>It should match the fingerprint shown on the server&#39;s admin page.</small></p>` +
+  (p.origin
+    ? `<label for="listed">Directory listing</label>` +
+      `<select id="listed" name="listed" style="width:100%;padding:.5rem;font:inherit">` +
+      `<option value="false"${p.listed ? '' : ' selected'}>Unlisted</option>` +
+      `<option value="true"${
+        p.listed ? ' selected' : ''
+      }>Listed</option></select>` +
+      `<p><small>Listed servers can be found by other Optimistic Tanuki users. We check that the server can be reached over HTTPS.</small></p>`
+    : `<p><small>This server will not be listed.</small></p>`) +
+  '<p>Approving links this server to your account. Sync continues until you disconnect it.</p>';
+
+export const tunerPairPage = (opts: {
+  theme: PageTheme;
+  action: string;
+  csrf: string;
+  pairing: PairingView;
+  error?: string;
+}): string =>
+  shell(
+    opts.theme,
+    'Connect a Tuner Daemon server',
+    `<h1>Connect this server?</h1>` +
+      errorBox(opts.error) +
+      pairingBlock(opts.pairing) +
+      `<form method="post" action="${escapeHtml(opts.action)}">` +
+      `<input type="hidden" name="csrf" value="${escapeHtml(opts.csrf)}">` +
+      `<button type="submit" name="decision" value="approve">Approve</button>` +
+      `<button type="submit" name="decision" value="deny">Deny</button></form>`
+  );
+
 export const deviceConfirmPage = (opts: {
   theme: PageTheme;
   action: string;
   csrf: string;
   userCode: string;
   clientName: string;
+  /** Tuner Daemon pairing; Statocyst approvals leave this unset. */
+  pairing?: PairingView;
+  error?: string;
 }): string =>
-  shell(
-    opts.theme,
-    'Approve device',
-    `<h1>Approve Jellyfin server &#39;${escapeHtml(
-      opts.clientName
-    )}&#39;?</h1>` +
-      `<p>Only approve if you started this on your own device and the code is ` +
-      `<strong>${escapeHtml(
-        opts.userCode
-      )}</strong>. Approving links it to your account.</p>` +
-      `<form method="post" action="${escapeHtml(opts.action)}">` +
-      `<input type="hidden" name="csrf" value="${escapeHtml(opts.csrf)}">` +
-      `<input type="hidden" name="user_code" value="${escapeHtml(
-        opts.userCode
-      )}">` +
-      `<button type="submit" name="decision" value="approve">Approve</button>` +
-      `<button type="submit" name="decision" value="deny">Deny</button></form>`
-  );
+  opts.pairing
+    ? shell(
+        opts.theme,
+        'Approve device',
+        `<h1>Connect this server?</h1>` +
+          errorBox(opts.error) +
+          `<p>Only approve if you started this on your own server and the code is ` +
+          `<strong>${escapeHtml(opts.userCode)}</strong>.</p>` +
+          pairingBlock(opts.pairing) +
+          `<form method="post" action="${escapeHtml(opts.action)}">` +
+          `<input type="hidden" name="csrf" value="${escapeHtml(opts.csrf)}">` +
+          `<input type="hidden" name="install" value="1">` +
+          `<input type="hidden" name="user_code" value="${escapeHtml(
+            opts.userCode
+          )}">` +
+          `<button type="submit" name="decision" value="approve">Approve</button>` +
+          `<button type="submit" name="decision" value="deny">Deny</button></form>`
+      )
+    : shell(
+        opts.theme,
+        'Approve device',
+        `<h1>Approve Jellyfin server &#39;${escapeHtml(
+          opts.clientName
+        )}&#39;?</h1>` +
+          `<p>Only approve if you started this on your own device and the code is ` +
+          `<strong>${escapeHtml(
+            opts.userCode
+          )}</strong>. Approving links it to your account.</p>` +
+          `<form method="post" action="${escapeHtml(opts.action)}">` +
+          `<input type="hidden" name="csrf" value="${escapeHtml(opts.csrf)}">` +
+          `<input type="hidden" name="user_code" value="${escapeHtml(
+            opts.userCode
+          )}">` +
+          `<button type="submit" name="decision" value="approve">Approve</button>` +
+          `<button type="submit" name="decision" value="deny">Deny</button></form>`
+      );
 
 export const deviceResultPage = (opts: {
   theme: PageTheme;

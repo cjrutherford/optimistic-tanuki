@@ -3,15 +3,31 @@ import {
   manage,
   pendingConsent,
   register,
+  registerPaired,
 } from './tuner-registration';
 import {
+  CONNECT_CALLBACK_PATH,
+  PairingRequest,
+  checkProof,
+  cleanKey,
+  cleanOrigin,
+  flag,
+  loadRequest,
+  newRequest,
+  saveRequest,
+  spendNonce,
+} from './tuner-pairing';
+import {
   byOrigin,
+  digest,
   enabled,
   Installation,
+  server as loadServer,
 } from '@optimistic-tanuki/tuner-server';
 import { tunerInstallations, installationBinding } from './tuner-installations';
 import { resolveOAuthIssuer } from './oauth-issuer';
 import { Inject, Injectable, Logger } from '@nestjs/common';
+import { RpcException } from '@nestjs/microservices';
 import { ConfigService } from '@nestjs/config';
 import { getRepositoryToken } from '@nestjs/typeorm';
 import {
@@ -117,7 +133,20 @@ export interface OAuthVaultKeyResponse {
   refresh_token: string;
 }
 
+/** Install mode only: no access or refresh token is issued. */
+export interface OAuthInstallationResponse {
+  token_type: 'tuner_installation';
+  installation: {
+    server_id: string;
+    issuer: string;
+    origin: string;
+    listed: boolean;
+    owner: { handle: string };
+  };
+}
+
 export type OAuthTokenBody =
+  | OAuthInstallationResponse
   | OAuthTokenResponse
   | OAuthDeviceTokenResponse
   | OAuthPairingResponse
@@ -132,6 +161,13 @@ export interface AuthorizeParams {
   code_challenge_method?: string;
   state?: string;
   server_id?: string;
+  /** Tuner pairing (install mode), `tuner-daemon` only. */
+  install?: string;
+  client_name?: string;
+  origin?: string;
+  public_key?: string;
+  listed?: string;
+  proof?: string;
 }
 
 const sha256Hex = (value: string) =>
@@ -182,6 +218,18 @@ const cleanClientName = (value: unknown): string => {
           .trim()
       : '';
   return (name || 'Statocyst device').slice(0, 100);
+};
+
+/** Stable failure code for a pairing approval. */
+const pairingFailure = (error: unknown) => {
+  const message = error instanceof Error ? error.message : '';
+  return message === 'LISTED_UNREACHABLE'
+    ? 'LISTED_UNREACHABLE'
+    : message === 'Origin in use'
+    ? 'ORIGIN_IN_USE'
+    : message === 'Key in use'
+    ? 'KEY_IN_USE'
+    : 'PAIRING_FAILED';
 };
 
 const text = (value: unknown): string | undefined =>
@@ -383,6 +431,11 @@ export class OAuthServerService {
   }
 
   async validateRegistered(params: AuthorizeParams) {
+    if (
+      params.client_id === TUNER_DAEMON_OAUTH_CLIENT_ID &&
+      params.install === '1'
+    )
+      return this.validateInstall(params);
     return this.validateAuthorizeRequest(
       params,
       await this.registration(params.client_id, params.redirect_uri)
@@ -451,6 +504,213 @@ export class OAuthServerService {
     return installation ? { valid: true, installation } : { valid: true };
   }
 
+  /**
+   * Install-mode authorize request. The start proof is short-lived but the
+   * approver may take minutes to sign in, so the first valid request records
+   * the pairing (spending the proof nonce) and later requests must match it.
+   */
+  private async validateInstall(params: AuthorizeParams): Promise<{
+    valid: boolean;
+    reason?: string;
+    clientError?: boolean;
+    redirectError?: string;
+    pairing?: PairingRequest;
+  }> {
+    const invalid = (reason = 'Invalid Tuner pairing request.') => ({
+      valid: false,
+      clientError: true,
+      reason,
+    });
+    const origin = cleanOrigin(params.origin);
+    const key = cleanKey(params.public_key);
+    if (!enabled()) return invalid('Tuner pairing is not available right now.');
+    if (
+      !origin ||
+      !key ||
+      params.redirect_uri !== origin + CONNECT_CALLBACK_PATH ||
+      !/^[-\w]{16,128}$/.test(params.state ?? '')
+    )
+      return invalid();
+    const check = { issuer: this.issuer, origin, key };
+    const nonce = checkProof(params.proof, { ...check, ignoreExpiry: true });
+    if (!nonce) return invalid();
+    const pairing = {
+      ...newRequest({
+        name: params.client_name,
+        origin,
+        key,
+        listed: params.listed,
+      }),
+      redirectUri: params.redirect_uri,
+      state: params.state,
+      codeChallenge: params.code_challenge,
+    };
+    try {
+      const known = await loadRequest<PairingRequest & { done?: boolean }>(
+        'req',
+        nonce
+      );
+      if (known) {
+        if (
+          known.done ||
+          JSON.stringify({ ...known, done: undefined }) !==
+            JSON.stringify(pairing)
+        )
+          return invalid();
+      } else if (
+        !checkProof(params.proof, check) ||
+        !(await saveRequest('req', nonce, pairing, true))
+      )
+        return invalid();
+    } catch {
+      return invalid('Tuner pairing is not available right now.');
+    }
+    if (params.response_type !== 'code')
+      return { valid: false, redirectError: 'unsupported_response_type' };
+    if (
+      params.code_challenge_method !== 'S256' ||
+      !params.code_challenge ||
+      !CHALLENGE_PATTERN.test(params.code_challenge)
+    )
+      return { valid: false, redirectError: 'invalid_request' };
+    return { valid: true, pairing };
+  }
+
+  private async issueInstallCode(input: {
+    userId: string;
+    clientId: string;
+    redirectUri: string;
+    codeChallenge: string;
+    install: { params: AuthorizeParams; owner: string; listed: boolean };
+  }): Promise<{ code: string }> {
+    const { params, owner } = input.install;
+    const check = await this.validateInstall({
+      ...params,
+      response_type: 'code',
+      client_id: TUNER_DAEMON_OAUTH_CLIENT_ID,
+      install: '1',
+      redirect_uri: input.redirectUri,
+      code_challenge: input.codeChallenge,
+      code_challenge_method: 'S256',
+    });
+    if (!check.valid || !check.pairing) throw new Error('Invalid pairing');
+    await this.fence.assertActiveAccount(input.userId);
+    const { pairing } = check;
+    let paired: Awaited<ReturnType<typeof registerPaired>>;
+    try {
+      paired = await registerPaired(
+        this.issuer,
+        input.userId,
+        owner,
+        pairing,
+        !!pairing.origin && !!input.install.listed
+      );
+    } catch (error) {
+      // Plain errors do not survive the transport; the gateway maps these codes.
+      throw new RpcException(pairingFailure(error));
+    }
+    const code = randomBytes(32).toString('base64url');
+    await this.codes.save(
+      this.codes.create({
+        codeHash: codeHash(code),
+        clientId: input.clientId,
+        redirectUri: input.redirectUri,
+        codeChallenge: input.codeChallenge,
+        userId: input.userId,
+        familyId: randomUUID(),
+        expiresAt: new Date(Date.now() + AUTHORIZATION_CODE_TTL_MS),
+        usedAt: null,
+      })
+    );
+    await saveRequest(
+      'code',
+      code,
+      { serverId: paired.serverId, key: pairing.key, origin: pairing.origin },
+      false,
+      120
+    );
+    // The request is single use from here on.
+    const nonce = checkProof(params.proof, {
+      issuer: this.issuer,
+      origin: pairing.origin,
+      key: pairing.key,
+      ignoreExpiry: true,
+    });
+    if (nonce) await saveRequest('req', nonce, { ...pairing, done: true });
+    return { code };
+  }
+
+  private async installationResult(
+    serverId: string
+  ): Promise<OAuthInstallationResponse | null> {
+    const s = await loadServer(serverId);
+    if (!s) return null;
+    return {
+      token_type: 'tuner_installation',
+      installation: {
+        server_id: s.serverId,
+        issuer: this.issuer,
+        origin: s.origin,
+        listed: s.listed,
+        owner: { handle: s.owner },
+      },
+    };
+  }
+
+  /** Install-mode code exchange: needs a proof bound to this code. */
+  private async exchangeInstallCode(
+    body: Record<string, unknown>
+  ): Promise<{ ok: true; body: OAuthInstallationResponse } | OAuthFailure> {
+    const code = text(body['code']);
+    const redirectUri = text(body['redirect_uri']);
+    const verifier = text(body['code_verifier']);
+    if (!code || !redirectUri || !verifier)
+      return { ok: false, error: 'invalid_request' };
+    const fail = { ok: false, error: 'invalid_grant' } as const;
+    if (!enabled()) return { ok: false, error: 'temporarily_unavailable' };
+    const rec = await loadRequest<{
+      serverId: string;
+      key: string;
+      origin: string;
+    }>('code', code);
+    if (!rec || redirectUri !== rec.origin + CONNECT_CALLBACK_PATH) return fail;
+    const nonce = checkProof(body['proof'], {
+      issuer: this.issuer,
+      origin: rec.origin,
+      key: rec.key,
+      codeHash: digest(code),
+    });
+    if (!nonce || !(await spendNonce(nonce))) return fail;
+    const row = await this.codes.findOne({
+      where: { codeHash: codeHash(code) },
+    });
+    if (
+      !row ||
+      row.clientId !== TUNER_DAEMON_OAUTH_CLIENT_ID ||
+      row.redirectUri !== redirectUri
+    )
+      return fail;
+    if (row.usedAt) return fail;
+    const claimed = await this.codes
+      .createQueryBuilder()
+      .update()
+      .set({ usedAt: new Date() })
+      .where('id = :id AND "usedAt" IS NULL', { id: row.id })
+      .execute();
+    if (!claimed.affected) return fail;
+    if (
+      row.expiresAt.getTime() < Date.now() ||
+      !VERIFIER_PATTERN.test(verifier) ||
+      !safeEqual(
+        createHash('sha256').update(verifier).digest('base64url'),
+        row.codeChallenge
+      )
+    )
+      return fail;
+    const result = await this.installationResult(rec.serverId);
+    return result ? { ok: true, body: result } : fail;
+  }
+
   async issueAuthorizationCode(input: {
     userId: string;
     clientId: string;
@@ -459,7 +719,11 @@ export class OAuthServerService {
     serverId?: string;
     state?: string;
     approvedInstallation?: TunerInstallation;
+    /** Tuner pairing approval (install mode). */
+    install?: { params: AuthorizeParams; owner: string; listed: boolean };
   }): Promise<{ code: string; interactive?: string }> {
+    if (input.install && input.clientId === TUNER_DAEMON_OAUTH_CLIENT_ID)
+      return this.issueInstallCode({ ...input, install: input.install });
     const registered = await this.registration(
       input.clientId,
       input.redirectUri
@@ -538,6 +802,11 @@ export class OAuthServerService {
       clientId === TUNER_DAEMON_OAUTH_CLIENT_ID ||
       this.identityRedirects.has(clientId)
     ) {
+      if (
+        grantType === GRANT_DEVICE_CODE &&
+        clientId === TUNER_DAEMON_OAUTH_CLIENT_ID
+      )
+        return this.exchangeDeviceCode(body);
       return grantType === 'authorization_code'
         ? this.exchangeCode(body)
         : { ok: false, error: 'unsupported_grant_type' };
@@ -572,6 +841,11 @@ export class OAuthServerService {
   async createDeviceCode(input: {
     client_id?: unknown;
     client_name?: unknown;
+    install?: unknown;
+    origin?: unknown;
+    public_key?: unknown;
+    proof?: unknown;
+    listed?: unknown;
   }): Promise<
     | {
         ok: true;
@@ -588,8 +862,35 @@ export class OAuthServerService {
   > {
     const clientId = text(input.client_id);
     if (!clientId) return { ok: false, error: 'invalid_request' };
-    if (clientId !== STATOCYST_CLIENT_ID) {
+    const install =
+      clientId === TUNER_DAEMON_OAUTH_CLIENT_ID && input.install === '1';
+    if (clientId !== STATOCYST_CLIENT_ID && !install) {
       return { ok: false, error: 'invalid_client' };
+    }
+    let pairing: PairingRequest | undefined;
+    if (install) {
+      const origin = cleanOrigin(input.origin);
+      const key = cleanKey(input.public_key);
+      if (origin === null || !key)
+        return { ok: false, error: 'invalid_request' };
+      if (!enabled()) return { ok: false, error: 'temporarily_unavailable' };
+      const nonce = checkProof(input.proof, {
+        issuer: this.issuer,
+        origin,
+        key,
+      });
+      try {
+        if (!nonce || !(await spendNonce(nonce)))
+          return { ok: false, error: 'invalid_request' };
+      } catch {
+        return { ok: false, error: 'temporarily_unavailable' };
+      }
+      pairing = newRequest({
+        name: input.client_name,
+        origin,
+        key,
+        listed: input.listed,
+      });
     }
     const deviceCode = randomBytes(32).toString('base64url');
     let userCode = '';
@@ -605,7 +906,7 @@ export class OAuthServerService {
         deviceCodeHash: sha256Hex(deviceCode),
         userCodeHash: sha256Hex(normalizeUserCode(userCode) as string),
         clientId,
-        clientName: cleanClientName(input.client_name),
+        clientName: pairing ? pairing.name : cleanClientName(input.client_name),
         status: 'pending',
         userId: null,
         expiresAt: new Date(Date.now() + DEVICE_CODE_TTL_S * 1000),
@@ -616,6 +917,19 @@ export class OAuthServerService {
     await this.deviceCodes.delete({
       expiresAt: LessThan(new Date(Date.now() - 3_600_000)),
     });
+    if (pairing) {
+      try {
+        await saveRequest(
+          'device',
+          sha256Hex(deviceCode),
+          pairing,
+          false,
+          DEVICE_CODE_TTL_S + 60
+        );
+      } catch {
+        return { ok: false, error: 'temporarily_unavailable' };
+      }
+    }
     const verificationUri = `${this.issuer}/api/oauth/device`;
     return {
       ok: true,
@@ -631,9 +945,11 @@ export class OAuthServerService {
   }
 
   /** What the confirm page shows. Unknown, expired and decided codes look alike. */
-  async lookupDeviceCode(input: {
-    user_code?: unknown;
-  }): Promise<{ found: boolean; clientName?: string }> {
+  async lookupDeviceCode(input: { user_code?: unknown }): Promise<{
+    found: boolean;
+    clientName?: string;
+    pairing?: { origin: string; fingerprint: string; listed: boolean };
+  }> {
     const code = normalizeUserCode(input.user_code);
     if (!code) return { found: false };
     const row = await this.deviceCodes.findOne({
@@ -646,6 +962,19 @@ export class OAuthServerService {
     ) {
       return { found: false };
     }
+    if (row.clientId === TUNER_DAEMON_OAUTH_CLIENT_ID) {
+      const pairing = await loadRequest('device', row.deviceCodeHash);
+      if (!pairing) return { found: false };
+      return {
+        found: true,
+        clientName: row.clientName,
+        pairing: {
+          origin: pairing.origin,
+          fingerprint: pairing.fingerprint,
+          listed: pairing.listed,
+        },
+      };
+    }
     return { found: true, clientName: row.clientName };
   }
 
@@ -654,7 +983,10 @@ export class OAuthServerService {
     user_code?: unknown;
     userId?: unknown;
     approve?: unknown;
-  }): Promise<{ ok: boolean }> {
+    /** Tuner pairing only: the approver's display name and Listed choice. */
+    owner?: unknown;
+    listed?: unknown;
+  }): Promise<{ ok: boolean; error?: string }> {
     const code = normalizeUserCode(input.user_code);
     const userId = text(input.userId);
     if (!code || !userId) return { ok: false };
@@ -670,6 +1002,13 @@ export class OAuthServerService {
     }
     if (input.approve === true && !(await this.activeUser(userId))) {
       return { ok: false };
+    }
+    if (
+      input.approve === true &&
+      row.clientId === TUNER_DAEMON_OAUTH_CLIENT_ID
+    ) {
+      const failed = await this.approvePairing(row, userId, input);
+      if (failed) return failed;
     }
     const decided = await this.deviceCodes
       .createQueryBuilder()
@@ -687,19 +1026,79 @@ export class OAuthServerService {
     return { ok: !!decided.affected };
   }
 
+  /** Creates the installation for an approved device pairing; null on success. */
+  private async approvePairing(
+    row: OAuthDeviceCodeEntity,
+    userId: string,
+    input: { owner?: unknown; listed?: unknown }
+  ): Promise<{ ok: false; error: string } | null> {
+    const owner = text(input.owner);
+    let pairing: PairingRequest | null;
+    try {
+      pairing = await loadRequest('device', row.deviceCodeHash);
+      await this.fence.assertActiveAccount(userId);
+      if (!pairing || !owner) return { ok: false, error: 'invalid_request' };
+      const paired = await registerPaired(
+        this.issuer,
+        userId,
+        owner,
+        pairing,
+        !!pairing.origin && flag(input.listed)
+      );
+      await saveRequest(
+        'device',
+        row.deviceCodeHash,
+        { ...pairing, serverId: paired.serverId },
+        false,
+        DEVICE_CODE_TTL_S + 60
+      );
+      return null;
+    } catch (error) {
+      return {
+        ok: false,
+        error: pairingFailure(error).toLowerCase(),
+      };
+    }
+  }
+
   private async exchangeDeviceCode(
     body: Record<string, unknown>
-  ): Promise<{ ok: true; body: OAuthDeviceTokenResponse } | OAuthFailure> {
+  ): Promise<
+    | { ok: true; body: OAuthDeviceTokenResponse | OAuthInstallationResponse }
+    | OAuthFailure
+  > {
     const deviceCode = text(body['device_code']);
     if (!deviceCode) return { ok: false, error: 'invalid_request' };
     const row = await this.deviceCodes.findOne({
       where: { deviceCodeHash: sha256Hex(deviceCode) },
     });
-    if (!row || row.clientId !== STATOCYST_CLIENT_ID || row.consumedAt) {
+    // A pairing code only answers tuner-daemon, and a Statocyst code never does.
+    const tuner = row?.clientId === TUNER_DAEMON_OAUTH_CLIENT_ID;
+    if (
+      !row ||
+      (row.clientId !== STATOCYST_CLIENT_ID && !tuner) ||
+      tuner !== (body['client_id'] === TUNER_DAEMON_OAUTH_CLIENT_ID) ||
+      row.consumedAt
+    ) {
       return { ok: false, error: 'invalid_grant' };
     }
     if (row.expiresAt.getTime() < Date.now()) {
       return { ok: false, error: 'expired_token' };
+    }
+    let pairing: (PairingRequest & { serverId?: string }) | null = null;
+    if (tuner) {
+      // Every poll carries a fresh proof bound to this device code.
+      pairing = await loadRequest('device', row.deviceCodeHash);
+      const nonce =
+        pairing &&
+        checkProof(body['proof'], {
+          issuer: this.issuer,
+          origin: pairing.origin,
+          key: pairing.key,
+          codeHash: digest(deviceCode),
+        });
+      if (!pairing || !nonce || !(await spendNonce(nonce)))
+        return { ok: false, error: 'invalid_grant' };
     }
     const now = Date.now();
     const tooFast =
@@ -726,6 +1125,14 @@ export class OAuthServerService {
     if (row.status === 'denied') return { ok: false, error: 'access_denied' };
     const user = row.userId ? await this.activeUser(row.userId) : null;
     if (!user) return { ok: false, error: 'invalid_grant' };
+    if (tuner) {
+      const result = pairing?.serverId
+        ? await this.installationResult(pairing.serverId)
+        : null;
+      return result
+        ? { ok: true, body: result }
+        : { ok: false, error: 'invalid_grant' };
+    }
     return {
       ok: true,
       body: {
@@ -861,12 +1268,22 @@ export class OAuthServerService {
     };
   }
 
-  private async exchangeCode(
-    body: Record<string, unknown>
-  ): Promise<
-    | { ok: true; body: OAuthTokenResponse | OAuthDeviceTokenResponse }
+  private async exchangeCode(body: Record<string, unknown>): Promise<
+    | {
+        ok: true;
+        body:
+          | OAuthTokenResponse
+          | OAuthDeviceTokenResponse
+          | OAuthInstallationResponse;
+      }
     | OAuthFailure
   > {
+    if (
+      body['client_id'] === TUNER_DAEMON_OAUTH_CLIENT_ID &&
+      typeof body['redirect_uri'] === 'string' &&
+      body['redirect_uri'].endsWith(CONNECT_CALLBACK_PATH)
+    )
+      return this.exchangeInstallCode(body);
     const code = text(body['code']);
     const redirectUri = text(body['redirect_uri']);
     const verifier = text(body['code_verifier']);
