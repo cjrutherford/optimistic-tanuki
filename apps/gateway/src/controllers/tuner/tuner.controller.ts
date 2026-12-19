@@ -17,6 +17,7 @@ import {
   currentSession,
   proof,
   byOrigin,
+  revokeInstallation,
   store,
   sessionKey,
 } from '@optimistic-tanuki/tuner-server';
@@ -77,7 +78,14 @@ export class TunerController {
   capabilities() {
     return {
       version: 1,
-      capabilities: ['registration', 'connections', 'sync', 'social', 'rooms'],
+      capabilities: [
+        'registration',
+        'pairing',
+        'connections',
+        'sync',
+        'social',
+        'rooms',
+      ],
     };
   }
   @UseGuards(AuthGuard)
@@ -107,6 +115,17 @@ export class TunerController {
       owner,
       body,
     });
+  }
+  /** Installation-signed (aud tuner-admin): a paired server disconnecting itself. */
+  @Post('disconnect')
+  async disconnect(@Req() req: Request) {
+    const verified = await proof(
+      /^Bearer (\S+)$/.exec(req.get('authorization') ?? '')?.[1] ?? '',
+      'tuner-admin'
+    );
+    if (!verified) throw new ForbiddenException();
+    await revokeInstallation(verified.installation.serverId);
+    return { ok: true };
   }
   @Post('sync')
   async sync(@Req() req: Request & { rawBody?: Buffer }) {

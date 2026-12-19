@@ -4,6 +4,7 @@ import {
   Get,
   HttpCode,
   Inject,
+  Optional,
   Post,
   Query,
   Req,
@@ -18,6 +19,7 @@ import {
   type TunerInstallation,
   RETUMBL_OAUTH_CLIENT_ID,
   ServiceTokens,
+  TunerCommands,
 } from '@optimistic-tanuki/constants';
 import {
   LoginAccountBootstrapService,
@@ -37,6 +39,8 @@ import type { Request, Response } from 'express';
 import { firstValueFrom } from 'rxjs';
 import {
   tunerConsentPage,
+  tunerPairPage,
+  type PairingView,
   deviceConfirmPage,
   deviceEntryPage,
   deviceResultPage,
@@ -65,6 +69,13 @@ const AUTHORIZE_KEYS = [
   'code_challenge_method',
   'state',
   'server_id',
+  // Tuner Daemon pairing (install mode)
+  'install',
+  'client_name',
+  'origin',
+  'public_key',
+  'listed',
+  'proof',
 ] as const;
 type AuthorizeKey = (typeof AUTHORIZE_KEYS)[number];
 type AuthorizeParams = Partial<Record<AuthorizeKey, string>>;
@@ -159,7 +170,10 @@ export class OAuthServerController {
       'register'
     >,
     @Inject(GATEWAY_APP_REGISTRY)
-    private readonly appRegistry: AppRegistry
+    private readonly appRegistry: AppRegistry,
+    @Optional()
+    @Inject(ServiceTokens.SOCIAL_SERVICE)
+    private readonly socialClient?: ClientProxy
   ) {
     const secret =
       config.get<string>('auth.jwtSecret') ??
@@ -234,7 +248,65 @@ export class OAuthServerController {
       clientError?: boolean;
       redirectError?: string;
       installation?: TunerInstallation;
+      pairing?: PairingView;
     }>(AuthCommands.OAuthServerValidateAuthorize, params);
+  }
+
+  /** The approver's OT display name, shown to the server as its owner. */
+  private async ownerName(account: string): Promise<string> {
+    if (!this.socialClient) return '';
+    const actor = await firstValueFrom(
+      this.socialClient.send<{ name?: string }>(
+        { cmd: TunerCommands.social },
+        { account, action: 'actor' }
+      )
+    );
+    return typeof actor?.name === 'string' ? actor.name : '';
+  }
+
+  private pairDigest(req: Request, params: AuthorizeParams, csrf: string) {
+    return createHash('sha256')
+      .update(
+        JSON.stringify([
+          'tuner-pair',
+          req.cookies?.[SESSION_COOKIE],
+          query(params),
+          csrf,
+        ])
+      )
+      .digest('hex');
+  }
+
+  private pairAction(params: AuthorizeParams) {
+    return BASE + '/tuner-pair?' + query(params);
+  }
+
+  private pairingPage(
+    req: Request,
+    res: Response,
+    params: AuthorizeParams,
+    pairing: PairingView,
+    error?: string,
+    status = 200
+  ) {
+    const csrf = randomBytes(24).toString('base64url');
+    const proof = this.signer.sign(
+      'tuner-consent',
+      this.pairDigest(req, params, csrf),
+      CSRF_TTL_MS
+    );
+    res.cookie(TUNER_COOKIE, proof, this.cookieOptions(req, CSRF_TTL_MS));
+    return this.page(
+      res,
+      status,
+      tunerPairPage({
+        theme: this.themeFor(params.client_id),
+        csrf,
+        action: this.pairAction(params),
+        pairing,
+        error,
+      })
+    );
   }
 
   /** Hosted-page theme for an OAuth client; device approval is the Statocyst relay's. */
@@ -682,6 +754,105 @@ export class OAuthServerController {
     }
   }
 
+  /** Approval of a browser-redirect pairing (install mode). */
+  @Post('tuner-pair')
+  @Throttle(LOGIN_THROTTLE)
+  async tunerPair(
+    @Query() rawQuery: Record<string, unknown>,
+    @Body() body: Record<string, unknown>,
+    @Req() req: Request,
+    @Res() res: Response
+  ): Promise<void> {
+    const params = pick(rawQuery);
+    const theme = this.themeFor(params.client_id);
+    const userId = this.signer.verify('session', req.cookies?.[SESSION_COOKIE]);
+    const proof = this.signer.verify(
+      'tuner-consent',
+      req.cookies?.[TUNER_COOKIE]
+    );
+    const csrf = body?.['csrf'];
+    const decision = body?.['decision'];
+    const invalid = () => {
+      res.clearCookie(TUNER_COOKIE, { path: BASE });
+      return this.page(
+        res,
+        403,
+        errorPage(theme, 'Start pairing again from Tuner Daemon.')
+      );
+    };
+    if (
+      params.client_id !== TUNER_DAEMON_OAUTH_CLIENT_ID ||
+      params.install !== '1' ||
+      !userId ||
+      !proof ||
+      typeof csrf !== 'string' ||
+      (decision !== 'approve' && decision !== 'deny')
+    )
+      return invalid();
+    const check = await this.validate(params);
+    if (
+      !check.valid ||
+      !check.pairing ||
+      !params.redirect_uri ||
+      !equal(proof, this.pairDigest(req, params, csrf))
+    )
+      return invalid();
+    if (decision === 'deny') {
+      res.clearCookie(TUNER_COOKIE, { path: BASE });
+      return this.redirect(
+        res,
+        303,
+        redirectTarget(params.redirect_uri, {
+          error: 'access_denied',
+          state: params.state,
+        })
+      );
+    }
+    const listed = body?.['listed'] === 'true';
+    try {
+      const owner = await this.ownerName(userId);
+      if (!owner) throw new Error('No profile');
+      const { code } = await this.rpc<{ code: string }>(
+        AuthCommands.OAuthServerIssueCode,
+        {
+          userId,
+          clientId: params.client_id,
+          redirectUri: params.redirect_uri,
+          codeChallenge: params.code_challenge,
+          install: { params, owner, listed },
+        }
+      );
+      res.clearCookie(TUNER_COOKIE, { path: BASE });
+      return this.redirect(
+        res,
+        303,
+        redirectTarget(params.redirect_uri, { code, state: params.state })
+      );
+    } catch (error) {
+      const message = this.pairingError(errorText(error));
+      // The approver can retry (for example as Unlisted) with a fresh form.
+      return this.pairingPage(
+        req,
+        res,
+        params,
+        { ...check.pairing, listed },
+        message,
+        400
+      );
+    }
+  }
+
+  private pairingError(message: string): string {
+    const code = message.toLowerCase();
+    return code.includes('listed_unreachable')
+      ? 'Optimistic Tanuki could not reach this server over HTTPS to confirm its key. Choose Unlisted, or check that the server is online.'
+      : code.includes('origin_in_use')
+      ? 'This address is already connected to another account.'
+      : code.includes('key_in_use')
+      ? 'This server key is already connected to another account.'
+      : 'Could not connect this server. Please try again.';
+  }
+
   @Get('authorize')
   async authorize(
     @Query() rawQuery: Record<string, unknown>,
@@ -694,6 +865,21 @@ export class OAuthServerController {
 
     const userId = this.signer.verify('session', req.cookies?.[SESSION_COOKIE]);
     if (userId) {
+      if (
+        params.client_id === TUNER_DAEMON_OAUTH_CLIENT_ID &&
+        params.install === '1'
+      ) {
+        if (!check.pairing)
+          return this.page(
+            res,
+            403,
+            errorPage(
+              this.themeFor(params.client_id),
+              'Unknown Tuner pairing request.'
+            )
+          );
+        return this.pairingPage(req, res, params, check.pairing);
+      }
       if (params.client_id === TUNER_DAEMON_OAUTH_CLIENT_ID) {
         const theme = this.themeFor(params.client_id);
         if (!check.installation)
@@ -960,6 +1146,16 @@ export class OAuthServerController {
     >(AuthCommands.OAuthServerDeviceCode, {
       client_id: body?.['client_id'],
       client_name: body?.['client_name'],
+      // Statocyst requests keep their exact payload.
+      ...(body?.['client_id'] === TUNER_DAEMON_OAUTH_CLIENT_ID
+        ? {
+            install: body?.['install'],
+            origin: body?.['origin'],
+            public_key: body?.['public_key'],
+            proof: body?.['proof'],
+            listed: body?.['listed'],
+          }
+        : {}),
     });
     if (result.ok) return result.body;
     res.status(400);
@@ -999,10 +1195,11 @@ export class OAuthServerController {
     const csrf = randomBytes(24).toString('base64url');
     res.cookie(CSRF_COOKIE, csrf, this.cookieOptions(req, CSRF_TTL_MS));
     if (userCode) {
-      const found = await this.rpc<{ found: boolean; clientName?: string }>(
-        AuthCommands.OAuthServerDeviceLookup,
-        { user_code: userCode }
-      );
+      const found = await this.rpc<{
+        found: boolean;
+        clientName?: string;
+        pairing?: Omit<PairingView, 'name'>;
+      }>(AuthCommands.OAuthServerDeviceLookup, { user_code: userCode });
       if (found.found) {
         return this.page(
           res,
@@ -1013,6 +1210,15 @@ export class OAuthServerController {
             csrf,
             userCode,
             clientName: found.clientName ?? '',
+            ...(found.pairing
+              ? {
+                  pairing: {
+                    ...found.pairing,
+                    name: found.clientName ?? '',
+                  },
+                  error,
+                }
+              : {}),
           })
         );
       }
@@ -1064,10 +1270,32 @@ export class OAuthServerController {
       // Code-entry step: show the confirmation for the typed code.
       return this.renderDevicePage(req, res, userCode);
     }
-    const result = await this.rpc<{ ok: boolean }>(
+    // Only a Tuner Daemon pairing carries these; Statocyst payloads are unchanged.
+    const install = body?.['install'] === '1' && decision === 'approve';
+    const result = await this.rpc<{ ok: boolean; error?: string }>(
       AuthCommands.OAuthServerDeviceDecide,
-      { user_code: userCode, userId, approve: decision === 'approve' }
+      {
+        user_code: userCode,
+        userId,
+        approve: decision === 'approve',
+        ...(install
+          ? {
+              owner: await this.ownerName(userId).catch(() => ''),
+              listed: body?.['listed'] === 'true',
+            }
+          : {}),
+      }
     );
+    if (install && !result.ok && result.error) {
+      // Keep the request pending so the approver can retry, for example as Unlisted.
+      return this.renderDevicePage(
+        req,
+        res,
+        userCode,
+        this.pairingError(result.error),
+        400
+      );
+    }
     res.clearCookie(CSRF_COOKIE, { path: BASE });
     if (!result.ok) {
       return this.page(

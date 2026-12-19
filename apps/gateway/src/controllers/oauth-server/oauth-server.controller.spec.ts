@@ -117,6 +117,9 @@ function setup(handler?: (cmd: string, payload: any) => any) {
       Promise.resolve({ data: { user: { id: 'u9', emailVerifiedAt: null } } })
     ),
   };
+  const social = {
+    send: jest.fn(() => of({ id: 'p1', name: 'Avery', hidden: [] })),
+  };
   const controller = new OAuthServerController(
     client,
     config as unknown as ConfigService,
@@ -128,10 +131,19 @@ function setup(handler?: (cmd: string, payload: any) => any) {
     >[3],
     REGISTRY as unknown as ConstructorParameters<
       typeof OAuthServerController
-    >[4]
+    >[4],
+    social as unknown as ConstructorParameters<typeof OAuthServerController>[5]
   );
   const signer = new OAuthServerSigner(SECRET);
-  return { controller, client, sent, signer, bootstrap, registerBootstrap };
+  return {
+    controller,
+    client,
+    sent,
+    signer,
+    bootstrap,
+    registerBootstrap,
+    social,
+  };
 }
 
 const req = (extra: any = {}) =>
@@ -1207,5 +1219,260 @@ describe('Tuner Daemon consent', () => {
     expect(sent.some((x) => x.cmd === AuthCommands.OAuthServerIssueCode)).toBe(
       false
     );
+  });
+});
+
+describe('Tuner Daemon pairing', () => {
+  const ORIGIN = 'https://teevee.example';
+  const pairing = {
+    name: 'Living <room>',
+    origin: ORIGIN,
+    fingerprint: '0123-4567-89ab-cdef',
+    listed: false,
+  };
+  const input = {
+    response_type: 'code',
+    client_id: 'tuner-daemon',
+    install: '1',
+    redirect_uri: ORIGIN + '/api/ot/connect/callback',
+    state: TOKEN,
+    code_challenge: 'c'.repeat(43),
+    code_challenge_method: 'S256',
+    client_name: pairing.name,
+    origin: ORIGIN,
+    public_key: 'k'.repeat(43),
+    listed: 'false',
+    proof: 'a.b.c',
+  };
+  const handler = (cmd: string): unknown =>
+    cmd === AuthCommands.OAuthServerValidateAuthorize
+      ? { valid: true, pairing }
+      : undefined;
+  async function open(h: (cmd: string) => unknown = handler) {
+    const s = setup(h);
+    const cookies = { ot_oauth_sid: s.signer.sign('session', 'user-1', 60000) };
+    const page = fakeRes();
+    await s.controller.authorize(input, req({ cookies }), page);
+    const csrf = page.body.match(/name="csrf" value="([^"]+)"/)[1];
+    return {
+      ...s,
+      page,
+      csrf,
+      cookies: {
+        ...cookies,
+        ot_tuner_consent: page.cookies.ot_tuner_consent.value,
+      },
+    };
+  }
+
+  it('shows name, origin, fingerprint and the Listed choice, and issues nothing yet', async () => {
+    const { page, sent } = await open();
+    expect(page.statusCode).toBe(200);
+    expect(page.body).toContain('Living &lt;room&gt;');
+    expect(page.body).toContain(ORIGIN);
+    expect(page.body).toContain('0123-4567-89ab-cdef');
+    expect(page.body).toContain('name="listed"');
+    expect(page.body).toContain('/api/oauth/tuner-pair?');
+    expect(sent.some((x) => x.cmd === AuthCommands.OAuthServerIssueCode)).toBe(
+      false
+    );
+  });
+
+  it('sends a signed-out visitor to login, keeping every pairing field', async () => {
+    const { controller } = setup(handler);
+    const res = fakeRes();
+    await controller.authorize(input, req(), res);
+    const loc = location(res);
+    expect(loc.pathname).toBe('/api/oauth/login');
+    for (const key of ['install', 'origin', 'public_key', 'proof', 'listed'])
+      expect(loc.searchParams.get(key)).toBe(
+        (input as Record<string, string>)[key]
+      );
+  });
+
+  it('approval issues an install-mode code with the owner and Listed choice', async () => {
+    const { controller, sent, csrf, cookies } = await open();
+    const res = fakeRes();
+    await controller.tunerPair(
+      input,
+      { decision: 'approve', csrf, listed: 'true' },
+      req({ cookies }),
+      res
+    );
+    const issued = sent.find(
+      (x) => x.cmd === AuthCommands.OAuthServerIssueCode
+    );
+    expect(issued?.payload).toMatchObject({
+      userId: 'user-1',
+      clientId: 'tuner-daemon',
+      install: { owner: 'Avery', listed: true },
+    });
+    expect(location(res).origin).toBe(ORIGIN);
+    expect(location(res).searchParams.get('code')).toBe('the-code');
+    expect(location(res).searchParams.get('state')).toBe(TOKEN);
+  });
+
+  it('denial redirects with access_denied and issues nothing', async () => {
+    const { controller, sent, csrf, cookies } = await open();
+    const res = fakeRes();
+    await controller.tunerPair(
+      input,
+      { decision: 'deny', csrf },
+      req({ cookies }),
+      res
+    );
+    expect(location(res).searchParams.get('error')).toBe('access_denied');
+    expect(sent.some((x) => x.cmd === AuthCommands.OAuthServerIssueCode)).toBe(
+      false
+    );
+  });
+
+  it('rejects a missing or wrong CSRF token, a changed request and another session', async () => {
+    const { controller, sent, csrf, cookies, signer } = await open();
+    for (const [query, token, jar] of [
+      [input, '', cookies],
+      [input, 'x'.repeat(32), cookies],
+      [{ ...input, state: 'other' }, csrf, cookies],
+      [
+        input,
+        csrf,
+        { ...cookies, ot_oauth_sid: signer.sign('session', 'other', 60000) },
+      ],
+    ] as const) {
+      const res = fakeRes();
+      await controller.tunerPair(
+        query,
+        { decision: 'approve', csrf: token },
+        req({ cookies: jar }),
+        res
+      );
+      expect(res.statusCode).toBe(403);
+    }
+    expect(sent.some((x) => x.cmd === AuthCommands.OAuthServerIssueCode)).toBe(
+      false
+    );
+  });
+
+  it('shows a clear message when Listed is refused and lets the approver retry', async () => {
+    const { controller, csrf, cookies } = await open((cmd) =>
+      cmd === AuthCommands.OAuthServerIssueCode
+        ? new Error('LISTED_UNREACHABLE')
+        : handler(cmd)
+    );
+    const res = fakeRes();
+    await controller.tunerPair(
+      input,
+      { decision: 'approve', csrf, listed: 'true' },
+      req({ cookies }),
+      res
+    );
+    expect(res.statusCode).toBe(400);
+    expect(res.body).toContain('could not reach this server');
+    expect(res.body).toContain('name="listed"');
+    expect(res.cookies['ot_tuner_consent']).toBeDefined();
+  });
+
+  it('device/code forwards pairing fields only for tuner-daemon', async () => {
+    const c = setup(() => ({ ok: true, body: { device_code: 'd' } }));
+    await c.controller.deviceCode(
+      {
+        client_id: 'tuner-daemon',
+        client_name: 'TV',
+        install: '1',
+        origin: ORIGIN,
+        public_key: 'k',
+        proof: 'p',
+        listed: 'true',
+        junk: 1,
+      },
+      fakeRes()
+    );
+    await c.controller.deviceCode(
+      { client_id: 'statocyst', client_name: 'Box', install: '1', proof: 'p' },
+      fakeRes()
+    );
+    const payloads = c.sent
+      .filter((x) => x.cmd === AuthCommands.OAuthServerDeviceCode)
+      .map((x) => x.payload);
+    expect(payloads[0]).toEqual({
+      client_id: 'tuner-daemon',
+      client_name: 'TV',
+      install: '1',
+      origin: ORIGIN,
+      public_key: 'k',
+      proof: 'p',
+      listed: 'true',
+    });
+    expect(payloads[1]).toEqual({ client_id: 'statocyst', client_name: 'Box' });
+  });
+
+  it('device approval of a pairing shows the fingerprint and passes owner and listing; Statocyst approval does not', async () => {
+    const lookup = (cmd: string) =>
+      cmd === AuthCommands.OAuthServerDeviceLookup
+        ? {
+            found: true,
+            clientName: 'TV',
+            pairing: {
+              origin: ORIGIN,
+              fingerprint: pairing.fingerprint,
+              listed: false,
+            },
+          }
+        : cmd === AuthCommands.OAuthServerDeviceDecide
+        ? { ok: true }
+        : undefined;
+    const c = setup(lookup);
+    const cookies = { ot_oauth_sid: c.signer.sign('session', 'user-1', 60000) };
+    const form = fakeRes();
+    await c.controller.deviceForm(
+      { user_code: 'ABCD-EFGH' },
+      req({ cookies }),
+      form
+    );
+    expect(form.body).toContain(pairing.fingerprint);
+    expect(form.body).toContain('name="install" value="1"');
+    const csrf = form.cookies['ot_oauth_csrf'].value;
+    const res = fakeRes();
+    await c.controller.deviceSubmit(
+      {
+        csrf,
+        user_code: 'ABCD-EFGH',
+        decision: 'approve',
+        install: '1',
+        listed: 'true',
+      },
+      req({ cookies: { ...cookies, ot_oauth_csrf: csrf } }),
+      res
+    );
+    const decide = c.sent.find(
+      (x) => x.cmd === AuthCommands.OAuthServerDeviceDecide
+    );
+    expect(decide?.payload).toEqual({
+      user_code: 'ABCD-EFGH',
+      userId: 'user-1',
+      approve: true,
+      owner: 'Avery',
+      listed: true,
+    });
+    // A Statocyst approval has the exact payload it always had.
+    const plain = setup((cmd) =>
+      cmd === AuthCommands.OAuthServerDeviceDecide ? { ok: true } : undefined
+    );
+    await plain.controller.deviceSubmit(
+      {
+        csrf,
+        user_code: 'ABCD-EFGH',
+        decision: 'approve',
+        listed: 'true',
+        owner: 'x',
+      },
+      req({ cookies: { ...cookies, ot_oauth_csrf: csrf } }),
+      fakeRes()
+    );
+    expect(
+      plain.sent.find((x) => x.cmd === AuthCommands.OAuthServerDeviceDecide)
+        ?.payload
+    ).toEqual({ user_code: 'ABCD-EFGH', userId: 'user-1', approve: true });
+    expect(plain.social.send).not.toHaveBeenCalled();
   });
 });
