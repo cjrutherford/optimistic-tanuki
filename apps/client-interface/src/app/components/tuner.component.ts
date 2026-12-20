@@ -14,6 +14,7 @@ interface ServerEntry {
   owner: string;
   owned: boolean;
   listed: boolean;
+  access?: 'private' | 'members' | 'public';
   connected: boolean;
   active: boolean;
   moderators: string[];
@@ -48,6 +49,13 @@ interface ServerEntry {
       }
       a {
         color: inherit;
+      }
+      .badge {
+        border: 1px solid currentColor;
+        border-radius: 1rem;
+        padding: 0.1rem 0.5rem;
+        font-size: 0.7em;
+        vertical-align: middle;
       }
     `,
   ],
@@ -107,7 +115,10 @@ interface ServerEntry {
     </p>
     @for(s of servers();track s.serverId){ @if(s.connected||s.owned){
     <article>
-      <h3>{{ s.name }}</h3>
+      <h3>
+        {{ s.name }}
+        @if(s.access==='public'){<small class="badge">Public</small>}
+      </h3>
       <a [href]="s.origin" rel="noreferrer">{{ s.origin }}</a> · {{ s.owner }}
       <p>
         {{
@@ -181,7 +192,9 @@ interface ServerEntry {
     <h2>Members directory</h2>
     @for(s of servers();track s.serverId){ @if(s.active&&s.listed){
     <article>
-      <a [href]="s.origin" rel="noreferrer">{{ s.name }}</a> · {{ s.owner }}
+      <a [href]="s.origin" rel="noreferrer">{{ s.name }}</a> ·
+      {{ s.owner }} @if(s.access==='public'){<small class="badge">Public</small
+      >}
       <p>{{ s.origin }}</p>
     </article>
     } }

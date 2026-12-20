@@ -908,9 +908,9 @@ export class OAuthServerController {
       : code.includes('listed_unreachable')
       ? 'Optimistic Tanuki could not reach this server over HTTPS to confirm its key. Choose Unlisted, or check that the server is online.'
       : code.includes('origin_in_use')
-      ? 'This address is already connected to another account.'
+      ? 'This address is registered to another Optimistic Tanuki account. Sign in as that account to re-pair it, or revoke it there.'
       : code.includes('key_in_use')
-      ? 'This server key is already connected to another account.'
+      ? 'This server key is registered to another Optimistic Tanuki account. Sign in as that account to re-pair it, or revoke it there.'
       : 'Could not connect this server. Please try again.';
   }
 
