@@ -65,6 +65,13 @@ describe('LandingComponent', () => {
     expect(el.textContent).toContain('Early access');
   });
 
+  it('describes feed and account controls without blanket guarantees', () => {
+    const copy = fixture.nativeElement.querySelector('.terms-list').textContent;
+    expect(copy).toContain('Explore');
+    expect(copy).toContain('Request a data export');
+    expect(copy).not.toMatch(/no algorithm|neither of you sees|any time/i);
+  });
+
   it('links the forum, privacy and sign-in routes', () => {
     const el: HTMLElement = fixture.nativeElement;
     const hrefs = Array.from(el.querySelectorAll('a')).map((a) =>

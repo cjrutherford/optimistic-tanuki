@@ -193,8 +193,12 @@ describe('TaskService', () => {
   });
 
   describe('updateTask', () => {
-    it('should update a task successfully', () => {
-      const updatedTask: Task = { ...mockTask, title: 'Updated Task' };
+    it('sends only editable fields when a task form returns a full row', () => {
+      const updatedTask: Task = {
+        ...mockTask,
+        title: 'Updated Task',
+        tags: [],
+      };
 
       service.updateTask(updatedTask).subscribe((task) => {
         expect(task).toEqual(updatedTask);
@@ -202,8 +206,24 @@ describe('TaskService', () => {
 
       const req = httpMock.expectOne('/api/project-planning/tasks');
       expect(req.request.method).toBe('PATCH');
-      expect(req.request.body).toEqual(updatedTask);
+      expect(JSON.parse(req.request.serializeBody() as string)).toEqual({
+        id: mockTask.id,
+        title: 'Updated Task',
+        description: mockTask.description,
+        status: mockTask.status,
+        priority: mockTask.priority,
+        assignee: mockTask.assignee,
+        dueDate: mockTask.dueDate.toISOString(),
+      });
       req.flush(updatedTask);
+    });
+
+    it('preserves explicit unassignment and tag changes on a partial edit', () => {
+      const patch = { id: mockTask.id, assignee: null, tagIds: ['tag-id'] };
+      service.updateTask(patch).subscribe();
+      const req = httpMock.expectOne('/api/project-planning/tasks');
+      expect(JSON.parse(req.request.serializeBody() as string)).toEqual(patch);
+      req.flush(mockTask);
     });
 
     it('should handle API errors when updating a task', () => {

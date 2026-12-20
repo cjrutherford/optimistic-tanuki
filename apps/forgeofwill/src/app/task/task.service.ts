@@ -41,7 +41,27 @@ export class TaskService {
   }
 
   updateTask(data: UpdateTask) {
-    return this.http.patch<Task>(`${this.baseUrl}`, data);
+    // Editors can emit full Task rows. Only send writable fields to the gateway.
+    const {
+      id,
+      title,
+      description,
+      status,
+      priority,
+      assignee,
+      dueDate,
+      tagIds,
+    } = data;
+    return this.http.patch<Task>(this.baseUrl, {
+      id,
+      title,
+      description,
+      status,
+      priority,
+      assignee,
+      dueDate,
+      tagIds,
+    } satisfies UpdateTask);
   }
 
   deleteTask(id: string) {

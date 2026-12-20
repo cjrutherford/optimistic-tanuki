@@ -11,8 +11,10 @@
       >Create</otui-button
     >
     <otui-button variant="warning" (click)="onEditClick()">Edit</otui-button>
+    @if (canDelete) {
     <otui-button variant="danger" (click)="deleteProject.emit()"
       >Delete</otui-button
     >
+    }
   </div>
 </otui-card>
