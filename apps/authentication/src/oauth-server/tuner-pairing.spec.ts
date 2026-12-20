@@ -281,7 +281,7 @@ describe('Tuner pairing: device flow', () => {
         issuer: ISSUER,
         origin: ORIGIN,
         listed: false,
-        owner: { handle: 'Avery' },
+        owner: { handle: 'Avery', id: s.user.id },
       },
     });
     expect(done.body).not.toHaveProperty('access_token');
@@ -720,7 +720,7 @@ describe('Tuner pairing: browser redirect', () => {
         issuer: ISSUER,
         origin: ORIGIN,
         listed: false,
-        owner: { handle: 'Avery' },
+        owner: { handle: 'Avery', id: s.user.id },
       },
     });
     expect(await server(result.body.installation.server_id)).toMatchObject({

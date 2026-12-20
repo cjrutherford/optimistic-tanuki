@@ -237,7 +237,7 @@ components:
 #   -> device errors authorization_pending, slow_down, access_denied, expired_token
 #   -> success, with no access or refresh token:
 #      { token_type: tuner_installation,
-#        installation: { server_id, issuer, origin, listed, owner: { handle } } }
+#        installation: { server_id, issuer, origin, listed, owner: { handle, id } } }
 #
 # The approver sees the server name, origin (or "home network only"), the key
 # fingerprint (first 16 hex characters of SHA-256 of the raw key, grouped 4-4-4-4)
