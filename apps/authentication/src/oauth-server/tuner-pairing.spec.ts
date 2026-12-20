@@ -251,6 +251,7 @@ describe('Tuner pairing: device flow', () => {
       await s.service.lookupDeviceCode({ user_code: r.body.user_code })
     ).toEqual({
       found: true,
+      clientId: 'tuner-daemon',
       clientName: 'Living room',
       pairing: {
         origin: ORIGIN,
@@ -745,7 +746,11 @@ describe('Statocyst device flow is unchanged', () => {
     ]);
     expect(
       await s.service.lookupDeviceCode({ user_code: r.body.user_code })
-    ).toEqual({ found: true, clientName: "Bob's Jellyfin" });
+    ).toEqual({
+      found: true,
+      clientId: 'statocyst',
+      clientName: "Bob's Jellyfin",
+    });
     // Pairing fields on a Statocyst request are ignored, and nothing is written to the Tuner store.
     const before = redis.data.size;
     await s.service.createDeviceCode({

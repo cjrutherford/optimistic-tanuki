@@ -711,6 +711,7 @@ describe('device authorization (RFC 8628)', () => {
       await s.service.lookupDeviceCode({ user_code: user_code.toLowerCase() })
     ).toEqual({
       found: true,
+      clientId: 'statocyst',
       clientName: "Bob's Jellyfin",
     });
     expect(

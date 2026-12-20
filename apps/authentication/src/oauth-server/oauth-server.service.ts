@@ -947,6 +947,7 @@ export class OAuthServerService {
   /** What the confirm page shows. Unknown, expired and decided codes look alike. */
   async lookupDeviceCode(input: { user_code?: unknown }): Promise<{
     found: boolean;
+    clientId?: string;
     clientName?: string;
     pairing?: { origin: string; fingerprint: string; listed: boolean };
   }> {
@@ -967,6 +968,7 @@ export class OAuthServerService {
       if (!pairing) return { found: false };
       return {
         found: true,
+        clientId: row.clientId,
         clientName: row.clientName,
         pairing: {
           origin: pairing.origin,
@@ -975,7 +977,7 @@ export class OAuthServerService {
         },
       };
     }
-    return { found: true, clientName: row.clientName };
+    return { found: true, clientId: row.clientId, clientName: row.clientName };
   }
 
   /** Approve or deny a pending device request on behalf of a signed-in user. */
