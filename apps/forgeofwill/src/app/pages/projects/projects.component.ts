@@ -357,6 +357,8 @@ export class ProjectsComponent implements OnInit {
     if (changed) this.projectChanged.next();
     this.selectedProject.set(project);
     if (changed) {
+      this.people.set([]);
+      this.invites.set([]);
       this.askingForSuggestions.set(false);
       this.successorId.set('');
       this.conversationId.set(null);
@@ -376,9 +378,6 @@ export class ProjectsComponent implements OnInit {
     // would answer with somebody else's people.
     if (project) {
       this.loadCollaboration(project.id);
-    } else {
-      this.people.set([]);
-      this.invites.set([]);
     }
     // The assistant follows whatever is selected, so it can act on this
     // project without being told which one twice.

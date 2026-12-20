@@ -339,6 +339,20 @@ describe('ProjectsComponent', () => {
     expect(fixture.nativeElement.textContent).toContain('Edit Project');
   });
 
+  it('offers project deletion only to the owner', () => {
+    component.selectedProject.set(mockProject);
+    const selector = fixture.nativeElement.querySelector(
+      'lib-project-selector'
+    );
+    fixture.detectChanges();
+    expect(selector.textContent).not.toContain('Delete');
+    component.people.set([
+      { profileId: component.viewerProfileId(), isOwner: true },
+    ]);
+    fixture.detectChanges();
+    expect(selector.textContent).toContain('Delete');
+  });
+
   it('renders a confirmation before deleting the selected project', () => {
     component.selectedProject.set(mockProject);
     component.onDeleteProject();

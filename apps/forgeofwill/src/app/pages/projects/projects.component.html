@@ -1,6 +1,7 @@
 <div class="projects-container">
   <lib-project-selector
     [projects]="projects()"
+    [canDelete]="viewerIsOwner()"
     [selectedProjectId]="selectedProject()?.id ?? null"
     (projectSelected)="onProjectSelected($event)"
     (createProject)="onCreateProject()"

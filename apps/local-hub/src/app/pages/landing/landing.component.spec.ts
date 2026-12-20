@@ -398,6 +398,7 @@ describe('LandingComponent', () => {
     expect(root().textContent).toContain('Buy, sell, give away');
     expect(root().textContent).toContain('Find local businesses');
     expect(root().textContent).toContain('Published local briefings');
+    expect(root().textContent).toContain('Check the edition date and sources');
     expect(root().textContent).toContain('Live near. Visit often.');
 
     const sister = q('hai-sister-app');

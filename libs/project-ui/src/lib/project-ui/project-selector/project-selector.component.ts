@@ -33,6 +33,7 @@ import { SelectComponent } from '@optimistic-tanuki/form-ui';
   styleUrl: './project-selector.component.scss',
 })
 export class ProjectSelectorComponent implements OnChanges, OnInit {
+  @Input() canDelete = true;
   @Input() projects: Project[] = [];
   @Input() selectedProjectId?: string | null;
   availableProjects = signal<Project[]>([]);

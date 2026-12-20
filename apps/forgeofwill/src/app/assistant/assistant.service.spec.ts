@@ -157,16 +157,26 @@ describe('AssistantService', () => {
       expect(service.turns()[1].text).toBe('Something else entirely.');
     });
 
-    it('leaves nothing behind when the run fails', async () => {
+    it('clears a failed stream and accepts another question in the same project', async () => {
       projects.instructAssistantStreaming.mockRejectedValueOnce(
         new Error('unreachable')
       );
 
+      project.set({ id: 'one', name: 'One' });
       service.ask('how many');
+      chunk('unfinished');
       await Promise.resolve();
       await Promise.resolve();
 
       expect(service.partial()).toBe('');
+      expect(service.working()).toBe(false);
+      expect(service.turns()[1].failed).toBe(true);
+
+      service.ask('try again');
+      answer('Three');
+      expect(projects.instructAssistantStreaming).toHaveBeenCalledTimes(2);
+      expect(service.turns()[3].text).toBe('Three');
+      expect(service.working()).toBe(false);
     });
 
     it('starts each question from nothing', () => {

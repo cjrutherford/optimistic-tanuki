@@ -103,7 +103,15 @@ describe('LoginComponent', () => {
 
     it('should handle successful login with existing profiles', async () => {
       profileService.currentUserProfiles.set([mockProfile]);
-      await component.onLoginSubmit(loginData);
+      const log = jest.spyOn(console, 'log').mockImplementation(() => {});
+      try {
+        await component.onLoginSubmit(loginData);
+        expect(JSON.stringify(log.mock.calls)).not.toContain(
+          loginData.password
+        );
+      } finally {
+        log.mockRestore();
+      }
 
       // Wait for promises to resolve
       await new Promise((resolve) => setTimeout(resolve, 0));

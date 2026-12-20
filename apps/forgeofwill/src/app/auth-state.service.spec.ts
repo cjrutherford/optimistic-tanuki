@@ -75,7 +75,13 @@ describe('AuthStateService', () => {
 
     it('keeps a legacy callback token in memory without persisting it', () => {
       service = TestBed.inject(AuthStateService);
-      service.setToken(mockToken);
+      const log = jest.spyOn(console, 'log').mockImplementation(() => {});
+      try {
+        service.setToken(mockToken);
+        expect(JSON.stringify(log.mock.calls)).not.toContain(mockToken);
+      } finally {
+        log.mockRestore();
+      }
 
       expect(service.getToken()).toBe(mockToken);
       service
