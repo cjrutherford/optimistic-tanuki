@@ -37,7 +37,11 @@ class FakeRedis {
   }
   async *scanIterator(o: { MATCH: string }) {
     const prefix = o.MATCH.replace(/\*$/, '');
-    for (const k of [...this.data.keys()]) if (k.startsWith(prefix)) yield k;
+    // Like node-redis 5: yields batches of keys, including empty ones.
+    yield [];
+    const keys = [...this.data.keys()].filter((k) => k.startsWith(prefix));
+    if (keys.length) yield keys;
+    yield [];
   }
   async del(k: string) {
     return this.data.delete(k) ? 1 : 0;

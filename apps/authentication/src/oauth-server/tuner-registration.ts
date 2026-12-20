@@ -141,11 +141,13 @@ export async function takeoverable(
   if (s.revoked || s.active) return false;
   if (typeof s.createdAt === 'number' && now - s.createdAt <= TAKEOVER_AGE_MS)
     return false;
-  for await (const _ of db.scanIterator({
+  // node-redis 5 yields batches (arrays, often empty) of keys per SCAN page.
+  for await (const batch of db.scanIterator({
     MATCH: grantKey(s.serverId, '*'),
     COUNT: 100,
-  }))
-    return false;
+  })) {
+    if (Array.isArray(batch) ? batch.length : batch) return false;
+  }
   return true;
 }
 export async function register(
