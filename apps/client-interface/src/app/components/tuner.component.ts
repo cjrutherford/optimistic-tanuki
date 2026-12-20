@@ -3,7 +3,7 @@ import { HttpClient } from '@angular/common/http';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
-import { ButtonComponent } from '@optimistic-tanuki/common-ui';
+import { BadgeComponent, ButtonComponent } from '@optimistic-tanuki/common-ui';
 import { TextInputComponent } from '@optimistic-tanuki/form-ui';
 import { API_BASE_URL } from '@optimistic-tanuki/ui-models';
 
@@ -14,6 +14,7 @@ interface ServerEntry {
   owner: string;
   owned: boolean;
   listed: boolean;
+  access?: 'private' | 'members' | 'public';
   connected: boolean;
   active: boolean;
   moderators: string[];
@@ -21,7 +22,13 @@ interface ServerEntry {
 @Component({
   selector: 'app-tuner',
   standalone: true,
-  imports: [FormsModule, ButtonComponent, TextInputComponent, RouterLink],
+  imports: [
+    FormsModule,
+    BadgeComponent,
+    ButtonComponent,
+    TextInputComponent,
+    RouterLink,
+  ],
   styles: [
     `
       :host {
@@ -107,7 +114,12 @@ interface ServerEntry {
     </p>
     @for(s of servers();track s.serverId){ @if(s.connected||s.owned){
     <article>
-      <h3>{{ s.name }}</h3>
+      <h3>
+        {{ s.name }}
+        @if(s.access==='public'){<otui-badge size="sm" emphasis="outline"
+          >Public</otui-badge
+        >}
+      </h3>
       <a [href]="s.origin" rel="noreferrer">{{ s.origin }}</a> · {{ s.owner }}
       <p>
         {{
@@ -181,7 +193,12 @@ interface ServerEntry {
     <h2>Members directory</h2>
     @for(s of servers();track s.serverId){ @if(s.active&&s.listed){
     <article>
-      <a [href]="s.origin" rel="noreferrer">{{ s.name }}</a> · {{ s.owner }}
+      <a [href]="s.origin" rel="noreferrer">{{ s.name }}</a> ·
+      {{ s.owner }} @if(s.access==='public'){<otui-badge
+        size="sm"
+        emphasis="outline"
+        >Public</otui-badge
+      >}
       <p>{{ s.origin }}</p>
     </article>
     } }

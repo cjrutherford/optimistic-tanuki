@@ -141,7 +141,8 @@ export interface OAuthInstallationResponse {
     issuer: string;
     origin: string;
     listed: boolean;
-    owner: { handle: string };
+    /** `id` is the owner account id, the same value as `sub` in viewer tokens. */
+    owner: { handle: string; id: string };
   };
 }
 
@@ -652,7 +653,7 @@ export class OAuthServerService {
         issuer: this.issuer,
         origin: s.origin,
         listed: s.listed,
-        owner: { handle: s.owner },
+        owner: { handle: s.owner, id: s.ownerId },
       },
     };
   }

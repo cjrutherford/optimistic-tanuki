@@ -35,6 +35,14 @@ class FakeRedis {
     this.data.delete(k);
     return v;
   }
+  async *scanIterator(o: { MATCH: string }) {
+    const prefix = o.MATCH.replace(/\*$/, '');
+    // Like node-redis 5: yields batches of keys, including empty ones.
+    yield [];
+    const keys = [...this.data.keys()].filter((k) => k.startsWith(prefix));
+    if (keys.length) yield keys;
+    yield [];
+  }
   async del(k: string) {
     return this.data.delete(k) ? 1 : 0;
   }
@@ -277,7 +285,7 @@ describe('Tuner pairing: device flow', () => {
         issuer: ISSUER,
         origin: ORIGIN,
         listed: false,
-        owner: { handle: 'Avery' },
+        owner: { handle: 'Avery', id: s.user.id },
       },
     });
     expect(done.body).not.toHaveProperty('access_token');
@@ -534,6 +542,79 @@ describe('registerPaired listing check', () => {
   });
 });
 
+describe('registerPaired takeover of stale records', () => {
+  beforeEach(() => redis.data.clear());
+  const req = (key: string) => ({ name: 'TV', origin: ORIGIN, key });
+  const DAY = 24 * 3600 * 1000;
+  /** Plants an old record owned by 'a' with both pointers, bypassing pairing. */
+  const plant = (over: Record<string, unknown>) => {
+    const a = daemon();
+    const rec = {
+      serverId: 'old-1',
+      origin: ORIGIN,
+      ownerId: 'a',
+      owner: 'Avery',
+      name: 'TV',
+      key: a.key,
+      listed: false,
+      moderators: [],
+      active: false,
+      version: 'v1',
+      ...over,
+    };
+    redis.data.set('server:old-1', JSON.stringify(rec));
+    redis.data.set('origin:' + ORIGIN, 'old-1');
+    redis.data.set('pubkey:' + a.key, 'old-1');
+    return a;
+  };
+  it('replaces an old never-activated record of another account', async () => {
+    const a = plant({ createdAt: Date.now() - 2 * DAY });
+    const b = daemon();
+    const paired = await registerPaired(ISSUER, 'b', 'Bo', req(b.key), false);
+    expect(paired.serverId).not.toBe('old-1');
+    expect(JSON.parse(redis.data.get('server:old-1')!).revoked).toBe(true);
+    expect(redis.data.get('origin:' + ORIGIN)).toBe(paired.serverId);
+    expect(redis.data.get('pubkey:' + b.key)).toBe(paired.serverId);
+    expect((await server(paired.serverId))!.createdAt).toBeGreaterThan(0);
+    expect(await server('old-1')).toBeNull();
+    expect(a.key).not.toBe(b.key);
+  });
+  it('treats a legacy record without createdAt as old', async () => {
+    plant({});
+    await expect(
+      registerPaired(ISSUER, 'b', 'Bo', req(daemon().key), false)
+    ).resolves.toBeDefined();
+  });
+  it('never replaces an active record', async () => {
+    plant({ active: true, createdAt: Date.now() - 9 * DAY });
+    await expect(
+      registerPaired(ISSUER, 'b', 'Bo', req(daemon().key), false)
+    ).rejects.toThrow('Origin in use');
+    expect(redis.data.get('origin:' + ORIGIN)).toBe('old-1');
+  });
+  it('does not replace a young inactive record', async () => {
+    plant({ createdAt: Date.now() - 3600 * 1000 });
+    await expect(
+      registerPaired(ISSUER, 'b', 'Bo', req(daemon().key), false)
+    ).rejects.toThrow('Origin in use');
+    expect(JSON.parse(redis.data.get('server:old-1')!).revoked).toBeUndefined();
+  });
+  it('does not replace an inactive record that has a grant', async () => {
+    plant({ createdAt: Date.now() - 3 * DAY });
+    redis.data.set('grant:old-1:viewer', '{}');
+    await expect(
+      registerPaired(ISSUER, 'b', 'Bo', req(daemon().key), false)
+    ).rejects.toThrow('Origin in use');
+  });
+  it('reports a key held by another account as Key in use', async () => {
+    const a = plant({ active: true, origin: 'https://other.example' });
+    redis.data.delete('origin:' + ORIGIN);
+    await expect(
+      registerPaired(ISSUER, 'b', 'Bo', req(a.key), false)
+    ).rejects.toThrow('Key in use');
+  });
+});
+
 describe('Tuner pairing: browser redirect', () => {
   beforeEach(() => redis.data.clear());
   const CALLBACK = ORIGIN + '/api/ot/connect/callback';
@@ -643,7 +724,7 @@ describe('Tuner pairing: browser redirect', () => {
         issuer: ISSUER,
         origin: ORIGIN,
         listed: false,
-        owner: { handle: 'Avery' },
+        owner: { handle: 'Avery', id: s.user.id },
       },
     });
     expect(await server(result.body.installation.server_id)).toMatchObject({

@@ -2,6 +2,7 @@ import {
   Controller,
   Get,
   Post,
+  HttpCode,
   Req,
   UseGuards,
   Inject,
@@ -18,6 +19,11 @@ import {
   proof,
   byOrigin,
   revokeInstallation,
+  change,
+  serverKey,
+  Installation,
+  TUNER_ACCESS,
+  TunerAccess,
   store,
   sessionKey,
 } from '@optimistic-tanuki/tuner-server';
@@ -26,6 +32,14 @@ import { Request, Response, NextFunction } from 'express';
 import { AuthGuard } from '../../auth/auth.guard';
 import { User, UserDetails } from '../../decorators/user.decorator';
 
+/** 1-60 characters, trimmed, no control or format characters. */
+export function trimName(value: unknown): string | null {
+  if (typeof value !== 'string') return null;
+  const name = value.trim();
+  return name.length >= 1 && name.length <= 60 && !/[\p{C}]/u.test(name)
+    ? name
+    : null;
+}
 const social =
   /^\/api\/tuner\/v1\/(inbox|feed|watching|recommendations|logout)\/?$/;
 export async function tunerCors(
@@ -85,6 +99,7 @@ export class TunerController {
         'sync',
         'social',
         'rooms',
+        'installation',
       ],
     };
   }
@@ -126,6 +141,51 @@ export class TunerController {
     if (!verified) throw new ForbiddenException();
     await revokeInstallation(verified.installation.serverId);
     return { ok: true };
+  }
+  /**
+   * Installation-signed (aud tuner-admin): a paired server updates its own
+   * access level and display name. The record's `version` is deliberately left
+   * alone: grants and sessions compare it, and a settings edit must not sign
+   * viewers out.
+   */
+  @Post('installation')
+  @HttpCode(200)
+  async installation(@Req() req: Request) {
+    const verified = await proof(
+      /^Bearer (\S+)$/.exec(req.get('authorization') ?? '')?.[1] ?? '',
+      'tuner-admin'
+    );
+    if (!verified) throw new ForbiddenException();
+    const body = req.body;
+    if (!body || typeof body !== 'object' || !req.is('application/json'))
+      throw new BadRequestException();
+    const { access, name: raw } = body as { access?: unknown; name?: unknown };
+    if (access === undefined && raw === undefined)
+      throw new BadRequestException();
+    if (access !== undefined && !TUNER_ACCESS.includes(access as TunerAccess))
+      throw new BadRequestException();
+    const name = raw === undefined ? undefined : trimName(raw);
+    if (raw !== undefined && name === null) throw new BadRequestException();
+    const id = verified.installation.serverId;
+    try {
+      return await change<
+        Installation,
+        { ok: true; access: TunerAccess; name: string }
+      >(
+        serverKey(id),
+        () => {
+          throw new Error('Unknown server');
+        },
+        (s) => {
+          if (s.revoked) throw new Error('Revoked');
+          if (access !== undefined) s.access = access as TunerAccess;
+          if (name) s.name = name;
+          return { ok: true, access: s.access ?? 'members', name: s.name };
+        }
+      );
+    } catch {
+      throw new ForbiddenException();
+    }
   }
   @Post('sync')
   async sync(@Req() req: Request & { rawBody?: Buffer }) {

@@ -11,7 +11,17 @@ export interface Installation extends TunerInstallation {
   moderators: string[];
   version: string;
   revoked?: boolean;
+  /** Absent means 'members'. Display and Tuner-side enforcement only; grants ignore it. */
+  access?: TunerAccess;
+  /** Milliseconds since epoch. Absent on legacy records, which count as old. */
+  createdAt?: number;
 }
+export type TunerAccess = 'private' | 'members' | 'public';
+export const TUNER_ACCESS: readonly TunerAccess[] = [
+  'private',
+  'members',
+  'public',
+];
 export interface Grant {
   account: string;
   generation: string;

@@ -127,6 +127,29 @@ export function verifyRegistration(
   )
     throw Error('Invalid registration proof');
 }
+/** A never-activated record must be this old before another account may replace it. */
+export const TAKEOVER_AGE_MS = 24 * 3600 * 1000;
+/**
+ * A record another account may replace: inactive, never activated (no grant
+ * keys) and older than 24 hours. Legacy records without createdAt count as old.
+ */
+export async function takeoverable(
+  db: Awaited<ReturnType<typeof store>>,
+  s: Installation,
+  now = Date.now()
+) {
+  if (s.revoked || s.active) return false;
+  if (typeof s.createdAt === 'number' && now - s.createdAt <= TAKEOVER_AGE_MS)
+    return false;
+  // node-redis 5 yields batches (arrays, often empty) of keys per SCAN page.
+  for await (const batch of db.scanIterator({
+    MATCH: grantKey(s.serverId, '*'),
+    COUNT: 100,
+  })) {
+    if (Array.isArray(batch) ? batch.length : batch) return false;
+  }
+  return true;
+}
 export async function register(
   issuer: string,
   account: string,
@@ -152,8 +175,10 @@ export async function register(
   const db = await store(),
     oldId = String((await db.get('origin:' + origin)) ?? ''),
     old = oldId ? await server(oldId) : null;
-  if (oldId && (!old || old.ownerId !== account)) throw Error('Origin in use');
-  const serverId = oldId || ticket();
+  // A revoked or missing record no longer owns its pointer (same rule as pairing).
+  // Takeover of stale records is pairing-only.
+  if (old && old.ownerId !== account) throw Error('Origin in use');
+  const serverId = old?.ownerId === account ? oldId : ticket();
   const s: Installation = {
     serverId,
     origin,
@@ -162,9 +187,10 @@ export async function register(
     name: name.trim(),
     key: p.publicKey.x,
     listed: p.listed,
-    moderators: old?.moderators ?? [],
+    moderators: old?.ownerId === account ? old.moderators : [],
     active: false,
     version: ticket(),
+    createdAt: Date.now(),
   };
   const result = await db.eval(
     `
@@ -275,6 +301,7 @@ export async function manage(account: string, body: any) {
             origin: s.origin,
             serverId: s.serverId,
             listed: s.listed,
+            access: s.access ?? 'members',
             active: s.active,
             owned,
             connected,
@@ -331,8 +358,10 @@ export interface PairedRequest {
 }
 /**
  * Creates an active installation from an approved pairing request. One
- * installation per public key and per origin; a different owner is refused and
- * the same owner replaces (and revokes) the old record.
+ * installation per public key and per origin. The same owner replaces (and
+ * revokes) the old record. A different owner is refused unless the old record
+ * is takeoverable (inactive, never activated, older than 24h); the old record is
+ * then revoked in the same eval that moves the origin and key pointers.
  */
 export async function registerPaired(
   issuer: string,
@@ -379,7 +408,7 @@ export async function registerPaired(
     const value: Installation = JSON.parse(String(raw));
     // A revoked record no longer owns its pointers.
     if (value.revoked) continue;
-    if (value.ownerId !== account)
+    if (value.ownerId !== account && !(await takeoverable(db, value)))
       throw Error(id === originId ? 'Origin in use' : 'Key in use');
     olds.push({ id, raw: String(raw), value });
   }
@@ -395,6 +424,7 @@ export async function registerPaired(
     moderators: [...new Set(olds.flatMap((o) => o.value.moderators))],
     active: true,
     version: ticket(),
+    createdAt: Date.now(),
   };
   const result = await db.eval(
     `

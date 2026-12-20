@@ -9,7 +9,16 @@ paths:
   /capabilities:
     get:
       responses:
-        '200': { description: Supported version and enabled capabilities }
+        '200':
+          {
+            description: Supported version and enabled capabilities (registration,
+            pairing,
+            connections,
+            sync,
+            social,
+            rooms,
+            installation),
+          }
         '503': { description: Disabled }
   /settings:
     post:
@@ -103,6 +112,37 @@ paths:
       responses:
         '201': { description: 'Installation revoked, `{ ok: true }`' }
         '403': { description: Missing, invalid or replayed proof }
+  /installation:
+    post:
+      security: [{ installation: [] }]
+      description: A paired server updates its own access level and display name. Sign a JWT with the tuner-admin audience. Send at least one field. The installation version is unchanged, so existing grants and sessions stay valid. A missing access means members. OT only displays the level; private is enforced by the server.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              minProperties: 1
+              properties:
+                access: { type: string, enum: [private, members, public] }
+                name:
+                  {
+                    type: string,
+                    minLength: 1,
+                    maxLength: 60,
+                    description: Trimmed,
+                    no control characters,
+                  }
+      responses:
+        '200':
+          description: 'Updated, `{ ok: true, access, name }`'
+        '400': { description: Empty body, unknown access or invalid name }
+        '403':
+          {
+            description: Missing,
+            invalid or replayed proof,
+            or revoked installation,
+          }
   /inbox:
     get: &posts
       parameters:
@@ -172,7 +212,7 @@ components:
     installation:
       type: http
       scheme: bearer
-      description: EdDSA JWT with installation kid and iss, unique jti, tuner-sync (or tuner-admin for disconnect) audience and 30 second lifetime.
+      description: EdDSA JWT with installation kid and iss, unique jti, tuner-sync (or tuner-admin for disconnect and installation) audience and 30 second lifetime.
 # Pairing (OAuth endpoints, not under /api/tuner/v1)
 #
 # A Tuner Daemon connects by pairing, with client_id `tuner-daemon` and install=1.
@@ -197,7 +237,7 @@ components:
 #   -> device errors authorization_pending, slow_down, access_denied, expired_token
 #   -> success, with no access or refresh token:
 #      { token_type: tuner_installation,
-#        installation: { server_id, issuer, origin, listed, owner: { handle } } }
+#        installation: { server_id, issuer, origin, listed, owner: { handle, id } } }
 #
 # The approver sees the server name, origin (or "home network only"), the key
 # fingerprint (first 16 hex characters of SHA-256 of the raw key, grouped 4-4-4-4)
