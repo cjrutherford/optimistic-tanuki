@@ -1312,6 +1312,41 @@ describe('Tuner Daemon pairing', () => {
     expect(location(res).searchParams.get('state')).toBe(TOKEN);
   });
 
+  it('creates the client-interface profile before resolving the owner', async () => {
+    const { controller, csrf, cookies, bootstrap } = await open();
+    const res = fakeRes();
+    await controller.tunerPair(
+      input,
+      { decision: 'approve', csrf },
+      req({ cookies }),
+      res
+    );
+    expect(bootstrap.ensureAppProfile).toHaveBeenCalledWith(
+      'user-1',
+      'client-interface'
+    );
+    expect(location(res).searchParams.get('code')).toBe('the-code');
+  });
+
+  it('shows a specific message and issues nothing when the owner profile cannot be set up', async () => {
+    const { controller, sent, csrf, cookies, bootstrap } = await open();
+    bootstrap.ensureAppProfile.mockRejectedValueOnce(new Error('boom'));
+    const res = fakeRes();
+    await controller.tunerPair(
+      input,
+      { decision: 'approve', csrf },
+      req({ cookies }),
+      res
+    );
+    expect(res.statusCode).toBe(400);
+    expect(res.body).toContain(
+      'could not set up your Optimistic Tanuki profile'
+    );
+    expect(sent.some((x) => x.cmd === AuthCommands.OAuthServerIssueCode)).toBe(
+      false
+    );
+  });
+
   it('denial redirects with access_denied and issues nothing', async () => {
     const { controller, sent, csrf, cookies } = await open();
     const res = fakeRes();
@@ -1474,5 +1509,116 @@ describe('Tuner Daemon pairing', () => {
         ?.payload
     ).toEqual({ user_code: 'ABCD-EFGH', userId: 'user-1', approve: true });
     expect(plain.social.send).not.toHaveBeenCalled();
+  });
+});
+
+describe('OAuthServerController Tuner device pairing fixes', () => {
+  const lookup = (clientId: string) => (cmd: string) =>
+    cmd === AuthCommands.OAuthServerDeviceLookup
+      ? {
+          found: true,
+          clientId,
+          clientName: 'TV',
+          ...(clientId === 'tuner-daemon'
+            ? {
+                pairing: {
+                  origin: 'https://teevee.example',
+                  fingerprint: 'ab:cd',
+                  listed: false,
+                },
+              }
+            : {}),
+        }
+      : cmd === AuthCommands.OAuthServerDeviceDecide
+      ? { ok: true }
+      : undefined;
+  const sess = (c: any) => ({
+    ot_oauth_sid: c.signer.sign('session', 'user-1', 60000),
+  });
+  const approve = async (c: any, body: Record<string, unknown> = {}) => {
+    const cookies = { ...sess(c), ot_oauth_csrf: 'c'.repeat(32) };
+    const res = fakeRes();
+    await c.controller.deviceSubmit(
+      {
+        csrf: 'c'.repeat(32),
+        user_code: 'ABCD-EFGH',
+        decision: 'approve',
+        install: '1',
+        ...body,
+      },
+      req({ cookies }),
+      res
+    );
+    return res;
+  };
+
+  it('themes a Tuner device page with Optimistic Tanuki, not Statocyst', async () => {
+    const c = setup(lookup('tuner-daemon'));
+    const res = fakeRes();
+    await c.controller.deviceForm(
+      { user_code: 'ABCD-EFGH' },
+      req({ cookies: sess(c) }),
+      res
+    );
+    expect(res.body).toContain('Optimistic Tanuki');
+    expect(res.body).not.toContain('Statocyst');
+  });
+
+  it('keeps the Statocyst theme for a Statocyst device page', async () => {
+    const c = setup(lookup('statocyst'));
+    const res = fakeRes();
+    await c.controller.deviceForm(
+      { user_code: 'ABCD-EFGH' },
+      req({ cookies: sess(c) }),
+      res
+    );
+    expect(res.body).toContain('Statocyst');
+  });
+
+  it('themes the device sign-in page by the code client, server-side', async () => {
+    const tuner = setup(lookup('tuner-daemon'));
+    const login = fakeRes();
+    await tuner.controller.loginForm(
+      { return: '/api/oauth/device?user_code=ABCD-EFGH' },
+      req(),
+      login
+    );
+    expect(login.body).not.toContain('Statocyst');
+    const stato = setup(lookup('statocyst'));
+    const login2 = fakeRes();
+    await stato.controller.loginForm(
+      { return: '/api/oauth/device?user_code=ABCD-EFGH' },
+      req(),
+      login2
+    );
+    expect(login2.body).toContain('Statocyst');
+  });
+
+  it('creates the client-interface profile on device approval and passes the owner', async () => {
+    const c = setup(lookup('tuner-daemon'));
+    const res = await approve(c);
+    expect(res.statusCode).toBe(200);
+    expect(c.bootstrap.ensureAppProfile).toHaveBeenCalledWith(
+      'user-1',
+      'client-interface'
+    );
+    expect(res.body).not.toContain('Statocyst');
+    expect(
+      c.sent.find((x) => x.cmd === AuthCommands.OAuthServerDeviceDecide)
+        ?.payload
+    ).toMatchObject({ owner: 'Avery' });
+  });
+
+  it('shows the specific message and does not decide when the profile cannot be set up', async () => {
+    const c = setup(lookup('tuner-daemon'));
+    c.bootstrap.ensureAppProfile.mockRejectedValueOnce(new Error('boom'));
+    const res = await approve(c);
+    expect(res.statusCode).toBe(400);
+    expect(res.body).toContain(
+      'could not set up your Optimistic Tanuki profile'
+    );
+    expect(
+      c.sent.some((x) => x.cmd === AuthCommands.OAuthServerDeviceDecide)
+    ).toBe(false);
   });
 });

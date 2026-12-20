@@ -143,6 +143,13 @@ const equal = (a: unknown, b: unknown): boolean => {
 /** The OAuth client id and the profile appScope for Statocyst accounts. */
 const STATOCYST_CLIENT_ID = 'statocyst';
 const STATOCYST_PROFILE_SCOPE = 'statocyst';
+/**
+ * The profile appScope a Tuner server owner is resolved from. The social
+ * service's Tuner actor lookup (tuner-social.controller.ts) only reads
+ * 'client-interface' (or global) profiles.
+ */
+const TUNER_PROFILE_SCOPE = 'client-interface';
+const OWNER_PROFILE_ERROR = 'owner_profile_unavailable';
 
 /**
  * Hosted OAuth 2 authorization-code + PKCE endpoints for the `statocyst`
@@ -264,6 +271,22 @@ export class OAuthServerController {
     return typeof actor?.name === 'string' ? actor.name : '';
   }
 
+  /**
+   * The approver's owner name for a Tuner pairing. Accounts that only signed in
+   * to other apps have no client-interface profile yet, so create it first
+   * (a no-op when present). Throws when the owner cannot be resolved.
+   */
+  private async tunerOwner(userId: string): Promise<string> {
+    try {
+      await this.accountBootstrap.ensureAppProfile(userId, TUNER_PROFILE_SCOPE);
+      const owner = await this.ownerName(userId);
+      if (owner) return owner;
+    } catch {
+      // Reported below as one specific error.
+    }
+    throw new Error(OWNER_PROFILE_ERROR);
+  }
+
   private pairDigest(req: Request, params: AuthorizeParams, csrf: string) {
     return createHash('sha256')
       .update(
@@ -314,6 +337,43 @@ export class OAuthServerController {
     return renderOAuthClientTheme(
       device ? 'statocyst' : typeof clientId === 'string' ? clientId : undefined
     );
+  }
+
+  /**
+   * Theme for a device-code page: the code's own client when it is the Tuner
+   * Daemon, otherwise the Statocyst relay's. The client is looked up
+   * server-side from the code, never taken from the request.
+   */
+  private deviceThemeFor(clientId: unknown): PageTheme {
+    return clientId === TUNER_DAEMON_OAUTH_CLIENT_ID
+      ? this.themeFor(TUNER_DAEMON_OAUTH_CLIENT_ID)
+      : this.themeFor(undefined, true);
+  }
+
+  private async deviceTheme(userCode: string): Promise<PageTheme> {
+    if (!userCode) return this.deviceThemeFor(undefined);
+    try {
+      const found = await this.rpc<{ found: boolean; clientId?: string }>(
+        AuthCommands.OAuthServerDeviceLookup,
+        { user_code: userCode }
+      );
+      return this.deviceThemeFor(found?.found ? found.clientId : undefined);
+    } catch {
+      return this.deviceThemeFor(undefined);
+    }
+  }
+
+  /** The user_code inside a validated /device return path, or ''. */
+  private returnUserCode(returnTo: string | undefined): string {
+    if (!returnTo) return '';
+    try {
+      const url = new URL(returnTo, 'http://localhost');
+      return url.pathname === `${BASE}/device`
+        ? this.deviceUserCode(Object.fromEntries(url.searchParams))
+        : '';
+    } catch {
+      return '';
+    }
   }
 
   /** Sign-up is offered by the Statocyst client only (not for device approval). */
@@ -810,8 +870,7 @@ export class OAuthServerController {
     }
     const listed = body?.['listed'] === 'true';
     try {
-      const owner = await this.ownerName(userId);
-      if (!owner) throw new Error('No profile');
+      const owner = await this.tunerOwner(userId);
       const { code } = await this.rpc<{ code: string }>(
         AuthCommands.OAuthServerIssueCode,
         {
@@ -844,7 +903,9 @@ export class OAuthServerController {
 
   private pairingError(message: string): string {
     const code = message.toLowerCase();
-    return code.includes('listed_unreachable')
+    return code.includes(OWNER_PROFILE_ERROR)
+      ? 'We could not set up your Optimistic Tanuki profile for this server. Please try again.'
+      : code.includes('listed_unreachable')
       ? 'Optimistic Tanuki could not reach this server over HTTPS to confirm its key. Choose Unlisted, or check that the server is online.'
       : code.includes('origin_in_use')
       ? 'This address is already connected to another account.'
@@ -968,7 +1029,9 @@ export class OAuthServerController {
       res,
       200,
       loginPage({
-        theme: this.themeFor(params.client_id, !!returnTo),
+        theme: returnTo
+          ? await this.deviceTheme(this.returnUserCode(returnTo))
+          : this.themeFor(params.client_id),
         action: returnTo
           ? `${BASE}/login?return=${encodeURIComponent(returnTo)}`
           : `${BASE}/login?${query(params)}`,
@@ -998,7 +1061,9 @@ export class OAuthServerController {
       if (!check.valid) return this.rejectAuthorize(res, params, check);
     }
 
-    const theme = this.themeFor(params.client_id, !!returnTo);
+    const theme = returnTo
+      ? await this.deviceTheme(this.returnUserCode(returnTo))
+      : this.themeFor(params.client_id);
     const action = returnTo
       ? `${BASE}/login?return=${encodeURIComponent(returnTo)}`
       : `${BASE}/login?${query(params)}`;
@@ -1191,16 +1256,18 @@ export class OAuthServerController {
     error?: string,
     status = 200
   ): Promise<void> {
-    const theme = this.themeFor(undefined, true);
+    let theme = this.themeFor(undefined, true);
     const csrf = randomBytes(24).toString('base64url');
     res.cookie(CSRF_COOKIE, csrf, this.cookieOptions(req, CSRF_TTL_MS));
     if (userCode) {
       const found = await this.rpc<{
         found: boolean;
+        clientId?: string;
         clientName?: string;
         pairing?: Omit<PairingView, 'name'>;
       }>(AuthCommands.OAuthServerDeviceLookup, { user_code: userCode });
       if (found.found) {
+        theme = this.deviceThemeFor(found.clientId);
         return this.page(
           res,
           status,
@@ -1255,14 +1322,13 @@ export class OAuthServerController {
     const userId = this.deviceSession(req);
     const userCode = this.deviceUserCode(body);
     if (!userId) return this.deviceLoginRedirect(res, userCode);
+    // Looked up before the decision consumes the code.
+    const theme = await this.deviceTheme(userCode);
     if (!equal(req.cookies?.[CSRF_COOKIE], body?.['csrf'])) {
       return this.page(
         res,
         403,
-        errorPage(
-          this.themeFor(undefined, true),
-          'Your form expired. Go back and try again.'
-        )
+        errorPage(theme, 'Your form expired. Go back and try again.')
       );
     }
     const decision = body?.['decision'];
@@ -1272,6 +1338,20 @@ export class OAuthServerController {
     }
     // Only a Tuner Daemon pairing carries these; Statocyst payloads are unchanged.
     const install = body?.['install'] === '1' && decision === 'approve';
+    let owner = '';
+    if (install) {
+      try {
+        owner = await this.tunerOwner(userId);
+      } catch (error) {
+        return this.renderDevicePage(
+          req,
+          res,
+          userCode,
+          this.pairingError(errorText(error)),
+          400
+        );
+      }
+    }
     const result = await this.rpc<{ ok: boolean; error?: string }>(
       AuthCommands.OAuthServerDeviceDecide,
       {
@@ -1280,7 +1360,7 @@ export class OAuthServerController {
         approve: decision === 'approve',
         ...(install
           ? {
-              owner: await this.ownerName(userId).catch(() => ''),
+              owner,
               listed: body?.['listed'] === 'true',
             }
           : {}),
@@ -1302,7 +1382,7 @@ export class OAuthServerController {
         res,
         400,
         errorPage(
-          this.themeFor(undefined, true),
+          theme,
           'That code was not recognised, has expired, or was already used.'
         )
       );
@@ -1311,7 +1391,7 @@ export class OAuthServerController {
       res,
       200,
       deviceResultPage({
-        theme: this.themeFor(undefined, true),
+        theme,
         approved: decision === 'approve',
       })
     );
