@@ -10,6 +10,7 @@ BEGIN
     FROM community
     WHERE "appScope" = 'local-hub' AND "isPrivate" IS FALSE
       AND "localityType" IN ('city', 'town')
+      AND "mergedIntoId" IS NULL
       AND "adminArea" IS DISTINCT FROM 'Development fixture'
     HAVING count(*) > 0 AND count(*) = count(DISTINCT slug)
       AND bool_and(slug ~ '^[a-z0-9]+(-[a-z0-9]+)*$');

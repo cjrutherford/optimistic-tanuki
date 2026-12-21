@@ -34,6 +34,7 @@ export { PINNED_OVERTURE_RELEASE };
 
 export type AcquisitionSweepConfig = AutoAcquisitionConfig & {
   intervalMs: number;
+  releaseIntervalMs: number;
   inventoryFile: string;
   rightsPolicyFile: string;
 };
@@ -58,6 +59,12 @@ export function acquisitionSweepConfig(
       'DIRECTORY_AUTO_ACQUISITION_INTERVAL_MS',
       120_000,
       1000,
+      86_400_000
+    ),
+    releaseIntervalMs: int(
+      'DIRECTORY_OVERTURE_RELEASE_CHECK_INTERVAL_MS',
+      3_600_000,
+      60_000,
       86_400_000
     ),
     limit: int(
@@ -143,7 +150,7 @@ export function createAcquisitionSweepRunner(
   log: (message: string) => void = (m) => console.error(m)
 ): (signal?: AbortSignal) => Promise<AutoSweepOutcome> {
   return async (signal) => {
-    const inputs = loadAcquisitionInputs(config);
+    const inputs = await resolveAcquisitionInputs(config, db());
     if (!inputs) throw Error('Acquisition inputs unavailable');
     // Loaded here, not at module scope: the ESM extractor and DuckDB are only needed when a sweep has work.
     // eslint-disable-next-line @typescript-eslint/no-var-requires

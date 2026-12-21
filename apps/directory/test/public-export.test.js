@@ -57,7 +57,8 @@ const fakeDb = (rows, evidence = [{ releaseId: 'rel-1' }]) => ({
   async query(sql, params) {
     this.calls.push(sql);
     if (/FROM directory_town_scan_target/.test(sql)) return [{ scanId: 's1' }];
-    if (/directory_overture_source_evidence/.test(sql)) return evidence;
+    if (/SELECT "releaseId" FROM directory_overture_source_evidence/.test(sql))
+      return evidence;
     if (/FROM directory_rights_case/.test(sql)) return [];
     if (
       /directory_overture_private_row r|SERVED|FROM directory_overture/.test(

@@ -16,6 +16,8 @@
 
 .bar__field {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  max-width: 100%;
   gap: 0.25rem;
   min-width: min(100%, 14rem);
 
@@ -27,6 +29,9 @@
 
   input,
   select {
+    box-sizing: border-box;
+    min-width: 0;
+    width: 100%;
     padding: 0.5rem 0.75rem;
     border: 1px solid var(--border);
     border-radius: var(

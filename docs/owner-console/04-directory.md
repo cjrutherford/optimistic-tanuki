@@ -8,7 +8,11 @@ Most of these pages are about records and requests. Starting or resuming work fr
 
 ![The acquisition runs page](images/directory--directory-runs.jpg)
 
-Every acquisition run is recorded here with its progress per town or source unit. Runs are made by the local stage scripts. This page watches them and records requests. Real acquisition is not authorised from here, and nothing acquires automatically. The sidebar badge counts failed runs.
+The worker records progress per town and source. AllThePlaces can import towns with verified boundaries even when Overture is unavailable. Both use the approved roster and respect the acquisition pause. The sidebar badge counts failed runs.
+
+The worker checks the Overture catalog on startup and hourly by default. It tries the newest release on up to three eligible towns before switching. A changed license declaration, empty trial or failed quality check holds the release for review. Check the candidate reason before retrying. If metadata is temporarily unreachable the next scheduled check tries again. Existing listings remain available while a replacement is being checked.
+
+A later Overture import can overlap an earlier AllThePlaces listing. The duplicate review queue records which listing was hidden. Use **Keep separate** when the businesses are distinct.
 
 **What you see.**
 

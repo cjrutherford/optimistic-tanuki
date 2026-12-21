@@ -1,3 +1,4 @@
+import { publishedScan } from '../../directory/src/town-coverage';
 import type { DataSource } from 'typeorm';
 import { isPaused } from '../../directory/src/operating-controls';
 import { queueUncertainDuplicates } from '../../directory/src/duplicate-review';
@@ -79,7 +80,8 @@ interface DuplicateSweepSource {
 const TOWNS_SQL = `SELECT t."communityId" AS town, string_agg(t."scanId", ',' ORDER BY t."scanId") AS scans
   FROM directory_town_scan_target t
   JOIN directory_overture_private_completion c ON c."scanId"=t."scanId"
- WHERE NOT EXISTS (SELECT 1 FROM directory_overture_private_revocation x WHERE x."scanId"=t."scanId")
+ WHERE ${publishedScan('t."scanId"')}
+   AND NOT EXISTS (SELECT 1 FROM directory_overture_private_revocation x WHERE x."scanId"=t."scanId")
    AND NOT EXISTS (SELECT 1 FROM directory_town_scan_retirement z WHERE z."communityId"=t."communityId" AND z."scanId"=t."scanId")
  GROUP BY t."communityId" ORDER BY t."communityId"`;
 

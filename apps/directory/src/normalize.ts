@@ -11,7 +11,7 @@ import { classifyListing, loadedFromFile } from './taxonomy-mapping';
  * normalised with (`directory_scan_normalization`); a scan on an older version is re-normalised from its stored rows by
  * `renormalizeScan` without re-acquiring anything.
  */
-export const NORMALIZER_VERSION = 'normalize-v1';
+export const NORMALIZER_VERSION = 'normalize-v2';
 
 const collapse = (v: string): string =>
   v
@@ -310,7 +310,9 @@ export function normalizeAddress(input: unknown): NormalizedAddress {
       : {};
   let free = text(a.freeform);
   let postcode = text(a.postcode, 16);
-  let region = text(a.region, 40);
+  // Overture Places now uses ISO 3166-2 subdivisions. Strip only the US
+  // prefix, then validate the state against the same allowlist as before.
+  let region = text(a.region, 40)?.replace(/^US-([A-Z]{2})$/i, '$1');
   const locality = text(a.locality, 80);
   if (!free && !postcode && !locality) return { state: 'absent' };
   if (!free) return { state: 'invalid' };

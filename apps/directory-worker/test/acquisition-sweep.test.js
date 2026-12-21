@@ -17,6 +17,12 @@ const {
 test('acquisition is on by default, off only when explicitly off, bounded to 2 towns', () => {
   const c = acquisitionSweepConfig({});
   assert.equal(c.limit, 2);
+  assert.equal(c.releaseIntervalMs, 3_600_000);
+  assert.throws(() =>
+    acquisitionSweepConfig({
+      DIRECTORY_OVERTURE_RELEASE_CHECK_INTERVAL_MS: 'Infinity',
+    })
+  );
   assert.equal(
     acquisitionSweepConfig({ DIRECTORY_AUTO_ACQUISITION: 'off' }),
     null
@@ -116,14 +122,34 @@ test('a promoted release supplies the inputs; otherwise the files do', async () 
   const dbWith = (rows) => ({ query: async () => rows });
   const pinned = await resolveAcquisitionInputs(cfg, dbWith([]), files);
   assert.equal(pinned.inventory.release, '2026-10-21.0');
-  const inventory = { release: '2026-11-18.0', items: [{ id: 'x' }] };
+  const item = {
+    id: 'x',
+    bbox: [-90, 30, -80, 35],
+    rows: 20,
+    rowGroups: 2,
+    asset: 'a',
+    size: 100,
+    etag: 'e',
+    lastModified: 'date',
+  };
+  const inventory = { release: '2026-11-18.0', items: [item] };
+  const stored = {
+    ...inventory,
+    items: [Object.fromEntries(Object.entries(item).reverse())],
+  };
   const rights = { releaseId: '2026-11-18.0' };
   const promoted = await resolveAcquisitionInputs(
     cfg,
-    dbWith([{ release: '2026-11-18.0', inventory, rightsPolicy: rights }]),
+    dbWith([
+      { release: '2026-11-18.0', inventory: stored, rightsPolicy: rights },
+    ]),
     files
   );
   assert.deepEqual(promoted, { inventory, rights });
+  assert.equal(
+    JSON.stringify(promoted.inventory.items),
+    JSON.stringify(inventory.items)
+  );
   // A promoted release without stored inputs yields nothing rather than falling back to the old pin.
   assert.equal(
     await resolveAcquisitionInputs(
@@ -207,4 +233,25 @@ test('the full deployment roster is independent of per-sweep batch limits', () =
   assert.deepEqual(geometry.townIds, ids);
   assert.equal(acquisition.limit, 2);
   assert.equal(geometry.limit, 10);
+});
+
+test('Overture cannot mark a scan complete without matching release evidence', async () => {
+  const {
+    trackedSink,
+  } = require('../../directory/src/overture-auto-acquisition');
+  const sink = trackedSink(
+    {},
+    'run',
+    'asset',
+    { observed: 0, accepted: 0, rejected: 0 },
+    '2026-12-16.0'
+  );
+  await assert.rejects(
+    sink.complete(null),
+    /Missing Overture release evidence/
+  );
+  await assert.rejects(
+    sink.complete({ releaseId: '2026-10-21.0' }),
+    /Missing Overture release evidence/
+  );
 });

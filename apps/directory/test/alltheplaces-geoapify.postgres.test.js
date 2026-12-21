@@ -156,12 +156,11 @@ test(
     try {
       await withDb(async (ds) => {
         const t = await town(ds, 'Atp Town');
-        await town(ds, 'No Overture Yet');
         await overtureDone(ds, t);
         const h = harness();
         const out = await acq.runAtpAcquisitionSweep(h.deps(ds));
         assert.equal(out.status, 'ok');
-        assert.equal(out.examined, 1, 'only the town Overture has finished');
+        assert.equal(out.examined, 1, 'one ready town');
         const runs = await ds.query(
           `SELECT provider,kind,status,release,reason FROM directory_acquisition_run`
         );
@@ -373,7 +372,7 @@ test(
         openingHours: 'Mo-Fr 09:00-17:00',
         phone: '+1 555 0100',
       });
-      assert.equal(normalized.v, 'normalize-v1');
+      assert.equal(normalized.v, 'normalize-v2');
       const days = (rows[0].expiresAt - rows[0].fetchedAt) / 86400000;
       assert.ok(Math.abs(days - gpolicy.retentionDays) < 0.01);
       assert.doesNotMatch(
@@ -593,5 +592,36 @@ test(
       );
       assert.match(s.detail, /redacted/);
     });
+  }
+);
+
+test(
+  'ATP can run first inside the roster despite retryable Overture failures',
+  { skip: !url },
+  async () => {
+    const restore = stubSink();
+    try {
+      await withDb(async (ds) => {
+        const townId = await town(ds, 'Independent');
+        await town(ds, 'Outside roster');
+        await ds.query(
+          `INSERT INTO directory_acquisition_run (id,provider,release,kind,"townIds",status,reason)
+     VALUES ($1,'overture','2026-10-21.0','overture-stage',$2,'failed_retryable','auto: unavailable')`,
+          [randomUUID(), JSON.stringify([townId])]
+        );
+        const h = harness(),
+          deps = h.deps(ds);
+        deps.config.townIds = [townId];
+        const result = await acq.runAtpAcquisitionSweep(deps);
+        assert.equal(result.examined, 1);
+        assert.deepEqual(
+          h.calls.outcomes.map((x) => x.status),
+          ['eligible', 'eligible']
+        );
+        assert.equal((await acq.runAtpAcquisitionSweep(deps)).examined, 0);
+      });
+    } finally {
+      restore();
+    }
   }
 );

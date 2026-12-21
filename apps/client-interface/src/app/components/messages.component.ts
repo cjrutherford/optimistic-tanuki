@@ -92,6 +92,7 @@ import { firstValueFrom } from 'rxjs';
 
       .page-header {
         display: flex;
+        flex-wrap: wrap;
         align-items: flex-start;
         justify-content: space-between;
         gap: 1rem;
@@ -121,17 +122,33 @@ import { firstValueFrom } from 'rxjs';
 
       .start-conversation {
         display: grid;
+        grid-template-columns: minmax(0, 1fr);
+        max-width: 100%;
         gap: 0.25rem;
         color: var(--muted);
         font-size: 0.875rem;
 
         select {
+          min-width: 0;
+          width: 100%;
+          box-sizing: border-box;
           min-height: 2.75rem;
           border: 1px solid var(--border);
           border-radius: var(--border-radius-md, 0.75rem);
           background: var(--surface);
           color: var(--foreground);
           padding: 0 0.75rem;
+        }
+      }
+
+      @media (max-width: 40rem) {
+        .page-header {
+          flex-direction: column;
+          margin-bottom: 1rem;
+        }
+
+        .start-conversation {
+          width: 100%;
         }
       }
 

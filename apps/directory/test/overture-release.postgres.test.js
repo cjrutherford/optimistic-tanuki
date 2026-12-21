@@ -497,3 +497,30 @@ test('primePromotedRights serves the promoted policy', { skip: !url }, () =>
     assert.equal(rel.promotedRightsPolicy(ACTIVE), undefined);
   })
 );
+
+test(
+  'scoped watcher skips retired releases and reuses the last approved declaration',
+  { skip: !url },
+  () =>
+    sandbox(async (ds) => {
+      const chosen = await town(ds, 'Allowed');
+      await town(ds, 'Outside', { rows: 8 });
+      const ex = extractor(ds);
+      const config = { townIds: [chosen] };
+      for (const release of [NEW, '2026-12-16.0']) {
+        const src = {
+          ...source({ releases: [release] }),
+          licenseOf: async (id) => {
+            assert.equal(id, release, 'must not request an expired collection');
+            return DECL;
+          },
+        };
+        const active = await rel.activeOvertureRelease(ds);
+        const args = deps(ds, src, ex, { config });
+        if (active.source === 'promoted') args.active = active;
+        await rel.runOvertureReleaseSweep(args);
+        assert.equal((await cand(ds, release)).status, 'promoted');
+      }
+      assert.deepEqual(ex.calls, [chosen, chosen]);
+    })
+);

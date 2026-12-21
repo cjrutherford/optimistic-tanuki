@@ -7,6 +7,11 @@ const {
 } = require('../src/register-pending-runtime');
 const { identityVersionTokens } = require('../src/business-identity-undo');
 const { ReviewConflictError } = require('../src/review-version');
+// Listing queries now also consult source evidence to enforce publication.
+const isListingQuery = (sql) =>
+  sql.includes('directory_overture_private_row') &&
+  !sql.includes('directory_town_scan_target') &&
+  !sql.includes('LEFT JOIN directory_overture_source_evidence');
 const id = {
   sourceEpoch: '00000000-0000-4000-8000-000000000001',
   recoveryEpoch: '00000000-0000-4000-8000-000000000002',
@@ -526,12 +531,7 @@ test('local listing reads require a current eligible town before and after the b
     return { status: 'current', changeToken: town, snapshot };
   };
   const db = {
-    query: async (sql) =>
-      sql.includes('directory_overture_private_row') &&
-      !sql.includes('directory_town_scan_target') &&
-      !sql.includes('directory_overture_source_evidence')
-        ? [{ listing }]
-        : [row()],
+    query: async (sql) => (isListingQuery(sql) ? [{ listing }] : [row()]),
   };
   const checks = pendingChecks(db, s, id);
   {
@@ -694,9 +694,7 @@ test('local listing reads expose a next page instead of silently truncating resu
   };
   const db = {
     query: async (sql, params) =>
-      sql.includes('directory_overture_private_row') &&
-      !sql.includes('directory_town_scan_target') &&
-      !sql.includes('directory_overture_source_evidence')
+      isListingQuery(sql)
         ? params[1] === 0
           ? Array.from({ length: 26 }, () => ({ listing: item }))
           : [{ listing: item }]
@@ -715,11 +713,7 @@ test('adult listings require an explicit visitor choice', async () => {
   const db = {
     query: async (sql, params) => {
       if (sql.includes('SELECT DISTINCT')) return [];
-      if (
-        sql.includes('directory_overture_private_row') &&
-        !sql.includes('directory_town_scan_target') &&
-        !sql.includes('directory_overture_source_evidence')
-      ) {
+      if (isListingQuery(sql)) {
         query = { sql, params };
         return [];
       }
@@ -742,12 +736,7 @@ test('category facet uses public serving predicates and ignores page filters', a
         facet = { sql, params };
         return [{ category: 'legacy_shop' }, { category: 'restaurant' }];
       }
-      if (
-        sql.includes('directory_overture_private_row') &&
-        !sql.includes('directory_town_scan_target') &&
-        !sql.includes('directory_overture_source_evidence')
-      )
-        return [];
+      if (isListingQuery(sql)) return [];
       return [row()];
     },
   };
@@ -777,11 +766,7 @@ test('directory category filtering uses an exact category and validates input', 
   const db = {
     query: async (sql, params) => {
       if (sql.includes('SELECT DISTINCT')) return [];
-      if (
-        sql.includes('directory_overture_private_row') &&
-        !sql.includes('directory_town_scan_target') &&
-        !sql.includes('directory_overture_source_evidence')
-      ) {
+      if (isListingQuery(sql)) {
         query = { sql, params };
         return [];
       }
@@ -811,11 +796,7 @@ test('cursor pagination binds the next page to the same town and filters', async
   const db = {
     query: async (sql, params) => {
       if (sql.includes('SELECT DISTINCT')) return [];
-      if (
-        sql.includes('directory_overture_private_row') &&
-        !sql.includes('directory_town_scan_target') &&
-        !sql.includes('directory_overture_source_evidence')
-      ) {
+      if (isListingQuery(sql)) {
         query = { sql, params };
         return Array.from({ length: 26 }, (_, i) => ({
           listing: item,
@@ -876,9 +857,7 @@ test('offset listings can request stable identities without changing their order
   };
   const db = {
     query: async (sql) =>
-      sql.includes('directory_overture_private_row') &&
-      !sql.includes('directory_town_scan_target') &&
-      !sql.includes('directory_overture_source_evidence')
+      isListingQuery(sql)
         ? [{ listing: item, scanId: 'a'.repeat(64), sourceFileRowNumber: '1' }]
         : [row()],
   };
@@ -915,9 +894,7 @@ test('detail references enforce town, visitor choice and current visibility', as
   };
   const db = {
     query: async (sql) =>
-      sql.includes('directory_overture_private_row') &&
-      !sql.includes('directory_town_scan_target') &&
-      !sql.includes('directory_overture_source_evidence')
+      isListingQuery(sql)
         ? visible
           ? [
               {
@@ -952,11 +929,7 @@ test('unverified Census assignments are bound to the current town change token',
   const db = {
     query: async (sql, params) => {
       if (sql.includes('SELECT DISTINCT')) return [];
-      if (
-        sql.includes('directory_overture_private_row') &&
-        !sql.includes('directory_town_scan_target') &&
-        !sql.includes('directory_overture_source_evidence')
-      ) {
+      if (isListingQuery(sql)) {
         query = { sql, params };
         return [];
       }
@@ -989,21 +962,13 @@ test('local listing read includes only reviewed valid contact fields and their n
   };
   const db = {
     query: async (sql) =>
-      sql.includes('directory_overture_private_row') &&
-      !sql.includes('directory_town_scan_target') &&
-      !sql.includes('directory_overture_source_evidence')
-        ? [{ listing, reviewedActive: true }]
-        : [row()],
+      isListingQuery(sql) ? [{ listing, reviewedActive: true }] : [row()],
   };
   const result = await pendingChecks(db, source(), id).localListings(town);
   const ungated = await pendingChecks(
     {
       query: async (sql) =>
-        sql.includes('directory_overture_private_row') &&
-        !sql.includes('directory_town_scan_target') &&
-        !sql.includes('directory_overture_source_evidence')
-          ? [{ listing, reviewedActive: false }]
-          : [row()],
+        isListingQuery(sql) ? [{ listing, reviewedActive: false }] : [row()],
     },
     source(),
     id
@@ -1023,11 +988,7 @@ test('local directory search passes a bounded literal term to the database', asy
   const db = {
     query: async (sql, params) => {
       if (sql.includes('SELECT DISTINCT')) return [];
-      if (
-        sql.includes('directory_overture_private_row') &&
-        !sql.includes('directory_town_scan_target') &&
-        !sql.includes('directory_overture_source_evidence')
-      ) {
+      if (isListingQuery(sql)) {
         query = { sql, params };
         return [];
       }
@@ -1078,11 +1039,7 @@ test('bounded map search pages from the projection, binds cursors to the area, a
         boundsCalls.push({ sql, params });
         return served;
       }
-      return sql.includes('directory_overture_private_row') &&
-        !sql.includes('directory_town_scan_target') &&
-        !sql.includes('directory_overture_source_evidence')
-        ? []
-        : [row()];
+      return isListingQuery(sql) ? [] : [row()];
     },
   };
   const checks = pendingChecks(identityDb(db), source(), id, secret),
@@ -1824,11 +1781,7 @@ test('cursors and references minted for one town and query never replay elsewher
   const db = {
     query: async (sql, params) => {
       if (sql.includes('SELECT DISTINCT')) return [];
-      if (
-        sql.includes('directory_overture_private_row') &&
-        !sql.includes('directory_town_scan_target') &&
-        !sql.includes('directory_overture_source_evidence')
-      ) {
+      if (isListingQuery(sql)) {
         pageSizes.push(params);
         return Array.from({ length: 26 }, (_, i) => ({
           listing: item,

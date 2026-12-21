@@ -73,6 +73,38 @@ export interface ActiveRelease {
   rights: OvertureRightsPolicy | null;
 }
 
+// JSONB changes object key order. Restore the preflight serialization order
+// before the extractor checks the original digest. Keep unknown fields so
+// unexpected changes still fail verification.
+function readInventory(inventory: OvertureInventory): OvertureInventory {
+  return {
+    ...inventory,
+    items: inventory.items.map(
+      ({
+        id,
+        bbox,
+        rows,
+        rowGroups,
+        asset,
+        size,
+        etag,
+        lastModified,
+        ...extra
+      }) => ({
+        id,
+        bbox,
+        rows,
+        rowGroups,
+        asset,
+        size,
+        etag,
+        lastModified,
+        ...extra,
+      })
+    ),
+  };
+}
+
 /** The newest promoted release, or the pinned one when none has been promoted. */
 export async function activeOvertureRelease(
   db: Pick<DataSource, 'query'>
@@ -86,7 +118,7 @@ export async function activeOvertureRelease(
     ? {
         release: row.release,
         source: 'promoted',
-        inventory: row.inventory ?? null,
+        inventory: row.inventory ? readInventory(row.inventory) : null,
         rights: row.rightsPolicy ?? null,
       }
     : {
@@ -168,14 +200,17 @@ export async function selectCanaryTowns(
   db: Pick<DataSource, 'query'>,
   inventory: OvertureInventory,
   count: number,
-  maxAssets: number
+  maxAssets: number,
+  townIds?: string[]
 ): Promise<AutoTown[]> {
   const rows = await db.query(
     `${TOWN_SQL}
       WHERE t.eligible IS TRUE AND t."geometryStatus"='ready' AND t."mergedIntoCommunityId" IS NULL
+        AND ($1::uuid[] IS NULL OR t."communityId"=ANY($1))
         AND NOT EXISTS (SELECT 1 FROM directory_boundary_lock l WHERE l."communityId"=t."communityId")
       ORDER BY (SELECT count(*) FROM directory_overture_private_row r
-                  WHERE r."regionId"=t."communityId"::text) DESC, t."communityId"`
+                  WHERE r."regionId"=t."communityId"::text) DESC, t."communityId"`,
+    [townIds ?? null]
   );
   const picked: AutoTown[] = [];
   for (const row of rows) {
@@ -310,6 +345,23 @@ async function hold(
   );
 }
 
+// Compare against the declaration approved at promotion even after STAC retires
+// the old collection. Never infer approval from the candidate itself.
+async function approvedDeclaration({
+  db,
+  active,
+}: ReleaseSweepDeps): Promise<string | null> {
+  if (active.rights.releaseId !== active.release) return null;
+  if (active.release === PINNED_OVERTURE_RELEASE)
+    return 'other|https://docs.overturemaps.org/attribution/';
+  const [row] = await db.query(
+    `SELECT "rightsDetail"->>'declared' AS declaration FROM directory_overture_release_candidate
+     WHERE release=$1 AND status='promoted' AND "rightsStatus"='approved'`,
+    [active.release]
+  );
+  return row?.declaration ?? null;
+}
+
 /** Records the newest release newer than the active one (and marks older unseen ones superseded). Returns its id. */
 async function detect(deps: ReleaseSweepDeps): Promise<string | null> {
   const { db, source, active } = deps;
@@ -333,7 +385,7 @@ async function detect(deps: ReleaseSweepDeps): Promise<string | null> {
     const check = checkReleaseRights(
       newest,
       await source.licenseOf(newest),
-      await source.licenseOf(active.release),
+      await approvedDeclaration(deps),
       active.rights
     );
     await db.query(
@@ -374,7 +426,7 @@ async function prepare(
     const check = checkReleaseRights(
       release,
       await source.licenseOf(release),
-      await source.licenseOf(active.release),
+      await approvedDeclaration(deps),
       active.rights
     );
     if (check.status === 'mismatch') {
@@ -430,7 +482,8 @@ async function prepare(
       db,
       row.inventory,
       deps.canaryTowns ?? DEFAULT_CANARY_TOWNS,
-      maxAssets
+      maxAssets,
+      deps.config?.townIds
     );
     if (!towns.length) return await hold(db, release, 'no_canary_towns'), false;
     await db.query(
@@ -451,7 +504,9 @@ async function loadTownById(
   id: string
 ): Promise<AutoTown | null> {
   const rows = await db.query(
-    `${TOWN_SQL} WHERE t."communityId"=$1 AND t."geometryStatus"='ready'`,
+    `${TOWN_SQL} WHERE t."communityId"=$1 AND t."geometryStatus"='ready'
+       AND t.eligible AND t."mergedIntoCommunityId" IS NULL
+       AND NOT EXISTS (SELECT 1 FROM directory_boundary_lock l WHERE l."communityId"=t."communityId")`,
     [id]
   );
   return rows[0] ? toTown(rows[0]) : null;
@@ -487,7 +542,7 @@ export async function runOvertureReleaseSweep(
     `SELECT * FROM directory_overture_release_candidate WHERE release=$1`,
     [release]
   );
-  const inventory = row.inventory as OvertureInventory;
+  const inventory = readInventory(row.inventory);
   const rights = row.rightsPolicy as OvertureRightsPolicy;
   const config = {
     ...DEFAULT_AUTO_CONFIG,
@@ -513,7 +568,10 @@ export async function runOvertureReleaseSweep(
   const results: CanaryResult[] = [];
   for (const townId of row.canaryTownIds as string[]) {
     if (deps.signal?.aborted) return out;
-    const town = await loadTownById(db, townId);
+    const town =
+      config.townIds && !config.townIds.includes(townId)
+        ? null
+        : await loadTownById(db, townId);
     if (!town) {
       results.push({
         townId,

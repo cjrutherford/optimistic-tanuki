@@ -49,7 +49,7 @@ export const AUTO_KIND = 'overture-stage' as const;
 /** Bump when the local-evaluation projection changes: it is part of the scan identity. */
 // v2: staged listings carry sanitized source provenance. The version is part of the scan identity, so a town whose
 // earlier scan was retired is scanned again rather than resolving to the retired, already-complete scan.
-export const AUTO_PROJECTION_VERSION = 'overture-auto-projection-v2';
+export const AUTO_PROJECTION_VERSION = 'overture-auto-projection-v3';
 export const AUTO_SCOPE = 'auto-acquisition-overture-v1';
 
 export interface AutoAcquisitionConfig {
@@ -223,7 +223,7 @@ const OVERTURE_LIVE_SCAN = `EXISTS (SELECT 1 FROM directory_overture_private_mem
     AND ${notRetired('s."scanId"', 's."communityId"')}
     AND NOT ${hasSourcelessRows('s."scanId"', 's."communityId"')}
     AND NOT EXISTS (SELECT 1 FROM directory_acquisition_run_job j JOIN directory_acquisition_run q ON q.id=j."runId"
-      WHERE j."scanId"=s."scanId" AND q.provider='alltheplaces')`;
+      WHERE j."scanId"=s."scanId" AND (q.provider='alltheplaces' OR (q.provider='overture' AND q.release<>$1)))`;
 const AUTO_RUN_OF_TOWN = `r.kind='overture-stage' AND r.provider='overture' AND r.release=$1
     AND r.reason LIKE '${AUTO_RUN_REASON_PREFIX}%' AND r."townIds" @> to_jsonb(t."communityId"::text)
     AND NOT ${runSuperseded('r', 't."communityId"')}`;
@@ -341,7 +341,8 @@ export function trackedSink(
   db: DataSource,
   runId: string,
   unitKey: string,
-  counts: { observed: number; accepted: number; rejected: number }
+  counts: { observed: number; accepted: number; rejected: number },
+  expectedRelease?: string
 ): OverturePrivateSink {
   return new Proxy(
     new OverturePrivateSink(db, { includeSourceProvenance: true }),
@@ -349,6 +350,14 @@ export function trackedSink(
       get(target: any, name) {
         const value = target[name];
         if (typeof value !== 'function') return value;
+        // Visibility of canary rows depends on evidence recorded atomically with completion.
+        if (name === 'complete' && expectedRelease) {
+          return async (evidence?: { releaseId?: string }) => {
+            if (evidence?.releaseId !== expectedRelease)
+              throw Error('Missing Overture release evidence');
+            return value.call(target, evidence);
+          };
+        }
         if (name !== 'commit') return value.bind(target);
         return async (rows: any[], checkpoint: any) => {
           const out = await target.commit(rows, checkpoint);
@@ -391,7 +400,7 @@ async function runAsset(
   const log = deps.log ?? (() => undefined);
   await beginJob(db, state.runId, { unitKey: item.id, townId: town.id });
   const counts = { observed: 0, accepted: 0, rejected: 0 };
-  const sink = trackedSink(db, state.runId, item.id, counts);
+  const sink = trackedSink(db, state.runId, item.id, counts, inventory.release);
   const timer = setInterval(() => {
     heartbeat(db, state.runId).catch(() => undefined);
   }, deps.heartbeatMs ?? 30_000);

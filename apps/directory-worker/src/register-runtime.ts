@@ -351,24 +351,21 @@ export async function runRegisterWorker(
           status: atpStatus,
         })
       : Promise.resolve();
-    const releaseLoop =
-      config.acquisitionSweep && !config.acquisitionSweep.townIds
-        ? runAcquisitionSweepLoop({
-            signal: controller.signal,
-            intervalMs: Math.max(
-              config.acquisitionSweep.intervalMs,
-              Number(
-                process.env['DIRECTORY_OVERTURE_RELEASE_CHECK_INTERVAL_MS']
-              ) || 3_600_000
-            ),
-            run: createReleaseSweepRunner(
-              config.acquisitionSweep,
-              () => db,
-              process.env
-            ),
-            status: releaseStatus,
-          })
-        : Promise.resolve();
+    const releaseLoop = config.acquisitionSweep
+      ? runAcquisitionSweepLoop({
+          signal: controller.signal,
+          intervalMs: Math.max(
+            config.acquisitionSweep.intervalMs,
+            config.acquisitionSweep.releaseIntervalMs
+          ),
+          run: createReleaseSweepRunner(
+            config.acquisitionSweep,
+            () => db,
+            process.env
+          ),
+          status: releaseStatus,
+        })
+      : Promise.resolve();
     const geoapifyLoop =
       config.acquisitionSweep && !config.acquisitionSweep.townIds
         ? runAcquisitionSweepLoop({

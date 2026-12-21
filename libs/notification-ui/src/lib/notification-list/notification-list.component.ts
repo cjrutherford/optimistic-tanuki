@@ -163,6 +163,8 @@ export interface NotificationTab {
       }
       .page-header {
         display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
         justify-content: space-between;
         align-items: center;
         margin-bottom: 24px;
@@ -184,6 +186,7 @@ export interface NotificationTab {
       }
       .tabs {
         display: flex;
+        flex-wrap: wrap;
         gap: 4px;
         border-bottom: 1px solid var(--border, #e0e0e0);
         margin-bottom: 16px;
@@ -298,6 +301,8 @@ export interface NotificationTab {
       }
       .notification-content {
         flex: 1;
+        min-width: 0;
+        overflow-wrap: anywhere;
       }
       .notification-body {
         margin: 0 0 4px;

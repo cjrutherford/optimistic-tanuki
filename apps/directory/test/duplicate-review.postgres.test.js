@@ -644,3 +644,56 @@ test(
     }
   }
 );
+
+test(
+  'ATP first, then an exact Overture match queues one reversible case only after promotion',
+  { skip: !url },
+  async () => {
+    const ds = await new DataSource({ type: 'postgres', url }).initialize();
+    const town = randomUUID(),
+      atp = hex(),
+      later = hex(),
+      run = randomUUID();
+    const candidate = '2098-01-01.0';
+    const queue = () =>
+      queueUncertainDuplicates(ds, { townId: town, changeToken: TOKEN });
+    try {
+      for (const scan of [atp, later]) {
+        await seed(ds, town, scan, hex());
+        await ds.query(
+          'INSERT INTO directory_overture_private_row ("scanId","sourceFileRowNumber","regionId",listing) VALUES ($1,1,$2,$3)',
+          [scan, town, JSON.stringify(listingOf('Same Shop', 0))]
+        );
+      }
+      await ds.query(
+        `INSERT INTO directory_acquisition_run (id,provider,release,kind,"townIds",status,reason) VALUES ($1,'alltheplaces','atp-example','overture-stage',$2,'succeeded','auto: first')`,
+        [run, JSON.stringify([town])]
+      );
+      await ds.query(
+        `INSERT INTO directory_acquisition_run_job ("runId","unitKey","townId","scanId",status) VALUES ($1,'atp-snapshot',$2,$3,'succeeded')`,
+        [run, town, atp]
+      );
+      await ds.query(
+        'UPDATE directory_overture_source_evidence SET "releaseId"=$1 WHERE "scanId"=$2',
+        [candidate, later]
+      );
+      await ds.query(
+        `INSERT INTO directory_overture_release_candidate (release,status,"rightsStatus","rightsDetail") VALUES ($1,'held','approved','{}')`,
+        [candidate]
+      );
+      assert.equal((await queue()).queued, 0);
+      await ds.query(
+        `UPDATE directory_overture_release_candidate SET status='promoted' WHERE release=$1`,
+        [candidate]
+      );
+      assert.equal((await queue()).queued, 1);
+      assert.equal((await queue()).queued, 0);
+    } finally {
+      await ds.query(
+        'DELETE FROM directory_overture_release_candidate WHERE release=$1',
+        [candidate]
+      );
+      await ds.destroy();
+    }
+  }
+);

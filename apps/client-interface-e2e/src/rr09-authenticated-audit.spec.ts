@@ -273,11 +273,18 @@ async function diagnostics(
       fullPage: true,
     });
   }
+  expect
+    .soft(
+      result.scrollWidth,
+      `${app} ${label} at ${viewport.width}px in ${theme} mode`
+    )
+    .toBeLessThanOrEqual(result.clientWidth);
 }
 
 async function scanRoute(page: Page, label: string, path: string) {
   await page.goto(`${origin}${path}`, { waitUntil: 'domcontentloaded' });
   await expect(page.locator('main, [role="main"], body').first()).toBeVisible();
+  await expect(page).toHaveURL(new URL(path, origin).href);
   await setThemeByKeyboard(page, 'light');
   for (const theme of ['light', 'dark'] as const) {
     for (const viewport of dimensions) {
@@ -671,8 +678,10 @@ test(`RR09 ${app.toUpperCase()} authenticated keyboard journeys and accessibilit
         await auditState(ownerPage, 'messages');
         await scanRoute(ownerPage, 'feed', '/feed');
         await scanRoute(ownerPage, 'settings', '/settings');
-        await scanRoute(memberPage, 'messages', '/messages');
         await expect(ownerPage).toHaveURL(/\/settings$/);
+        await scanRoute(ownerPage, 'explore', '/explore');
+        await scanRoute(ownerPage, 'notifications', '/notifications');
+        await scanRoute(memberPage, 'messages', '/messages');
         record({
           type: 'journey-result',
           label: 'profile-settings-and-route-audit',
@@ -984,4 +993,21 @@ async function runTsJourney(
     `/c/${community.slug}/classifieds/new`
   );
   await scanRoute(buyerPage, 'messages', '/messages');
+  await scanRoute(buyerPage, 'profile', '/profile');
+  const roster = await sellerPage
+    .locator('html')
+    .getAttribute('data-directory-canary');
+  const directorySlug =
+    roster?.split(',')[0]?.split('=')[0] ||
+    ((await sellerPage.locator('html[data-local-directory]').count())
+      ? city.slug
+      : null);
+  if (directorySlug) {
+    await scanRoute(
+      sellerPage,
+      'directory',
+      `/city/${directorySlug}/businesses`
+    );
+    await expect(sellerPage.locator('otd-directory-filter-bar')).toBeVisible();
+  }
 }
