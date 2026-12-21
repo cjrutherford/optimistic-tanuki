@@ -21,13 +21,7 @@ import {
 import { AuthStateService } from '../../services/auth-state.service';
 import { MessageService } from '@optimistic-tanuki/message-ui';
 import { MapComponent } from '../../components/map/map.component';
-import { SponsorshipBannerComponent } from '../../components/sponsorship-banner/sponsorship-banner.component';
-import {
-  PaymentService,
-  BusinessPage,
-  CommunitySponsorship,
-} from '../../services/payment.service';
-import { DonationProgressComponent } from '../../components/donation-progress/donation-progress.component';
+import { PaymentService, BusinessPage } from '../../services/payment.service';
 import {
   ModalComponent,
   BadgeComponent,
@@ -50,8 +44,6 @@ import {
     CommunityPostsComponent,
     CommunityChatComponent,
     ManageMembersComponent,
-    SponsorshipBannerComponent,
-    DonationProgressComponent,
     ModalComponent,
     BadgeComponent,
     IconComponent,
@@ -83,17 +75,8 @@ export class CommunityComponent implements OnInit, OnDestroy {
   joiningInProgress = signal(false);
   activeTab = signal<'posts' | 'chat' | 'manage'>('posts');
   hasGlobalOwnerRole = signal(false);
-  loadingBusiness = signal(false);
-  businessCheckoutInProgress = signal(false);
   savingBusinessProfile = signal(false);
-  sponsorshipCheckoutInProgress = signal(false);
   businessPage = signal<BusinessPage | null>(null);
-  activeSponsorships = signal<CommunitySponsorship[]>([]);
-  selectedBusinessTier = signal<'basic' | 'pro' | 'enterprise'>('basic');
-  selectedSponsorshipType = signal<'sticky-ad' | 'banner' | 'featured'>(
-    'banner'
-  );
-
   /** Elected manager for this locality (only set when community is a locality). */
   communityManager = signal<CommunityManager | null>(null);
   /** Active election for this locality, if any. */
@@ -101,7 +84,6 @@ export class CommunityComponent implements OnInit, OnDestroy {
   votingInProgress = signal(false);
 
   showBusinessModal = signal(false);
-  showSponsorshipModal = signal(false);
   showElectionModal = signal(false);
 
   businessName = '';
@@ -110,7 +92,6 @@ export class CommunityComponent implements OnInit, OnDestroy {
   businessPhone = '';
   businessEmail = '';
   businessAddress = '';
-  sponsorshipAdContent = '';
   private readonly globalOwnerRoleNames = new Set([
     'owner_console_owner',
     'global_admin',
@@ -231,7 +212,7 @@ export class CommunityComponent implements OnInit, OnDestroy {
             // membership check failing is non-fatal
           }
 
-          await this.loadBusinessSupportData(data.id);
+          if (!data.parentId) await this.loadBusinessSupportData(data.id);
           await this.loadManagementAccess();
         }
 
@@ -323,15 +304,12 @@ export class CommunityComponent implements OnInit, OnDestroy {
   }
 
   private async loadBusinessSupportData(communityId: string): Promise<void> {
-    this.loadingBusiness.set(true);
+    this.businessPage.set(null);
     try {
-      const [businessPage, sponsorships] = await Promise.all([
-        this.paymentService.getBusinessPage(communityId),
-        this.paymentService.getActiveSponsorships(communityId),
-      ]);
-
+      const businessPage = await this.paymentService.getBusinessPage(
+        communityId
+      );
       this.businessPage.set(businessPage);
-      this.activeSponsorships.set(sponsorships);
 
       if (businessPage) {
         this.businessName = businessPage.name || '';
@@ -346,8 +324,6 @@ export class CommunityComponent implements OnInit, OnDestroy {
         content: 'Business tools are temporarily unavailable.',
         type: 'info',
       });
-    } finally {
-      this.loadingBusiness.set(false);
     }
   }
 
@@ -363,32 +339,6 @@ export class CommunityComponent implements OnInit, OnDestroy {
         (page as { ownerId?: string }).ownerId === userData?.userId) ||
       page.userId === actingProfileId
     );
-  }
-
-  async startBusinessCheckout(): Promise<void> {
-    const community = this.community();
-    if (!community) return;
-
-    if (!this.isAuthenticated()) {
-      this.promptSignIn('create-business-page');
-      return;
-    }
-
-    this.businessCheckoutInProgress.set(true);
-    try {
-      const { checkoutUrl } = await this.paymentService.createBusinessPage(
-        community.id,
-        this.selectedBusinessTier()
-      );
-      window.location.href = checkoutUrl;
-    } catch {
-      this.messageService.addMessage({
-        content: 'Failed to start business page setup. Please try again.',
-        type: 'error',
-      });
-    } finally {
-      this.businessCheckoutInProgress.set(false);
-    }
   }
 
   async saveBusinessProfile(): Promise<void> {
@@ -436,33 +386,6 @@ export class CommunityComponent implements OnInit, OnDestroy {
       });
     } finally {
       this.savingBusinessProfile.set(false);
-    }
-  }
-
-  async startSponsorshipCheckout(): Promise<void> {
-    const community = this.community();
-    if (!community) return;
-
-    if (!this.isAuthenticated()) {
-      this.promptSignIn('sponsor-community');
-      return;
-    }
-
-    this.sponsorshipCheckoutInProgress.set(true);
-    try {
-      const { checkoutUrl } = await this.paymentService.createSponsorship(
-        community.id,
-        this.selectedSponsorshipType(),
-        this.sponsorshipAdContent.trim() || undefined
-      );
-      window.location.href = checkoutUrl;
-    } catch {
-      this.messageService.addMessage({
-        content: 'Failed to start sponsorship checkout. Please try again.',
-        type: 'error',
-      });
-    } finally {
-      this.sponsorshipCheckoutInProgress.set(false);
     }
   }
 

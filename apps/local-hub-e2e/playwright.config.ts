@@ -1,6 +1,7 @@
 import { defineConfig, devices } from '@playwright/test';
 import { nxE2EPreset } from '@nx/playwright/preset';
 
+const mobile = process.env['RR06_MOBILE'] === 'true';
 const baseURL = process.env['BASE_URL'] || 'http://localhost:8087';
 const skipServer =
   process.env['CI'] === 'true' ||
@@ -37,13 +38,17 @@ export default defineConfig({
       },
   projects: [
     {
-      name: 'chromium',
+      name: mobile ? 'mobile-chrome' : 'chromium',
       use: {
-        ...devices['Desktop Chrome'],
+        ...devices[mobile ? 'Pixel 5' : 'Desktop Chrome'],
         channel: 'chrome',
         launchOptions: {
           args: [
-            '--disable-web-security',
+            // Live authentication relies on Chrome sending the real Origin.
+            ...(process.env['RR03_LIVE_STACK'] === 'true' ||
+            process.env['RR06_LIVE_STACK'] === 'true'
+              ? []
+              : ['--disable-web-security']),
             // Seeded towns use picsum.photos placeholder images. When that site
             // stalls, page loads never reach "load" and whole suites time out
             // (seen 2026-11-13). Failing the lookup at once lets pages finish

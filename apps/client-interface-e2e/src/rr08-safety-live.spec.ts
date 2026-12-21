@@ -21,6 +21,7 @@ test.skip(
 
 const origin = 'http://127.0.0.1:8080';
 const headers = {
+  Origin: origin,
   'x-ot-app-id': 'client-interface',
   'x-ot-appscope': 'client-interface',
 };
@@ -88,6 +89,7 @@ async function account(
         email,
         password,
         confirm: password,
+        dateOfBirth: '1990-01-01',
         bio: 'RR08 privacy acceptance fixture',
       },
     }

@@ -33,6 +33,7 @@ async function registeredBrowserSession(
           email,
           password,
           confirm: password,
+          dateOfBirth: '1990-01-01',
           bio: 'RR06 live acceptance fixture',
         },
       }
@@ -425,7 +426,14 @@ test('RR06 live locality, classified authorization, and buyer/seller flow', asyn
         { headers: auth(token) }
       );
       expect(joined.status(), await joined.text()).toBe(201);
-      expect(session.profileId).toBeTruthy();
+      const membership = await joined.json();
+      expect(membership.status).toBe('pending');
+      expect(membership.profileId).toBe(session.profileId);
+      const approved = await communityOwnerContext.request.post(
+        apiUrl(`/api/social/community/members/${membership.id}/approve`),
+        { headers: auth(communityOwnerToken) }
+      );
+      expect(approved.status(), await approved.text()).toBe(201);
     }
     const outsiderCityJoin = await outsiderContext.request.post(
       apiUrl(`/api/social/community/${cityId}/join`),

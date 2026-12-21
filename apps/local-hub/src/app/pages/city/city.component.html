@@ -71,11 +71,6 @@
             </button>
             }
 
-            <app-donation-progress
-              [monthlyGoal]="5000"
-              [compact]="true"
-            ></app-donation-progress>
-
             <div class="hero-stats">
               <div class="stat-item">
                 <span class="stat-number">{{
@@ -104,9 +99,10 @@
         <div class="section-container">
           <div class="section-header">
             <div class="section-header-content">
-              <h2 class="section-title">Daylight</h2>
+              <h2 class="section-title">Daylight preview</h2>
               <p class="section-subtitle">
-                What {{ city()!.name }}'s public records and local news said
+                Coverage varies in {{ city()!.name }}. Check the edition date
+                and sources for the latest available information.
               </p>
             </div>
           </div>
@@ -382,10 +378,6 @@
                 Owner-managed business pages in {{ city()!.name }}
               </p>
             </div>
-            <button class="btn btn-outline" (click)="openCreateBusinessModal()">
-              <otui-icon name="work" [size]="16"></otui-icon>
-              Create a business page
-            </button>
           </div>
           <div class="businesses-grid">
             @for (business of businesses(); track business.id) {
@@ -399,13 +391,7 @@
                 <h3 class="business-name">{{ business.name }}</h3>
                 @if (business.description) {
                 <p class="business-description">{{ business.description }}</p>
-                }
-                <div class="business-meta">
-                  <span class="business-tier" [class]="business.tier">
-                    {{ business.tier | titlecase }}
-                  </span>
-                </div>
-                @if (business.website) {
+                } @if (business.website) {
                 <a
                   [href]="business.website"
                   target="_blank"
@@ -417,24 +403,6 @@
               </div>
             </otui-card>
             }
-          </div>
-        </div>
-      </section>
-      } @else {
-      <!-- Show "Create a business page" CTA even when no businesses exist yet -->
-      <section class="city-businesses-section city-businesses-section--empty">
-        <div class="section-container">
-          <div class="section-header">
-            <div class="section-header-content">
-              <h2 class="section-title">Business pages</h2>
-              <p class="section-subtitle">
-                Create a business page in {{ city()!.name }}
-              </p>
-            </div>
-            <button class="btn btn-outline" (click)="openCreateBusinessModal()">
-              <otui-icon name="work" [size]="16"></otui-icon>
-              Create a business page
-            </button>
           </div>
         </div>
       </section>
@@ -732,65 +700,6 @@
         <span class="btn-spinner"></span> Uploading images... } @else if
         (creatingCommunity()) { <span class="btn-spinner"></span> Creating... }
         @else { Create Community }
-      </button>
-    </div>
-  </div>
-</otui-modal>
-
-<!-- ── Create Business Page Modal ──────────────────────────────────────────── -->
-<otui-modal
-  [visible]="showCreateBusinessModal()"
-  heading="Create a business page"
-  [closable]="true"
-  (close)="showCreateBusinessModal.set(false)"
-  size="md"
->
-  <div class="create-business-form">
-    <p class="modal-description">
-      Create a business page for {{ city()!.name }} to reach local customers and
-      promote your products or services. Your business will be listed on the
-      locality page and can connect to multiple localities.
-    </p>
-    <div class="form-group">
-      <label for="business-tier">Select Tier</label>
-      <lib-select
-        id="business-tier"
-        [options]="businessTierOptions"
-        [(ngModel)]="selectedBusinessTier"
-      ></lib-select>
-    </div>
-    <div class="tier-features">
-      @switch (selectedBusinessTier) { @case ('basic') {
-      <ul>
-        <li>Basic business listing</li>
-        <li>Contact information</li>
-      </ul>
-      } @case ('pro') {
-      <ul>
-        <li>Everything in Basic</li>
-        <li>Featured in search results</li>
-        <li>Analytics dashboard</li>
-        <li>Priority support</li>
-      </ul>
-      } @case ('enterprise') {
-      <ul>
-        <li>Everything in Pro</li>
-        <li>Custom branding</li>
-        <li>Multiple localities</li>
-        <li>API access</li>
-        <li>Dedicated account manager</li>
-      </ul>
-      } }
-    </div>
-    <div class="modal-actions">
-      <button
-        class="btn btn-primary"
-        (click)="createBusinessPage()"
-        [disabled]="creatingBusiness()"
-      >
-        @if (creatingBusiness()) {
-        <span class="btn-spinner"></span> Setting up... } @else { Continue to
-        Payment }
       </button>
     </div>
   </div>

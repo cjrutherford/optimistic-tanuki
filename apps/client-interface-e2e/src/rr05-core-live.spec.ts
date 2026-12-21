@@ -16,6 +16,7 @@ test.skip(
 );
 const origin = 'http://127.0.0.1:8080';
 const headers = {
+  Origin: origin,
   'x-ot-appscope': 'client-interface',
   'x-ot-app-id': 'client-interface',
 };
@@ -149,6 +150,7 @@ async function account(request: APIRequestContext, role: string) {
           email,
           password,
           confirm: password,
+          dateOfBirth: '1990-01-01',
           bio: 'Local release gate',
         },
       }
@@ -853,6 +855,7 @@ test('RR05 community permissions: private room access requires current membershi
     process.env['RR10_I03_LIVE_STACK'] !== 'true',
     'Requires exact community and chat-room cleanup before rerun'
   );
+  const communityHeaders = { ...headers, 'x-ot-appscope': 'social' };
   const ownerContext = await playwright.request.newContext();
   const memberContext = await playwright.request.newContext();
   const outsider = await playwright.request.newContext();
@@ -877,7 +880,7 @@ test('RR05 community permissions: private room access requires current membershi
       'RR05 create private community',
       () =>
         ownerContext.post(origin + '/api/social/community', {
-          headers,
+          headers: communityHeaders,
           data: {
             name,
             description: name,
@@ -890,7 +893,7 @@ test('RR05 community permissions: private room access requires current membershi
     community = await created.json();
     const ownerCommunities = await ownerContext.get(
       origin + '/api/social/community/user/communities',
-      { headers }
+      { headers: communityHeaders }
     );
     expect(ownerCommunities.status()).toBe(200);
     const ownerCommunityRows = await ownerCommunities.json();
@@ -903,19 +906,19 @@ test('RR05 community permissions: private room access requires current membershi
     ).toBe(true);
     const joined = await memberContext.post(
       origin + `/api/social/community/${community.id}/join`,
-      { headers }
+      { headers: communityHeaders }
     );
     expect(joined.status(), await joined.text()).toBe(201);
     const membership = await joined.json();
     expect(membership.status).toBe('pending');
     const badApproval = await outsider.post(
       origin + `/api/social/community/members/${membership.id}/approve`,
-      { headers }
+      { headers: communityHeaders }
     );
     expect.soft([401, 403]).toContain(badApproval.status());
     const approved = await ownerContext.post(
       origin + `/api/social/community/members/${membership.id}/approve`,
-      { headers }
+      { headers: communityHeaders }
     );
     expect(approved.status(), await approved.text()).toBe(201);
     const roomResponse = await timedAwaitedStage(
@@ -923,7 +926,7 @@ test('RR05 community permissions: private room access requires current membershi
       () =>
         ownerContext.get(
           origin + `/api/social/community/${community.id}/chat-room`,
-          { headers }
+          { headers: communityHeaders }
         )
     );
     expect(roomResponse.status()).toBe(200);
@@ -948,14 +951,14 @@ test('RR05 community permissions: private room access requires current membershi
     expect(await positive.text()).toContain(content);
     const discovery = await outsider.get(
       origin + `/api/social/community/${community.id}/chat-room`,
-      { headers }
+      { headers: communityHeaders }
     );
     expect
       .soft([403, 404], 'outsider room discovery')
       .toContain(discovery.status());
     const roster = await outsider.get(
       origin + `/api/social/community/${community.id}/members`,
-      { headers }
+      { headers: communityHeaders }
     );
     expect.soft([403, 404], 'private member roster').toContain(roster.status());
     expect
@@ -965,9 +968,11 @@ test('RR05 community permissions: private room access requires current membershi
       `/api/social/community/${community.id}`,
       `/api/social/community/slug/${community.slug}`,
       '/api/social/community',
-      '/api/social/community/top-active?appScope=client-interface&limit=50',
+      '/api/social/community/top-active?appScope=social&limit=50',
     ]) {
-      const metadata = await outsider.get(origin + path, { headers });
+      const metadata = await outsider.get(origin + path, {
+        headers: communityHeaders,
+      });
       expect.soft(metadata.status(), 'community metadata ' + path).toBe(200);
       expect
         .soft(await metadata.text(), 'roster hidden in metadata ' + path)
@@ -1009,7 +1014,7 @@ test('RR05 community permissions: private room access requires current membershi
       .toContain(forgedRoom.status());
     const leave = await memberContext.post(
       origin + `/api/social/community/${community.id}/leave`,
-      { headers }
+      { headers: communityHeaders }
     );
     expect(leave.status()).toBe(201);
     memberLeft = true;
@@ -1027,7 +1032,7 @@ test('RR05 community permissions: private room access requires current membershi
       try {
         const leave = await memberContext.post(
           origin + `/api/social/community/${community.id}/leave`,
-          { headers }
+          { headers: communityHeaders }
         );
         if (![200, 201, 204, 404].includes(leave.status()))
           cleanupErrors.push('exact private-room member leave failed');
@@ -1048,7 +1053,7 @@ test('RR05 community permissions: private room access requires current membershi
                   conversationId: roomId,
                   communityId: community!.id,
                   actorProfileId: ownerProfileId,
-                  appScope: 'client-interface',
+                  appScope: communityHeaders['x-ot-appscope'],
                 }
               )
             )
@@ -1084,13 +1089,13 @@ test('RR05 community permissions: private room access requires current membershi
       try {
         const deleted = await ownerContext.delete(
           origin + `/api/social/community/${community.id}`,
-          { headers }
+          { headers: communityHeaders }
         );
         if (![200, 204].includes(deleted.status()))
           cleanupErrors.push('exact private community delete failed');
         const readback = await ownerContext.get(
           origin + `/api/social/community/${community.id}`,
-          { headers }
+          { headers: communityHeaders }
         );
         const readbackBody = await readback.text();
         if (
@@ -1373,7 +1378,7 @@ test('RR05 forum browser authoring: create a durable thread and long-form reply 
     await form.locator('input[placeholder="Thread Title"]').fill(title);
     await form.locator('input[placeholder="Description"]').fill(description);
     await form
-      .locator('textarea[placeholder="Thread Content"]')
+      .locator('lib-rich-text-field [contenteditable="true"]')
       .fill('Initial long-form context');
     const createResponse = page.waitForResponse(
       (r) =>

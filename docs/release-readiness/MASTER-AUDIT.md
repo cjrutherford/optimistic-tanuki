@@ -1,5 +1,9 @@
 # OT + Towne Square Public Release Readiness Audit
 
+**Towne Square follow-up pending deployment verification.** The proposed release removes new funding and paid business checkout prompts from city and community pages and labels Daylight as a preview. [Verification and remaining checks](./findings/RC-1-2026-12-21.md#towne-square-follow-up). The production findings below apply to the deployed candidate.
+
+**2026-12-21 UTC · fa9f601 · NO-GO.** [December 21 candidate evidence](./findings/RC-1-2026-12-21.md) records a passing live Forge retest and 17 passing OT/TS matrix rows in isolation. Both landing pages carry the revised copy. TS funding promotion beyond the landing page, X01–X04, P1 disposition and the owner decision remain open.
+
 **December 20, a37239f — NO-GO.** The [acceptance report and P0/P1 reconciliation](./findings/RC-1-2026-12-20.md) records the successful isolated database restore and controlled reset, a deployed Forge task-edit failure and an OT feed guarantee awaiting correction. The release matrix and X01–X04 remain open. Forge was checked separately from the standing OT/TS scope.
 
 **December 20 production retest on 7e02dfd.** [Live account, Tuner and Daylight checks](./findings/RC-SOCIAL-2026-12-17.md#december-20-production-retest-on-7e02dfd) found matching private histories and working logout on both apps. Tuner reached device code entry and 87 local tests passed. Real pairing remains unverified. RR-07 stays open because Nashville still shows the December 11 weekly edition despite having sources.
@@ -359,7 +363,7 @@ The `RR-xx` namespace is intentionally separate from existing product/engineerin
 
 **RR-11 guardian-flow status correction (2026-10-16):** The bounded GA1–GA5 guardian flow, including applicable GA2 live socket, Assets, and fresh browser proof, is ACCEPTED as a local verified flow. The RR-11 table below remains GAP FOUND because broader policy/process, operations, public information, account rights, privacy, production and independent release requirements remain open. See [the I02 local closeout](./findings/RR-11-I02.md#guardian-umbrella-local-closeout-2026-10-16).
 
-| RR-12 | End-to-end launch gate and regression matrix | GAP FOUND — RR12-I02 local mechanism complete; awaiting owner’s manual UP/DOWN provenance/copy decision after a reviewed deployment; production-like matrix and independent gates remain open; see findings/RR-12.md and findings/RR-12-I02.md | P0 |
+| RR-12 | End-to-end launch gate and regression matrix | GAP FOUND — [December 21 candidate evidence](./findings/RC-1-2026-12-21.md). Candidate matrix passed. Claims, independent gates and owner review remain open. | P0 |
 | RR-13 | Final public positioning, onboarding, and launch marketing package | GAP FOUND — I01 internal source guidance reconciled; public qualification remains gated by RR-12. I02/I03 drafts prepared only; product orientation, accepted-workflow launch assets, and release gates remain open; see [findings/RR-13.md](./findings/RR-13.md), [I01](./findings/RR-13-I01.md), [I02 draft](./findings/RR-13-I02-DRAFT.md), and [I03 draft](./findings/RR-13-I03-DRAFT.md) | P1 |
 | RR-14 | Reputation prototype evaluation and migration path (`retumbl`) | GAP FOUND — read-only architecture review complete; license/ownership, placement, and abuse acceptance remain open; see findings/RR-14.md | P1/P2 |
 | RR-15 | Federation/self-hosting feasibility and architecture decision | GAP FOUND — static audit complete; identity, privacy, protocol, governance, threat-model and supported self-host gaps remain; see [findings/RR-15.md](./findings/RR-15.md) | P1/P2 strategic |
@@ -789,7 +793,7 @@ Legal review may be needed for final wording; this slice's engineering goal is t
 
 ## RR-12 — End-to-end launch gate and regression matrix
 
-**Status:** GAP FOUND — RR12-V01 EXECUTED — CONDITIONAL / NOT ACCEPTED (2026-10-13 EDT; public checks captured 2026-10-14 00:14 UTC). Current unauthenticated OT/TS roots return HTTP 200 and still render RR-01-withdrawn/reworded claims. The current deployment-manifest paths return HTML fallback, so no assets were verified because the manifest response was HTML and could not be parsed; no source revision was established. RR12-I02's local Docker/SSR mechanism is complete for both apps: 83 OT and 72 TS browser files matched manifests with zero mismatches; its dirty-checkout images used `GIT_SHA=unknown`, so they do not identify production. The owner-selected final provenance/copy gate is a manual UP/DOWN decision after a reviewed deployment; no deployment is authorized by this audit update. OT's two external Highlight.js references remain unchecked. RR12-I01 passed all 17 required journey rows on its isolated local development stack; this does not establish a production-like exact-revision matrix or close separate gates. Await the post-deployment owner decision, then reevaluate V01 and the independent gates. See [I01 findings](./findings/RR-12-I01.md), [I02 findings](./findings/RR-12-I02.md), [V01 findings](./findings/RR-12-V01.md), and [RR-12 findings](./findings/RR-12.md). The earlier 18:32 UTC stack-down observation remains historical. RR-11 approval/operations, RR-06-V01, RR-09-V01 manual AT, RR-10 provider/config/resource qualification, RR-03/shared email, and other named gates remain independent prerequisites. No waiver or scope change is recorded.
+**Status:** GAP FOUND. [December 21 candidate evidence](./findings/RC-1-2026-12-21.md) supersedes the October evidence on bundle identity and the critical matrix. All 17 rows passed against the isolated candidate. The [historical qualification](./findings/RR-12-V01.md) remains unaccepted pending owner UP/DOWN review and independent gates.
 
 **Goal:** Make public readiness reproducible.
 
@@ -823,7 +827,7 @@ At minimum:
 
 ### Launch gate
 
-[December 20 gate review](./findings/RC-1-2026-12-20.md) retains RR12-F01 and F03 as blockers. F02 now has live browser revision and file evidence. Owner review is pending. No checklist item or proposed deferral was approved in this round.
+[December 21 candidate evidence](./findings/RC-1-2026-12-21.md) records RR12-F03 passing for the isolated candidate, RR12-F02 browser provenance verified with owner review pending, and RR12-F01 open for TS funding surfaces. No P1 waiver or launch approval was issued.
 
 Public promotion requires:
 

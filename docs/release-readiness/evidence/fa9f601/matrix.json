@@ -1,0 +1,187 @@
+{
+  "revision": "fa9f6018c452f47178766eb7d2228a607a7b7d7d",
+  "publicProbeUtc": "2026-12-21T01:47:16.460Z",
+  "publicProbe": [
+    {
+      "product": "OT",
+      "status": "verified-same-origin-assets-with-unchecked-critical-resources",
+      "checkedAssetCount": 88,
+      "mismatches": [],
+      "externalCriticalResources": [
+        {
+          "origin": "https://cdnjs.cloudflare.com",
+          "path": "/ajax/libs/highlight.js/11.11.1/highlight.min.js",
+          "relation": "script",
+          "reason": "external-origin-not-fetched",
+          "status": "not-fetched"
+        },
+        {
+          "origin": "https://cdnjs.cloudflare.com",
+          "path": "/ajax/libs/highlight.js/11.11.1/styles/base16/ia-dark.min.css",
+          "relation": "stylesheet",
+          "reason": "external-origin-not-fetched",
+          "status": "not-fetched"
+        }
+      ],
+      "visibleClaimContexts": []
+    },
+    {
+      "product": "TS",
+      "status": "verified",
+      "checkedAssetCount": 99,
+      "mismatches": [],
+      "externalCriticalResources": [],
+      "visibleClaimContexts": []
+    },
+    {
+      "product": "FORGE",
+      "status": "verified-same-origin-assets-with-unchecked-critical-resources",
+      "checkedAssetCount": 255,
+      "mismatches": [],
+      "externalCriticalResources": [
+        {
+          "origin": "https://cdn.jsdelivr.net",
+          "path": "/npm/quill@2.0.3/dist/quill.snow.css",
+          "relation": "stylesheet",
+          "reason": "external-origin-not-fetched",
+          "status": "not-fetched"
+        },
+        {
+          "origin": "https://fonts.googleapis.com",
+          "path": "/css2",
+          "relation": "stylesheet",
+          "reason": "query-or-fragment-not-fetched",
+          "status": "not-fetched"
+        }
+      ],
+      "visibleClaimContexts": []
+    }
+  ],
+  "isolatedBrowserTrees": {
+    "client-interface": {
+      "matched": 88,
+      "fromDeployment": [
+        "auth/reset-password/index.html",
+        "login/index.html",
+        "register/index.html"
+      ]
+    },
+    "local-hub": {
+      "matched": 99,
+      "fromDeployment": []
+    }
+  },
+  "nxProductionBuildProjects": 14,
+  "chrome": "Google Chrome 158.0.8127.107",
+  "retries": 0,
+  "matrix": {
+    "final-ts": {
+      "exit": 0,
+      "passed": [
+        "apps/local-hub-e2e/src/auth-lifecycle-live.spec.ts:113:5 › shared credentials require separate sign-ins on separate hosts (4.7s)",
+        "apps/local-hub-e2e/src/rr06-live-stack.spec.ts:288:5 › RR06 live locality, classified authorization, and buyer/seller flow (7.2s)"
+      ],
+      "cleanup": [
+        {
+          "stage": "RR06 exact direct-conversation soft-delete and integrity check",
+          "durationMs": 31,
+          "outcome": "pass"
+        }
+      ]
+    },
+    "final-ts-mobile": {
+      "exit": 0,
+      "passed": [
+        "apps/local-hub-e2e/src/rr06-live-stack.spec.ts:288:5 › RR06 live locality, classified authorization, and buyer/seller flow (7.5s)"
+      ],
+      "cleanup": [
+        {
+          "stage": "RR06 exact direct-conversation soft-delete and integrity check",
+          "durationMs": 34,
+          "outcome": "pass"
+        }
+      ]
+    },
+    "final-ot": {
+      "exit": 0,
+      "passed": [
+        "apps/client-interface-e2e/src/rr04-i03-expanded-acceptance.spec.ts:150:5 › RR04 I03 API: primary feed pages stay chronological after engagement changes (760ms)",
+        "apps/client-interface-e2e/src/rr04-i03-expanded-acceptance.spec.ts:788:5 › RR04 I03 browser: audience narrowing clears active feed content and restores it after authorized refresh (3.7s)",
+        "apps/client-interface-e2e/src/rr04-i03-expanded-acceptance.spec.ts:897:5 › RR04 I03 browser: followers-only content enters and leaves Following through the follow controls (4.2s)",
+        "apps/client-interface-e2e/src/rr04-i03-expanded-acceptance.spec.ts:1101:5 › RR04 I03 API: a block in either direction removes posts and comments from feed, search, and direct reads (1.4s)",
+        "apps/client-interface-e2e/src/rr04-privacy-live.spec.ts:264:5 › RR04 API: public-community posts default to members and require explicit public selection for broader reads (794ms)",
+        "apps/client-interface-e2e/src/rr04-privacy-live.spec.ts:502:5 › RR04 browser: private-community direct post is visible to its author and hidden from a non-member (6.9s)",
+        "apps/client-interface-e2e/src/rr05-core-live.spec.ts:736:5 › RR05 DM authorization: third parties cannot list, read or send another conversation (1.1s)",
+        "apps/client-interface-e2e/src/rr05-core-live.spec.ts:851:5 › RR05 community permissions: private room access requires current membership and management stays with its owner (1.9s)",
+        "apps/client-interface-e2e/src/rr05-core-live.spec.ts:1354:5 › RR05 forum browser authoring: create a durable thread and long-form reply through the real UI (4.0s)",
+        "apps/client-interface-e2e/src/rr08-safety-live.spec.ts:229:5 › RR08 safety API: report history, blocking, and feed-only mute survive live reads (9.9s)",
+        "apps/client-interface-e2e/src/user-journey.spec.ts:9:7 › User Journey › registers, creates a profile, and updates it through the profile editor (4.9s)"
+      ],
+      "cleanup": [
+        {
+          "stage": "soft-delete exact direct test conversation",
+          "durationMs": 20,
+          "outcome": "pass"
+        },
+        {
+          "stage": "verify deleted direct conversation absent from actor list",
+          "durationMs": 11,
+          "outcome": "pass"
+        },
+        {
+          "stage": "verify deleted direct conversation read denial",
+          "durationMs": 9,
+          "outcome": "pass"
+        },
+        {
+          "stage": "verify deleted direct conversation read denial",
+          "durationMs": 13,
+          "outcome": "pass"
+        },
+        {
+          "stage": "verify deleted direct conversation send denial",
+          "durationMs": 10,
+          "outcome": "pass"
+        },
+        {
+          "stage": "verify deleted direct conversation absent from actor list",
+          "durationMs": 11,
+          "outcome": "pass"
+        },
+        {
+          "stage": "verify deleted direct conversation read denial",
+          "durationMs": 10,
+          "outcome": "pass"
+        },
+        {
+          "stage": "verify deleted direct conversation read denial",
+          "durationMs": 9,
+          "outcome": "pass"
+        },
+        {
+          "stage": "verify deleted direct conversation send denial",
+          "durationMs": 10,
+          "outcome": "pass"
+        },
+        {
+          "stage": "RR05 exact owned private-room soft-delete",
+          "durationMs": 7,
+          "outcome": "pass"
+        },
+        {
+          "stage": "RR08 exact direct-conversation cleanup",
+          "durationMs": 19,
+          "outcome": "pass"
+        }
+      ]
+    },
+    "final-ot-mobile": {
+      "exit": 0,
+      "passed": [
+        "apps/client-interface-e2e/src/rr04-i03-expanded-acceptance.spec.ts:897:5 › RR04 I03 browser: followers-only content enters and leaves Following through the follow controls (4.1s)",
+        "apps/client-interface-e2e/src/user-journey.spec.ts:9:7 › User Journey › registers, creates a profile, and updates it through the profile editor (4.3s)"
+      ],
+      "cleanup": []
+    }
+  }
+}

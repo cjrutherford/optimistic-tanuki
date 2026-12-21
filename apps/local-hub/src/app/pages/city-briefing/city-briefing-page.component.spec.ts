@@ -88,6 +88,8 @@ describe('CityBriefingPageComponent', () => {
 
   it('titles the page with the town and the day', async () => {
     const page = await render({ slug: 'adel-ga', date: '2026-09-23' }, adel);
+    expect(page.textContent).toContain('Daylight preview');
+    expect(page.textContent).toContain('Check the edition date and sources');
     expect(page.querySelector('h1')?.textContent).toBe('Adel');
     expect(page.querySelector('app-city-briefing')).not.toBeNull();
     expect(TestBed.inject(Title).getTitle()).toBe(

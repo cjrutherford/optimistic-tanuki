@@ -37,7 +37,6 @@ import { AuthStateService } from '../../services/auth-state.service';
 import { MessageService } from '@optimistic-tanuki/message-ui';
 import { MapComponent } from '../../components/map/map.component';
 import { CityBriefingComponent } from '../../components/city-briefing/city-briefing.component';
-import { DonationProgressComponent } from '../../components/donation-progress/donation-progress.component';
 import {
   BadgeComponent,
   ButtonComponent,
@@ -69,7 +68,6 @@ import {
   CreateClassifiedAdDto,
   UpdateClassifiedAdDto,
 } from '@optimistic-tanuki/classified-ui';
-import { SelectComponent } from '@optimistic-tanuki/form-ui';
 import {
   SafetyReportDialogComponent,
   SafetyReportSubmission,
@@ -89,7 +87,6 @@ interface CommunityTreeNode {
     RouterLink,
     CommonModule,
     MapComponent,
-    DonationProgressComponent,
     FormsModule,
     BadgeComponent,
     ButtonComponent,
@@ -103,7 +100,6 @@ interface CommunityTreeNode {
     ReportDialogComponent,
     ClassifiedListComponent,
     ClassifiedFormComponent,
-    SelectComponent,
     SafetyReportDialogComponent,
   ],
   templateUrl: './city.component.html',
@@ -186,7 +182,6 @@ export class CityComponent implements OnInit, OnDestroy {
   votingInProgress = signal(false);
 
   showCreateCommunityModal = signal(false);
-  showCreateBusinessModal = signal(false);
   showElectionModal = signal(false);
   showClassifiedForm = signal(false);
   safetyReport = signal<{
@@ -196,7 +191,6 @@ export class CityComponent implements OnInit, OnDestroy {
   reportTargetPostId = signal<string | null>(null);
   postSaveStates = signal<Record<string, PostSaveState>>({});
   creatingCommunity = signal(false);
-  creatingBusiness = signal(false);
 
   canPostClassified = computed(() => {
     const rootId = this.getRootLocalityId();
@@ -239,13 +233,6 @@ export class CityComponent implements OnInit, OnDestroy {
   newCommunityTags = '';
   /** Locality-type options users may choose when creating an interest community. */
   newCommunityType: 'neighborhood' | 'county' | 'region' = 'neighborhood';
-  selectedBusinessTier: 'basic' | 'pro' | 'enterprise' = 'basic';
-  businessTierOptions = [
-    { value: 'basic', label: 'Basic — Free' },
-    { value: 'pro', label: 'Pro — $29/month' },
-    { value: 'enterprise', label: 'Enterprise — $99/month' },
-  ];
-
   bannerPreview = signal<string | null>(null);
   logoPreview = signal<string | null>(null);
   bannerAssetId = signal<string | null>(null);
@@ -763,35 +750,6 @@ export class CityComponent implements OnInit, OnDestroy {
       this.http.post<{ id: string }>(`${this.apiBaseUrl}/asset`, assetDto)
     );
     return asset.id;
-  }
-
-  openCreateBusinessModal(): void {
-    if (!this.isAuthenticated()) {
-      this.promptSignIn('create-business');
-      return;
-    }
-    this.showCreateBusinessModal.set(true);
-  }
-
-  async createBusinessPage(): Promise<void> {
-    const cityData = this.city();
-    if (!cityData) return;
-
-    this.creatingBusiness.set(true);
-    try {
-      const { checkoutUrl } = await this.paymentService.createBusinessPage(
-        cityData.id,
-        this.selectedBusinessTier
-      );
-      window.location.href = checkoutUrl;
-    } catch {
-      this.messageService.addMessage({
-        content: 'Failed to start business page setup. Please try again.',
-        type: 'error',
-      });
-    } finally {
-      this.creatingBusiness.set(false);
-    }
   }
 
   // ── Elections ────────────────────────────────────────────────────────────────

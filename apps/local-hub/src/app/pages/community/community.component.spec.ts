@@ -111,6 +111,36 @@ describe('CommunityComponent', () => {
     expect(component.chatActorProfileId).toBe('');
   });
 
+  it('keeps funding and checkout promotions off community pages', async () => {
+    await fixture.whenStable();
+    fixture.detectChanges();
+    const root = fixture.nativeElement as HTMLElement;
+    expect(root.textContent).toContain('View Classifieds');
+    expect(
+      root.querySelector('app-donation-progress, app-sponsorship-banner')
+    ).toBeNull();
+    expect(root.textContent).not.toMatch(
+      /donate|sponsor this community|create business page/i
+    );
+    expect(paymentServiceMock.getActiveSponsorships).not.toHaveBeenCalled();
+  });
+
+  it('keeps existing business editing available only to its owner', async () => {
+    await fixture.whenStable();
+    const root = fixture.nativeElement as HTMLElement;
+    component.businessPage.set({ userId: 'user-1' } as NonNullable<
+      ReturnType<typeof component.businessPage>
+    >);
+    fixture.detectChanges();
+    expect(root.textContent).toContain('Edit Business Profile');
+    component.businessPage.set({
+      ...component.businessPage()!,
+      userId: 'other',
+    });
+    fixture.detectChanges();
+    expect(root.textContent).not.toContain('Edit Business Profile');
+  });
+
   it('should create', () => {
     expect(component).toBeTruthy();
   });
