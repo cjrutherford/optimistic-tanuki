@@ -6,6 +6,7 @@ import { createProxyMiddleware } from 'http-proxy-middleware';
 import express from 'express';
 import { oauthCallbackReferrerPolicy } from '@optimistic-tanuki/auth-ui';
 import cookieParser from 'cookie-parser';
+import { readFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import bootstrap from './main.server';
@@ -23,6 +24,15 @@ installPayloadFreeLogging();
 const serverDistFolder = dirname(fileURLToPath(import.meta.url));
 const browserDistFolder = resolve(serverDistFolder, '../browser');
 const indexHtml = join(serverDistFolder, 'index.server.html');
+
+// Give SSR and the hydrated browser the same explicit local evaluation opt-in.
+const document =
+  process.env['DIRECTORY_LOCAL_EVALUATION'] === 'true'
+    ? readFileSync(indexHtml, 'utf8').replace(
+        '<html ',
+        '<html data-local-directory '
+      )
+    : undefined;
 
 const app = express();
 // Trust nginx `x-forwarded-*` headers so SSR sees the public scheme/host.
@@ -90,6 +100,7 @@ app.get('**', (req, res, next) => {
     .render({
       bootstrap,
       documentFilePath: indexHtml,
+      document,
       url: getRequestUrl(req),
       publicPath: browserDistFolder,
       providers: [{ provide: APP_BASE_HREF, useValue: baseUrl }],

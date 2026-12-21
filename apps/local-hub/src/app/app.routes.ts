@@ -2,6 +2,7 @@ import {
   AccountDeletionStatusComponent,
   ReleaseInformationComponent,
 } from '@optimistic-tanuki/profile-ui';
+import { directoryGuard } from './directory-availability';
 import { Route } from '@angular/router';
 import {
   emailAuthRoutes,
@@ -49,7 +50,7 @@ export const appRoutes: Route[] = [
   },
   {
     path: 'city/:slug/businesses',
-    canActivate: [mergedLocalityRedirectGuard],
+    canActivate: [directoryGuard, mergedLocalityRedirectGuard],
     loadComponent: () =>
       import('./pages/business-directory/business-directory.component').then(
         (m) => m.BusinessDirectoryComponent
@@ -57,7 +58,7 @@ export const appRoutes: Route[] = [
   },
   {
     path: 'city/:slug/businesses/:reference',
-    canActivate: [mergedLocalityRedirectGuard],
+    canActivate: [directoryGuard, mergedLocalityRedirectGuard],
     loadComponent: () =>
       import('./pages/business-detail/business-detail.component').then(
         (m) => m.BusinessDetailComponent
@@ -65,7 +66,7 @@ export const appRoutes: Route[] = [
   },
   {
     path: 'city/:slug/businesses/:reference/report',
-    canActivate: [mergedLocalityRedirectGuard],
+    canActivate: [directoryGuard, mergedLocalityRedirectGuard],
     loadComponent: () =>
       import('./pages/business-report/business-report.component').then(
         (m) => m.BusinessReportComponent
@@ -73,6 +74,7 @@ export const appRoutes: Route[] = [
   },
   {
     path: 'directory/reports/status',
+    canActivate: [directoryGuard],
     loadComponent: () =>
       import('./pages/reports-status/report-status.component').then(
         (m) => m.ReportStatusComponent

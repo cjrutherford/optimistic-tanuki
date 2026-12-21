@@ -1,3 +1,4 @@
+import { DIRECTORY_ENABLED } from '../../directory-availability';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { readFileSync } from 'fs';
 import { join } from 'path';
@@ -71,7 +72,11 @@ describe('LandingComponent', () => {
   beforeEach(async () => {
     await TestBed.configureTestingModule({
       imports: [LandingComponent, RouterTestingModule, HttpClientTestingModule],
-      providers: [CommunityService, { provide: API_BASE_URL, useValue: '' }],
+      providers: [
+        { provide: DIRECTORY_ENABLED, useValue: true },
+        CommunityService,
+        { provide: API_BASE_URL, useValue: '' },
+      ],
     }).compileComponents();
 
     communityService = TestBed.inject(CommunityService);
@@ -443,4 +448,29 @@ describe('LandingComponent', () => {
     expect(styles).not.toMatch(/rgba?\(/);
     expect(styles).not.toMatch(/#[0-9a-f]{3,8}\b/i);
   });
+});
+
+it('keeps town and classifieds links without promoting a disabled directory', async () => {
+  await TestBed.configureTestingModule({
+    imports: [LandingComponent, RouterTestingModule, HttpClientTestingModule],
+    providers: [CommunityService, { provide: API_BASE_URL, useValue: '' }],
+  }).compileComponents();
+  const service = TestBed.inject(CommunityService);
+  jest
+    .spyOn(service, 'getCommunities')
+    .mockResolvedValue([community('1', 'Tifton')] as never);
+  jest.spyOn(service, 'getPublishedCities').mockResolvedValue([]);
+  const fixture = TestBed.createComponent(LandingComponent);
+  fixture.detectChanges();
+  await fixture.whenStable();
+  fixture.detectChanges();
+  expect(
+    fixture.nativeElement.querySelector('a[href$="/classifieds"]')
+  ).toBeTruthy();
+  expect(
+    fixture.nativeElement.querySelector('a[href$="/businesses"]')
+  ).toBeNull();
+  expect(fixture.nativeElement.textContent).not.toContain(
+    'Find local businesses'
+  );
 });

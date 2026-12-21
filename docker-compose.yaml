@@ -1367,6 +1367,7 @@ services:
       - '${LOCAL_HUB_BIND_ADDRESS:-0.0.0.0}:${LOCAL_HUB_PORT:-8087}:4000'
     environment:
       <<: *gateway_client_env
+      DIRECTORY_LOCAL_EVALUATION: ${DIRECTORY_LOCAL_EVALUATION:-false}
     depends_on:
       - gateway
 

@@ -48,7 +48,7 @@
   <div class="section-container">
     <h2 id="towns-heading" class="section-title">Towns on Towne Square</h2>
     <p class="towns-lead">
-      Pick a town to see its classifieds, businesses and conversation.
+      Pick a town to see its classifieds and conversation.
     </p>
 
     @if (loading()) {
@@ -155,10 +155,11 @@
               <a [routerLink]="['/city', city.slug, 'classifieds']">
                 Classifieds<span class="sr-only"> in {{ city.name }}</span>
               </a>
+              @if (directoryEnabled) {
               <a [routerLink]="['/city', city.slug, 'businesses']">
                 Businesses<span class="sr-only"> in {{ city.name }}</span>
               </a>
-              @if (publishedSlugs().has(city.slug)) {
+              } @if (publishedSlugs().has(city.slug)) {
               <a [routerLink]="['/city', city.slug, 'briefing']">
                 Daylight briefing<span class="sr-only">
                   for {{ city.name }}</span
@@ -201,6 +202,7 @@
           Browse classifieds
         </button>
       </article>
+      @if (directoryEnabled) {
       <article class="door">
         <h3>Find local businesses</h3>
         <p>See who's nearby and what they do, in one place.</p>
@@ -212,6 +214,7 @@
           Pick your town
         </button>
       </article>
+      }
       <article class="door">
         <p class="door-tag">Daylight preview</p>
         <h3>Read a local edition</h3>

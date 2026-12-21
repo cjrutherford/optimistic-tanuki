@@ -319,6 +319,7 @@ services:
     environment:
       - GATEWAY_URL=http://gateway:3000
       - GATEWAY_WS_URL=http://gateway:3300
+      - DIRECTORY_LOCAL_EVALUATION=${DIRECTORY_LOCAL_EVALUATION:-false}
       - NODE_ENV=development
     depends_on:
       gateway:

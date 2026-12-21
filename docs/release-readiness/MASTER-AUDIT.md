@@ -1,8 +1,8 @@
 # OT + Towne Square Public Release Readiness Audit
 
-**Towne Square follow-up pending deployment verification.** The proposed release removes new funding and paid business checkout prompts from city and community pages and labels Daylight as a preview. [Verification and remaining checks](./findings/RC-1-2026-12-21.md#towne-square-follow-up). The production findings below apply to the deployed candidate.
+**2026-12-21 UTC · a7f9264 · NO-GO.** [Production follow-up](./findings/RC-1-2026-12-21.md#production-follow-up-on-a7f9264) verified funding removal and Daylight disclosures. The owner accepted Nashville’s December 11 preview. Directory browsing returned 503. The proposed withdrawal of directory navigation awaits deployment verification. X01–X04, P1 disposition and owner approval remain open.
 
-**2026-12-21 UTC · fa9f601 · NO-GO.** [December 21 candidate evidence](./findings/RC-1-2026-12-21.md) records a passing live Forge retest and 17 passing OT/TS matrix rows in isolation. Both landing pages carry the revised copy. TS funding promotion beyond the landing page, X01–X04, P1 disposition and the owner decision remain open.
+**2026-12-21 UTC · fa9f601 · NO-GO.** [December 21 candidate evidence](./findings/RC-1-2026-12-21.md) records a passing live Forge retest and 17 passing OT/TS matrix rows in isolation. Both landing pages carry the revised copy. The funding finding was superseded by the production follow-up above.
 
 **December 20, a37239f — NO-GO.** The [acceptance report and P0/P1 reconciliation](./findings/RC-1-2026-12-20.md) records the successful isolated database restore and controlled reset, a deployed Forge task-edit failure and an OT feed guarantee awaiting correction. The release matrix and X01–X04 remain open. Forge was checked separately from the standing OT/TS scope.
 
