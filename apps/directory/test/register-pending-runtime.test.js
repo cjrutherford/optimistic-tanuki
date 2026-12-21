@@ -1934,3 +1934,56 @@ test('cursors and references minted for one town and query never replay elsewher
     await new Promise((resolve) => server.close(resolve));
   }
 });
+
+test('canary credential can only browse and correct approved towns', async () => {
+  const secret = 'canary'.repeat(8);
+  const server = pendingServer(
+    {
+      localListings: async () => ({ listings: [], hasMore: false }),
+    },
+    undefined,
+    undefined,
+    undefined,
+    undefined,
+    undefined,
+    undefined,
+    undefined,
+    { ids: new Set([town]), secret }
+  );
+  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+  try {
+    const get = async (path, token = secret) =>
+      (
+        await fetch(
+          'http://127.0.0.1:' +
+            server.address().port +
+            '/internal/local-evaluation/towns/' +
+            path,
+          { headers: { authorization: 'Bearer ' + token } }
+        )
+      ).status;
+    assert.equal(await get(town + '/listings'), 200);
+    assert.equal(await get(town + '/listings', 'wrong'), 401);
+    for (const suffix of [
+      'listings',
+      'listings/reference',
+      'listing-reports',
+      'listing-suppressions',
+    ]) {
+      assert.equal(await get(id.owner + '/' + suffix), 404);
+    }
+    assert.notEqual(await get(town + '/address-review-candidates'), 200);
+    const base = 'http://127.0.0.1:' + server.address().port;
+    for (const path of [
+      '/internal/public-export/' + town + '?format=csv',
+      '/internal/towns/' + id.owner + '/boundary',
+    ]) {
+      const response = await fetch(base + path, {
+        headers: { authorization: 'Bearer ' + secret },
+      });
+      assert.ok([401, 404, 503].includes(response.status));
+    }
+  } finally {
+    server.close();
+  }
+});

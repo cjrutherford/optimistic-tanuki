@@ -168,3 +168,43 @@ test('a promoted release supplies the inputs; otherwise the files do', async () 
   await assert.rejects(src.licenseOf('../x'), /Invalid release/);
   assert.ok(fetched.every((u) => u.startsWith(base)));
 });
+
+test('restricts provider and boundary sweeps to the same explicit canary', () => {
+  const { geometrySweepConfig } = require('../src/geometry-sweep');
+  const ids = [
+    '00000000-0000-4000-8000-000000000001',
+    '00000000-0000-4000-8000-000000000002',
+  ];
+  const scope = 'one=' + ids[0] + ',two=' + ids[1];
+  for (const read of [acquisitionSweepConfig, geometrySweepConfig]) {
+    assert.deepEqual(read({ DIRECTORY_CANARY_TOWNS: scope }).townIds, ids);
+    for (const value of [
+      '*',
+      scope + ',other=' + ids[0],
+      'one=' + ids[0] + ',one=' + ids[1],
+      'one=' + ids[0] + ',two=' + ids[0],
+      scope + ',third=invalid',
+    ]) {
+      assert.throws(() => read({ DIRECTORY_CANARY_TOWNS: value }));
+    }
+  }
+});
+
+test('the full deployment roster is independent of per-sweep batch limits', () => {
+  const { geometrySweepConfig } = require('../src/geometry-sweep');
+  const ids = Array.from(
+    { length: 263 },
+    (_, i) => '00000000-0000-4000-8000-' + String(i + 1).padStart(12, '0')
+  );
+  const env = {
+    DIRECTORY_CANARY_TOWNS: ids
+      .map((id, i) => 'town-' + i + '=' + id)
+      .join(','),
+  };
+  const acquisition = acquisitionSweepConfig(env);
+  const geometry = geometrySweepConfig(env);
+  assert.deepEqual(acquisition.townIds, ids);
+  assert.deepEqual(geometry.townIds, ids);
+  assert.equal(acquisition.limit, 2);
+  assert.equal(geometry.limit, 10);
+});

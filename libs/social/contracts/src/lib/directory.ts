@@ -990,3 +990,4 @@ export interface OvertureReleaseDecisionRequest {
   decisionId: string;
   reason: string;
 }
+export * from './directory-canary';

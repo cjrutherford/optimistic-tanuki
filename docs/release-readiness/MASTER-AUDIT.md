@@ -1,6 +1,6 @@
 # OT + Towne Square Public Release Readiness Audit
 
-**2026-12-21 UTC · a7f9264 · NO-GO.** [Production follow-up](./findings/RC-1-2026-12-21.md#production-follow-up-on-a7f9264) verified funding removal and Daylight disclosures. The owner accepted Nashville’s December 11 preview. Directory browsing returned 503. The proposed withdrawal of directory navigation awaits deployment verification. X01–X04, P1 disposition and owner approval remain open.
+**2026-12-21 UTC · a7f9264 · NO-GO.** [Production follow-up](./findings/RC-1-2026-12-21.md#production-follow-up-on-a7f9264) verified funding removal and Daylight disclosures. The owner accepted Nashville’s December 11 preview. Directory browsing returned 503. The owner expanded the [directory rollout](./findings/RC-1-2026-12-21.md#directory-production-rollout) to all eligible public towns. The isolated API passed 263 town reads. Production acquisition and verification remain open. X01–X04, P1 disposition and owner approval remain open.
 
 **2026-12-21 UTC · fa9f601 · NO-GO.** [December 21 candidate evidence](./findings/RC-1-2026-12-21.md) records a passing live Forge retest and 17 passing OT/TS matrix rows in isolation. Both landing pages carry the revised copy. The funding finding was superseded by the production follow-up above.
 

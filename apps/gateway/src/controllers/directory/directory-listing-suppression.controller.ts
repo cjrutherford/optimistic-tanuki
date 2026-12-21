@@ -1,3 +1,4 @@
+import { directoryReadSecret } from './directory-canary';
 import {
   BadRequestException,
   Body,
@@ -38,15 +39,10 @@ type RequestUser = { user?: { profileId?: string } };
  */
 @Controller('directory/towns/:townId/listing-suppressions')
 export class DirectoryListingSuppressionController {
-  private config(): { base: string; secret: string } {
+  private config(town: string): { base: string; secret: string } {
     const base = process.env.DIRECTORY_INTERNAL_URL;
-    const secret = process.env.DIRECTORY_LOCAL_EVALUATION_SECRET;
-    if (
-      process.env.DIRECTORY_LOCAL_EVALUATION !== 'true' ||
-      !base ||
-      !secret ||
-      Buffer.byteLength(secret) < 32
-    ) {
+    const secret = directoryReadSecret(town);
+    if (!base || !secret || Buffer.byteLength(secret) < 32) {
       throw this.unavailable();
     }
     return { base: base.replace(/\/$/, ''), secret };
@@ -161,7 +157,7 @@ export class DirectoryListingSuppressionController {
   ): Promise<{ suppressions: Record<string, unknown>[] }> {
     this.town(town);
     this.reviewer(req);
-    const { base, secret } = this.config();
+    const { base, secret } = this.config(town);
     return this.project(
       await this.send(
         `${base}/internal/local-evaluation/towns/${town}/listing-suppressions`,
@@ -202,7 +198,7 @@ export class DirectoryListingSuppressionController {
     ) {
       throw new BadRequestException('Invalid listing suppression');
     }
-    const { base, secret } = this.config();
+    const { base, secret } = this.config(town);
     const result = await this.send(
       `${base}/internal/local-evaluation/towns/${town}/listing-suppressions`,
       {
@@ -266,7 +262,7 @@ export class DirectoryListingSuppressionController {
     ) {
       throw new BadRequestException('Invalid listing suppression');
     }
-    const { base, secret } = this.config();
+    const { base, secret } = this.config(town);
     const result = await this.send(
       `${base}/internal/local-evaluation/towns/${town}/listing-suppressions/${suppressionId}/lift`,
       {

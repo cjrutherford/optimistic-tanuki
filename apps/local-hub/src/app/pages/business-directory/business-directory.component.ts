@@ -1,3 +1,4 @@
+import { DIRECTORY_CANARY } from '../../directory-availability';
 import {
   Component,
   computed,
@@ -121,6 +122,7 @@ export function readDirectoryQuery(params: ParamMap): DirectoryQuery {
   styleUrls: ['./business-directory.component.scss'],
 })
 export class BusinessDirectoryComponent implements OnInit, OnDestroy {
+  readonly canary = inject(DIRECTORY_CANARY);
   private route = inject(ActivatedRoute);
   private router = inject(Router);
   private communityService = inject(CommunityService);
@@ -261,7 +263,7 @@ export class BusinessDirectoryComponent implements OnInit, OnDestroy {
       try {
         const city = await this.communityService.getCityBySlug(slug);
         if (slug !== this.slug) return;
-        if (!city) return;
+        if (!city || (this.canary && this.canary.get(slug) !== city.id)) return;
         this.city.set(city);
         this.title.setTitle(`Business directory - ${city.name} - Towne Square`);
         void this.loadBoundary(city.id);
@@ -278,7 +280,11 @@ export class BusinessDirectoryComponent implements OnInit, OnDestroy {
 
   private async loadTowns(): Promise<void> {
     try {
-      this.towns.set(await this.communityService.getCities());
+      this.towns.set(
+        (await this.communityService.getCities()).filter(
+          (city) => !this.canary || this.canary.get(city.slug) === city.id
+        )
+      );
     } catch {
       this.towns.set([]);
     }

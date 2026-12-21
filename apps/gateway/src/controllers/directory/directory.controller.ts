@@ -1,3 +1,4 @@
+import { directoryReadSecret } from './directory-canary';
 import {
   BadRequestException,
   Body,
@@ -66,13 +67,8 @@ export class DirectoryController {
     )
       throw new BadRequestException('Invalid listing reference');
     const base = process.env.DIRECTORY_INTERNAL_URL,
-      secret = process.env.DIRECTORY_LOCAL_EVALUATION_SECRET;
-    if (
-      process.env.DIRECTORY_LOCAL_EVALUATION !== 'true' ||
-      !base ||
-      !secret ||
-      Buffer.byteLength(secret) < 32
-    )
+      secret = directoryReadSecret(id);
+    if (!base || !secret || Buffer.byteLength(secret) < 32)
       throw new ServiceUnavailableException('Local directory unavailable');
     try {
       const suffix = adult === '1' ? '?adult=1' : '',
@@ -322,13 +318,8 @@ export class DirectoryController {
     )
       throw new BadRequestException('Invalid bounds');
     const base = process.env.DIRECTORY_INTERNAL_URL,
-      secret = process.env.DIRECTORY_LOCAL_EVALUATION_SECRET;
-    if (
-      process.env.DIRECTORY_LOCAL_EVALUATION !== 'true' ||
-      !base ||
-      !secret ||
-      Buffer.byteLength(secret) < 32
-    )
+      secret = directoryReadSecret(id);
+    if (!base || !secret || Buffer.byteLength(secret) < 32)
       throw new ServiceUnavailableException('Local directory unavailable');
     try {
       const params = new URLSearchParams({
@@ -600,6 +591,7 @@ export class DirectoryController {
     )
       throw new BadRequestException('Invalid community ID');
     id = id.toLowerCase();
+    if (process.env.DIRECTORY_CANARY_TOWNS) directoryReadSecret(id);
     const secret = process.env.DIRECTORY_CONTAINMENT_READ_SECRET;
     if (!secret) return this.lookup(id);
     const base = process.env.DIRECTORY_INTERNAL_URL;

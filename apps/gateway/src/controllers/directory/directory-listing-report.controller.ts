@@ -1,3 +1,4 @@
+import { directoryReadSecret } from './directory-canary';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import {
   BadRequestException,
@@ -156,16 +157,10 @@ export function reportClientKey(req: RequestLike): string {
 const unavailable = () =>
   new ServiceUnavailableException('Reports are unavailable right now');
 
-function config(): { base: string; secret: string } {
+function config(town?: string): { base: string; secret: string } {
   const base = process.env.DIRECTORY_INTERNAL_URL;
-  const secret = process.env.DIRECTORY_LOCAL_EVALUATION_SECRET;
-  if (
-    process.env.DIRECTORY_LOCAL_EVALUATION !== 'true' ||
-    !base ||
-    !secret ||
-    Buffer.byteLength(secret) < 32
-  )
-    throw unavailable();
+  const secret = directoryReadSecret(town);
+  if (!base || !secret || Buffer.byteLength(secret) < 32) throw unavailable();
   return { base: base.replace(/\/$/, ''), secret };
 }
 
@@ -229,7 +224,7 @@ export class DirectoryListingReportController {
     // A filled honeypot looks like success but stores and sends nothing.
     if (body.website !== undefined)
       return { receipt: randomBytes(24).toString('base64url') };
-    const { base, secret } = config();
+    const { base, secret } = config(town);
     const result = await send(
       `${base}/internal/local-evaluation/towns/${town}/listing-reports`,
       {
@@ -374,7 +369,7 @@ export class DirectoryListingReportReviewController {
       !statuses.includes(status as ListingReportStatus)
     )
       throw new BadRequestException('Invalid status');
-    const { base, secret } = config();
+    const { base, secret } = config(town);
     const query =
       status === undefined ? '' : `?status=${encodeURIComponent(status)}`;
     const result = await send(
@@ -423,7 +418,7 @@ export class DirectoryListingReportReviewController {
         (action !== 'resolve' || !this.isUuid(suppressionId)))
     )
       throw new BadRequestException('Invalid report action');
-    const { base, secret } = config();
+    const { base, secret } = config(town);
     const result = await send(
       `${base}/internal/local-evaluation/towns/${town}/listing-reports/${reportId}/${action}`,
       {

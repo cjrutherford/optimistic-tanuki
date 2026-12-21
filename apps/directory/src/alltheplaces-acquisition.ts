@@ -170,7 +170,7 @@ export async function selectAtpTowns(
       townSql: TOWN_SQL,
       liveScan: ATP_LIVE_SCAN,
       runOfTown: ATP_RUN_OF_TOWN,
-      extraWhere: OVERTURE_DONE,
+      extraWhere: `(${OVERTURE_DONE}) AND ($6::uuid[] IS NULL OR t."communityId"=ANY($6))`,
       baseOrder: orderNewestNeverAttemptedFirst(ATP_RUN_OF_TOWN),
     }),
     [
@@ -179,6 +179,7 @@ export async function selectAtpTowns(
       config.maxAttempts,
       config.limit,
       ATP_PROVIDER,
+      config.townIds ?? null,
     ]
   );
   return rows.map(toTown).filter((t: AutoTown | null): t is AutoTown => !!t);
