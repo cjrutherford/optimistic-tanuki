@@ -107,3 +107,24 @@ test('before/after, Geoapify: details are cleaned beside the raw values', () => 
   assert.equal(g.hours.state, 'valid');
   assert.equal(g.v, n.NORMALIZER_VERSION);
 });
+
+test('Overture ISO subdivisions preserve the US state checks and street key', () => {
+  const address = {
+    freeform: '123 Main Street',
+    locality: 'Tifton',
+    postcode: '31794',
+  };
+  const expected = n.normalizeAddress({ ...address, region: 'GA' });
+  assert.equal(expected.state, 'valid');
+  assert.deepEqual(
+    n.normalizeAddress({ ...address, region: 'US-GA' }),
+    expected
+  );
+  for (const region of ['US-XX', 'CA-ON', 'US-GA-01']) {
+    assert.equal(n.normalizeAddress({ ...address, region }).state, 'invalid');
+  }
+  assert.equal(
+    n.normalizeAddress({ region: 'US-GA', locality: 'Tifton' }).state,
+    'invalid'
+  );
+});

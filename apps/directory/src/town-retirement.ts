@@ -8,6 +8,11 @@ const IS_ATP_SCAN = (scan: string) =>
   `EXISTS (SELECT 1 FROM directory_acquisition_run_job aj JOIN directory_acquisition_run aq ON aq.id=aj."runId"
       WHERE aj."scanId"=${scan} AND aq.provider='alltheplaces')`;
 
+// A successful town in a held or still-running canary cannot displace
+// the last published release. This also covers pending swaps after restart.
+const PUBLISHED_RUN = `NOT EXISTS (SELECT 1 FROM directory_overture_release_candidate candidate
+  WHERE q.provider='overture' AND candidate.release=q.release AND candidate.status<>'promoted')`;
+
 export type RetireOutcome = {
   communityId: string;
   scans: { scanId: string; rowsRevoked: number }[];
@@ -106,7 +111,7 @@ export async function swapSourcelessForTown(
       's."scanId"'
     )}
         AND EXISTS (SELECT 1 FROM directory_acquisition_run_job j JOIN directory_acquisition_run q ON q.id=j."runId"
-              WHERE j."scanId"=s."scanId" AND q.provider=$2 AND q.status='succeeded')
+              WHERE j."scanId"=s."scanId" AND q.provider=$2 AND q.status='succeeded' AND ${PUBLISHED_RUN})
       LIMIT 1`,
     [townId, provider]
   );
@@ -183,7 +188,7 @@ export async function swapSupersededForTown(
   return db.transaction(async (tx: Pick<DataSource, 'query'>) => {
     const [run] = await tx.query(
       `SELECT q.id FROM directory_acquisition_run q
-        WHERE q.provider=$2 AND q.kind='overture-stage' AND q.reason LIKE $3 AND q.status='succeeded'
+        WHERE q.provider=$2 AND q.kind='overture-stage' AND q.reason LIKE $3 AND q.status='succeeded' AND ${PUBLISHED_RUN}
           AND q."townIds" @> to_jsonb($1::text)
         ORDER BY q."finishedAt" DESC NULLS LAST, q.id LIMIT 1`,
       [townId, provider, `${AUTO_RUN_REASON_PREFIX}%`]

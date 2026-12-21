@@ -34,9 +34,17 @@ export const notSuppressedSql = (row: string): string =>
               WHERE sa."scanId"=${row}."scanId" AND sa."sourceFileRowNumber"=${row}."sourceFileRowNumber"
               AND sa."businessId"=sp."businessId" AND sa.state='current'))))`;
 
+/** Candidate scans stay private until all release canaries pass, including while a job is still completing. */
+export const publishedScan = (scan: string) => `NOT EXISTS (
+  SELECT 1 FROM directory_overture_source_evidence evidence
+  JOIN directory_overture_release_candidate candidate ON candidate.release=evidence."releaseId"
+  WHERE evidence."scanId"=${scan} AND candidate.status<>'promoted')`;
+
 /** Visibility predicates shared by the listing read and coverage. The adult choice is deliberately not part of them. */
 export const servedRowWhere = (town: string, changeToken: string): string =>
-  `r."regionId"=${town} AND NOT EXISTS (SELECT 1 FROM directory_overture_private_revocation x WHERE x."scanId"=r."scanId")
+  `r."regionId"=${town} AND ${publishedScan(
+    'r."scanId"'
+  )} AND NOT EXISTS (SELECT 1 FROM directory_overture_private_revocation x WHERE x."scanId"=r."scanId")
       AND NOT EXISTS (SELECT 1 FROM directory_overture_private_row_revocation x WHERE x."scanId"=r."scanId" AND x."sourceFileRowNumber"=r."sourceFileRowNumber")
       ${supersededByLiveCohort('r')}
       ${notSuppressedSql('r')}

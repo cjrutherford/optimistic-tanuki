@@ -118,7 +118,7 @@ test(
         `SELECT "normalizerVersion" FROM directory_scan_normalization WHERE "scanId"=$1`,
         [s]
       );
-      assert.equal(n.normalizerVersion, 'normalize-v1');
+      assert.equal(n.normalizerVersion, 'normalize-v2');
     });
   }
 );

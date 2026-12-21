@@ -20,7 +20,7 @@ import { SERVED_ROW_FROM, servedRowWhere } from './town-coverage';
  * Classification (pure, no database):
  *  - certain distinct: more than 500 m apart, or names that share no meaningful tokens;
  *  - certain match: the same normalised name within 150 m (the radius the AllThePlaces dedupe already uses). The
- *    acquisition dedupe handles these; this pass leaves them alone;
+ *    acquisition dedupe handles these unless a standalone ATP scan arrived first;
  *  - uncertain: the same name 150 to 500 m apart, or, within 150 m, names with a token overlap of at least 0.6
  *    (Jaccard) or where the shorter name's tokens (two or more) are all in the longer name.
  *
@@ -62,6 +62,7 @@ export type WeakerBasis =
   | 'order';
 
 export interface PairListing {
+  readonly standaloneAtp?: boolean;
   readonly scanId: string;
   readonly row: string;
   readonly name: string;
@@ -169,6 +170,8 @@ async function servedListings(
 ): Promise<PairListing[]> {
   const rows = await q.query(
     `SELECT DISTINCT ON (r."scanId", r."sourceFileRowNumber") r."scanId", r."sourceFileRowNumber"::text AS n, r.listing,
+        EXISTS (SELECT 1 FROM directory_acquisition_run_job j JOIN directory_acquisition_run q ON q.id=j."runId"
+          WHERE j."scanId"=r."scanId" AND q.provider='alltheplaces') AS atp,
         (SELECT a.confidence FROM directory_business_assertion a WHERE a."scanId"=r."scanId" AND a."sourceFileRowNumber"=r."sourceFileRowNumber" AND a.state='current' LIMIT 1) AS confidence,
         (SELECT extract(epoch FROM t."completedAt")*1000 FROM directory_town_scan_target t WHERE t."communityId"=$1::uuid AND t."scanId"=r."scanId") AS updated
        FROM ${SERVED_ROW_FROM}
@@ -192,6 +195,7 @@ async function servedListings(
       scanId: r.scanId,
       row: r.n,
       name: l.name,
+      standaloneAtp: r.atp === true,
       category: l.category,
       coordinates: [c[0], c[1]],
       sources: Array.isArray(l.sources) ? l.sources : [],
@@ -314,7 +318,13 @@ export async function queueUncertainDuplicates(
       // A listing hidden earlier in this run takes no part in a second pair.
       if (hidden.has(a) || hidden.has(b)) continue;
       const verdict = classifyPair(a, b);
-      if (verdict.kind !== 'uncertain') continue;
+      // If ATP ran first, ingestion could not compare against this later Overture
+      // scan. Use reversible review rather than dropping either source record.
+      const rule =
+        verdict.kind === 'certain_match' && a.standaloneAtp !== b.standaloneAtp
+          ? 'same_name_near'
+          : verdict.rule;
+      if (!rule) continue;
       const { weaker, kept, basis } = weakerListing(a, b);
       const known = await tx.query(
         `SELECT 1 FROM directory_duplicate_case WHERE "communityId"=$1
@@ -332,7 +342,7 @@ export async function queueUncertainDuplicates(
           kept.row,
           weaker.scanId,
           weaker.row,
-          verdict.rule,
+          rule,
           basis,
           Math.round(verdict.distanceMeters),
         ]
@@ -347,7 +357,7 @@ export async function queueUncertainDuplicates(
         created.id,
         'queued',
         null,
-        `${DUPLICATE_POLICY}: ${verdict.rule}, weaker by ${basis}`
+        `${DUPLICATE_POLICY}: ${rule}, weaker by ${basis}`
       );
       queued += 1;
       hidden.add(weaker);

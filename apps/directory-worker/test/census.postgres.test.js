@@ -16,14 +16,27 @@ class DirectoryReconciler extends BaseReconciler {
 }
 const { censusPage } = require('../src/census');
 const url = process.env.DIRECTORY_TEST_DATABASE_URL;
+// The recovery setup updates every existing town. Only use a dedicated local test database.
+if (url) {
+  const dbUrl = new URL(url);
+  if (
+    !['localhost', '127.0.0.1', '[::1]'].includes(dbUrl.hostname) ||
+    !/^\/(?:s7e_scratch_|directory_test_)[a-z0-9_]+$/.test(dbUrl.pathname)
+  ) {
+    throw Error('Disposable census test database required');
+  }
+}
 const { randomUUID } = require('node:crypto');
-const {
-  initializeRecovery,
-} = require('../../directory/src/recovery-authority');
+const { beginRecovery } = require('../../directory/src/recovery-authority');
 const { configureReceiptPool } = require('../../directory/src/reconciliation');
 let authority, nonces;
 async function setup() {
-  authority = await initializeRecovery(db, randomUUID(), randomUUID());
+  authority = await beginRecovery(db, {
+    sourceEpoch: randomUUID(),
+    owner: randomUUID(),
+    activationId: randomUUID(),
+    socialGeneration: '1',
+  });
   nonces = new Map();
   await configureReceiptPool(db, 100);
 }

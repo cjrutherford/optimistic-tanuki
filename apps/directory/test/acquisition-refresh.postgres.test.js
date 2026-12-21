@@ -410,3 +410,39 @@ test(
     });
   }
 );
+
+test(
+  'newest release refreshes a recent town, held trials preserve prior scans',
+  { skip: !url },
+  () =>
+    withDb(async (ds) => {
+      const t = await town(ds, 'Current');
+      const release = '2026-12-16.0';
+      await liveScan(ds, t, 'previous', { days: 2 });
+      await autoRun(ds, t, 'succeeded', { scans: ['previous'], daysAgo: 2 });
+      assert.deepEqual(await pick(ds), []);
+      assert.equal((await auto.selectTowns(ds, release, CONFIG))[0].id, t);
+      await liveScan(ds, t, 'candidate', { days: 1 });
+      await autoRun(ds, t, 'succeeded', {
+        scans: ['candidate'],
+        daysAgo: 1,
+        release,
+      });
+      await ds.query(
+        `INSERT INTO directory_overture_release_candidate (release,status,"rightsStatus","rightsDetail") VALUES ($1,'held','approved','{}') ON CONFLICT (release) DO UPDATE SET status='held'`,
+        [release]
+      );
+      assert.equal(await retire.swapSupersededForTown(ds, t, 'overture'), null);
+      await ds.query(
+        `UPDATE directory_overture_release_candidate SET status='promoted' WHERE release=$1`,
+        [release]
+      );
+      assert.ok(await retire.swapSupersededForTown(ds, t, 'overture'));
+      assert.deepEqual(
+        (
+          await ds.query('SELECT "scanId" FROM directory_town_scan_retirement')
+        ).map((r) => r.scanId),
+        ['previous']
+      );
+    })
+);

@@ -30,7 +30,7 @@ export function refreshSelectionSql(o: {
   townSql: string;
   liveScan: string;
   runOfTown: string;
-  /** Provider-specific extra predicate over `t`, such as "Overture has finished this town". */
+  /** Provider-specific extra predicate over `t`, such as the approved town roster. */
   extraWhere?: string;
   /** The never-attempted-first ordering for the provider, over `runOfTown`. */
   baseOrder: string;

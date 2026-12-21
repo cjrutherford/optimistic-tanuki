@@ -1,3 +1,4 @@
+import { publishedScan } from './town-coverage';
 import { finishRunWithQuality, type QualityLimits } from './run-quality';
 import type { DataSource } from 'typeorm';
 import { randomUUID } from 'node:crypto';
@@ -61,8 +62,8 @@ import {
 } from './alltheplaces';
 
 /**
- * Standalone AllThePlaces acquisition (owner decision D3). A town that is eligible, has an installed geometry, and has
- * already been through Overture acquisition gets one ledger run (provider `alltheplaces`, reason `auto: ...`) that reads
+ * Standalone AllThePlaces acquisition (owner decision D3). Each eligible town with installed geometry
+ * gets an independent ledger run (provider `alltheplaces`, reason `auto: ...`) that reads
  * the town's rows from a local snapshot of the pinned archive into the same private sink the Overture stage uses. The
  * archive download is reserved in the budget ledger (`authorizeAnonymousAllThePlacesAttempt`, which honours the kill
  * switch and the policy row), and the stage logic is `overture-stage-core.ts`.
@@ -137,18 +138,6 @@ function inventoryFor(policy: AtpRightsPolicy, snapshot: AtpSnapshot) {
   } as OvertureInventory;
 }
 
-const OVERTURE_DONE = `(EXISTS (SELECT 1 FROM directory_town_scan_target s
-      JOIN directory_overture_private_completion c ON c."scanId"=s."scanId"
-      WHERE s."communityId"=t."communityId"
-        AND ${notRetired('s."scanId"', 's."communityId"')}
-        AND NOT ${hasSourcelessRows('s."scanId"', 's."communityId"')}
-        AND NOT EXISTS (SELECT 1 FROM directory_acquisition_run_job j JOIN directory_acquisition_run q ON q.id=j."runId"
-          WHERE j."scanId"=s."scanId" AND q.provider='alltheplaces'))
-    OR EXISTS (SELECT 1 FROM directory_acquisition_run o WHERE o.provider='overture' AND o.kind='overture-stage'
-      AND o."townIds" @> to_jsonb(t."communityId"::text) AND NOT ${runSuperseded(
-        'o',
-        't."communityId"'
-      )} AND o.status IN ('succeeded','succeeded_empty','failed_permanent')))`;
 /** The AllThePlaces scans of this archive that are live for a town, as a predicate over a scan-target alias `s`. */
 const ATP_LIVE_SCAN = `EXISTS (SELECT 1 FROM directory_acquisition_run_job j JOIN directory_acquisition_run r ON r.id=j."runId"
       WHERE j."scanId"=s."scanId" AND j."townId"=s."communityId" AND r.provider='alltheplaces' AND r.release=$1)
@@ -159,7 +148,7 @@ const ATP_RUN_OF_TOWN = `r.kind='overture-stage' AND r.provider='alltheplaces' A
     AND r.reason LIKE '${AUTO_RUN_REASON_PREFIX}%' AND r."townIds" @> to_jsonb(t."communityId"::text)
     AND NOT ${runSuperseded('r', 't."communityId"')}`;
 
-/** Eligible, geometry-ready towns that Overture has finished and that have no AllThePlaces acquisition for this archive. */
+/** Eligible, geometry-ready towns that have no AllThePlaces acquisition for this archive. */
 export async function selectAtpTowns(
   db: Pick<DataSource, 'query'>,
   release: string,
@@ -170,7 +159,7 @@ export async function selectAtpTowns(
       townSql: TOWN_SQL,
       liveScan: ATP_LIVE_SCAN,
       runOfTown: ATP_RUN_OF_TOWN,
-      extraWhere: `(${OVERTURE_DONE}) AND ($6::uuid[] IS NULL OR t."communityId"=ANY($6))`,
+      extraWhere: `($6::uuid[] IS NULL OR t."communityId"=ANY($6))`,
       baseOrder: orderNewestNeverAttemptedFirst(ATP_RUN_OF_TOWN),
     }),
     [
@@ -223,7 +212,9 @@ export async function stagedOverturePlaces(
        FROM directory_town_scan_target s
        JOIN directory_overture_private_completion c ON c."scanId"=s."scanId"
        JOIN directory_overture_private_row r ON r."scanId"=s."scanId"
-      WHERE s."communityId"=$1 AND r.listing IS NOT NULL
+      WHERE s."communityId"=$1 AND r.listing IS NOT NULL AND ${publishedScan(
+        'r."scanId"'
+      )}
         AND NOT EXISTS (SELECT 1 FROM directory_overture_private_revocation x WHERE x."scanId"=s."scanId")
         AND NOT EXISTS (SELECT 1 FROM directory_overture_private_row_revocation v
               WHERE v."scanId"=r."scanId" AND v."sourceFileRowNumber"=r."sourceFileRowNumber")

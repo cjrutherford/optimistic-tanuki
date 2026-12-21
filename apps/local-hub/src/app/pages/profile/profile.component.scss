@@ -82,6 +82,7 @@
 
 .profile-info {
   min-width: 0;
+  overflow-wrap: anywhere;
 
   h1 {
     margin: 0 0 4px;
@@ -122,7 +123,16 @@
 .profile-actions {
   margin-top: 16px;
   display: flex;
+  flex-wrap: wrap;
   gap: 12px;
+}
+
+@media (max-width: 30rem) {
+  .profile-card {
+    flex-direction: column;
+    gap: 16px;
+    padding: 16px;
+  }
 }
 
 .btn {
