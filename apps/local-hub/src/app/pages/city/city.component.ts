@@ -1,3 +1,4 @@
+import { DIRECTORY_ENABLED } from '../../directory-availability';
 import {
   Component,
   computed,
@@ -106,6 +107,7 @@ interface CommunityTreeNode {
   styleUrls: ['./city.component.scss'],
 })
 export class CityComponent implements OnInit, OnDestroy {
+  readonly directoryEnabled = inject(DIRECTORY_ENABLED);
   private static readonly fallbackProfileAvatar = 'assets/ts.png';
 
   private route = inject(ActivatedRoute);
@@ -246,7 +248,7 @@ export class CityComponent implements OnInit, OnDestroy {
         this.isAuthenticated.set(auth);
       });
 
-    if (isPlatformBrowser(this.platformId))
+    if (this.directoryEnabled && isPlatformBrowser(this.platformId))
       this.zone.runOutsideAngular(() => {
         this.boundaryTimer = setInterval(
           () =>
@@ -338,7 +340,8 @@ export class CityComponent implements OnInit, OnDestroy {
       }
 
       this.city.set(cityData);
-      void this.refreshDirectoryBoundary(cityData.id);
+      if (this.directoryEnabled)
+        void this.refreshDirectoryBoundary(cityData.id);
       this.localDirectoryListings.set([]);
       this.localDirectoryHasMore.set(false);
       this.localDirectorySourceFreshness.set(null);
@@ -346,7 +349,8 @@ export class CityComponent implements OnInit, OnDestroy {
       this.localDirectoryFailed.set(false);
       this.localDirectoryRequest++;
       this.localDirectoryLoading.set(false);
-      void this.loadLocalDirectoryPage(cityData.id, 0);
+      if (this.directoryEnabled)
+        void this.loadLocalDirectoryPage(cityData.id, 0);
       this.updateMetaTags(cityData);
 
       const communitiesData = await this.communityService.getCommunitiesForCity(

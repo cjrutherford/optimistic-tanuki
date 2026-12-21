@@ -190,7 +190,7 @@
                 >
                   {{ freshnessLabel }}
                 </p>
-                }
+                } @if (directoryEnabled) {
                 <p>
                   @if (directoryMapLocations().length > 0) {
                   {{ directoryMapLocations().length }} reviewed business
@@ -210,6 +210,7 @@
                   >
                   for listings. }
                 </p>
+                }
               </div>
               }
             </div>
@@ -253,6 +254,7 @@
       </section>
 
       <!-- ── Business directory ─────────────────────────────────────────────── -->
+      @if (directoryEnabled) {
       <section class="city-directory-teaser-section">
         <div class="section-container">
           <otui-card
@@ -367,6 +369,7 @@
         </div>
       </section>
 
+      }
       <!-- ── Business pages ───────────────────────────────────────────────────── -->
       @if (businesses().length > 0) {
       <section class="city-businesses-section">

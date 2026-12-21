@@ -1,3 +1,4 @@
+import { DIRECTORY_ENABLED } from '../../directory-availability';
 import {
   Component,
   computed,
@@ -36,6 +37,7 @@ const MAX_TOWNS = 6;
   styleUrls: ['./landing.component.scss'],
 })
 export class LandingComponent implements OnInit {
+  readonly directoryEnabled = inject(DIRECTORY_ENABLED);
   private communityService = inject(CommunityService);
   private platformId = inject(PLATFORM_ID);
   private origin = signal<GeoPoint | null>(null);

@@ -1,3 +1,4 @@
+import { DIRECTORY_ENABLED } from '../../directory-availability';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { PLATFORM_ID } from '@angular/core';
 import { By } from '@angular/platform-browser';
@@ -114,6 +115,7 @@ describe('CityComponent', () => {
       await TestBed.configureTestingModule({
         imports: [CityComponent, RouterTestingModule, HttpClientTestingModule],
         providers: [
+          { provide: DIRECTORY_ENABLED, useValue: true },
           { provide: PLATFORM_ID, useValue: 'browser' },
           { provide: CommunityService, useValue: communityServiceMock },
           { provide: AuthStateService, useValue: authStateMock },
@@ -668,6 +670,20 @@ describe('CityComponent', () => {
     afterEach(() => {
       component.ngOnDestroy();
       jest.restoreAllMocks();
+    });
+
+    it('skips the directory links and requests without local evaluation', async () => {
+      fixture.detectChanges();
+      await fixture.whenStable();
+      fixture.detectChanges();
+      expect(component.city()).toBeTruthy();
+      expect(community.getDirectoryBoundary).not.toHaveBeenCalled();
+      expect(community.getLocalDirectoryListings).not.toHaveBeenCalled();
+      expect(
+        fixture.nativeElement.querySelector(
+          '.city-directory-teaser-section, a[href$="/businesses"]'
+        )
+      ).toBeNull();
     });
 
     describe('ngOnInit', () => {
