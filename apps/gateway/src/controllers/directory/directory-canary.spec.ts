@@ -22,6 +22,15 @@ describe('directory canary', () => {
       directoryReadSecret('b7f29db7-43ce-40bf-b8e1-576207deea76')
     ).toThrow(NotFoundException);
   });
+  it('honors additions and withdrawals when the deployment roster changes', () => {
+    const last = '00000000-0000-4000-8000-000000000003';
+    const original = process.env.DIRECTORY_CANARY_TOWNS;
+    process.env.DIRECTORY_CANARY_TOWNS =
+      original + ',second=b7f29db7-43ce-40bf-b8e1-576207deea76,third=' + last;
+    expect(directoryReadSecret(last)).toBe('x'.repeat(32));
+    process.env.DIRECTORY_CANARY_TOWNS = original;
+    expect(() => directoryReadSecret(last)).toThrow(NotFoundException);
+  });
   it('rejects mixed modes and malformed scopes', () => {
     process.env.DIRECTORY_LOCAL_EVALUATION = 'true';
     expect(() => directoryReadSecret(town)).toThrow(
