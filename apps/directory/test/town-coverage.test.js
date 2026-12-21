@@ -80,7 +80,6 @@ const stubDb = ({ authority = {}, coverage, evidence = [], rows = [] }) => {
         if (coverage instanceof Error) throw coverage;
         return [coverage];
       }
-      if (sql.includes('directory_overture_source_evidence')) return evidence;
       if (sql.includes('directory_overture_private_row'))
         return rows.map((r, i) => ({
           listing,
@@ -88,6 +87,7 @@ const stubDb = ({ authority = {}, coverage, evidence = [], rows = [] }) => {
           sourceFileRowNumber: String(i + 1),
           ...r,
         }));
+      if (sql.includes('directory_overture_source_evidence')) return evidence;
       return [];
     },
   };
@@ -169,7 +169,9 @@ test('townCoverage reads one town-level statement that no page filter can reach'
   assert.deepEqual(params, [town, town]);
   assert.doesNotMatch(sql, /\$[3-9]/);
   assert.doesNotMatch(sql, /listing->'adult'/);
-  assert.doesNotMatch(sql, /directory_overture_source_evidence/);
+  // Coverage needs release membership, never freshness timestamps.
+  assert.match(sql, /directory_overture_release_candidate/);
+  assert.doesNotMatch(sql, /upstreamLastModified|observedAt|recordedAt/);
   assert.match(sql, /directory_overture_private_revocation/);
   assert.match(sql, /directory_overture_private_row_revocation/);
   assert.match(sql, /directory_business_assertion/);

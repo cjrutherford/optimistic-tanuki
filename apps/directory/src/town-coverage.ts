@@ -107,9 +107,20 @@ type Q = {
 type Db = Q & { transaction?: (...args: any[]) => Promise<any> };
 
 /** A scan counts only while its completion stands, its policy is active and nothing withdrew it. */
-const LIVE_SCAN = `EXISTS (SELECT 1 FROM directory_overture_private_completion c WHERE c."scanId"=t."scanId")
+const ACTIVE_COMPLETION = `EXISTS (SELECT 1 FROM directory_overture_private_completion c WHERE c."scanId"=t."scanId")
         AND EXISTS (SELECT 1 FROM directory_overture_private_membership m JOIN directory_overture_private_policy p ON p."policyId"=m."policyId" AND p.revoked=false WHERE m."scanId"=t."scanId")
         AND NOT EXISTS (SELECT 1 FROM directory_overture_private_revocation x WHERE x."scanId"=t."scanId")`;
+
+// Only published scans can prove an empty directory or a policy withdrawal.
+// A completed trial is still in progress until its release decision.
+const IN_PROGRESS = `NOT EXISTS (SELECT 1 FROM directory_overture_private_completion c WHERE c."scanId"=t."scanId")
+        AND NOT EXISTS (SELECT 1 FROM directory_overture_private_revocation x WHERE x."scanId"=t."scanId")`;
+const PUBLISHED_TARGET = publishedScan('t."scanId"');
+const LIVE_SCAN = `${ACTIVE_COMPLETION} AND ${PUBLISHED_TARGET}`;
+const AWAITING_PROMOTION = `${ACTIVE_COMPLETION} AND EXISTS (
+  SELECT 1 FROM directory_overture_source_evidence e
+  JOIN directory_overture_release_candidate candidate ON candidate.release=e."releaseId"
+  WHERE e."scanId"=t."scanId" AND candidate.status='canary_running')`;
 
 const SQL = `SELECT
   EXISTS (SELECT 1 FROM ${SERVED_ROW_FROM} WHERE ${servedRowWhere(
@@ -118,9 +129,8 @@ const SQL = `SELECT
 )}) AS served,
   EXISTS (SELECT 1 FROM directory_town_scan_target t WHERE t."communityId"=$1::uuid AND ${LIVE_SCAN}) AS "completedLive",
   EXISTS (SELECT 1 FROM directory_town_scan_target t WHERE t."communityId"=$1::uuid
-    AND NOT EXISTS (SELECT 1 FROM directory_overture_private_completion c WHERE c."scanId"=t."scanId")
-    AND NOT EXISTS (SELECT 1 FROM directory_overture_private_revocation x WHERE x."scanId"=t."scanId")) AS acquiring,
-  EXISTS (SELECT 1 FROM directory_town_scan_target t WHERE t."communityId"=$1::uuid) AS "anyTarget",
+    AND ((${AWAITING_PROMOTION}) OR (${IN_PROGRESS}))) AS acquiring,
+  EXISTS (SELECT 1 FROM directory_town_scan_target t WHERE t."communityId"=$1::uuid AND ${PUBLISHED_TARGET}) AS "anyTarget",
   EXISTS (SELECT 1 FROM directory_overture_private_policy p WHERE p.revoked=false) AS "anyActivePolicy",
   (SELECT count(*)::int FROM (SELECT 1 FROM ${SERVED_ROW_FROM} WHERE ${servedRowWhere(
   '$1::text',

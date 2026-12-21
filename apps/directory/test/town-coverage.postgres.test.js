@@ -237,3 +237,60 @@ test(
     }
   }
 );
+
+test(
+  'coverage waits for publication and keeps a previous published scan visible',
+  { skip: !url },
+  async () => {
+    const db = await open();
+    const release = '2026-12-16.0';
+    try {
+      const prior = new OverturePrivateSink(db);
+      await prior.load(scanB, policy, [townC]);
+      await prior.commit([row(1, townC)], {
+        scanId: scanB,
+        sourceFileRowNumber: 1,
+      });
+      await prior.complete();
+      const trial = new OverturePrivateSink(db);
+      await trial.load(scanA, policy, [townA, townB, townC]);
+      await trial.commit([row(1, townA)], {
+        scanId: scanA,
+        sourceFileRowNumber: 1,
+      });
+      await trial.complete();
+      await db.query(
+        `INSERT INTO directory_overture_source_evidence ("scanId","evidenceVersion",kind,"releaseId","artifactUrl","artifactEtag","inventorySha256","evidenceSha256",recorder)
+        VALUES ($1,1,'attached_verified',$2,'https://example.org/a','e',$3,$4,'test')`,
+        [scanA, release, '2'.repeat(64), '3'.repeat(64)]
+      );
+      await db.query(
+        `INSERT INTO directory_overture_release_candidate (release,status,"rightsStatus","rightsDetail") VALUES ($1,'canary_running','approved','{}')`,
+        [release]
+      );
+      const states = () =>
+        Promise.all(
+          [townA, townB, townC].map(
+            async (town) => (await townCoverage(db, town, token)).state
+          )
+        );
+      assert.deepEqual(await states(), ['acquiring', 'acquiring', 'partial']);
+      await db.query(
+        "UPDATE directory_overture_release_candidate SET status='held' WHERE release=$1",
+        [release]
+      );
+      assert.deepEqual(await states(), ['unknown', 'unknown', 'available']);
+      await db.query(
+        "UPDATE directory_overture_release_candidate SET status='promoted' WHERE release=$1",
+        [release]
+      );
+      assert.deepEqual(await states(), ['available', 'empty', 'available']);
+    } finally {
+      await db.query(
+        'DELETE FROM directory_overture_release_candidate WHERE release=$1',
+        [release]
+      );
+      await db.destroy();
+    }
+  }
+);
