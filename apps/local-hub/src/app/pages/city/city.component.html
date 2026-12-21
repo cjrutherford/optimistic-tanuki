@@ -190,7 +190,7 @@
                 >
                   {{ freshnessLabel }}
                 </p>
-                } @if (directoryEnabled) {
+                } @if (showDirectory()) {
                 <p>
                   @if (directoryMapLocations().length > 0) {
                   {{ directoryMapLocations().length }} reviewed business
@@ -254,7 +254,7 @@
       </section>
 
       <!-- ── Business directory ─────────────────────────────────────────────── -->
-      @if (directoryEnabled) {
+      @if (showDirectory()) {
       <section class="city-directory-teaser-section">
         <div class="section-container">
           <otui-card

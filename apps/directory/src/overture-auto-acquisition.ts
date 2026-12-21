@@ -53,6 +53,7 @@ export const AUTO_PROJECTION_VERSION = 'overture-auto-projection-v2';
 export const AUTO_SCOPE = 'auto-acquisition-overture-v1';
 
 export interface AutoAcquisitionConfig {
+  townIds?: string[];
   /** Towns acquired per sweep. */
   limit: number;
   /** Source assets scanned for one town in one run; the rest are queued and the run ends `partial`. */
@@ -261,6 +262,7 @@ export async function selectTowns(
       townSql: TOWN_SQL,
       liveScan: OVERTURE_LIVE_SCAN,
       runOfTown: AUTO_RUN_OF_TOWN,
+      extraWhere: '($6::uuid[] IS NULL OR t."communityId"=ANY($6))',
       baseOrder: NEWEST_NEVER_ATTEMPTED_FIRST,
     }),
     [
@@ -269,6 +271,7 @@ export async function selectTowns(
       config.maxAttempts,
       config.limit,
       AUTO_PROVIDER,
+      config.townIds ?? null,
     ]
   );
   return rows.map(toTown).filter((t: AutoTown | null): t is AutoTown => !!t);
@@ -278,14 +281,15 @@ export async function selectTowns(
 export async function recordGeometryPending(
   db: DataSource,
   release: string,
-  limit: number
+  limit: number,
+  townIds?: string[]
 ): Promise<number> {
   const rows = await db.query(
     `SELECT t."communityId" AS id, t.name FROM directory_town t
-      WHERE t.eligible IS TRUE AND t."geometryStatus"<>'ready'
+      WHERE t.eligible IS TRUE AND t."geometryStatus"<>'ready' AND ($3::uuid[] IS NULL OR t."communityId"=ANY($3))
         AND NOT EXISTS (SELECT 1 FROM directory_acquisition_run r WHERE ${AUTO_RUN_OF_TOWN} AND r."blockedReason"='geometry_pending')
       ORDER BY t.name, t."communityId" LIMIT $2`,
-    [release, limit]
+    [release, limit, townIds ?? null]
   );
   for (const town of rows) {
     const runId = await beginRun(db, {
@@ -567,11 +571,11 @@ async function resumeRequested(
   const runs = await db.query(
     `SELECT r.id, r."townIds" FROM directory_acquisition_run r
       WHERE r.kind='overture-stage' AND r.provider='overture' AND r.release=$1 AND r.reason LIKE '${AUTO_RUN_REASON_PREFIX}%'
-        AND r.status='queued'
+        AND r.status='queued' AND ($2::text[] IS NULL OR r."townIds"->>0=ANY($2))
         AND EXISTS (SELECT 1 FROM directory_acquisition_run_event e WHERE e."runId"=r.id AND e.action IN ('resume','retry')
               AND NOT EXISTS (SELECT 1 FROM directory_acquisition_run_event c WHERE c."ofEventId"=e.id))
       ORDER BY r."createdAt" LIMIT 1`,
-    [inventory.release]
+    [inventory.release, deps.config?.townIds ?? null]
   );
   for (const r of runs) {
     const town = await loadTown(db, r.townIds?.[0]);
@@ -614,7 +618,8 @@ export async function runAutoAcquisitionSweep(
   out.recordedPending = await recordGeometryPending(
     db,
     inventory.release,
-    config.limit
+    config.limit,
+    config.townIds
   );
   await resumeRequested(deps, out);
   const towns = await selectTowns(db, inventory.release, config);

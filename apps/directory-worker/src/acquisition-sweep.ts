@@ -1,3 +1,4 @@
+import { directoryCanary } from '../../../libs/social/contracts/src/lib/directory-canary';
 import { readFileSync } from 'node:fs';
 import type { DataSource } from 'typeorm';
 import {
@@ -50,7 +51,9 @@ export function acquisitionSweepConfig(
       throw Error(`Invalid ${name}`);
     return value;
   };
+  const scope = directoryCanary(env.DIRECTORY_CANARY_TOWNS);
   return {
+    ...(scope ? { townIds: [...scope.values()] } : {}),
     intervalMs: int(
       'DIRECTORY_AUTO_ACQUISITION_INTERVAL_MS',
       120_000,

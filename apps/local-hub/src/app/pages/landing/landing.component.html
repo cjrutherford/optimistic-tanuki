@@ -155,7 +155,8 @@
               <a [routerLink]="['/city', city.slug, 'classifieds']">
                 Classifieds<span class="sr-only"> in {{ city.name }}</span>
               </a>
-              @if (directoryEnabled) {
+              @if (canary ? canary.get(city.slug) === city.id :
+              directoryEnabled) {
               <a [routerLink]="['/city', city.slug, 'businesses']">
                 Businesses<span class="sr-only"> in {{ city.name }}</span>
               </a>

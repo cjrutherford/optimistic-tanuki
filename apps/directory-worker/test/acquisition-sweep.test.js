@@ -168,3 +168,24 @@ test('a promoted release supplies the inputs; otherwise the files do', async () 
   await assert.rejects(src.licenseOf('../x'), /Invalid release/);
   assert.ok(fetched.every((u) => u.startsWith(base)));
 });
+
+test('restricts provider and boundary sweeps to the same explicit canary', () => {
+  const { geometrySweepConfig } = require('../src/geometry-sweep');
+  const ids = [
+    '00000000-0000-4000-8000-000000000001',
+    '00000000-0000-4000-8000-000000000002',
+  ];
+  const scope = 'one=' + ids[0] + ',two=' + ids[1];
+  for (const read of [acquisitionSweepConfig, geometrySweepConfig]) {
+    assert.deepEqual(read({ DIRECTORY_CANARY_TOWNS: scope }).townIds, ids);
+    for (const value of [
+      '*',
+      scope + ',other=' + ids[0],
+      'one=' + ids[0] + ',one=' + ids[1],
+      'one=' + ids[0] + ',two=' + ids[0],
+      scope + ',third=00000000-0000-4000-8000-000000000003',
+    ]) {
+      assert.throws(() => read({ DIRECTORY_CANARY_TOWNS: value }));
+    }
+  }
+});

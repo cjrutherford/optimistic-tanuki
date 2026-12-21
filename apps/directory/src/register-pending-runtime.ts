@@ -1,3 +1,4 @@
+import { directoryCanary } from '../../../libs/social/contracts/src/lib/directory-canary';
 import {
   overtureReleasePanel,
   primePromotedRights,
@@ -340,6 +341,28 @@ export function pendingRuntimeConfig(env: NodeJS.ProcessEnv) {
       ].includes(localSecret))
   )
     throw Error('Invalid local evaluation secret');
+  const towns = directoryCanary(env.DIRECTORY_CANARY_TOWNS);
+  const canarySecret = env.DIRECTORY_CANARY_SECRET;
+  if (
+    towns &&
+    (localSecret ||
+      env.DIRECTORY_LOCAL_EVALUATION === 'true' ||
+      !canarySecret ||
+      Buffer.byteLength(canarySecret) < 32 ||
+      [
+        secret,
+        reviewSecret,
+        pendingSecret,
+        decisionSecret,
+        containmentSecret,
+        env.DIRECTORY_ACCOUNT_DELETION_SECRET,
+      ].includes(canarySecret))
+  )
+    throw Error('Invalid directory canary credential');
+  const canary =
+    towns && canarySecret
+      ? { ids: new Set(towns.values()), secret: canarySecret }
+      : undefined;
   const linkSecret = env.DIRECTORY_BUSINESS_LINK_SECRET || undefined;
   if (
     linkSecret !== undefined &&
@@ -374,6 +397,7 @@ export function pendingRuntimeConfig(env: NodeJS.ProcessEnv) {
   ]);
   return {
     identity,
+    canary,
     lifecycle,
     databaseUrl: need('DIRECTORY_DATABASE_URL'),
     host: need('SOCIAL_HOST'),
@@ -1976,7 +2000,8 @@ export function pendingServer(
   containmentSecret?: string,
   localSecret?: string,
   linkSecret?: string,
-  lifecycle?: (req: IncomingMessage, res: ServerResponse) => Promise<boolean>
+  lifecycle?: (req: IncomingMessage, res: ServerResponse) => Promise<boolean>,
+  canary?: { ids: Set<string>; secret: string }
 ): Server {
   let active = 0;
   return createServer(async (req, res) => {
@@ -2772,7 +2797,11 @@ export function pendingServer(
         : req.method === 'GET' || req.method === 'POST')
     ) {
       const noStore = { 'cache-control': 'no-store' };
-      const expected = Buffer.from(localSecret || ''),
+      if (canary && !(reportMatch[4] || canary.ids.has(reportMatch[1]))) {
+        res.writeHead(404, { 'cache-control': 'no-store' }).end();
+        return;
+      }
+      const expected = Buffer.from(canary?.secret || localSecret || ''),
         provided = Buffer.from(
           req.headers.authorization?.startsWith('Bearer ')
             ? req.headers.authorization.slice(7)
@@ -2915,7 +2944,11 @@ export function pendingServer(
         : req.method === 'GET' || req.method === 'POST')
     ) {
       const isList = req.method === 'GET';
-      const expected = Buffer.from(localSecret || ''),
+      if (canary && !canary.ids.has(suppressionMatch[1])) {
+        res.writeHead(404, { 'cache-control': 'no-store' }).end();
+        return;
+      }
+      const expected = Buffer.from(canary?.secret || localSecret || ''),
         provided = Buffer.from(
           req.headers.authorization?.startsWith('Bearer ')
             ? req.headers.authorization.slice(7)
@@ -3157,7 +3190,11 @@ export function pendingServer(
         /^\/internal\/local-evaluation\/towns\/([0-9a-f-]{36})\/listings\/([A-Za-z0-9_-]{1,2048})$/
       );
     if (detailMatch) {
-      const expected = Buffer.from(localSecret || ''),
+      if (canary && !canary.ids.has(detailMatch[1])) {
+        res.writeHead(404, { 'cache-control': 'no-store' }).end();
+        return;
+      }
+      const expected = Buffer.from(canary?.secret || localSecret || ''),
         provided = Buffer.from(
           req.headers.authorization?.startsWith('Bearer ')
             ? req.headers.authorization.slice(7)
@@ -3225,7 +3262,11 @@ export function pendingServer(
         /^\/internal\/local-evaluation\/towns\/([0-9a-f-]{36})\/listings$/
       );
     if (localMatch) {
-      const expected = Buffer.from(localSecret || ''),
+      if (canary && !canary.ids.has(localMatch[1])) {
+        res.writeHead(404, { 'cache-control': 'no-store' }).end();
+        return;
+      }
+      const expected = Buffer.from(canary?.secret || localSecret || ''),
         provided = Buffer.from(
           req.headers.authorization?.startsWith('Bearer ')
             ? req.headers.authorization.slice(7)
@@ -3358,6 +3399,10 @@ export function pendingServer(
       req.method === 'GET' &&
       req.url?.match(/^\/internal\/register-towns\/([0-9a-f-]{36})\/status$/);
     if (registerMatch) {
+      if (canary && !canary.ids.has(registerMatch[1])) {
+        res.writeHead(404, { 'cache-control': 'no-store' }).end();
+        return;
+      }
       const expected = Buffer.from(pendingSecret || ''),
         provided = Buffer.from(
           req.headers.authorization?.startsWith('Bearer ')
@@ -3406,6 +3451,10 @@ export function pendingServer(
         /^\/internal\/towns\/([0-9a-f-]{36})\/containment$/
       );
     if (containmentMatch) {
+      if (canary && !canary.ids.has(containmentMatch[1])) {
+        res.writeHead(404, { 'cache-control': 'no-store' }).end();
+        return;
+      }
       const expected = Buffer.from(containmentSecret || ''),
         provided = Buffer.from(
           req.headers.authorization?.startsWith('Bearer ')
@@ -3474,6 +3523,10 @@ export function pendingServer(
         /^\/internal\/towns\/([0-9a-f-]{36})\/boundary$/
       );
     if (boundaryMatch) {
+      if (canary && !canary.ids.has(boundaryMatch[1])) {
+        res.writeHead(404, { 'cache-control': 'no-store' }).end();
+        return;
+      }
       const expected = Buffer.from(containmentSecret || ''),
         provided = Buffer.from(
           req.headers.authorization?.startsWith('Bearer ')
@@ -3740,7 +3793,7 @@ export async function runPendingRuntime(): Promise<void> {
       db,
       source,
       config.identity,
-      config.localSecret
+      config.canary?.secret ?? config.localSecret
     );
     // Mark jobs left running by a dead process interrupted before serving; never resume them.
     await checks
@@ -3759,7 +3812,8 @@ export async function runPendingRuntime(): Promise<void> {
       config.lifecycle &&
         (
           await import('./account-lifecycle-runtime')
-        ).createDirectoryLifecycleHandler(db, config.lifecycle)
+        ).createDirectoryLifecycleHandler(db, config.lifecycle),
+      config.canary
     );
     await new Promise<void>((resolve, reject) => {
       server!.once('error', reject);

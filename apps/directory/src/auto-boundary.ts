@@ -92,6 +92,7 @@ export interface AutoBoundaryDeps {
 }
 
 export interface AutoSelectOptions {
+  townIds?: string[];
   limit: number;
   retryErrorMs: number;
   retryReviewMs: number;
@@ -287,7 +288,7 @@ export async function selectAutoBoundaryTowns(
   const rows = await db.query(
     `SELECT t."communityId" FROM directory_town t
      LEFT JOIN directory_boundary_auto_attempt a ON a."communityId"=t."communityId"
-     WHERE t.eligible IS TRUE
+     WHERE t.eligible IS TRUE AND ($7::uuid[] IS NULL OR t."communityId"=ANY($7))
        AND NOT EXISTS (SELECT 1 FROM directory_boundary_lock l WHERE l."communityId"=t."communityId")
        AND NOT EXISTS (SELECT 1 FROM directory_reviewed_geometry g JOIN directory_boundary_decision d ON d."requestId"=g."requestId" AND d."communityId"=g."communityId" AND d."invalidatedAt" IS NULL
                        WHERE g."communityId"=t."communityId" AND g."recoveryEpoch"=$4 AND g."directoryGeneration"=$5)
@@ -305,6 +306,7 @@ export async function selectAutoBoundaryTowns(
       identity.recoveryEpoch,
       identity.directoryGeneration,
       UNMATCHED_REASON,
+      options.townIds ?? null,
     ]
   );
   return rows.map((r: { communityId: string }) => r.communityId);

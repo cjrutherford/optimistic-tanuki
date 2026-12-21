@@ -1,3 +1,4 @@
+import { directoryCanary } from '@optimistic-tanuki/social-contracts/directory';
 import { browserAssetCacheControl } from '@optimistic-tanuki/common-ui/ssr-config';
 import { installPayloadFreeLogging } from '@optimistic-tanuki/logger';
 import { APP_BASE_HREF } from '@angular/common';
@@ -25,14 +26,17 @@ const serverDistFolder = dirname(fileURLToPath(import.meta.url));
 const browserDistFolder = resolve(serverDistFolder, '../browser');
 const indexHtml = join(serverDistFolder, 'index.server.html');
 
-// Give SSR and the hydrated browser the same explicit local evaluation opt-in.
-const document =
-  process.env['DIRECTORY_LOCAL_EVALUATION'] === 'true'
-    ? readFileSync(indexHtml, 'utf8').replace(
-        '<html ',
-        '<html data-local-directory '
-      )
-    : undefined;
+// Only validated slugs and public Social IDs are shared with the browser.
+const scope = process.env['DIRECTORY_CANARY_TOWNS'];
+const canary = directoryCanary(scope);
+const marker = canary
+  ? 'data-directory-canary="' + scope + '"'
+  : process.env['DIRECTORY_LOCAL_EVALUATION'] === 'true'
+  ? 'data-local-directory'
+  : '';
+const document = marker
+  ? readFileSync(indexHtml, 'utf8').replace('<html ', '<html ' + marker + ' ')
+  : undefined;
 
 const app = express();
 // Trust nginx `x-forwarded-*` headers so SSR sees the public scheme/host.

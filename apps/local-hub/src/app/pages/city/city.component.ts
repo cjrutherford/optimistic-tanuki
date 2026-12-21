@@ -1,4 +1,7 @@
-import { DIRECTORY_ENABLED } from '../../directory-availability';
+import {
+  DIRECTORY_ENABLED,
+  DIRECTORY_CANARY,
+} from '../../directory-availability';
 import {
   Component,
   computed,
@@ -107,7 +110,14 @@ interface CommunityTreeNode {
   styleUrls: ['./city.component.scss'],
 })
 export class CityComponent implements OnInit, OnDestroy {
+  readonly canary = inject(DIRECTORY_CANARY);
   readonly directoryEnabled = inject(DIRECTORY_ENABLED);
+  readonly showDirectory = computed(() => {
+    const city = this.city();
+    return this.canary
+      ? !!city && this.canary.get(city.slug) === city.id
+      : this.directoryEnabled;
+  });
   private static readonly fallbackProfileAvatar = 'assets/ts.png';
 
   private route = inject(ActivatedRoute);
@@ -248,13 +258,17 @@ export class CityComponent implements OnInit, OnDestroy {
         this.isAuthenticated.set(auth);
       });
 
-    if (this.directoryEnabled && isPlatformBrowser(this.platformId))
+    if (
+      (this.directoryEnabled || this.canary) &&
+      isPlatformBrowser(this.platformId)
+    )
       this.zone.runOutsideAngular(() => {
         this.boundaryTimer = setInterval(
           () =>
             this.zone.run(() => {
               const id = this.city()?.id;
-              if (id) void this.refreshDirectoryBoundary(id);
+              if (id && this.showDirectory())
+                void this.refreshDirectoryBoundary(id);
             }),
           60000
         );
@@ -340,8 +354,7 @@ export class CityComponent implements OnInit, OnDestroy {
       }
 
       this.city.set(cityData);
-      if (this.directoryEnabled)
-        void this.refreshDirectoryBoundary(cityData.id);
+      if (this.showDirectory()) void this.refreshDirectoryBoundary(cityData.id);
       this.localDirectoryListings.set([]);
       this.localDirectoryHasMore.set(false);
       this.localDirectorySourceFreshness.set(null);
@@ -349,7 +362,7 @@ export class CityComponent implements OnInit, OnDestroy {
       this.localDirectoryFailed.set(false);
       this.localDirectoryRequest++;
       this.localDirectoryLoading.set(false);
-      if (this.directoryEnabled)
+      if (this.showDirectory())
         void this.loadLocalDirectoryPage(cityData.id, 0);
       this.updateMetaTags(cityData);
 

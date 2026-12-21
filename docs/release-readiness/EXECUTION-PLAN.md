@@ -1,6 +1,6 @@
 # Release-readiness execution map
 
-**2026-12-21 UTC · a7f9264 · NO-GO.** [Production follow-up](./findings/RC-1-2026-12-21.md#production-follow-up-on-a7f9264) verified funding removal and Daylight disclosures. The owner accepted Nashville’s December 11 preview. Directory browsing returned 503. The proposed withdrawal of directory navigation awaits deployment verification. X01–X04, P1 disposition and owner approval remain open.
+**2026-12-21 UTC · a7f9264 · NO-GO.** [Production follow-up](./findings/RC-1-2026-12-21.md#production-follow-up-on-a7f9264) verified funding removal and Daylight disclosures. The owner accepted Nashville’s December 11 preview. Directory browsing returned 503. The owner requires the [two-town directory canary](./findings/RC-1-2026-12-21.md#directory-production-canary) before release. Private qualification is in progress. X01–X04, P1 disposition and owner approval remain open.
 
 **Active release scope:** Optimistic Tanuki = `client-interface`; Towne Square = `local-hub`. **N04–N07, A01–A07, D00–D09, D11, D16, D17, D25–D27, U01–U03, R2-01–R2-03, R4-01–R4-05 and R6-01–R6-05 are locally verified; no local slice remains.** Only services/data needed by these two applications enter the remaining release work. The historical platform inventory is reference material, not a count of required release slices. See the [R6 handoff](./R6-LAUNCH-HANDOFF.md).
 

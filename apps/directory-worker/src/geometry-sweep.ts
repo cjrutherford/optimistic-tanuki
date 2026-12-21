@@ -1,3 +1,4 @@
+import { directoryCanary } from '../../../libs/social/contracts/src/lib/directory-canary';
 import { createHash } from 'node:crypto';
 import { createReadStream, createWriteStream } from 'node:fs';
 import { mkdir, rename, rm, stat } from 'node:fs/promises';
@@ -32,6 +33,7 @@ export type CensusZipReader = ZipReader<unknown>;
 const MAX_ARCHIVE_BYTES = 32 * 1024 * 1024;
 
 export type GeometrySweepConfig = {
+  townIds?: string[];
   intervalMs: number;
   limit: number;
   retryErrorMs: number;
@@ -52,7 +54,9 @@ export function geometrySweepConfig(
       throw Error(`Invalid ${name}`);
     return value;
   };
+  const scope = directoryCanary(env.DIRECTORY_CANARY_TOWNS);
   return {
+    ...(scope ? { townIds: [...scope.values()] } : {}),
     intervalMs: int(
       'DIRECTORY_AUTO_GEOMETRY_INTERVAL_MS',
       60_000,
@@ -316,6 +320,7 @@ export function createGeometrySweepRunner(
     };
     try {
       return await runAutoBoundarySweep(deps, {
+        townIds: config.townIds,
         limit: config.limit,
         retryErrorMs: config.retryErrorMs,
         retryReviewMs: config.retryReviewMs,
