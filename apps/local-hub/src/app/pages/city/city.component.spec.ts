@@ -132,6 +132,19 @@ describe('CityComponent', () => {
       fixture.detectChanges();
     });
 
+    it('keeps the directory available without fundraising or paid tiers', async () => {
+      await fixture.whenStable();
+      fixture.detectChanges();
+      const root = fixture.nativeElement as HTMLElement;
+      expect(root.textContent).toContain('View business directory');
+      expect(
+        root.querySelector('app-donation-progress, #business-tier')
+      ).toBeNull();
+      expect(root.textContent).not.toMatch(
+        /create a business page|continue to payment/i
+      );
+    });
+
     it('links to the full business directory page', async () => {
       await fixture.whenStable();
       fixture.detectChanges();
@@ -623,9 +636,6 @@ describe('CityComponent', () => {
         getDonationGoal: jest
           .fn()
           .mockResolvedValue({ raised: 0, goal: 0, donorCount: 0 }),
-        createBusinessPage: jest
-          .fn()
-          .mockResolvedValue({ checkoutUrl: 'https://pay.example/checkout' }),
       };
       classifieds = {
         findByCommunity: jest.fn().mockResolvedValue({ data: [] }),
@@ -1160,11 +1170,6 @@ describe('CityComponent', () => {
           'showCreateCommunityModal',
           'create-community',
         ],
-        [
-          'openCreateBusinessModal',
-          'showCreateBusinessModal',
-          'create-business',
-        ],
         ['openElectionModal', 'showElectionModal', 'election'],
         ['openClassifiedForm', 'showClassifiedForm', 'post-classified'],
       ])(
@@ -1427,62 +1432,6 @@ describe('CityComponent', () => {
         expect(component.bannerAssetId()).toBeNull();
         expect(component.logoPreview()).toBeNull();
         expect(component.logoAssetId()).toBeNull();
-      });
-    });
-
-    describe('createBusinessPage', () => {
-      let originalLocation: Location;
-
-      beforeEach(() => {
-        originalLocation = window.location;
-        Object.defineProperty(window, 'location', {
-          configurable: true,
-          writable: true,
-          value: { href: '' },
-        });
-      });
-
-      afterEach(() => {
-        Object.defineProperty(window, 'location', {
-          configurable: true,
-          writable: true,
-          value: originalLocation,
-        });
-      });
-
-      it('does nothing without a loaded city', async () => {
-        component.city.set(null);
-
-        await component.createBusinessPage();
-
-        expect(payments['createBusinessPage']).not.toHaveBeenCalled();
-      });
-
-      it('redirects to the checkout url for the selected tier', async () => {
-        component.city.set(cityFixture);
-        component.selectedBusinessTier = 'pro';
-
-        await component.createBusinessPage();
-
-        expect(payments['createBusinessPage']).toHaveBeenCalledWith(
-          'city-1',
-          'pro'
-        );
-        expect(window.location.href).toBe('https://pay.example/checkout');
-        expect(component.creatingBusiness()).toBe(false);
-      });
-
-      it('surfaces checkout failures', async () => {
-        component.city.set(cityFixture);
-        payments['createBusinessPage'].mockRejectedValue(new Error('nope'));
-
-        await component.createBusinessPage();
-
-        expect(messages.addMessage).toHaveBeenCalledWith({
-          content: 'Failed to start business page setup. Please try again.',
-          type: 'error',
-        });
-        expect(component.creatingBusiness()).toBe(false);
       });
     });
 

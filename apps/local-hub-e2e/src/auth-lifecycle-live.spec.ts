@@ -1,4 +1,5 @@
 import { test, expect } from '@playwright/test';
+import { continueAsAdult } from '../../e2e/support/workspace-ui';
 
 // Opt in against the already-running development stack. No API interception.
 test.skip(
@@ -17,12 +18,22 @@ async function register(
   email: string
 ) {
   await page.goto(origin + '/register');
-  await page.getByLabel('First Name', { exact: true }).fill('RR03');
+  await continueAsAdult(page, true);
+  await page.getByLabel('First Name', { exact: true }).fill('Release');
   await page.getByLabel('Last Name', { exact: true }).fill('Lifecycle');
   await page.getByLabel('Email', { exact: true }).fill(email);
   await page.getByLabel('Password', { exact: true }).fill(password);
   await page.getByLabel('Confirm Password', { exact: true }).fill(password);
+  const registration = page.waitForResponse(
+    (response) =>
+      response.request().method() === 'POST' &&
+      response.url().endsWith('/api/authentication/register')
+  );
   await page.locator('form button[type="submit"]').click();
+  const response = await registration;
+  expect(response.status(), response.ok() ? '' : await response.text()).toBe(
+    201
+  );
   await expect(page).toHaveURL(/\/login$/);
 }
 async function login(
@@ -101,6 +112,7 @@ for (const app of apps) {
 }
 test('shared credentials require separate sign-ins on separate hosts', async ({
   page,
+  context,
 }) => {
   const email = `rr03-shared-${Date.now()}@example.test`;
   await register(page, apps[0].origin, email);
@@ -111,9 +123,23 @@ test('shared credentials require separate sign-ins on separate hosts', async ({
     ).status()
   ).toBe(401);
   await login(page, apps[1].origin, email);
-  expect(
-    (
-      await page.request.get(apps[0].origin + '/api/authentication/session')
-    ).status()
-  ).toBe(200);
+  const identities = await Promise.all(
+    apps.map(async ({ origin }) => {
+      const session = await page.request.get(
+        origin + '/api/authentication/session'
+      );
+      expect(session.status()).toBe(200);
+      const { data } = await session.json();
+      expect(data.userId).toBeTruthy();
+      expect(data.profileId).toBeTruthy();
+      const cookies = (await context.cookies(origin)).filter(
+        (cookie) => cookie.name === 'ot_session'
+      );
+      expect(cookies).toHaveLength(1);
+      expect(cookies[0].domain).toBe(new URL(origin).hostname);
+      expect(cookies[0].httpOnly).toBe(true);
+      return data.userId;
+    })
+  );
+  expect(identities[0]).toBe(identities[1]);
 });

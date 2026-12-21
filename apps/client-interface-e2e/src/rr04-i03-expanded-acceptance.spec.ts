@@ -12,6 +12,7 @@ test.skip(
 const origin = 'http://127.0.0.1:8080';
 const password = 'RR04-local-test-password!';
 const headers = {
+  Origin: origin,
   'x-ot-app-id': 'client-interface',
   'x-ot-appscope': 'client-interface',
 };
@@ -46,6 +47,7 @@ async function account(request: APIRequestContext, suffix: string) {
         email,
         password,
         confirm: password,
+        dateOfBirth: '1990-01-01',
         bio: 'Local RR04 I03 acceptance fixture',
       },
     }
