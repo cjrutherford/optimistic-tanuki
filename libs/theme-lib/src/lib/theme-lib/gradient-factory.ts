@@ -433,6 +433,27 @@ export const PERSONALITY_GRADIENT_THEMES: Record<
     surfaceElevated:
       'linear-gradient(165deg, #ebeaf4 0%, #edeaf0 58%, #dfdee7 100%)',
   },
+  pelagic: {
+    primary: 'linear-gradient(180deg, #4cc3ff 0%, #38adec 60%, #2399e0 100%)',
+    secondary: 'linear-gradient(180deg, #5fd4e0 0%, #46bccb 60%, #2fa3b3 100%)',
+    tertiary: 'linear-gradient(180deg, #4c86ff 0%, #3a70e3 60%, #2a5bc6 100%)',
+    surface: 'linear-gradient(180deg, #fcfeff 0%, #f5fafd 54%, #eef6fa 100%)',
+    glow: 'radial-gradient(circle at 50% 0%, rgba(76, 195, 255, 0.22) 0%, rgba(76, 195, 255, 0.08) 45%, transparent 80%)',
+    border: 'linear-gradient(180deg, #a6c0cf 0%, #d0e1ea 100%)',
+    text: 'linear-gradient(180deg, #00679e 0%, #004f7c 100%)',
+    animated:
+      'linear-gradient(120deg, #2399e0, #4cc3ff, #5fd4e0, #4cc3ff, #2399e0)',
+    buttonHover:
+      'linear-gradient(180deg, #8fdcff 0%, #6ccfff 55%, #4cc3ff 100%)',
+    cardHeader:
+      'linear-gradient(180deg, #cde5f2 0%, #e0eff7 60%, #fcfeff 100%)',
+    modalOverlay:
+      'linear-gradient(to bottom, rgba(7, 19, 29, 0.5) 0%, rgba(7, 19, 29, 0.58) 56%, rgba(7, 19, 29, 0.66) 100%)',
+    inputFocus:
+      'radial-gradient(circle at 50% 50%, rgba(76, 195, 255, 0.3) 0%, rgba(76, 195, 255, 0.12) 46%, transparent 80%)',
+    surfaceElevated:
+      'linear-gradient(180deg, #ffffff 0%, #fcfeff 58%, #f5fafd 100%)',
+  },
 };
 
 export const GRADIENT_PERSONALITY_ALIASES: Record<string, string> = {
@@ -770,6 +791,22 @@ const PERSONALITY_GRADIENT_RECIPES: Record<string, PersonalityGradientRecipe> =
       surfaceSecondaryMix: 0.12,
       glowOpacity: 0.5,
       overlayOpacity: 0.44,
+    },
+    pelagic: {
+      primaryAngle: '180deg',
+      secondaryAngle: '180deg',
+      tertiaryAngle: '180deg',
+      surfaceAngle: '180deg',
+      animatedAngle: '120deg',
+      borderAngle: '180deg',
+      textAngle: '180deg',
+      saturationShift: 4,
+      lightnessShift: 4,
+      contrastShift: 8,
+      surfaceAccentMix: 0.08,
+      surfaceSecondaryMix: 0.05,
+      glowOpacity: 0.22,
+      overlayOpacity: 0.58,
     },
   };
 
@@ -1123,6 +1160,7 @@ export class GradientFactory {
     this.strategies.set('kunsthalle', this.createKunsthalleStrategy());
     this.strategies.set('canopy', this.createCanopyStrategy());
     this.strategies.set('clay', this.createClayStrategy());
+    this.strategies.set('pelagic', this.createPelagicStrategy());
   }
 
   getPersonalityGradients(personalityId: string): PersonalityGradientTheme {
@@ -1823,6 +1861,24 @@ export class GradientFactory {
       },
       animationDuration: '320ms',
       animationEasing: 'cubic-bezier(0.175, 0.885, 0.32, 1.6)',
+    };
+  }
+
+  private createPelagicStrategy(): PersonalityGradientStrategy {
+    return {
+      ...this.createProfessionalStrategy(),
+      id: 'pelagic',
+      name: 'Pelagic',
+      appliesTo: {
+        buttons: false,
+        cards: false,
+        headers: true,
+        backgrounds: true,
+        borders: false,
+        badges: false,
+      },
+      animationDuration: '240ms',
+      animationEasing: 'cubic-bezier(0.22, 0.61, 0.36, 1)',
     };
   }
 }

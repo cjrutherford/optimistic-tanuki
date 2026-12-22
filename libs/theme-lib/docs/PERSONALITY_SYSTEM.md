@@ -255,7 +255,7 @@ this.themeService.setTheme('dark');
 
 ```
 libs/theme-lib/src/lib/theme-lib/
-├── personalities.ts           # All 18 personality definitions
+├── personalities.ts           # All 19 personality definitions
 ├── personality.interface.ts   # TypeScript interfaces
 ├── theme.service.ts          # Main theme management
 ├── color-harmony.ts          # Color generation logic

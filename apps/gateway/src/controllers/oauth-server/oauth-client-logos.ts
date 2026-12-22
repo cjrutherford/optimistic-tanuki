@@ -1,0 +1,16 @@
+/**
+ * Approved product marks for the hosted OAuth pages, by OAuth client. Inlined
+ * as data URIs so the pages load nothing over the network (`img-src data:`).
+ * A client without an entry gets its initial on the theme's primary color.
+ */
+const LOGOS = new Map<string, string>([
+  [
+    // The Statocyst repo's statocyst-icon-primary.png scaled to 72px. The
+    // opaque icon, because the transparent symbol's halo shows on light cards.
+    'statocyst',
+    'data:image/webp;base64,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',
+  ],
+]);
+
+export const oauthClientLogo = (clientId: string | undefined) =>
+  clientId === undefined ? undefined : LOGOS.get(clientId);

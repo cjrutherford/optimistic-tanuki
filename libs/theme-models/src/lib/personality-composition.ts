@@ -205,6 +205,17 @@ export const COMPOSITION_BY_ID: Record<string, PersonalityComposition> = {
     feedback: 'tint',
     labelCase: 'none',
   },
+  pelagic: {
+    // Outlined panels in still water: thin lines, flat fills, tinted headers.
+    density: 'comfortable',
+    shape: 'soft',
+    header: 'tint',
+    surface: 'outlined',
+    fill: 'flat',
+    tabs: 'pill',
+    feedback: 'outline',
+    labelCase: 'none',
+  },
 };
 
 const DENSITY: Record<
