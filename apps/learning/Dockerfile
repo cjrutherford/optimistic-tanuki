@@ -1,20 +1,15 @@
 FROM mirror.gcr.io/library/node:24-alpine AS builder
 
 WORKDIR /usr/src/app
-
-ARG GIT_SHA=unknown
-
-COPY package.json ./
-COPY pnpm-lock.yaml ./
-COPY pnpm-workspace.yaml ./
-COPY tsconfig*.json ./
-COPY nx.json ./
+COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
+COPY --parents libs/*/package.json libs/*/*/package.json ./
+RUN corepack enable && corepack prepare pnpm@11.0.9 --activate && pnpm install --frozen-lockfile
+COPY tsconfig*.json nx.json ./
 COPY libs ./libs
 COPY apps/learning ./apps/learning
 # The post-build service worker fix below lives here, so the build needs it.
 COPY scripts/prune-ngsw-phantoms.mjs ./scripts/prune-ngsw-phantoms.mjs
-
-RUN corepack enable && corepack prepare pnpm@11.0.9 --activate && pnpm install --frozen-lockfile
+ARG GIT_SHA=unknown
 RUN pnpm exec nx build learning --configuration=production
 # The service worker manifest can pick up a CSS file emitted for the server
 # bundle, which the browser can never fetch. Left in, the prefetch hash check
@@ -30,11 +25,8 @@ RUN apk add --no-cache dumb-init
 
 WORKDIR /app
 
-ARG GIT_SHA=unknown
-
 ENV NODE_ENV=production
 ENV PORT=4000
-ENV GIT_SHA=${GIT_SHA}
 
 COPY --from=builder /usr/src/app/package.json ./
 COPY --from=builder /usr/src/app/pnpm-lock.yaml ./
@@ -43,6 +35,9 @@ COPY --from=builder /usr/src/app/pnpm-workspace.yaml ./
 # No nodemon: the entrypoint runs node directly. Installing it also used -w,
 # which mutates the workspace package graph inside the image build.
 RUN corepack enable && corepack prepare pnpm@11.0.9 --activate && pnpm install --prod --frozen-lockfile
+
+ARG GIT_SHA=unknown
+ENV GIT_SHA=${GIT_SHA}
 
 COPY --from=builder /usr/src/app/dist/apps/learning ./dist/apps/learning
 

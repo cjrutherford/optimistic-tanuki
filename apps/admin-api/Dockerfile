@@ -10,11 +10,13 @@ RUN CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -o /out/admin-env ./cmd/admin
 
 FROM mirror.gcr.io/library/node:22-alpine AS builder
 WORKDIR /app
-COPY package.json pnpm-lock.yaml pnpm-workspace.yaml nx.json tsconfig*.json ./
+COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
+COPY --parents libs/*/package.json libs/*/*/package.json ./
+RUN corepack enable && pnpm install --frozen-lockfile
+COPY tsconfig*.json nx.json ./
 COPY libs ./libs
 COPY apps/admin-api ./apps/admin-api
 COPY scripts ./scripts
-RUN corepack enable && pnpm install --frozen-lockfile
 RUN pnpm exec nx build admin-api
 
 FROM mirror.gcr.io/library/node:22-alpine

@@ -1,7 +1,10 @@
 FROM mirror.gcr.io/library/node:24-alpine AS builder
 WORKDIR /app
+COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
+COPY --parents libs/*/package.json libs/*/*/package.json apps/*/package.json mobile/*/package.json ./
+RUN corepack enable && corepack prepare pnpm@11.0.9 --activate && pnpm install --frozen-lockfile
 COPY . .
-RUN corepack enable && corepack prepare pnpm@11.0.9 --activate && pnpm install --frozen-lockfile && NX_DAEMON=false NX_ISOLATE_PLUGINS=false NX_NO_CLOUD=true pnpm exec nx build directory
+RUN NX_DAEMON=false NX_ISOLATE_PLUGINS=false NX_NO_CLOUD=true pnpm exec nx build directory
 FROM mirror.gcr.io/library/node:24-alpine
 WORKDIR /app
 ENV NODE_ENV=production

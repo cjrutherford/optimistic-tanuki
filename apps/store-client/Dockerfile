@@ -3,18 +3,12 @@ FROM mirror.gcr.io/library/node:24-alpine as builder
 
 # Set working directory
 WORKDIR /usr/src/app
-
-# Copy package.json and pnpm-lock.yaml
-COPY package.json ./
-COPY pnpm-lock.yaml ./
-COPY pnpm-workspace.yaml ./
-COPY tsconfig*.json ./
-COPY nx.json ./
+COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
+COPY --parents libs/*/package.json libs/*/*/package.json ./
+RUN corepack enable && corepack prepare pnpm@11.0.9 --activate && pnpm install --frozen-lockfile
+COPY tsconfig*.json nx.json ./
 COPY libs ./libs
 COPY apps/store-client ./apps/store-client
-
-# Install all dependencies (including devDependencies needed for build)
-RUN corepack enable && corepack prepare pnpm@11.0.9 --activate && pnpm install --frozen-lockfile
 
 # Build the store-client application for production with SSR
 RUN pnpm exec nx build store-client --configuration=production

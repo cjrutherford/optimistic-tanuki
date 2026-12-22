@@ -1,5 +1,6 @@
 import { execFileSync } from 'node:child_process';
 import { readFileSync, appendFileSync } from 'node:fs';
+import { matchesGlob } from 'node:path';
 import { isDeepStrictEqual } from 'node:util';
 import yaml from 'js-yaml';
 import { resolveDockerBuildMatrix } from './lib/docker-build-matrix.mjs';
@@ -49,15 +50,30 @@ export function diffInputs(baseRef, head) {
 export function consumers(graph, files) {
   const changed = files.filter((file) => under(file, 'libs'));
   if (!changed.length) return new Set();
-  // Styles, assets and configuration can be consumed through globs or
-  // workspace paths that do not appear as TypeScript import edges.
-  if (!graph || changed.some((file) => !/\.[cm]?tsx?$/.test(file))) return null;
+  if (!graph) return null;
   const nodes = Object.entries(graph.nodes);
   const affected = new Set();
   for (const file of changed) {
     const owners = nodes.filter(([, node]) => under(file, node.data.root));
     if (!owners.length) return null;
     for (const [name] of owners) affected.add(name);
+    if (/\.[cm]?tsx?$/.test(file)) continue;
+
+    // Angular component styles travel with their owning library. Also follow
+    // global entry points declared by path in build or Storybook targets.
+    // Partials and unregistered styles may be loaded by Sass outside Nx.
+    if (!/\.(?:css|scss|sass|less)$/.test(file) || /\/_/.test(file))
+      return null;
+    let registered = false;
+    for (const [name, node] of nodes) {
+      if (
+        JSON.stringify(node.data.targets ?? {}).includes(JSON.stringify(file))
+      ) {
+        registered = true;
+        affected.add(name);
+      }
+    }
+    if (!registered && !/\.component\.[^.]+$/.test(file)) return null;
   }
   const reverse = new Map();
   for (const edges of Object.values(graph.dependencies)) {
@@ -85,6 +101,15 @@ export function needsBuild(app, dockerfile, files, graph, affected) {
     const root = source.replace(/^\.\//, '').replace(/\/$/, '');
     if (root === 'tsconfig*.json')
       return files.some((file) => /^tsconfig[^/]*\.json$/.test(file));
+    if (
+      [
+        'libs/*/package.json',
+        'libs/*/*/package.json',
+        'apps/*/package.json',
+        'mobile/*/package.json',
+      ].includes(root)
+    )
+      return files.some((file) => matchesGlob(file, root));
     if (!root || root === '.' || /[?*$\[]/.test(root)) return files.length > 0;
     if (!files.some((file) => under(file, root))) return false;
     if (

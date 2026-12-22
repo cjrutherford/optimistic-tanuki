@@ -3,10 +3,12 @@ FROM mirror.gcr.io/library/node:24-alpine AS base
 FROM base AS builder
 RUN apk add --no-cache libc6-compat
 WORKDIR /app
-COPY package.json pnpm-lock.yaml pnpm-workspace.yaml tsconfig*.json nx.json ./
+COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
+COPY --parents libs/*/package.json libs/*/*/package.json ./
+RUN corepack enable && corepack prepare pnpm@11.0.9 --activate && pnpm install --frozen-lockfile
+COPY tsconfig*.json nx.json ./
 COPY libs/ ./libs/
 COPY apps/classifieds/ ./apps/classifieds/
-RUN corepack enable && corepack prepare pnpm@11.0.9 --activate && pnpm install --frozen-lockfile
 RUN pnpm exec nx build classifieds --configuration=production
 
 FROM base AS runner

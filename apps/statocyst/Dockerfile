@@ -1,10 +1,12 @@
 FROM mirror.gcr.io/library/node:24-alpine AS builder
 RUN apk add --no-cache libc6-compat
 WORKDIR /usr/src/app
-COPY package.json pnpm-lock.yaml pnpm-workspace.yaml tsconfig*.json nx.json ./
+COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
+COPY --parents libs/*/package.json libs/*/*/package.json ./
+RUN corepack enable && corepack prepare pnpm@11.0.9 --activate && pnpm install --frozen-lockfile
+COPY tsconfig*.json nx.json ./
 COPY libs/ ./libs/
 COPY apps/statocyst/ ./apps/statocyst/
-RUN corepack enable && corepack prepare pnpm@11.0.9 --activate && pnpm install --frozen-lockfile
 RUN pnpm exec nx build statocyst --configuration=development
 
 FROM mirror.gcr.io/library/node:24-alpine AS runner

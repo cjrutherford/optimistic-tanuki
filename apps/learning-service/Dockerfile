@@ -1,10 +1,12 @@
 FROM mirror.gcr.io/library/node:24-alpine AS builder
 RUN apk add --no-cache libc6-compat
 WORKDIR /usr/src/app
-COPY package.json pnpm-lock.yaml pnpm-workspace.yaml tsconfig*.json nx.json ./
+COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
+COPY --parents libs/*/package.json libs/*/*/package.json ./
+RUN corepack enable && pnpm install --frozen-lockfile
+COPY tsconfig*.json nx.json ./
 COPY libs/ ./libs/
 COPY apps/learning-service/ ./apps/learning-service/
-RUN corepack enable && pnpm install --frozen-lockfile
 RUN pnpm exec nx build learning-service --configuration=development
 
 FROM mirror.gcr.io/library/node:24-alpine AS runner

@@ -1,14 +1,10 @@
 FROM mirror.gcr.io/library/node:24-alpine AS builder
 
 WORKDIR /usr/src/app
-
-ARG GIT_SHA=unknown
-
-COPY package.json ./
-COPY pnpm-lock.yaml ./
-COPY pnpm-workspace.yaml ./
-COPY tsconfig*.json ./
-COPY nx.json ./
+COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
+COPY --parents libs/*/package.json libs/*/*/package.json ./
+RUN corepack enable && corepack prepare pnpm@11.0.9 --activate && pnpm install --frozen-lockfile
+COPY tsconfig*.json nx.json ./
 COPY libs ./libs
 COPY tools/docs-site ./tools/docs-site
 COPY tools/storybook ./tools/storybook
@@ -24,8 +20,7 @@ COPY apps/marketing-generator/README.md ./apps/marketing-generator/README.md
 COPY apps/developer-portal/README.md ./apps/developer-portal/README.md
 COPY tools/admin-env-wizard/README.md ./tools/admin-env-wizard/README.md
 COPY tools/stack-client/README.md ./tools/stack-client/README.md
-
-RUN corepack enable && corepack prepare pnpm@11.0.9 --activate && pnpm install --frozen-lockfile
+ARG GIT_SHA=unknown
 RUN pnpm exec nx build ui-playground --configuration=production
 
 FROM mirror.gcr.io/library/nginx:1.27-alpine
