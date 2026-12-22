@@ -117,6 +117,12 @@ test('workspace builders install from manifests before source and revision input
     const text = readFileSync(file, 'utf8');
     const install = text.indexOf('pnpm install --frozen-lockfile');
     if (install < 0) continue;
+    // Older Docker engines reject COPY --parents with their built-in parser.
+    assert.match(
+      text,
+      /^# syntax=mirror\.gcr\.io\/docker\/dockerfile:1\.20@sha256:[a-f0-9]{64}\n/,
+      app
+    );
     const inputs = text.slice(text.lastIndexOf('FROM ', install), install);
     assert.match(
       inputs,
