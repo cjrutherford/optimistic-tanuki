@@ -115,6 +115,8 @@ test('workspace builders install from manifests before source and revision input
     const file = 'apps/' + app + '/Dockerfile';
     if (!existsSync(file)) continue;
     const text = readFileSync(file, 'utf8');
+    // Revision metadata must not interrupt a continued install command.
+    assert.doesNotMatch(text, /\\\s*\n\s*(?:ARG|ENV) GIT_SHA=/, app);
     const install = text.indexOf('pnpm install --frozen-lockfile');
     if (install < 0) continue;
     // Older Docker engines reject COPY --parents with their built-in parser.
