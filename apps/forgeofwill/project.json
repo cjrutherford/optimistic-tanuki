@@ -38,6 +38,7 @@
           }
         ],
         "styles": [
+          "node_modules/quill/dist/quill.snow.css",
           "libs/theme-styles/src/lib/base.scss",
           "apps/forgeofwill/src/styles.scss"
         ],

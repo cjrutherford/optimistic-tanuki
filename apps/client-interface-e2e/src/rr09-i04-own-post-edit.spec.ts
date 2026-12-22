@@ -3,6 +3,7 @@ import {
   request as playwrightRequest,
   test,
   type APIRequestContext,
+  type APIResponse,
   type Page,
 } from '@playwright/test';
 import {
@@ -19,6 +20,7 @@ import { createHash, randomUUID } from 'node:crypto';
 const enabled = process.env['RR09_I04_LIVE_STACK'] === 'true';
 const origin = process.env['BASE_URL'] ?? 'http://127.0.0.1:8080';
 const scopeHeaders = {
+  Origin: origin,
   'X-ot-appscope': 'client-interface',
   'X-ot-app-id': 'client-interface',
 };
@@ -29,7 +31,9 @@ const evidencePath = `${process.cwd()}/.runtime-artifacts/rr09/i04/evidence.json
 const nonOwnerCredentialsPath =
   process.env['RR09_I04_NONOWNER_CREDENTIALS_FILE'] ??
   '/home/cjrutherford/.cache/optimistic-tanuki/rr09-i04-nonowner-credentials.json';
-const baselinePath = `${process.cwd()}/.runtime-artifacts/rr09/i04/baseline.json`;
+const baselinePath =
+  process.env['RR09_I04_BASELINE_FILE'] ??
+  `${process.cwd()}/.runtime-artifacts/rr09/i04/baseline.json`;
 
 type SavedCredentials = { email: string; password: string };
 type Session = { userId: string; profileId: string };
@@ -111,6 +115,25 @@ function postDigest(post: Post): string {
   return createHash('sha256')
     .update(JSON.stringify(postSnapshot(post)))
     .digest('hex');
+}
+
+// The auth guard may refresh expiry before the controller denies an action.
+// Compare every returned credential to the pre-request cookie without logging it.
+async function sessionCookie(api: APIRequestContext) {
+  const cookies = (await api.storageState()).cookies.filter(
+    (c) => c.name === 'ot_session'
+  );
+  expect(cookies.length).toBe(1);
+  return cookies[0].value;
+}
+
+function expectNoNewCredential(response: APIResponse, before: string) {
+  const cookies = response
+    .headersArray()
+    .filter((h) => h.name.toLowerCase() === 'set-cookie');
+  expect(
+    cookies.every((h) => h.value.split(';', 1)[0] === 'ot_session=' + before)
+  ).toBe(true);
 }
 
 async function readSession(api: APIRequestContext): Promise<Session> {
@@ -223,6 +246,7 @@ async function ensureNonOwnerAccount(api: APIRequestContext): Promise<Session> {
         data: {
           fn: 'RR09',
           ln: 'I04NonOwner',
+          dateOfBirth: '1990-01-01',
           email: value.email,
           password: value.password,
           confirm: value.password,
@@ -274,6 +298,7 @@ test.describe('RR09-I04 OT feed own-post editing', () => {
     });
     let nonOwnerContext: Awaited<ReturnType<typeof browser.newContext>> | null =
       null;
+    let alternateApi: APIRequestContext | undefined;
     const fixtureIds: string[] = [];
     const fixtureProfileIds = new Map<string, string>();
     let alternateProfile: Profile | null = null;
@@ -435,6 +460,7 @@ test.describe('RR09-I04 OT feed own-post editing', () => {
       try {
         nonOwnerSession = await ensureNonOwnerAccount(nonOwnerApi);
         const otherProfilesBefore = await readProfiles(nonOwnerApi);
+        const foreignCreateResponseBefore = await sessionCookie(api);
         const foreignCreateResponse = await api.post(`${origin}/api/profile`, {
           headers: {
             ...scopeHeaders,
@@ -455,19 +481,25 @@ test.describe('RR09-I04 OT feed own-post editing', () => {
           },
         });
         expect(foreignCreateResponse.status()).toBe(403);
-        expect(foreignCreateResponse.headers()['set-cookie']).toBeUndefined();
+        expectNoNewCredential(
+          foreignCreateResponse,
+          foreignCreateResponseBefore
+        );
         expect(await readSession(api)).toMatchObject({
           userId: session.userId,
           profileId: session.profileId,
         });
         expect(await readProfiles(nonOwnerApi)).toEqual(otherProfilesBefore);
-        expect(await readSession(nonOwnerApi)).toMatchObject(nonOwnerSession);
+        expect(await readSession(nonOwnerApi)).toMatchObject({
+          userId: nonOwnerSession.userId,
+          profileId: nonOwnerSession.profileId,
+        });
         record({
           type: 'cross-user-profile-create-denied',
           ownerUserId: session.userId,
           targetUserId: nonOwnerSession.userId,
           status: foreignCreateResponse.status(),
-          setCookie: false,
+          credentialChanged: false,
           targetProfileCountUnchanged: true,
           ownerSessionUnchanged: true,
         });
@@ -480,6 +512,9 @@ test.describe('RR09-I04 OT feed own-post editing', () => {
             'unknown-app-scope',
           ],
         ] as const) {
+          const issueResponseBefore = await sessionCookie(
+            page.context().request
+          );
           const issueResponse = await page
             .context()
             .request.post(`${origin}/api/authentication/issue`, {
@@ -491,7 +526,7 @@ test.describe('RR09-I04 OT feed own-post editing', () => {
               data: { profileId: session.profileId },
             });
           expect(issueResponse.status()).toBe(403);
-          expect(issueResponse.headers()['set-cookie']).toBeUndefined();
+          expectNoNewCredential(issueResponse, issueResponseBefore);
           expect(await readSession(page.context().request)).toMatchObject({
             userId: session.userId,
             profileId: alternateProfile.id,
@@ -504,11 +539,14 @@ test.describe('RR09-I04 OT feed own-post editing', () => {
             requestedProfileId: session.profileId,
             activeProfileId: alternateProfile.id,
             status: issueResponse.status(),
-            setCookie: false,
+            credentialChanged: false,
             ownerSessionUnchanged: true,
           });
         }
 
+        const wrongOwnerIssueBefore = await sessionCookie(
+          page.context().request
+        );
         const wrongOwnerIssue = await page
           .context()
           .request.post(`${origin}/api/authentication/issue`, {
@@ -519,7 +557,7 @@ test.describe('RR09-I04 OT feed own-post editing', () => {
             data: { profileId: nonOwnerSession.profileId },
           });
         expect(wrongOwnerIssue.status()).toBe(403);
-        expect(wrongOwnerIssue.headers()['set-cookie']).toBeUndefined();
+        expectNoNewCredential(wrongOwnerIssue, wrongOwnerIssueBefore);
         expect(await readSession(page.context().request)).toMatchObject({
           userId: session.userId,
           profileId: alternateProfile.id,
@@ -528,13 +566,19 @@ test.describe('RR09-I04 OT feed own-post editing', () => {
           type: 'profile-issue-wrong-owner-denied',
           requestedProfileId: nonOwnerSession.profileId,
           status: wrongOwnerIssue.status(),
-          setCookie: false,
+          credentialChanged: false,
           ownerSessionUnchanged: true,
         });
       } finally {
         await nonOwnerApi.dispose();
       }
 
+      // Preserve the selected profile for cleanup after switching back.
+      alternateApi = await playwrightRequest.newContext({
+        baseURL: origin,
+        storageState: await page.context().storageState(),
+        extraHTTPHeaders: scopeHeaders,
+      });
       const alternateMarker = `RR09-I04 B ${randomUUID()}`;
       const alternateCreateResponse = await page
         .context()
@@ -815,7 +859,7 @@ test.describe('RR09-I04 OT feed own-post editing', () => {
       const originalAfterFailure = (await persistedAfterFailure.json()) as Post;
       expect(originalAfterFailure).toMatchObject({
         title: `${fixtureMarker} saved`,
-        content: `Saved body for ${fixtureMarker}`,
+        content: `<p>Saved body for ${fixtureMarker}</p>`,
       });
       record({
         type: 'failed-save-recovery-probe',
@@ -845,7 +889,7 @@ test.describe('RR09-I04 OT feed own-post editing', () => {
       expect(persistedAfterRetry.status()).toBe(200);
       expect((await persistedAfterRetry.json()) as Post).toMatchObject({
         title: draftTitle,
-        content: draftContent,
+        content: `<p>${draftContent}</p>`,
       });
       await expect(reloadedPost.locator('.title')).toHaveText(draftTitle);
       await expect(reloadedPost.locator('.post-content')).toHaveText(
@@ -919,7 +963,7 @@ test.describe('RR09-I04 OT feed own-post editing', () => {
       expect(persistedAfterNonOwner.status()).toBe(200);
       expect((await persistedAfterNonOwner.json()) as Post).toMatchObject({
         title: draftTitle,
-        content: draftContent,
+        content: `<p>${draftContent}</p>`,
       });
       record({
         type: 'non-owner-edit-denied',
@@ -1002,11 +1046,16 @@ test.describe('RR09-I04 OT feed own-post editing', () => {
       }
       for (const fixtureId of fixtureIds.slice().reverse()) {
         try {
-          const cleanupResponse = await api.delete(
+          const cleanupApi =
+            fixtureProfileIds.get(fixtureId) === alternateProfile?.id
+              ? alternateApi
+              : api;
+          if (!cleanupApi) throw new Error('Missing fixture profile session');
+          const cleanupResponse = await cleanupApi.delete(
             `${origin}/api/social/post/${fixtureId}`
           );
           expect([200, 204]).toContain(cleanupResponse.status());
-          const readback = await api.get(
+          const readback = await cleanupApi.get(
             `${origin}/api/social/post/${fixtureId}`
           );
           expect(readback.status()).toBe(200);
@@ -1087,6 +1136,7 @@ test.describe('RR09-I04 OT feed own-post editing', () => {
       });
       if (nonOwnerContext) await nonOwnerContext.close();
       await api.dispose();
+      await alternateApi?.dispose();
       await anonymousApi.dispose();
       if (!mainFailure) expect(cleanupErrors).toEqual([]);
     }

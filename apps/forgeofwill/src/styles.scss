@@ -1,3 +1,18 @@
+/* Latin variable fonts from @fontsource-variable 5.3.1, OFL licenses alongside the files. */
+@font-face {
+  font-family: 'Cinzel';
+  font-weight: 400 900;
+  font-display: swap;
+  src: url('/fonts/cinzel/latin.woff2') format('woff2');
+}
+
+@font-face {
+  font-family: 'Space Grotesk';
+  font-weight: 300 700;
+  font-display: swap;
+  src: url('/fonts/space-grotesk/latin.woff2') format('woff2');
+}
+
 /* Global styles for Forge of Will with Bold personality */
 
 /* Theme-driven CSS variables. ThemeService overrides at runtime.

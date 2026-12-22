@@ -1,13 +1,15 @@
 import { APIRequestContext, expect, test } from '@playwright/test';
 import { randomUUID } from 'node:crypto';
 import { getBaseUrl } from './fixtures/helpers';
-import { apiUrl, LOCAL_HUB_HEADERS } from './helpers/local-hub-api';
+import { LOCAL_HUB_HEADERS } from './helpers/local-hub-api';
 
 test.skip(
   process.env['RR08_SAFETY_LIVE'] !== 'true',
   'Requires the existing Local Hub and service stack'
 );
 
+// Keep requests on the UI origin that issued the session cookie.
+const apiUrl = (path: string) => new URL(path, getBaseUrl()).href;
 const password = 'RR08-local-test-password!';
 const unique = () => `${Date.now()}-${randomUUID().slice(0, 8)}`;
 
@@ -19,6 +21,7 @@ async function createAccount(request: APIRequestContext, label: string) {
       headers: LOCAL_HUB_HEADERS,
       data: {
         fn: 'RR08',
+        dateOfBirth: '1990-01-01',
         ln: label,
         email,
         password,
@@ -77,8 +80,26 @@ test('RR08 B03: Local Hub classifieds UI reports listings and sellers and blocks
     expect(cityResponse.status(), await cityResponse.text()).toBe(201);
     const city = await cityResponse.json();
 
+    // Listings belong to a joinable community, not the system city.
+    const communityResponse = await ownerContext.request.post(
+      apiUrl('/api/social/community'),
+      {
+        headers: LOCAL_HUB_HEADERS,
+        data: {
+          name: `RR08 neighborhood ${marker}`,
+          description: 'Temporary classifieds reporting community',
+          parentId: city.id,
+          localityType: 'neighborhood',
+        },
+      }
+    );
+    expect(communityResponse.status(), await communityResponse.text()).toBe(
+      201
+    );
+    const community = await communityResponse.json();
+
     const joinResponse = await reporterContext.request.post(
-      apiUrl(`/api/social/community/${city.id}/join`),
+      apiUrl(`/api/social/community/${community.id}/join`),
       { headers: LOCAL_HUB_HEADERS }
     );
     expect(joinResponse.status(), await joinResponse.text()).toBe(201);
@@ -91,7 +112,7 @@ test('RR08 B03: Local Hub classifieds UI reports listings and sellers and blocks
           title: marker,
           description: 'RR08 asset-free live UI safety fixture',
           price: 5,
-          communityId: city.id,
+          communityId: community.id,
           imageUrls: [],
         },
       }
@@ -127,7 +148,7 @@ test('RR08 B03: Local Hub classifieds UI reports listings and sellers and blocks
     );
 
     const page = await reporterContext.newPage();
-    await page.goto(`/c/${city.slug}/classifieds`);
+    await page.goto(`/c/${community.slug}/classifieds`);
     const card = page
       .locator('lib-classified-card')
       .filter({ hasText: marker });

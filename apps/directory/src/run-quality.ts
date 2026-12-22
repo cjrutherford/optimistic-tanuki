@@ -310,6 +310,17 @@ export async function gateRunQuality(
 ): Promise<GateResult> {
   await recordRunNormalization(db, runId);
   const scorecard = await computeRunQuality(db, runId, townId, limits);
+  // A deterministic checkpoint can return a previously rejected scan. Its
+  // revoked rows are invisible to scoring, so an empty score cannot clear it.
+  const [rejected] = await db.query(
+    `SELECT 1 FROM directory_town_scan_retirement
+      WHERE "communityId"=$2::uuid AND actor=$3 AND "scanId" IN (${SCANS_OF_RUN}) LIMIT 1`,
+    [runId, townId, QUALITY_GATE_ACTOR]
+  );
+  if (rejected) {
+    scorecard.passed = false;
+    scorecard.breaches.push('previousQualityRejection');
+  }
   await db.query(
     `UPDATE directory_acquisition_run SET quality=$2::jsonb,"updatedAt"=clock_timestamp() WHERE id=$1`,
     [runId, JSON.stringify(scorecard)]

@@ -64,7 +64,7 @@
 
 .city-hero {
   position: relative;
-  height: 500px;
+  min-height: 500px;
   display: flex;
   align-items: flex-end;
 }
@@ -93,6 +93,8 @@
 }
 
 .hero-content {
+  min-width: 0;
+  overflow-wrap: anywhere;
   position: relative;
   z-index: 1;
   width: 100%;
@@ -190,6 +192,7 @@ app-donation-progress {
 
 .hero-stats {
   display: flex;
+  flex-wrap: wrap;
   gap: 40px;
 }
 
@@ -832,11 +835,11 @@ app-donation-progress {
 
 @media (max-width: 768px) {
   .city-hero {
-    height: 450px;
+    min-height: 450px;
   }
 
   .hero-stats {
-    gap: 24px;
+    gap: 8px 24px;
   }
 
   .stat-number {
