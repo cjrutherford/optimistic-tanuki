@@ -22,12 +22,13 @@ const LAYOUT = `
 body{margin:0;min-height:100vh;display:grid;place-items:center;background:var(--background);color:var(--foreground);font-family:var(--font-body,system-ui,sans-serif);line-height:1.6;-webkit-font-smoothing:antialiased}
 main{width:min(26rem,100% - 2rem);margin:2rem 0;padding:var(--personality-card-padding,2rem);background:var(--surface);border:var(--personality-border-width,1px) var(--personality-border-style,solid) var(--border);border-radius:var(--personality-card-radius,var(--border-radius-xl));box-shadow:var(--personality-card-shadow,var(--shadow-lg))}
 .brand{display:flex;align-items:center;gap:var(--spacing-sm);margin:0 0 var(--spacing-lg);font-family:var(--font-heading,var(--font-body));font-weight:var(--personality-font-weight,600);font-size:1.1rem}
-.brand svg{width:2.25rem;height:2.25rem;flex:none}
+.brand svg,.brand img{width:2.25rem;height:2.25rem;flex:none}
+.brand img{border-radius:22%}
 h1{font-family:var(--font-heading,var(--font-body));font-size:1.6rem;line-height:1.25;margin:0 0 var(--spacing-xs)}
 p{margin:var(--spacing-xs) 0 var(--spacing-md);color:var(--foreground-secondary)}
 label{display:block;margin:var(--spacing-md) 0 var(--spacing-xs);font-weight:700;font-size:.95rem;text-transform:var(--personality-label-text-transform,none);letter-spacing:var(--personality-label-letter-spacing,normal)}
-input{width:100%;padding:var(--spacing-sm) var(--spacing-md);font:inherit;color:var(--foreground);background:var(--background);border:var(--personality-input-border-width,1px) solid var(--border);border-radius:var(--personality-input-radius,var(--border-radius-md))}
-input:focus-visible,button:focus-visible,a:focus-visible{outline:2px solid var(--primary);outline-offset:2px}
+input,select{width:100%;padding:var(--spacing-sm) var(--spacing-md);font:inherit;color:var(--foreground);background:var(--background);border:max(1px,var(--personality-input-border-width,1px)) solid color-mix(in srgb,var(--foreground) 50%,var(--background));border-radius:var(--personality-input-radius,var(--border-radius-md))}
+input:focus-visible,select:focus-visible,button:focus-visible,a:focus-visible{outline:2px solid var(--primary);outline-offset:2px}
 button{margin-top:var(--spacing-lg);width:100%;padding:var(--spacing-sm) var(--spacing-md);font:inherit;font-weight:var(--personality-button-font-weight,700);text-transform:var(--personality-button-text-transform,none);color:var(--primary-foreground);background:var(--primary);border:var(--personality-border-width,1px) solid var(--primary);border-radius:var(--personality-button-radius,var(--border-radius-full));cursor:pointer;transition:var(--personality-transition,none)}
 button:hover{filter:brightness(1.08)}
 button+button{margin-top:var(--spacing-sm);color:var(--foreground);background:transparent;border-color:var(--border)}
@@ -35,21 +36,26 @@ a{color:var(--primary-text,var(--primary));font-weight:700}
 .alt{margin:var(--spacing-lg) 0 0;padding-top:var(--spacing-md);border-top:1px solid var(--border);text-align:center;font-size:.95rem}
 .ok{padding:var(--spacing-sm) var(--spacing-md);margin:var(--spacing-sm) 0;color:var(--success-text,var(--success));border:1px solid var(--success);border-radius:var(--personality-input-radius,var(--border-radius-md))}
 .err{padding:var(--spacing-sm) var(--spacing-md);margin:var(--spacing-sm) 0;color:var(--danger-text,var(--danger));border:1px solid var(--danger);border-radius:var(--personality-input-radius,var(--border-radius-md))}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
 @media (max-width:30rem){main{padding:var(--spacing-lg) var(--spacing-md)}}
 `;
 
-/** Brand mark: the brand's initial on its primary color (the CSP blocks images). */
-const mark = (brand: string): string =>
-  `<svg viewBox="0 0 40 40" aria-hidden="true" focusable="false" xmlns="http://www.w3.org/2000/svg">` +
-  `<circle cx="20" cy="20" r="20" fill="var(--primary)"/>` +
-  `<text x="20" y="27" text-anchor="middle" font-size="22" font-weight="700" fill="var(--primary-foreground)" font-family="var(--font-heading,sans-serif)">${escapeHtml(
-    brand.charAt(0)
-  )}</text></svg>`;
+/** Brand mark: the client's own logo, else its initial on its primary color. */
+const mark = ({ brand, logo }: PageTheme): string =>
+  logo
+    ? `<img src="${escapeHtml(logo)}" alt="" width="36" height="36">`
+    : `<svg viewBox="0 0 40 40" aria-hidden="true" focusable="false" xmlns="http://www.w3.org/2000/svg">` +
+      `<circle cx="20" cy="20" r="20" fill="var(--primary)"/>` +
+      `<text x="20" y="27" text-anchor="middle" font-size="22" font-weight="700" fill="var(--primary-foreground)" font-family="var(--font-heading,sans-serif)">${escapeHtml(
+        brand.charAt(0)
+      )}</text></svg>`;
 
 /** Resolved per OAuth client by the controller (see theme-models renderOAuthClientTheme). */
 export interface PageTheme {
   brand: string;
   css: string;
+  /** Data URI of the client's mark, when it has one. */
+  logo?: string;
 }
 
 const shell = (theme: PageTheme, title: string, body: string): string =>
@@ -59,7 +65,7 @@ const shell = (theme: PageTheme, title: string, body: string): string =>
   `<title>${escapeHtml(title)}</title><style>${
     theme.css
   }${LAYOUT}</style></head>` +
-  `<body><main><div class="brand">${mark(theme.brand)}<span>${escapeHtml(
+  `<body><main><div class="brand">${mark(theme)}<span>${escapeHtml(
     theme.brand
   )}</span></div>${body}</main></body></html>`;
 
@@ -174,6 +180,7 @@ export interface PairingView {
   listed: boolean;
 }
 
+/** Render inside the form: it holds the `listed` field. */
 const pairingBlock = (p: PairingView): string =>
   `<p>Server name: <strong>${escapeHtml(p.name)}</strong></p>` +
   `<p>Address: <strong>${
@@ -184,7 +191,7 @@ const pairingBlock = (p: PairingView): string =>
   )}</strong><br><small>It should match the fingerprint shown on the server&#39;s admin page.</small></p>` +
   (p.origin
     ? `<label for="listed">Directory listing</label>` +
-      `<select id="listed" name="listed" style="width:100%;padding:.5rem;font:inherit">` +
+      `<select id="listed" name="listed">` +
       `<option value="false"${p.listed ? '' : ' selected'}>Unlisted</option>` +
       `<option value="true"${
         p.listed ? ' selected' : ''
@@ -205,8 +212,8 @@ export const tunerPairPage = (opts: {
     'Connect a Tuner Daemon server',
     `<h1>Connect this server?</h1>` +
       errorBox(opts.error) +
-      pairingBlock(opts.pairing) +
       `<form method="post" action="${escapeHtml(opts.action)}">` +
+      pairingBlock(opts.pairing) +
       `<input type="hidden" name="csrf" value="${escapeHtml(opts.csrf)}">` +
       `<button type="submit" name="decision" value="approve">Approve</button>` +
       `<button type="submit" name="decision" value="deny">Deny</button></form>`
@@ -230,8 +237,8 @@ export const deviceConfirmPage = (opts: {
           errorBox(opts.error) +
           `<p>Only approve if you started this on your own server and the code is ` +
           `<strong>${escapeHtml(opts.userCode)}</strong>.</p>` +
-          pairingBlock(opts.pairing) +
           `<form method="post" action="${escapeHtml(opts.action)}">` +
+          pairingBlock(opts.pairing) +
           `<input type="hidden" name="csrf" value="${escapeHtml(opts.csrf)}">` +
           `<input type="hidden" name="install" value="1">` +
           `<input type="hidden" name="user_code" value="${escapeHtml(

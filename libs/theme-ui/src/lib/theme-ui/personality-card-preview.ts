@@ -42,6 +42,7 @@ export const PERSONALITY_ICONS: Record<string, IconName> = {
   kunsthalle: 'eye',
   canopy: 'trending-up',
   clay: 'extension',
+  pelagic: 'target',
 };
 
 export function personalityIcon(personality: Personality): IconName {

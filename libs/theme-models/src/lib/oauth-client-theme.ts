@@ -6,7 +6,7 @@
  *
  * Statocyst is a separate product that signs in with an Optimistic Tanuki
  * account: it has its own identity here (brand, personality and primary taken
- * from the Statocyst app's cyan-on-navy "neon-glass" look), while any other
+ * from the Statocyst app's Ocean theme: blue-tinted water, no neon), while any other
  * client falls back to the Optimistic Tanuki default.
  */
 import { getPersonalityById } from './personalities';
@@ -22,8 +22,8 @@ export interface OAuthClientTheme {
   primaryColor: string;
 }
 
-/** Statocyst's cyan sonar (`--cyan` in the Statocyst app's styles). */
-export const STATOCYST_PRIMARY_COLOR = '#38e1ff';
+/** Statocyst's cyan sonar (dark `--cyan` in the Statocyst app's Ocean theme). */
+export const STATOCYST_PRIMARY_COLOR = '#4cc3ff';
 
 export const OAUTH_CLIENT_THEMES: Record<string, OAuthClientTheme> = {
   'something-in-the-static': {
@@ -33,7 +33,7 @@ export const OAUTH_CLIENT_THEMES: Record<string, OAuthClientTheme> = {
   },
   statocyst: {
     brand: 'Statocyst',
-    personalityId: 'electric',
+    personalityId: 'pelagic',
     primaryColor: STATOCYST_PRIMARY_COLOR,
   },
   'wild-accord': {

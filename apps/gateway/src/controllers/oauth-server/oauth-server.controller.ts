@@ -34,6 +34,7 @@ import validator from 'validator';
 import { ageAtRegistration } from '../authentication/age-at-registration';
 import { GATEWAY_APP_REGISTRY } from '../registry/registry.controller';
 import { renderOAuthClientTheme } from '@optimistic-tanuki/theme-models';
+import { oauthClientLogo } from './oauth-client-logos';
 import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
 import type { Request, Response } from 'express';
 import { firstValueFrom } from 'rxjs';
@@ -99,7 +100,7 @@ const safeReturn = (value: unknown): string | null =>
   typeof value === 'string' && RETURN_PATTERN.test(value) ? value : null;
 
 const PAGE_CSP =
-  "default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; frame-ancestors 'none'";
+  "default-src 'none'; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; frame-ancestors 'none'";
 
 const pick = (source: unknown): AuthorizeParams => {
   const out: AuthorizeParams = {};
@@ -334,9 +335,12 @@ export class OAuthServerController {
 
   /** Hosted-page theme for an OAuth client; device approval is the Statocyst relay's. */
   private themeFor(clientId: unknown, device = false): PageTheme {
-    return renderOAuthClientTheme(
-      device ? 'statocyst' : typeof clientId === 'string' ? clientId : undefined
-    );
+    const id = device
+      ? 'statocyst'
+      : typeof clientId === 'string'
+      ? clientId
+      : undefined;
+    return { ...renderOAuthClientTheme(id), logo: oauthClientLogo(id) };
   }
 
   /**

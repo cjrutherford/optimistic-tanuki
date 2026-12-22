@@ -459,6 +459,28 @@ export const EXISTING_EXTENSIONS: Record<string, PersonalityExtensions> = {
     },
     motion: { ambient: 'breathe', scenes: ['clay-blobs', 'pulse-rings'] },
   },
+  pelagic: {
+    expression: {
+      accent: 'tinted-surfaces',
+    },
+    typeScale: {
+      ratio: 1.2,
+      headingWeight: 600,
+      headingCase: 'none',
+      headingTracking: '-0.01em',
+      headingLineHeight: 1.15,
+    },
+    atmosphere: {
+      backdrop: 'horizon',
+      surface: 'flat',
+      accentFill: 'linear',
+      pagePattern: 'waves',
+      accentPattern: 'rings',
+      buttonFill: 'inherit',
+      intensity: 0.7,
+    },
+    motion: { ambient: 'breathe', scenes: ['pulse-rings', 'aurora-ribbon'] },
+  },
 };
 
 interface ThemeServiceInternals {

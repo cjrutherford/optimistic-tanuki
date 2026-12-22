@@ -8,7 +8,7 @@ describe('oauth-client-theme', () => {
   it('gives statocyst its own brand, personality and primary', () => {
     expect(resolveOAuthClientTheme('statocyst')).toEqual({
       brand: 'Statocyst',
-      personalityId: 'electric',
+      personalityId: 'pelagic',
       primaryColor: STATOCYST_PRIMARY_COLOR,
     });
   });

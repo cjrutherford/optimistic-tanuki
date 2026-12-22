@@ -2417,6 +2417,137 @@ export const clayPersonality: Personality = {
   motion: { ambient: 'breathe', scenes: ['clay-blobs', 'pulse-rings'] },
 };
 
+/**
+ * Pelagic Personality
+ * Open water: navy depths and clear blue light, calm rather than neon.
+ * Statocyst's hosted sign-in pages render with it, so its numbers follow the
+ * Ocean theme of the Statocyst app (ground, panel, radius, type and easing).
+ */
+export const pelagicPersonality: Personality = {
+  id: 'pelagic',
+  name: 'Pelagic',
+  description:
+    'Open water - deep blue-tinted grounds, panels that lift toward the surface light, clean technical headings and slow tidal motion.',
+  version: '1.0.0',
+
+  // Neighbouring water hues only: lagoon and deep blue around the primary.
+  colorHarmony: {
+    type: 'analogous',
+    saturationBoost: 0.1,
+    lightnessShift: 0.05,
+    accentSaturation: 100,
+    accentLightness: 65,
+    analogousSpread: 24,
+  },
+
+  contrast: {
+    minimumRatio: 7,
+    autoAdjust: true,
+  },
+
+  tokens: {
+    spacingScale: 'comfortable',
+    spacingMultiplier: 1,
+    borderRadius: 'soft',
+    borderRadiusMultiplier: 1.2,
+    borderStyle: 'thin',
+    borderWidth: '1px',
+    shadowIntensity: 'subtle',
+    shadowMultiplier: 0.8,
+    // Light scattered through water: wide and soft, never a glow.
+    shadowProfile: 'diffuse',
+    typography: 'modern',
+    lineHeight: 1.6,
+    letterSpacing: '0em',
+  },
+
+  fonts: {
+    heading: {
+      family: '"Space Grotesk", "Inter", system-ui, sans-serif',
+      weights: [500, 600, 700],
+      display: 'swap',
+      preload: true,
+    },
+    body: {
+      family: '"Inter", system-ui, sans-serif',
+      weights: [400, 500, 600, 700],
+      display: 'swap',
+      preload: true,
+    },
+    mono: {
+      family: '"JetBrains Mono", monospace',
+      weights: [400],
+      display: 'swap',
+      preload: false,
+    },
+  },
+
+  // Tidal: quick to respond, slow to settle, no overshoot.
+  animations: {
+    speed: 'normal',
+    easing: 'cubic-bezier(0.22, 0.61, 0.36, 1)',
+    duration: {
+      instant: '0ms',
+      fast: '140ms',
+      normal: '240ms',
+      slow: '480ms',
+    },
+    staggerDelay: '50ms',
+    prefersReducedMotion: false,
+  },
+
+  colorGeneration: {
+    backgroundLuminosity: 95.5,
+    // Panels sit lighter than the water around them in both modes.
+    surfaceLuminosityOffset: 4,
+    foregroundContrast: 88,
+    secondaryLuminosityOffset: 22,
+    mutedLuminosityOffset: 30,
+    neutralSaturation: 50,
+    // Midnight water, not black.
+    darkModeLuminosityScale: 7.5,
+    darkModeSaturationBoost: 5,
+    shadowTint: 'cool',
+    shadowOpacity: 0.12,
+    pageBackgroundOpacity: 0.05,
+    surfaceHueBias: 'primary',
+    surfaceSaturationShift: 0,
+  },
+
+  // Long swells.
+  pageBackground: {
+    pattern: `<svg width="120" height="40" xmlns="http://www.w3.org/2000/svg"><path d="M0 20 Q30 6 60 20 T120 20" fill="none" stroke="currentColor" stroke-width="1.5"/></svg>`,
+    usePrimaryTint: true,
+  },
+
+  mobile: {
+    touchTargetSize: '44px',
+  },
+
+  tags: ['ocean', 'calm', 'audio', 'technical', 'focused'],
+  category: 'technical',
+  expression: {
+    accent: 'tinted-surfaces',
+  },
+  typeScale: {
+    ratio: 1.2,
+    headingWeight: 600,
+    headingCase: 'none',
+    headingTracking: '-0.01em',
+    headingLineHeight: 1.15,
+  },
+  atmosphere: {
+    backdrop: 'horizon',
+    surface: 'flat',
+    accentFill: 'linear',
+    pagePattern: 'waves',
+    accentPattern: 'rings',
+    buttonFill: 'inherit',
+    intensity: 0.7,
+  },
+  motion: { ambient: 'breathe', scenes: ['pulse-rings', 'aurora-ribbon'] },
+};
+
 function createPresentation(
   config: PersonalityPresentation
 ): PersonalityPresentation {
@@ -3407,10 +3538,66 @@ const PRESENTATION_BY_ID: Record<string, PersonalityPresentation> = {
       },
     },
   }),
+  pelagic: createPresentation({
+    interaction: {
+      hoverTransform: 'translateY(-1px)',
+      hoverShadow:
+        '0 10px 28px -10px color-mix(in srgb, var(--shadow-color, #000) 30%, transparent)',
+      activeTransform: 'translateY(0)',
+      activeShadow: 'none',
+    },
+    border: {
+      style: 'solid',
+      width: 'thin',
+      radius: 'medium',
+      styleValue: 'solid',
+      widthValue: '1px',
+      radiusValue: '14px',
+    },
+    shadow: {
+      style: 'subtle',
+      value: '0 10px 28px -10px rgba(0,0,0,0.18)',
+    },
+    typography: {
+      fontFamily: 'sans-serif',
+      headingFamily: 'sans-serif',
+      bodyFamily: 'sans-serif',
+      fontWeight: 'semibold',
+      fontStyle: 'normal',
+      weightValue: '600',
+    },
+    animation: {
+      style: 'flowing',
+      speed: 'normal',
+      timingFunction: 'cubic-bezier(0.22, 0.61, 0.36, 1)',
+      duration: '0.24s',
+      transition: 'all 0.24s cubic-bezier(0.22, 0.61, 0.36, 1)',
+    },
+    layout: { borderRadius: '14px', spacing: 'normal', maxWidth: '72rem' },
+    components: {
+      button: {
+        borderRadius: '10px',
+        padding: '11px 20px',
+        fontWeight: '650',
+        textTransform: 'none',
+      },
+      card: {
+        borderRadius: '14px',
+        padding: '28px',
+        boxShadow: '0 10px 28px -10px rgba(0,0,0,0.18)',
+      },
+      input: {
+        borderRadius: '10px',
+        borderWidth: '1px',
+        focusStyle:
+          '0 0 0 3px color-mix(in srgb, var(--primary) 35%, transparent)',
+      },
+    },
+  }),
 };
 
 /**
- * All predefined personalities (18 total: 7 original + 5 library-promoted + 6 playground)
+ * All predefined personalities (19 total: 7 original + 5 library-promoted + 6 playground + pelagic)
  */
 export const PREDEFINED_PERSONALITIES: Personality[] = [
   classicPersonality,
@@ -3431,6 +3618,7 @@ export const PREDEFINED_PERSONALITIES: Personality[] = [
   kunsthallePersonality,
   canopyPersonality,
   clayPersonality,
+  pelagicPersonality,
 ].map((personality) => ({
   ...personality,
   presentation: {

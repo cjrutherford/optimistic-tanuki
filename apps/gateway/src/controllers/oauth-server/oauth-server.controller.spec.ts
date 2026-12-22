@@ -5,10 +5,14 @@ import {
   generateThemeResponsiveColors,
   getPersonalityById,
   renderOAuthClientTheme,
+  STATOCYST_PRIMARY_COLOR,
 } from '@optimistic-tanuki/theme-models';
 import { OAuthServerController } from './oauth-server.controller';
 import { errorPage } from './oauth-server-pages';
 import { OAuthServerSigner } from './oauth-server-signer';
+
+/** The Listed choice is only submitted when it sits inside the form. */
+const LISTED_IN_FORM = /<form(?:(?!<\/form>)[\s\S])*<select[^>]* name="listed"/;
 
 const SECRET = 'test-secret';
 const REDIRECT = 'https://play.statocyst.app/auth/callback';
@@ -767,21 +771,21 @@ describe('OAuthServerController hosted page theme', () => {
     return res;
   };
 
-  it('themes statocyst from the electric personality and the Statocyst primary', async () => {
+  it('themes statocyst from the pelagic personality and the Statocyst primary', async () => {
     const res = await render('statocyst');
-    const electric = getPersonalityById('electric');
-    if (!electric) throw new Error('electric personality missing');
+    const pelagic = getPersonalityById('pelagic');
+    if (!pelagic) throw new Error('pelagic personality missing');
     const light = generateThemeResponsiveColors(
-      '#38e1ff',
-      electric.colorGeneration,
+      STATOCYST_PRIMARY_COLOR,
+      pelagic.colorGeneration,
       'light',
-      electric.contrast.minimumRatio
+      pelagic.contrast.minimumRatio
     );
     const dark = generateThemeResponsiveColors(
-      '#38e1ff',
-      electric.colorGeneration,
+      STATOCYST_PRIMARY_COLOR,
+      pelagic.colorGeneration,
       'dark',
-      electric.contrast.minimumRatio
+      pelagic.contrast.minimumRatio
     );
     expect(res.body).toContain(`--background:${light.background}`);
     expect(res.body).toContain(`--surface:${light.surface}`);
@@ -789,6 +793,17 @@ describe('OAuthServerController hosted page theme', () => {
     expect(res.body).toContain(`--background:${dark.background}`);
     expect(res.body).toContain('<span>Statocyst</span>');
     expect(res.body).toContain('Optimistic Tanuki account');
+  });
+
+  it('shows the Statocyst symbol, and an initial for clients without a logo', async () => {
+    const statocyst = await render('statocyst');
+    expect(statocyst.body).toContain('<img src="data:image/webp;base64,');
+    expect(statocyst.headers['Content-Security-Policy']).toContain(
+      'img-src data:;'
+    );
+    const other = errorPage(renderOAuthClientTheme('someone-else'), 'nope');
+    expect(other).not.toContain('<img');
+    expect(other).toContain('>O</text>');
   });
 
   it('falls back to the Optimistic Tanuki default for an unknown client', async () => {
@@ -1271,7 +1286,7 @@ describe('Tuner Daemon pairing', () => {
     expect(page.body).toContain('Living &lt;room&gt;');
     expect(page.body).toContain(ORIGIN);
     expect(page.body).toContain('0123-4567-89ab-cdef');
-    expect(page.body).toContain('name="listed"');
+    expect(page.body).toMatch(LISTED_IN_FORM);
     expect(page.body).toContain('/api/oauth/tuner-pair?');
     expect(sent.some((x) => x.cmd === AuthCommands.OAuthServerIssueCode)).toBe(
       false
@@ -1466,6 +1481,7 @@ describe('Tuner Daemon pairing', () => {
     );
     expect(form.body).toContain(pairing.fingerprint);
     expect(form.body).toContain('name="install" value="1"');
+    expect(form.body).toMatch(LISTED_IN_FORM);
     const csrf = form.cookies['ot_oauth_csrf'].value;
     const res = fakeRes();
     await c.controller.deviceSubmit(

@@ -1,6 +1,6 @@
 ---
 title: Personality Catalog
-summary: Catalog of all 18 predefined personalities, their distinctiveness matrix, and the canonical product mapping.
+summary: Catalog of all 19 predefined personalities, their distinctiveness matrix, and the canonical product mapping.
 category: design-system
 section: design-system
 tags:
@@ -411,6 +411,14 @@ both-modes visual comparison of background/surface/elevated tiers.
 - **Scenes:** `clay-blobs`, `pulse-rings`
 - **Best for:** Family and consumer apps that want a soft, physical feel.
 
+### pelagic
+
+- **Tags:** ocean, calm, audio, technical, focused
+- **Category:** technical
+- **Identity:** open water. Deep blue-tinted grounds, panels that lift toward the light, Space Grotesk over Inter, thin lines and slow tidal motion. It follows the Statocyst app's Ocean theme.
+- **Scenes:** `pulse-rings`, `aurora-ribbon`
+- **Best for:** Statocyst's hosted sign-in pages, audio and other long-session tools.
+
 ## Extension layer
 
 The extension layer lets a personality shape more than the base tokens do. It is optional per personality and per lever. A personality that sets nothing renders as it did before. The sources are `personality-extensions.ts`, `personality-atmosphere.ts`, `personality-motion.ts` and `readable-text.ts` in `libs/theme-lib/src/lib/theme-lib/`, and the field types in `libs/theme-models/src/lib/personality.interfaces.ts`.
@@ -436,7 +444,7 @@ Five older fields (line height, letter spacing, touch target, layout width, stag
 
 The declared-value matrix below does not see the extension layer. A second metric scores what personalities emit, over all personalities, three primaries and both modes. The spec is `libs/theme-lib/src/lib/theme-lib/rendered-distinctiveness.spec.ts`. The floor is **0.335**. The closest pair is `minimal` vs `foundation` at 0.339.
 
-The generated Distinctiveness Matrix section in this file predates the extension layer and the six newest personalities. It was generated on 2026-07-18 and is not regenerated here.
+The generated Distinctiveness Matrix section in this file predates the extension layer and the seven newest personalities. It was generated on 2026-07-18 and is not regenerated here.
 
 ### Consistency rules
 
