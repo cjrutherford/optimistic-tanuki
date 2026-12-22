@@ -446,3 +446,32 @@ test(
       );
     })
 );
+
+test(
+  'ATP quality retirement holds the failed release without starving other towns',
+  { skip: !url },
+  async () => {
+    await withDb(async (ds) => {
+      const { selectAtpTowns } = require('../src/alltheplaces-acquisition');
+      const held = await town(ds, 'Held');
+      const next = await town(ds, 'Next');
+      const empty = await town(ds, 'Empty');
+      await liveScan(ds, held, 'rejected', { days: 0 });
+      await liveScan(ds, empty, 'empty', { days: 0, rows: 0 });
+      await autoRun(ds, held, 'failed_permanent', { scans: ['rejected'] });
+      await autoRun(ds, held, 'succeeded', { scans: ['rejected'] });
+      await autoRun(ds, empty, 'succeeded_empty', { scans: ['empty'] });
+      await ds.query(
+        `UPDATE directory_acquisition_run SET provider='alltheplaces', quality=CASE WHEN status='failed_permanent' THEN '{"passed":false}'::jsonb END`
+      );
+      await ds.query(
+        `INSERT INTO directory_town_scan_retirement ("communityId","scanId",reason,actor,"rowsRevoked") VALUES ($1,'rejected','quality_limit: maxDuplicateRate','system:quality-gate',2)`,
+        [held]
+      );
+      const pickAtp = async (release) =>
+        (await selectAtpTowns(ds, release, CONFIG)).map((t) => t.id);
+      assert.deepEqual(await pickAtp(RELEASE), [next]);
+      assert.ok((await pickAtp('new-release')).includes(held));
+    });
+  }
+);

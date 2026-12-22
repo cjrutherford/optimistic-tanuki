@@ -1,5 +1,7 @@
 # OT/TS local release handoff
 
+**December 22 follow-up · NO-GO.** The [three-product review](findings/RC-1-2026-12-22.md) found 80 populated towns, a repeated acquisition defect, six mobile overflow observations and a production account lifecycle blocker. Repairs passed targeted isolated checks. Live verification, full parity, operations and owner approval remain open.
+
 Scope: Optimistic Tanuki (`client-interface`), Towne Square (`local-hub`) and
 only their required shared services. Local readiness is distinct from permission
 to deploy or announce a public release.

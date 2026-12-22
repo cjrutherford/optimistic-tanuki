@@ -1,18 +1,14 @@
+# syntax=mirror.gcr.io/docker/dockerfile:1.20@sha256:26147acbda4f14c5add9946e2fd2ed543fc402884fd75146bd342a7f6271dc1d
 FROM mirror.gcr.io/library/node:24-alpine as builder
 
 WORKDIR /usr/src/app
-
-ARG GIT_SHA=unknown
-
-COPY package.json ./
-COPY pnpm-lock.yaml ./
-COPY pnpm-workspace.yaml ./
-COPY tsconfig*.json ./
-COPY nx.json ./
+COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
+COPY --parents libs/*/package.json libs/*/*/package.json ./
+RUN corepack enable && corepack prepare pnpm@11.0.9 --activate && pnpm install --frozen-lockfile
+COPY tsconfig*.json nx.json ./
 COPY libs ./libs
 COPY apps/marketing-generator ./apps/marketing-generator
-
-RUN corepack enable && corepack prepare pnpm@11.0.9 --activate && pnpm install --frozen-lockfile
+ARG GIT_SHA=unknown
 RUN pnpm exec nx build marketing-generator --configuration=production
 
 FROM mirror.gcr.io/library/node:24-alpine
@@ -20,17 +16,17 @@ RUN apk add --no-cache dumb-init
 
 WORKDIR /app
 
-ARG GIT_SHA=unknown
-
 ENV NODE_ENV=production
 ENV PORT=4000
-ENV GIT_SHA=${GIT_SHA}
 
 COPY --from=builder /usr/src/app/package.json ./
 COPY --from=builder /usr/src/app/pnpm-lock.yaml ./
 COPY --from=builder /usr/src/app/pnpm-workspace.yaml ./
 
 RUN corepack enable && corepack prepare pnpm@11.0.9 --activate && pnpm install --prod --frozen-lockfile && pnpm add -w nodemon
+
+ARG GIT_SHA=unknown
+ENV GIT_SHA=${GIT_SHA}
 
 COPY --from=builder /usr/src/app/dist/apps/marketing-generator ./dist/apps/marketing-generator
 

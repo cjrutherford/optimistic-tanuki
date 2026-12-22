@@ -247,7 +247,7 @@ test('critical query, unsupported scheme, missing, and unsafe references stay vi
   ]);
 });
 
-test('OT source HTML external scripts and styles remain explicitly unchecked', async () => {
+test('OT source HTML only references external font stylesheets', async () => {
   const root = path.resolve(
     path.dirname(new URL(import.meta.url).pathname),
     '../..'
@@ -259,18 +259,22 @@ test('OT source HTML external scripts and styles remain explicitly unchecked', a
   const refs = criticalAssetPaths(html, 'https://ot.example.test');
 
   assert.deepEqual(refs.sameOriginPaths, []);
-  assert.equal(refs.externalCriticalResources.length, 4);
-  assert.ok(
-    refs.externalCriticalResources.some(
-      (resource) =>
-        resource.origin === 'https://cdnjs.cloudflare.com' &&
-        resource.relation === 'script'
-    )
-  );
-  assert.ok(
-    refs.externalCriticalResources.every(
-      (resource) => resource.status === 'not-fetched'
-    )
+  // The probe strips queries and deduplicates the two /css2 requests.
+  assert.deepEqual(
+    refs.externalCriticalResources.map(
+      ({ origin, path, relation, status }) => ({
+        origin,
+        path,
+        relation,
+        status,
+      })
+    ),
+    ['/css2', '/icon'].map((path) => ({
+      origin: 'https://fonts.googleapis.com',
+      path,
+      relation: 'stylesheet',
+      status: 'not-fetched',
+    }))
   );
   assert.equal(JSON.stringify(refs).includes('sha512-'), false);
 });

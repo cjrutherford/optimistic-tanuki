@@ -1,5 +1,7 @@
 # Directory source review · December 21, 2026
 
+**December 22 follow-up · NO-GO.** The [three-product review](RC-1-2026-12-22.md) found 80 populated towns, a repeated acquisition defect, six mobile overflow observations and a production account lifecycle blocker. Repairs passed targeted isolated checks. Live verification, full parity, operations and owner approval remain open.
+
 ## Why acquisition stopped
 
 Production pinned Overture Places 2026-10-21.0. At 15:42 UTC, anonymous S3 ListObjectsV2 metadata queries from both the production host and the development workspace returned HTTP 200 with zero keys under that release's Places prefix. The [public release catalog](https://overturemaps-us-west-2.s3.us-west-2.amazonaws.com/?list-type=2&prefix=release%2F&delimiter=%2F) listed only 2026-11-18.0 and 2026-12-16.0. October was 61 days old. [Overture retains releases for at most 60 days](https://docs.overturemaps.org/release-calendar/).

@@ -162,6 +162,12 @@ test(
         [bad]
       );
       assert.equal(revoked[0].n, 40);
+      // A replay sees zero unrevoked rows. It must never promote the rejected scan.
+      const replay = await runOf(ds, t, bad);
+      assert.equal(
+        await q.finishRunWithQuality(ds, replay, t),
+        'failed_permanent'
+      );
       const liveRevoked = await ds.query(
         `SELECT 1 FROM directory_overture_private_row_revocation WHERE "scanId"=$1`,
         [live]

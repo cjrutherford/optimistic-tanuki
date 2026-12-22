@@ -25,6 +25,7 @@ async function register(request: APIRequestContext, role: string) {
       data: {
         fn: 'RR08',
         ln: role,
+        dateOfBirth: '1990-01-01',
         email,
         password,
         confirm: password,
@@ -136,6 +137,16 @@ test('RR08 private community assets deny anonymous delivery during upload-in-pro
       }
     );
     expect(memberJoin.status(), await memberJoin.text()).toBe(201);
+    const membership = await memberJoin.json();
+    expect(membership).toMatchObject({
+      status: 'pending',
+      profileId: member.profileId,
+    });
+    const approval = await ownerContext.request.post(
+      apiUrl(`/api/social/community/members/${membership.id}/approve`),
+      { headers: auth }
+    );
+    expect(approval.status(), await approval.text()).toBe(201);
     const outsiderCityJoin = await outsiderContext.request.post(
       apiUrl(`/api/social/community/${cityId}/join`),
       {

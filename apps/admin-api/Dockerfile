@@ -1,3 +1,4 @@
+# syntax=mirror.gcr.io/docker/dockerfile:1.20@sha256:26147acbda4f14c5add9946e2fd2ed543fc402884fd75146bd342a7f6271dc1d
 FROM mirror.gcr.io/library/golang:1.24-alpine AS go-builder
 WORKDIR /src
 COPY tools/admin-env-wizard/go.mod tools/admin-env-wizard/go.sum ./tools/admin-env-wizard/
@@ -10,11 +11,13 @@ RUN CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -o /out/admin-env ./cmd/admin
 
 FROM mirror.gcr.io/library/node:22-alpine AS builder
 WORKDIR /app
-COPY package.json pnpm-lock.yaml pnpm-workspace.yaml nx.json tsconfig*.json ./
+COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
+COPY --parents libs/*/package.json libs/*/*/package.json ./
+RUN corepack enable && pnpm install --frozen-lockfile
+COPY tsconfig*.json nx.json ./
 COPY libs ./libs
 COPY apps/admin-api ./apps/admin-api
 COPY scripts ./scripts
-RUN corepack enable && pnpm install --frozen-lockfile
 RUN pnpm exec nx build admin-api
 
 FROM mirror.gcr.io/library/node:22-alpine

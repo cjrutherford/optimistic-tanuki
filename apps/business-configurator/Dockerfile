@@ -1,18 +1,14 @@
+# syntax=mirror.gcr.io/docker/dockerfile:1.20@sha256:26147acbda4f14c5add9946e2fd2ed543fc402884fd75146bd342a7f6271dc1d
 FROM mirror.gcr.io/library/node:24-alpine AS builder
 
 WORKDIR /usr/src/app
-
-ARG BUILD_CONFIGURATION=production
-
-COPY package.json ./
-COPY pnpm-lock.yaml ./
-COPY pnpm-workspace.yaml ./
-COPY tsconfig*.json ./
-COPY nx.json ./
+COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
+COPY --parents libs/*/package.json libs/*/*/package.json ./
+RUN corepack enable && corepack prepare pnpm@11.0.9 --activate && pnpm install --frozen-lockfile
+COPY tsconfig*.json nx.json ./
 COPY libs ./libs
 COPY apps/business-configurator ./apps/business-configurator
-
-RUN corepack enable && corepack prepare pnpm@11.0.9 --activate && pnpm install --frozen-lockfile
+ARG BUILD_CONFIGURATION=production
 RUN pnpm exec nx build business-configurator --configuration=${BUILD_CONFIGURATION}
 
 FROM mirror.gcr.io/library/node:24-alpine

@@ -24,6 +24,7 @@ const credentialsPath =
   process.env['RR09_I03_CREDENTIALS_FILE'] ??
   '/home/cjrutherford/.cache/optimistic-tanuki/rr09-i03-credentials.json';
 const headers = {
+  Origin: origin,
   'X-ot-appscope': 'client-interface',
   'X-ot-app-id': 'client-interface',
 };
@@ -538,6 +539,7 @@ test.describe('RR09-I03 authenticated accessibility acceptance', () => {
           data: {
             fn: 'RR09',
             ln: 'I03',
+            dateOfBirth: '1990-01-01',
             email,
             password,
             confirm: password,

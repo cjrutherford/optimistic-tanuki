@@ -90,6 +90,7 @@ test('announces authenticated task controls and reminder feedback through Orca',
       .split('\n')[0];
     execFileSync(keyboard!, ['windowfocus', '--sync', window]);
     await page.getByLabel('Assignee', { exact: true }).focus();
+    await announced('Assignee');
     nativeKeys('shift+Tab');
     await expect(status).toBeFocused();
     await announced('Task status');

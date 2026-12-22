@@ -250,7 +250,7 @@ test.describe('RR09-I02 shared Appearance focus indicator', () => {
         name: 'Close appearance controls',
       });
       // Opening schedules focus to the close control on a zero-delay timer.
-      await page.waitForTimeout(25);
+      await expect(close).toBeFocused();
       const closeFocusedOnOpen = await close.evaluate(
         (element) => element === document.activeElement
       );
@@ -316,7 +316,7 @@ test.describe('RR09-I02 shared Appearance focus indicator', () => {
       await expect(trigger).toBeVisible();
       await page.keyboard.press('Enter');
       await expect(panel).toBeVisible();
-      await page.waitForTimeout(25);
+      await expect(close).toBeFocused();
       reached = false;
       for (let index = 0; index < 48; index += 1) {
         await page.keyboard.press('Tab');

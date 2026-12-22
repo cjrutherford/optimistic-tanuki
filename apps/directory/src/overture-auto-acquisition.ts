@@ -205,15 +205,18 @@ export const hasSourcelessRows = (scan: string, town: string): string =>
 /**
  * A run is superseded when the scan it produced for this town has since been retired, or still carries sourceless
  * rows: it no longer counts as an attempt, so the town is fetched again.
+ * A quality rejection retires its own scan. Keep that terminal decision in the
+ * attempt history for this release, even if a later replay reused the scan.
  */
 export const runSuperseded = (run: string, town: string): string =>
-  `EXISTS (SELECT 1 FROM directory_acquisition_run_job sj LEFT JOIN directory_town_scan_retirement sz
+  `(NOT (${run}.status='failed_permanent' AND ${run}.quality->>'passed' IS NOT DISTINCT FROM 'false')
+    AND EXISTS (SELECT 1 FROM directory_acquisition_run_job sj LEFT JOIN directory_town_scan_retirement sz
       ON sz."scanId"=sj."scanId" AND sz."communityId"=${town}
       WHERE sj."runId"=${run}.id AND (sz."scanId" IS NOT NULL
         OR (sj."scanId" IS NOT NULL AND ${hasSourcelessRows(
           'sj."scanId"',
           town
-        )})))`;
+        )}))))`;
 export const notRetired = (scan: string, town: string): string =>
   `NOT ${RETIRED(scan, town)}`;
 /** The Overture scans that are live for a town (a town is acquired while one exists), as a predicate over a scan-target alias `s`. */

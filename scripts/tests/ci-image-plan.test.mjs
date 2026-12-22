@@ -2,7 +2,7 @@ import { validateDockerWorkflowMatrix } from '../lib/deployment-inventory-valida
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
-import { readFileSync } from 'node:fs';
+import { readFileSync, readdirSync, existsSync } from 'node:fs';
 import yaml from 'js-yaml';
 import { planImages } from '../ci-image-plan.mjs';
 import { promote } from '../ci-promote-images.mjs';
@@ -61,6 +61,91 @@ test('direct and transitive changes select only their consumers', async () => {
     ]);
   }
 });
+test('component styles follow Nx consumers and explicit configuration references', async () => {
+  const file = 'libs/shared/src/card.component.scss';
+  const withStyles = structuredClone(graph);
+  withStyles.nodes.two.data.targets = {
+    build: { options: { styles: [file] } },
+  };
+  assert.deepEqual(built(await plan([file])), ['one']);
+  assert.deepEqual(built(await plan([file], { graph: withStyles })), [
+    'one',
+    'two',
+  ]);
+  assert.deepEqual(built(await plan([file, 'libs/widget/_colors.scss'])), [
+    'one',
+    'two',
+  ]);
+  assert.deepEqual(built(await plan([file], { graph: null })), ['one', 'two']);
+});
+
+test('registered global styles select their targets and transitive consumers', async () => {
+  const file = 'libs/shared/base.scss';
+  const configured = structuredClone(graph);
+  configured.dependencies.widget = [];
+  configured.nodes.widget.data.targets = {
+    build: { options: { styles: [{ input: file }] } },
+  };
+  assert.deepEqual(built(await plan([file], { graph: configured })), ['one']);
+  assert.deepEqual(
+    built(await plan(['libs/shared/_mixins.scss'], { graph: configured })),
+    ['one', 'two']
+  );
+});
+test('workspace manifest globs do not turn source edits into full rebuilds', async () => {
+  const options = {
+    readDockerfile: () =>
+      'COPY --parents libs/*/package.json libs/*/*/package.json ./\nCOPY libs ./libs',
+  };
+  for (const file of [
+    'libs/shared/package.json',
+    'libs/domain/sub/package.json',
+  ]) {
+    assert.deepEqual(built(await plan([file], options)), ['one', 'two']);
+  }
+  assert.deepEqual(
+    built(await plan(['libs/shared/card.component.css'], options)),
+    ['one']
+  );
+  assert.deepEqual(built(await plan(['docs/notes.md'], options)), []);
+});
+
+test('workspace builders install from manifests before source and revision inputs', () => {
+  for (const app of readdirSync('apps')) {
+    const file = 'apps/' + app + '/Dockerfile';
+    if (!existsSync(file)) continue;
+    const text = readFileSync(file, 'utf8');
+    // Revision metadata must not interrupt a continued install command.
+    assert.doesNotMatch(text, /\\\s*\n\s*(?:ARG|ENV) GIT_SHA=/, app);
+    const install = text.indexOf('pnpm install --frozen-lockfile');
+    if (install < 0) continue;
+    // Older Docker engines reject COPY --parents with their built-in parser.
+    assert.match(
+      text,
+      /^# syntax=mirror\.gcr\.io\/docker\/dockerfile:1\.20@sha256:[a-f0-9]{64}\n/,
+      app
+    );
+    const inputs = text.slice(text.lastIndexOf('FROM ', install), install);
+    assert.match(
+      inputs,
+      /^COPY package.json pnpm-lock.yaml pnpm-workspace.yaml \.\/$/m,
+      app
+    );
+    assert.match(
+      inputs,
+      /^COPY --parents libs\/\*\/package.json libs\/\*\/\*\/package.json /m,
+      app
+    );
+    assert.doesNotMatch(inputs, /^(ARG |COPY (?:libs|apps|\. ))/m, app);
+    if (text.includes('COPY . .'))
+      assert.match(
+        inputs,
+        /apps\/\*\/package.json mobile\/\*\/package.json/,
+        app
+      );
+  }
+});
+
 test('unknown library, unavailable graph, shared inputs and force-all rebuild safely', async () => {
   for (const file of [
     'libs/deleted/index.ts',

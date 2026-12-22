@@ -1,20 +1,15 @@
+# syntax=mirror.gcr.io/docker/dockerfile:1.20@sha256:26147acbda4f14c5add9946e2fd2ed543fc402884fd75146bd342a7f6271dc1d
 # Stage 1: Build the Angular SSR application
 FROM mirror.gcr.io/library/node:24-alpine as builder
 
 # Set working directory
 WORKDIR /usr/src/app
-
-# Copy package.json and pnpm-lock.yaml
-COPY package.json ./
-COPY pnpm-lock.yaml ./
-COPY pnpm-workspace.yaml ./
-COPY tsconfig*.json ./
-COPY nx.json ./
+COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
+COPY --parents libs/*/package.json libs/*/*/package.json ./
+RUN corepack enable && corepack prepare pnpm@11.0.9 --activate && pnpm install --frozen-lockfile
+COPY tsconfig*.json nx.json ./
 COPY libs ./libs
 COPY apps/christopherrutherford-net ./apps/christopherrutherford-net
-
-# Install all dependencies (including devDependencies needed for build)
-RUN corepack enable && corepack prepare pnpm@11.0.9 --activate && pnpm install --frozen-lockfile
 
 # Build the client-interface application for production with SSR
 # This will output to dist/apps/client-interface and include server/main.js
