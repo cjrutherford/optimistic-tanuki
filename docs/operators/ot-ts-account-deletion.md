@@ -4,6 +4,23 @@ Scope: Optimistic Tanuki (client-interface) and Towne Square (local-hub).
 D25–D27 and U01–U03 public controls are locally verified; deployment qualification remains open. The worker keeps account
 identities and keys until every required cleanup family is verified.
 
+## Compose configuration
+
+The main Compose file passes the four optional inventory variables below to
+Authentication. Omit unavailable inventories entirely. An empty string is invalid
+JSON and can prevent startup. Supply each JSON value as a single line in the
+protected deployment environment file. Do not copy the local log declaration to
+a deployment with collectors or unknown retention.
+
+Configure Authentication with the private Directory origin in
+`DIRECTORY_ACCOUNT_LIFECYCLE_URL` and a dedicated `DIRECTORY_ACCOUNT_DELETION_SECRET`
+shared with the separately deployed Directory API. Compose maps the latter to
+`DIRECTORY_ACCOUNT_LIFECYCLE_SECRET` for Authentication. Use at least 32 printable
+non-space ASCII characters, distinct from all other secrets. Check private DNS
+and reachability in both directions before enabling the pair. Omitting both
+leaves Directory-dependent export and deletion blocked. Supplying just one
+prevents Authentication from starting.
+
 ## Gateway replica inventory
 
 Authentication reads ACCOUNT_DELETION_GATEWAY_ORIGINS as a JSON array of
@@ -121,8 +138,9 @@ settings or erase pre-existing SQL logs.
 
 ## Browser boundary and scope
 
-Set `ACCOUNT_DELETION_BROWSER_ORIGINS` to an object containing both app IDs and
-their direct origins. Each origin must serve the checked-in
+Set `ACCOUNT_DELETION_BROWSER_ORIGINS` to an object with exactly three keys,
+`client-interface`, `local-hub` and `forgeofwill`. Each value is an array of
+one to eight distinct HTTPS origins. HTTP is limited to loopback. Each origin must serve the checked-in
 `/assets/browser-session-boundary.json` contract. Verification combines that
 contract with server-session revocation and the signed Gateway cleanup/readback.
 It establishes the N06 session boundary, not physical wiping of offline devices,
