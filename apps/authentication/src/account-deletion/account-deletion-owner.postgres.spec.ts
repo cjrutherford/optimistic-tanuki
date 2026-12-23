@@ -10,7 +10,10 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { Readable } from 'node:stream';
 import { DataSource, Repository } from 'typeorm';
-import { AccountDeletionGrant } from '@optimistic-tanuki/models';
+import {
+  ACCOUNT_DELETION_OWNERS,
+  AccountDeletionGrant,
+} from '@optimistic-tanuki/models';
 import {
   AccountExportArtifactStoreService,
   EnvelopeEncryptionService,
@@ -365,24 +368,10 @@ const enabled = process.env['D00_PRIVATE_FIXTURE'] === 'd00-private-fixture';
       const scope = { currentProfileIds: [profileId], legacyProfileIds: [] };
       await authority.recordProfileScope(profileGrant, scope);
       await authority.acknowledge(profileGrant);
-      // Fixture-only acknowledgements unlock the Authentication action phase. This is not
-      // evidence that any of the twelve global owners actually fenced or acknowledged.
-      const owners = [
-        'authentication',
-        'profile',
-        'assets',
-        'videos',
-        'permissions',
-        'social',
-        'forum',
-        'workspace',
-        'app-configurator',
-        'chat-collector',
-        'classifieds',
-        'payments',
-      ];
+      // These synthetic acknowledgements exercise Authentication in isolation.
+      // Use the live contract so new owners cannot leave the fixture stuck at fencing.
       const fixtureReceipts = Object.fromEntries(
-        owners.map((name) => [name, { fence: true }])
+        ACCOUNT_DELETION_OWNERS.map((name) => [name, { fence: true }])
       );
       await db.query(
         'INSERT INTO "account_deletion_write_fence" ("operationId","key","kind") VALUES ($1,$2,\'account\'),($1,$3,\'profile\') ON CONFLICT DO NOTHING',
