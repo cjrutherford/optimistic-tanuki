@@ -76,6 +76,7 @@ import {
 import {
   BLOCKED_TOWN_INELIGIBLE,
   SERVED_ROW_FROM,
+  SERVED_ROW_JOINS,
   servedRowWhere,
   notSuppressedSql,
   townCoverage,
@@ -1112,7 +1113,38 @@ export function pendingChecks(
         : null;
     if (bounds && !(await spatialHealth()).ready)
       throw Error('Spatial index unavailable');
-    const rows = bounds
+    const readPage = (from: string) =>
+      db.query(
+        `SELECT r.listing,${EFFECTIVE_CATEGORY_SQL} AS "effectiveCategory",r."scanId",r."sourceFileRowNumber",EXISTS (SELECT 1 FROM directory_reviewed_binding b WHERE b."scanId"=r."scanId" AND b."sourceFileRowNumber"=r."sourceFileRowNumber" AND b.state='active' AND b."verifiedUntil">now()) AS "reviewedActive" FROM ${from}
+      WHERE ${servedRowWhere('$1', '$5')}
+      AND (NOT (r.listing ? 'adult') OR r.listing->'adult'='false'::jsonb OR ($4::boolean AND r.listing->'adult'='true'::jsonb))
+      AND ($6='' OR ${EFFECTIVE_CATEGORY_SQL}=$6)
+      AND ($7='' OR (r."scanId",r."sourceFileRowNumber")>($7,$8::bigint))
+      AND ($10='' OR (r."scanId"=$10 AND r."sourceFileRowNumber"=$11::bigint))
+      AND ($3='' OR position(lower($3) in lower(r.listing->>'name'))>0 OR position(lower($3) in lower(${EFFECTIVE_CATEGORY_SQL}))>0)
+      ORDER BY (CASE WHEN $9::boolean THEN false ELSE EXISTS (SELECT 1 FROM directory_reviewed_binding b WHERE b."scanId"=r."scanId" AND b."sourceFileRowNumber"=r."sourceFileRowNumber" AND b.state='active' AND b."verifiedUntil">now()) END) DESC,r."scanId",r."sourceFileRowNumber" LIMIT 26 OFFSET $2`,
+        [
+          town,
+          offset,
+          search.trim(),
+          adult,
+          before.changeToken,
+          category,
+          position?.scanId || '',
+          position?.row || '0',
+          cursorMode,
+          detail?.scanId || '',
+          detail?.row || '0',
+        ]
+      );
+
+    // Cursor order is exactly the source key order. Bound the expensive joins
+    // to a prefix. OFFSET 0 keeps the town filter ahead of the sort so a
+    // sparse town cannot force a scan of the global source key index.
+    // Only accept a full page plus its lookahead. If any
+    // visibility rule leaves fewer, read the full relation before paginating.
+    const tryPrefix = cursorMode && !bounds && !detail && !search && !category;
+    let rows = bounds
       ? await boundsRows(
           town,
           bounds,
@@ -1123,30 +1155,16 @@ export function pendingChecks(
           position?.scanId || '',
           position?.row || '0'
         )
-      : await db.query(
-          `SELECT r.listing,${EFFECTIVE_CATEGORY_SQL} AS "effectiveCategory",r."scanId",r."sourceFileRowNumber",EXISTS (SELECT 1 FROM directory_reviewed_binding b WHERE b."scanId"=r."scanId" AND b."sourceFileRowNumber"=r."sourceFileRowNumber" AND b.state='active' AND b."verifiedUntil">now()) AS "reviewedActive" FROM ${SERVED_ROW_FROM}
-      WHERE ${servedRowWhere('$1', '$5')}
-      AND (NOT (r.listing ? 'adult') OR r.listing->'adult'='false'::jsonb OR ($4::boolean AND r.listing->'adult'='true'::jsonb))
-      AND ($6='' OR ${EFFECTIVE_CATEGORY_SQL}=$6)
-      AND ($7='' OR (r."scanId",r."sourceFileRowNumber")>($7,$8::bigint))
-      AND ($10='' OR (r."scanId"=$10 AND r."sourceFileRowNumber"=$11::bigint))
-      AND ($3='' OR position(lower($3) in lower(r.listing->>'name'))>0 OR position(lower($3) in lower(${EFFECTIVE_CATEGORY_SQL}))>0)
-      ORDER BY (CASE WHEN $9::boolean THEN false ELSE EXISTS (SELECT 1 FROM directory_reviewed_binding b WHERE b."scanId"=r."scanId" AND b."sourceFileRowNumber"=r."sourceFileRowNumber" AND b.state='active' AND b."verifiedUntil">now()) END) DESC,r."scanId",r."sourceFileRowNumber" LIMIT 26 OFFSET $2`,
-          [
-            town,
-            offset,
-            search.trim(),
-            adult,
-            before.changeToken,
-            category,
-            position?.scanId || '',
-            position?.row || '0',
-            cursorMode,
-            detail?.scanId || '',
-            detail?.row || '0',
-          ]
+      : await readPage(
+          tryPrefix
+            ? `(SELECT * FROM (SELECT * FROM directory_overture_private_row
+                WHERE "regionId"=$1 OFFSET 0) town_rows
+              WHERE ($7='' OR ("scanId","sourceFileRowNumber")>($7,$8::bigint))
+              ORDER BY "scanId","sourceFileRowNumber" LIMIT 128) r${SERVED_ROW_JOINS}`
+            : SERVED_ROW_FROM
         );
-
+    if (tryPrefix && Array.isArray(rows) && rows.length < 26)
+      rows = await readPage(SERVED_ROW_FROM);
     if (!Array.isArray(rows) || rows.length > 26)
       throw Error('Invalid listings');
     const projected = rows.map(
