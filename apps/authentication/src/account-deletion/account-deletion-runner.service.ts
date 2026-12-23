@@ -1,3 +1,4 @@
+import { DeletionEnvironmentError } from './account-deletion-environment.error';
 import {
   Inject,
   Injectable,
@@ -11,7 +12,10 @@ import {
   AccountDeletionOwner,
 } from '@optimistic-tanuki/models';
 import { AccountDeletionAuthorityService } from './account-deletion-authority.service';
-import { AccountDeletionNonOrmService } from './account-deletion-non-orm.service';
+import {
+  AccountDeletionNonOrmService,
+  DELETION_NON_ORM_STORES,
+} from './account-deletion-non-orm.service';
 import { AccountDeletionFinalizerService } from './account-deletion-finalizer.service';
 export const DELETION_OWNER_PORTS = Symbol('DELETION_OWNER_PORTS');
 export type DeletionOwnerPorts = ReadonlyMap<
@@ -109,7 +113,14 @@ export class AccountDeletionRunnerService
         const grant = await this.authority.issueGrant(id, owner, action);
         const port = this.ports.get(owner);
         if (!port) throw Error('DELETION_OWNER_UNAVAILABLE');
-        const reply = await port(grant);
+        let reply: unknown;
+        try {
+          reply = await port(grant);
+        } catch (error) {
+          if (error instanceof DeletionEnvironmentError)
+            blocker = owner + '-environment-unverified';
+          throw error;
+        }
         const n = (await snapshot()).privateScope?.currentProfileIds?.length;
         if (!this.validReply(owner, action, reply, n))
           throw Error('DELETION_OWNER_READBACK_INVALID');
@@ -130,7 +141,15 @@ export class AccountDeletionRunnerService
       const outcome = await this.nonOrm.execute(
         await this.authority.issueGrant(id, 'authentication', 'readback')
       );
-      if (!outcome.verified) throw Error('DELETION_NON_ORM_UNVERIFIED');
+      if (!outcome.verified) {
+        const failed = DELETION_NON_ORM_STORES.find((store) =>
+          outcome.results?.some(
+            (r) => r.store === store && r.code !== 'VERIFIED'
+          )
+        );
+        if (failed) blocker = 'non-orm-' + failed + '-unverified';
+        throw Error('DELETION_NON_ORM_UNVERIFIED');
+      }
       if ((await snapshot()).ownerProgress?.profile?.finalize !== true)
         await invoke('profile', 'finalize');
       if (leaseLost || this.stopping) throw Error('DELETION_LEASE_LOST');

@@ -1,3 +1,4 @@
+import { DeletionEnvironmentError } from './account-deletion-environment.error';
 import { randomUUID } from 'node:crypto';
 import { isDeepStrictEqual } from 'node:util';
 import { Injectable, OnModuleDestroy } from '@nestjs/common';
@@ -182,9 +183,8 @@ export class AccountDeletionRpcOwnersService implements OnModuleDestroy {
       const action = grant.action;
       if (action !== 'fence' && action !== 'erase' && action !== 'readback')
         throw Error('DELETION_OWNER_ACTION_INVALID');
-      this.assertEnvironment(
-        'directory',
-        await this.directory.environment(grant)
+      await this.verifyEnvironment('directory', () =>
+        this.directory.environment(grant)
       );
       // A 409 from Directory throws here, so the runner releases the operation blocked.
       const reply = await this.directory.deletion(action, grant);
@@ -198,7 +198,17 @@ export class AccountDeletionRpcOwnersService implements OnModuleDestroy {
     });
     this.ports = ports;
   }
-  private assertEnvironment(owner: string, value: unknown): void {
+  private async verifyEnvironment(
+    owner: string,
+    read: () => Promise<unknown>
+  ): Promise<void> {
+    let value: unknown;
+    try {
+      value = await read();
+    } catch {
+      // Remote failures can include payloads. Only the failed stage is safe to retain.
+      throw new DeletionEnvironmentError();
+    }
     const environment = value as
       | {
           owner?: unknown;
@@ -213,7 +223,7 @@ export class AccountDeletionRpcOwnersService implements OnModuleDestroy {
       environment.databaseLogging?.policyVersion !== 1 ||
       environment.databaseLogging.active !== true
     )
-      throw Error('DELETION_ENVIRONMENT_UNVERIFIED');
+      throw new DeletionEnvironmentError();
   }
   private assertPurged(value: unknown): void {
     const purged = value as
@@ -387,22 +397,21 @@ export class AccountDeletionRpcOwnersService implements OnModuleDestroy {
     grant: AccountDeletionGrant,
     snapshots: boolean
   ): Promise<unknown> {
+    // A failed preflight on one replica must not leave its peers partially mutated.
+    await Promise.all(
+      endpoints.map((endpoint) =>
+        this.verifyEnvironment(owner, () =>
+          firstValueFrom(
+            this.clientFor(owner, endpoint)
+              .send({ cmd: ACCOUNT_DELETION_ENVIRONMENT_COMMAND }, grant)
+              .pipe(timeout(10000))
+          )
+        )
+      )
+    );
     const results = await Promise.allSettled(
       endpoints.map(async (endpoint) => {
         const client = this.clientFor(owner, endpoint);
-        const environment = await firstValueFrom(
-          client
-            .send({ cmd: ACCOUNT_DELETION_ENVIRONMENT_COMMAND }, grant)
-            .pipe(timeout(10000))
-        );
-        if (
-          environment?.owner !== owner ||
-          environment.logging?.policyVersion !== 1 ||
-          environment.logging.active !== true ||
-          environment.databaseLogging?.policyVersion !== 1 ||
-          environment.databaseLogging.active !== true
-        )
-          throw Error('DELETION_ENVIRONMENT_UNVERIFIED');
         const result = await firstValueFrom(
           client.send({ cmd: command }, grant).pipe(timeout(20000))
         );

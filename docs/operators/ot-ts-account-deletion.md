@@ -136,6 +136,38 @@ An unknown or incompatible setting blocks the environment check. Configure the
 intended database explicitly; the deletion worker does not change shared server
 settings or erase pre-existing SQL logs.
 
+### Diagnosing blocked operations
+
+Use a read-only connection to Authentication. Inspect only the stage, attempt
+and fixed blocker code. Never copy the receipt, account scope or signed grants
+into a ticket or logs.
+
+```sql
+SELECT state, attempt, "ownerProgress"->>'_blocker' AS blocker, "updatedAt"
+FROM account_deletion_operations
+WHERE state = 'blocked'
+ORDER BY "updatedAt" DESC LIMIT 10;
+```
+
+- `<owner>-environment-unverified` means a preflight failed before dispatch
+  of the owner action. Check service reachability, grant validation, scope,
+  payload-free logging and the effective PostgreSQL settings above. Older
+  deployments report this as a failure of the requested action.
+- `<owner>-fence-unverified` can indicate an incomplete write fence or
+  snapshot purge. Check owner state before retrying. A missing acknowledgement
+  does not prove that no writes occurred.
+- `non-orm-<store>-unverified` names the first store without verified cleanup.
+  Check every required store before finalization. Never substitute the local
+  inventory example for a production collector or retention review.
+
+Verify the database selected by each running service, including environment
+overrides and bundled defaults. In particular, Classifieds can select
+`classifieds_db` or `ot_classifieds`. Check the separate Directory database
+using the runtime role. Database defaults affect new sessions only. Verify
+each pool has reconnected before interpreting a retry. The recovery worker
+automatically revisits expired or blocked attempts. Use the original receipt
+to check status and never submit a second deletion.
+
 ## Browser boundary and scope
 
 Set `ACCOUNT_DELETION_BROWSER_ORIGINS` to an object with exactly three keys,

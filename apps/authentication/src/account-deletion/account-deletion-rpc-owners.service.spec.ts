@@ -102,11 +102,15 @@ it('fences and purges every configured owner replica before returning one acknow
   expect(clients.every((c) => c.close.mock.calls.length === 1)).toBe(true);
 });
 it('does not accept partial replica success and permits a later full retry', async () => {
-  const { service, fail } = setup({ profile: replicas });
+  const { service, fail, calls } = setup({ profile: replicas });
   fail(15102);
   await expect(service.ports.get('profile')!(grant)).rejects.toThrow(
-    'PRIVATE_NODE_FAILURE'
+    'DELETION_ENVIRONMENT_UNVERIFIED'
   );
+  expect(calls.map((c) => c.cmd)).toEqual([
+    ACCOUNT_DELETION_ENVIRONMENT_COMMAND,
+    ACCOUNT_DELETION_ENVIRONMENT_COMMAND,
+  ]);
   fail(0);
   await expect(service.ports.get('profile')!(grant)).resolves.toMatchObject({
     fenced: true,
