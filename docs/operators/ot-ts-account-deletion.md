@@ -91,6 +91,45 @@ adding collectors or retaining legacy copies. Each configured replica must have
 a distinct runtime instance identity; pointing two entries at the same runtime instance does not
 prove coverage of two replicas.
 
+## Central collector evidence
+
+Central uses an operator attestation in the protected Authentication deployment
+environment. Never copy the local-only declaration above to Central. The
+application validates the attestation and checks the owners again. It cannot
+scan remote files, purge Loki, or establish the truth of an operator statement.
+Only the deployment operator may write this variable.
+
+For one already fenced request, determine the complete set of retained sources
+and collect two independent observations of each. Include rotated and compressed
+files, stopped containers, other replicas, delayed deliveries, raw proxy access
+and error logs, manual copies and any earlier log destinations. Check account,
+profile and provider identifiers, contact details, encoded forms and other
+identifying fields against the actual event format. Inspect structured metadata
+and labels as well as the message. A query window, line cap, unverified retention
+limit or an inaccessible copy cannot establish absence. Preserve evidence and
+obtain separate authorization for any required removal. After approved cleanup
+or expiry, check again. Leave the variable unset on missing or inconclusive
+evidence.
+
+Supply a single JSON object as `ACCOUNT_DELETION_LOG_INVENTORY` only after
+both observations are complete. The required fields are
+
+- `scope` equal to `central-v1` and `inventoryComplete` equal to true.
+- `binding` equal to the lowercase SHA-256 hex digest of UTF-8
+  `JSON.stringify([operationId, accountId, [...profileIds].sort()])` using
+  the actual frozen scope. Compute this privately on the operator host.
+- `sources` with exactly `containers`, `loki`, `proxy` and `legacy`.
+  Each record requires `complete` true, numeric `remaining` and
+  `readbackRemaining` both zero, and integer epoch milliseconds `checkedAt`
+  and `readBackAt`. The second observation must follow the first. Both must
+  fall in the preceding 30 minutes. Do not refresh timestamps without rescanning.
+
+Keep the underlying evidence private. Load the inventory on Authentication
+only, check the existing request and remove the inventory after the attempt.
+Evidence expires automatically and cannot authorize another account or request.
+An expired or incomplete inventory keeps finalization blocked. Verify owner
+runtime checks and final status through the original receipt.
+
 ## Owner replicas and shared storage
 
 `ACCOUNT_DELETION_OWNER_REPLICAS` is a JSON object mapping an owner name to
