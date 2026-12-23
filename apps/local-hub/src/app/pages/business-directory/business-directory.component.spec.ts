@@ -209,6 +209,9 @@ describe('BusinessDirectoryComponent', () => {
   it('keeps a selected filter and reports an unavailable facet', async () => {
     const component = await create({ category: 'restaurant' });
     fixture.detectChanges();
+    expect(
+      fixture.nativeElement.querySelector('main, [role="main"]')
+    ).toBeNull();
     const select = fixture.nativeElement.querySelector(
       '#otd-category'
     ) as HTMLSelectElement;

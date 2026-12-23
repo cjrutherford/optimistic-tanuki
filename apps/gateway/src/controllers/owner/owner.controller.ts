@@ -1,4 +1,4 @@
-import { Controller, Get, Header, Req, UseGuards } from '@nestjs/common';
+import { Controller, Get, Header, Query, Req, UseGuards } from '@nestjs/common';
 import { AuthGuard } from '../../auth/auth.guard';
 import { DirectoryOwnerScopeGuard } from '../directory/directory.controller';
 import {
@@ -24,8 +24,12 @@ export class OwnerController {
 
   @Get('attention')
   @Header('Cache-Control', 'no-store')
-  getAttention(@Req() req: RequestUser): Promise<AttentionReport> {
+  getAttention(
+    @Req() req: RequestUser,
+    @Query('townId') townId?: string
+  ): Promise<AttentionReport> {
     return this.attention.collect({
+      ...(townId ? { townId } : {}),
       userId: req.user?.userId,
       profileId: req.user?.profileId,
     });

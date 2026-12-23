@@ -1,3 +1,4 @@
+import { Subscription } from 'rxjs';
 import { HttpClient } from '@angular/common/http';
 import { Injectable, computed, inject, signal } from '@angular/core';
 import { Observable, forkJoin, of } from 'rxjs';
@@ -22,6 +23,7 @@ export interface OwnerAttentionItem {
 }
 
 export interface OwnerAttentionReport {
+  chooseTown?: boolean;
   generatedAt: string;
   items: OwnerAttentionItem[];
 }
@@ -92,16 +94,20 @@ export class AttentionService {
   );
 
   /** `GET /api/owner/attention`, plus draft configurations from this console. */
+  private active?: Subscription;
+  private townId: string | null = null;
   fetchAttention(): Observable<OwnerAttentionReport> {
     return forkJoin({
-      report: this.http.get<OwnerAttentionReport>('/api/owner/attention'),
+      report: this.http.get<OwnerAttentionReport>('/api/owner/attention', {
+        params: this.townId ? { townId: this.townId } : {},
+      }),
       configs: this.appConfigs.getConfigurations().pipe(
         map((configs) => ({ configs, failed: false })),
         catchError(() => of({ configs: [], failed: true }))
       ),
     }).pipe(
       map(({ report, configs }) => ({
-        generatedAt: report.generatedAt,
+        ...report,
         items: [...report.items, this.draftConfigItem(configs)],
       }))
     );
@@ -112,9 +118,12 @@ export class AttentionService {
   }
 
   /** Reload attention into the shared state. */
-  load(): void {
+  load(townId: string | null = this.townId): void {
+    this.active?.unsubscribe();
+    if (this.townId !== townId) this.reportState.set(null);
+    this.townId = townId;
     this.stateSignal.set('loading');
-    this.fetchAttention().subscribe({
+    this.active = this.fetchAttention().subscribe({
       next: (report) => {
         this.reportState.set(report);
         this.stateSignal.set('ready');

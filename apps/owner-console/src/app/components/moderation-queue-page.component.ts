@@ -76,7 +76,7 @@ export class ModerationQueuePageComponent implements OnInit {
 
   readonly states = this.queue.states;
   readonly selectedSources = signal<readonly ModerationSource[]>([]);
-  readonly townChoice = signal<string>(ALL_TOWNS);
+  readonly townChoice = signal<string>(FOLLOW_SWITCHER);
   readonly status = signal<'open' | 'all'>('open');
   readonly text = signal('');
   readonly message = signal('');
@@ -169,12 +169,22 @@ export class ModerationQueuePageComponent implements OnInit {
     effect(() => {
       const townsStatus = this.towns.status();
       const townId = this.townId();
+      const awaitingTown = this.townChoice() === FOLLOW_SWITCHER && !townId;
       const includeClosed = this.status() === 'all';
       if (townsStatus === 'idle' || townsStatus === 'loading') return;
-      untracked(() => this.queue.load({ townId, includeClosed }));
+      untracked(() =>
+        this.queue.load({
+          townId,
+          includeClosed,
+          ...(awaitingTown ? { awaitingTown: true } : {}),
+        })
+      );
     });
   }
 
+  ngOnDestroy(): void {
+    this.queue.cancelReads();
+  }
   ngOnInit(): void {
     this.towns.load();
   }
@@ -201,7 +211,7 @@ export class ModerationQueuePageComponent implements OnInit {
 
   resetFilters(): void {
     this.selectedSources.set([]);
-    this.townChoice.set(ALL_TOWNS);
+    this.townChoice.set(FOLLOW_SWITCHER);
     this.status.set('open');
   }
 

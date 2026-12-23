@@ -130,6 +130,20 @@ describe('ModerationQueueService', () => {
   const bySource = (source: string) =>
     service.items().filter((item) => item.source === source);
 
+  it('cancels pending town reads on scope replacement and page exit', () => {
+    const cancelled = jest.fn();
+    directoryStub.listListingReports.mockImplementation(
+      () => new Observable(() => cancelled)
+    );
+    service.load({ townId: 't1', includeClosed: false });
+    answerNotices([]);
+    service.load({ townId: 't2', includeClosed: false });
+    answerNotices([]);
+    expect(cancelled).toHaveBeenCalledTimes(1);
+    service.cancelReads();
+    expect(cancelled).toHaveBeenCalledTimes(2);
+  });
+
   describe('normalisation', () => {
     it('maps every source into one shape with its link target', () => {
       service.load({ townId: null, includeClosed: false });

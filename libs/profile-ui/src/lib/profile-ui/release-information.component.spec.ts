@@ -42,6 +42,8 @@ describe('scoped public release guidance', () => {
     for (const phrase of [
       'seven days',
       '90-day',
+      'Server logs have a separate retention schedule',
+      'several months',
       'both applications',
       'shared audit history',
       'backups',

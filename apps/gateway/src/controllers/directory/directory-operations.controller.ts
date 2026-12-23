@@ -1,3 +1,4 @@
+import { directoryOwnerSecret } from './directory-canary';
 import {
   BadRequestException,
   Body,
@@ -35,13 +36,8 @@ type RequestUser = { user?: { profileId?: string } };
 export class DirectoryOperationsController {
   private config(): { base: string; secret: string } {
     const base = process.env.DIRECTORY_INTERNAL_URL;
-    const secret = process.env.DIRECTORY_LOCAL_EVALUATION_SECRET;
-    if (
-      process.env.DIRECTORY_LOCAL_EVALUATION !== 'true' ||
-      !base ||
-      !secret ||
-      Buffer.byteLength(secret) < 32
-    )
+    const secret = directoryOwnerSecret();
+    if (!base || !secret || Buffer.byteLength(secret) < 32)
       throw new ServiceUnavailableException('Operations unavailable');
     return { base: base.replace(/\/$/, ''), secret };
   }

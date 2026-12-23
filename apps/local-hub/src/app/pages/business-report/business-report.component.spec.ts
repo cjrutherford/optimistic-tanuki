@@ -78,6 +78,7 @@ describe('BusinessReportComponent', () => {
 
   it('shows the heading, listing name and the reason radios', async () => {
     await setup();
+    expect(el().querySelector('main, [role="main"]')).toBeNull();
     expect(el().querySelector('h1')?.textContent).toContain(
       'Report or correct this listing'
     );

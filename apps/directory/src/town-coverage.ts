@@ -16,10 +16,12 @@ import type {
 export const WITHHELD_CAP = 1_000_000;
 
 /** FROM clause shared by the listing read and coverage: a row is only reachable through a bound, completed, unrevoked-policy scan. */
-export const SERVED_ROW_FROM = `directory_overture_private_row r
+export const SERVED_ROW_JOINS = `
       JOIN directory_overture_private_membership m ON m."scanId"=r."scanId"
       JOIN directory_overture_private_policy p ON p."policyId"=m."policyId" AND p.revoked=false
       JOIN directory_overture_private_completion c ON c."scanId"=r."scanId"${CLASSIFICATION_JOINS}`;
+
+export const SERVED_ROW_FROM = `directory_overture_private_row r${SERVED_ROW_JOINS}`;
 
 /**
  * A reviewer's open suppression hides the row it names and, once the row is a business, every row currently
@@ -40,12 +42,17 @@ export const publishedScan = (scan: string) => `NOT EXISTS (
   JOIN directory_overture_release_candidate candidate ON candidate.release=evidence."releaseId"
   WHERE evidence."scanId"=${scan} AND candidate.status<>'promoted')`;
 
-/** Visibility predicates shared by the listing read and coverage. The adult choice is deliberately not part of them. */
+/**
+ * Shared by listing reads and coverage, independent of the adult filter.
+ * OFFSET 0 keeps PostgreSQL from flattening the correlated revocation lookup
+ * into an anti-join that can rescan every revocation for each candidate row.
+ * The composite primary key supports a single lookup by scan and row.
+ */
 export const servedRowWhere = (town: string, changeToken: string): string =>
   `r."regionId"=${town} AND ${publishedScan(
     'r."scanId"'
   )} AND NOT EXISTS (SELECT 1 FROM directory_overture_private_revocation x WHERE x."scanId"=r."scanId")
-      AND NOT EXISTS (SELECT 1 FROM directory_overture_private_row_revocation x WHERE x."scanId"=r."scanId" AND x."sourceFileRowNumber"=r."sourceFileRowNumber")
+      AND NOT EXISTS (SELECT 1 FROM directory_overture_private_row_revocation x WHERE x."scanId"=r."scanId" AND x."sourceFileRowNumber"=r."sourceFileRowNumber" OFFSET 0)
       ${supersededByLiveCohort('r')}
       ${notSuppressedSql('r')}
       AND NOT ${CLASSIFICATION_EXCLUDED_SQL}

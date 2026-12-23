@@ -3,6 +3,7 @@ import { Injectable, computed, inject, signal } from '@angular/core';
 import type { ListingReportReviewItem } from '@optimistic-tanuki/social-contracts';
 import {
   Observable,
+  Subscription,
   catchError,
   from,
   map,
@@ -80,6 +81,7 @@ export interface SourceState {
 }
 
 export interface ModerationLoadOptions {
+  awaitingTown?: boolean;
   /** One town, or null for every town (directory reports only). */
   townId: string | null;
   /** Also fetch handled directory reports (social, forum, takedowns always return all). */
@@ -342,6 +344,12 @@ export class ModerationQueueService {
   };
 
   load(options: ModerationLoadOptions): void {
+    if (
+      options.awaitingTown !== this.options.awaitingTown ||
+      options.townId !== this.options.townId ||
+      options.includeClosed !== this.options.includeClosed
+    )
+      this.bySource.set(emptyBySource());
     this.options = options;
     for (const source of MODERATION_SOURCES) this.loadSource(source);
   }
@@ -350,36 +358,50 @@ export class ModerationQueueService {
     this.loadSource(source);
   }
 
+  private readonly requests = new Map<ModerationSource, Subscription>();
+  cancelReads(): void {
+    for (const request of this.requests.values()) request.unsubscribe();
+    this.requests.clear();
+  }
   loadSource(source: ModerationSource): void {
     const run = ++this.generation[source];
     this.setState(source, { ...this.states()[source], status: 'loading' });
-    this.fetch(source).subscribe({
-      next: (result) => {
-        if (run !== this.generation[source]) return;
-        this.bySource.update((all) => ({ ...all, [source]: result.items }));
-        const failed = result.failedTowns ?? [];
-        this.setState(source, {
-          status: failed.length ? 'unavailable' : 'ready',
-          error: failed.length
-            ? `${failed.length} ${
-                failed.length === 1 ? 'town' : 'towns'
-              } could not be read`
-            : undefined,
-          capped: !!result.capped,
-          failedTowns: failed,
-        });
-      },
-      error: (error: unknown) => {
-        if (run !== this.generation[source]) return;
-        // Keep what was loaded before; show the source as unavailable, not empty.
-        this.setState(source, {
-          status: 'unavailable',
-          error: error instanceof Error ? error.message : 'Could not be loaded',
-          capped: false,
-          failedTowns: [],
-        });
-      },
-    });
+    this.requests.get(source)?.unsubscribe();
+    this.requests.set(
+      source,
+      this.fetch(source).subscribe({
+        next: (result) => {
+          if (run !== this.generation[source]) return;
+          this.bySource.update((all) => ({ ...all, [source]: result.items }));
+          const failed = result.failedTowns ?? [];
+          this.setState(source, {
+            status: failed.length ? 'unavailable' : 'ready',
+            error: failed.length
+              ? `${failed.length} ${
+                  failed.length === 1 ? 'town' : 'towns'
+                } could not be read`
+              : undefined,
+            capped: !!result.capped,
+            failedTowns: failed,
+          });
+        },
+        error: (error: unknown) => {
+          if (run !== this.generation[source]) return;
+          // Keep what was loaded before; show the source as unavailable, not empty.
+          this.setState(source, {
+            status: 'unavailable',
+            error:
+              (error as { status?: number } | null)?.status === 403
+                ? 'Access denied for this scope. Check the selected workspace and product permissions'
+                : error instanceof Error
+                ? error.message
+                : 'Could not be loaded',
+            capped: false,
+            failedTowns: [],
+          });
+        },
+      })
+    );
   }
 
   /** Apply a quick action, then reflect it in the list. */
@@ -486,6 +508,7 @@ export class ModerationQueueService {
   }
 
   private fetchDirectory(): Observable<SourceResult> {
+    if (this.options.awaitingTown) return of({ items: [] });
     const { townId, includeClosed } = this.options;
     const known = this.towns.towns();
     let targets: { id: string; name: string }[];

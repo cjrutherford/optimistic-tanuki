@@ -48,7 +48,12 @@
     </label>
   </ot-owner-filter-bar>
 
-  @if (unavailable().length) {
+  @if (townChoice() === followSwitcher && !townId()) {
+  <p class="capped-note" role="status">
+    Select a town for community reports. Choose All towns to load every town’s
+    Directory reports.
+  </p>
+  } @if (unavailable().length) {
   <ul class="source-notices" aria-label="Sources that could not be loaded">
     @for (notice of unavailable(); track notice.source) {
     <li class="source-notice" role="alert">

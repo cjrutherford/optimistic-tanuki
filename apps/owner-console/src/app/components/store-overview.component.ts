@@ -169,7 +169,7 @@ export class StoreOverviewComponent implements OnInit {
           },
         });
 
-        this.storeService.getProducts().subscribe({
+        this.storeService.getConfiguredProducts().subscribe({
           next: (products) => {
             this.products = products;
             this.loadedOnce = true;
@@ -654,10 +654,11 @@ export class StoreOverviewComponent implements OnInit {
   }
 
   private handleLoadError(error: unknown): void {
-    this.loadError = describeHttpError(
-      error,
-      'Failed to load commerce workspace data'
-    );
+    this.loadError =
+      error instanceof Error &&
+      error.message.startsWith('Select a store catalog')
+        ? error.message
+        : describeHttpError(error, 'Failed to load commerce workspace data');
     this.loading = false;
   }
 

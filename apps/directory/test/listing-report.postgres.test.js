@@ -285,11 +285,11 @@ test(
           !dump.toLowerCase().includes('reporter@example.com')
       );
 
-      // Nothing is hidden by a report.
+      // D17 hides the safety report immediately. Ordinary corrections stay visible.
       const served = (await call('GET', `${L}/listings`)).json.listings
         .map((l) => l.name)
         .sort();
-      assert.deepEqual(served, ['Control Bakery', 'Target Cafe']);
+      assert.deepEqual(served, ['Target Cafe']);
 
       // Receipt lookup returns exactly status, reason, createdAt.
       const look = await call(
@@ -429,6 +429,10 @@ test(
         note: 'Not actionable',
       });
       assert.equal(declined.json.status, 'declined');
+      // Declining lifts only the provisional hide. The manual suppression remains.
+      const names = async () =>
+        (await call('GET', `${L}/listings`)).json.listings.map((l) => l.name);
+      assert.deepEqual(await names(), ['Control Bakery']);
       assert.equal(
         (
           await call(
@@ -491,6 +495,18 @@ test(
         )[0].n,
         0
       );
+
+      // A revocation must match both fields of the source row key.
+      await r.query(
+        'INSERT INTO directory_overture_private_row_revocation ("scanId","sourceFileRowNumber") VALUES ($1,1),($2,2)',
+        [hex('a'), hex('b')]
+      );
+      assert.deepEqual(await names(), ['Control Bakery']);
+      await r.query(
+        'INSERT INTO directory_overture_private_row_revocation ("scanId","sourceFileRowNumber") VALUES ($1,2)',
+        [hex('a')]
+      );
+      assert.deepEqual(await names(), []);
     } finally {
       if (server) await new Promise((resolve) => server.close(resolve));
       await r.rollbackTransaction();

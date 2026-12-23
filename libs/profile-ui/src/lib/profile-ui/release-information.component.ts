@@ -88,9 +88,11 @@ import { CardComponent } from '@optimistic-tanuki/common-ui';
         <h2>Sessions and retention</h2>
         <p>
           Sessions expire after seven days of inactivity. Signing out ends the
-          current session sooner. Inventoried account-activity records use a
-          rolling 90-day retention window; an account-deletion request does not
-          wait for that window.
+          current session sooner. We normally keep account activity records for
+          a rolling 90-day period. You can request deletion at any time. Server
+          logs have a separate retention schedule. If they contain your
+          identifiers, your request can stay blocked for several months while
+          those logs expire and we verify cleanup.
         </p>
         <h2>Download or delete your account data</h2>
         <p>
@@ -100,13 +102,14 @@ import { CardComponent } from '@optimistic-tanuki/common-ui';
           excluded. Download availability is shown in the request status.
         </p>
         <p>
-          Accepted deletion signs you out of both applications. It removes your
-          covered account data and contributions, preserves other people's
-          content, and removes your identifying fields from shared audit
-          history. If cleanup cannot be verified, the request stays blocked and
-          can be retried using your recovery receipt. Deletion cannot be undone.
-          Minimal deidentified deletion records remain to block stale activity
-          under a deleted identity.
+          When we accept your request, we sign you out of both applications.
+          Completed deletion removes your covered account data and
+          contributions, preserves other people's content, and removes your
+          identifying fields from shared audit history. If cleanup cannot be
+          verified, the request stays blocked and can be retried using your
+          recovery receipt. Deletion cannot be undone. Minimal deidentified
+          deletion records remain to block stale activity under a deleted
+          identity.
         </p>
         <p>
           Downloaded copies, offline devices, backups and provider-held

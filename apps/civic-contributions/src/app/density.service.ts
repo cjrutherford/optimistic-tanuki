@@ -68,13 +68,20 @@ export class DensityService implements OnModuleInit, OnApplicationShutdown {
     for (const slug of await this.coveredTowns())
       towns.set(slug, this.localities.find(slug)?.name ?? slug);
     const rows: TownDensity[] = [];
-    for (const [localitySlug, town] of towns) {
-      rows.push({
-        localitySlug,
-        town,
-        ...(await this.counts(localitySlug, since)),
-        ...(await this.coverage(localitySlug, since)),
-      });
+    const entries = [...towns];
+    // Bound concurrent town queries so a large registry does not exhaust the pool.
+    for (let i = 0; i < entries.length; i += 5) {
+      rows.push(
+        ...(await Promise.all(
+          entries.slice(i, i + 5).map(async ([localitySlug, town]) => {
+            const [counts, coverage] = await Promise.all([
+              this.counts(localitySlug, since),
+              this.coverage(localitySlug, since),
+            ]);
+            return { localitySlug, town, ...counts, ...coverage };
+          })
+        ))
+      );
     }
     return rows.sort((a, b) => a.town.localeCompare(b.town));
   }

@@ -18,7 +18,8 @@ function httpErrorReason(err: unknown): string | undefined {
     error?: unknown;
   };
   const body = failure.error;
-  if (typeof body === 'string' && body.trim()) return body.trim();
+  if (typeof body === 'string' && body.trim() && !body.trim().startsWith('<'))
+    return body.trim();
   if (typeof body === 'object' && body !== null) {
     const message = (body as { message?: unknown }).message;
     if (typeof message === 'string' && message.trim()) return message.trim();

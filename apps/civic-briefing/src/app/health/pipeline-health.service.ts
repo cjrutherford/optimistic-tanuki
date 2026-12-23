@@ -58,13 +58,11 @@ export class PipelineHealthService {
     env: NodeJS.ProcessEnv = process.env,
     now = new Date()
   ): Promise<PipelineDashboard> {
-    const health = await pipelineReport(
-      this.ds,
-      this.editions(),
-      now,
-      this.registry.current()
-    );
     const { timeZone } = digestSchedule(env);
+    const [health, trend] = await Promise.all([
+      pipelineReport(this.ds, this.editions(), now, this.registry.current()),
+      loadTrend(this.ds, now, TREND_DAYS, timeZone),
+    ]);
     const digest = buildDigest(
       await loadDigestInput(
         this.ds,
@@ -73,7 +71,6 @@ export class PipelineHealthService {
         now
       )
     );
-    const trend = await loadTrend(this.ds, now, TREND_DAYS, timeZone);
     return { health, digest, trend, timeZone };
   }
 

@@ -133,6 +133,16 @@ test(
         [scans.second, town, JSON.stringify(listing('Policy-revoked row'))]
       );
 
+      // More hidden rows than the fast prefix must never truncate the page.
+      await db.query(
+        `INSERT INTO directory_overture_private_row ("scanId","sourceFileRowNumber","regionId",listing)
+         SELECT $1,n,$2,$3::jsonb FROM generate_series(27,160) n`,
+        [
+          scans.first,
+          town,
+          JSON.stringify({ ...listing('Hidden'), adult: true }),
+        ]
+      );
       const source = {
         scan: async () => [],
         current: async () => ({ status: 'current', changeToken, snapshot }),

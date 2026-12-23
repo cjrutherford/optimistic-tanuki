@@ -166,7 +166,7 @@ export class OperationsWorkspaceComponent implements OnInit {
         .pipe(catchError(() => of(null))),
       commerce: forkJoin({
         products: this.storeService
-          .getProducts()
+          .getConfiguredProducts()
           .pipe(catchError(() => of(null))),
         orders: this.storeService.getOrders().pipe(catchError(() => of(null))),
         appointments: this.storeService
@@ -220,7 +220,7 @@ export class OperationsWorkspaceComponent implements OnInit {
             result.commerce.orders &&
             result.commerce.appointments
               ? 'Catalog, orders, and booking data are available for intervention.'
-              : 'Commerce data is partially unavailable and should be checked.',
+              : 'Commerce data is unavailable. Select a catalog in business site settings or retry.',
           route: '/dashboard/store/overview',
         },
         {
@@ -266,7 +266,7 @@ export class OperationsWorkspaceComponent implements OnInit {
             ? catalogSource === 'store'
               ? `Store-backed business offers are enabled. ${serviceProducts.length} service product(s) are available in the current catalog.`
               : 'Manual business-site offers are active. Store service products are available, but not currently selected as the public source.'
-            : 'Business-site or store catalog data is unavailable and should be investigated.',
+            : 'Catalog data is unavailable. Select a catalog in business site settings or retry.',
         route: '/dashboard/store/business-site',
       };
     });

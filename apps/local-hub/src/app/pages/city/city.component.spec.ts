@@ -138,6 +138,7 @@ describe('CityComponent', () => {
       await fixture.whenStable();
       fixture.detectChanges();
       const root = fixture.nativeElement as HTMLElement;
+      expect(root.querySelector('main, [role="main"]')).toBeNull();
       expect(root.textContent).toContain('View business directory');
       expect(
         root.querySelector('app-donation-progress, #business-tier')

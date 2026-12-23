@@ -14,7 +14,7 @@ import { StoreService } from './store.service';
 interface Fetchers {
   getAppointments: jest.Mock;
   getOrders: jest.Mock;
-  getProducts: jest.Mock;
+  getConfiguredProducts: jest.Mock;
   getLeads: jest.Mock;
   getSocial: jest.Mock;
   getForum: jest.Mock;
@@ -30,7 +30,7 @@ describe('OperatorQueueService', () => {
     f = {
       getAppointments: jest.fn(() => of([])),
       getOrders: jest.fn(() => of([])),
-      getProducts: jest.fn(() => of([])),
+      getConfiguredProducts: jest.fn(() => of([])),
       getLeads: jest.fn(() => of([])),
       getSocial: jest.fn(() => of([])),
       getForum: jest.fn(() => of([])),
@@ -44,7 +44,7 @@ describe('OperatorQueueService', () => {
           useValue: {
             getAppointments: f.getAppointments,
             getOrders: f.getOrders,
-            getProducts: f.getProducts,
+            getConfiguredProducts: f.getConfiguredProducts,
           },
         },
         { provide: ContactLeadsService, useValue: { getLeads: f.getLeads } },
@@ -114,7 +114,7 @@ describe('OperatorQueueService', () => {
   });
 
   it('reports store products unavailable only when store mode needs them', () => {
-    f.getProducts.mockReturnValue(throwError(() => new Error('x')));
+    f.getConfiguredProducts.mockReturnValue(throwError(() => new Error('x')));
     expect(queue()).toEqual([]);
     f.getSiteConfig.mockReturnValue(
       of({ config: { serviceCatalog: { source: 'store' } } })

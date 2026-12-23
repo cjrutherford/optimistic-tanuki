@@ -1,3 +1,7 @@
+import {
+  directoryOwnerSecret,
+  directoryReadSecret,
+} from '../directory/directory-canary';
 import { Inject, Injectable, Logger } from '@nestjs/common';
 import type { ClientProxy } from '@nestjs/microservices';
 import { CommunityCommands as CivicCommunityCommands } from '@optimistic-tanuki/civic-community';
@@ -40,6 +44,7 @@ export interface AttentionItem {
 }
 
 export interface AttentionReport {
+  chooseTown?: boolean;
   generatedAt: string;
   items: AttentionItem[];
 }
@@ -64,6 +69,7 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const DIRECTORY_NOT_CONFIGURED = 'Directory is not configured';
 
 export interface AttentionActor {
+  townId?: string;
   userId?: string;
   profileId?: string;
 }
@@ -233,11 +239,15 @@ export class OwnerAttentionService {
 
   async collect(actor: AttentionActor): Promise<AttentionReport> {
     const deadline = Date.now() + SWEEP_BUDGET_MS;
+    const scoped = !!process.env.DIRECTORY_CANARY_TOWNS;
     const groups = await Promise.all([
       this.singles(actor),
-      this.directoryTowns(deadline),
+      scoped && !actor.townId
+        ? Promise.resolve([])
+        : this.directoryTowns(deadline, scoped ? actor.townId : undefined),
     ]);
     return {
+      ...(scoped && !actor.townId ? { chooseTown: true } : {}),
       generatedAt: new Date().toISOString(),
       items: groups.flat(),
     };
@@ -453,13 +463,10 @@ export class OwnerAttentionService {
 
   private directoryConfig(secretName: DirectoryQueue['secret']) {
     const base = process.env['DIRECTORY_INTERNAL_URL'];
-    const secret = process.env[secretName];
-    if (
-      process.env['DIRECTORY_LOCAL_EVALUATION'] !== 'true' ||
-      !base ||
-      !secret ||
-      Buffer.byteLength(secret) < 32
-    )
+    const secret = directoryOwnerSecret(
+      secretName === 'DIRECTORY_BUSINESS_LINK_SECRET'
+    );
+    if (!base || !secret || Buffer.byteLength(secret) < 32)
       throw new SourceError(DIRECTORY_NOT_CONFIGURED);
     return { base: base.replace(/\/$/, ''), secret };
   }
@@ -468,7 +475,12 @@ export class OwnerAttentionService {
     path: string,
     secretName: DirectoryQueue['secret']
   ): Promise<unknown> {
-    const { base, secret } = this.directoryConfig(secretName);
+    const { base, secret: admin } = this.directoryConfig(secretName);
+    const town = path.match(
+      /^\/internal\/local-evaluation\/towns\/([0-9a-f-]+)\/listing-(?:reports|suppressions)(?:\?|$)/i
+    )?.[1];
+    const secret = town ? directoryReadSecret(town) : admin;
+    if (!secret) throw new SourceError(DIRECTORY_NOT_CONFIGURED);
     try {
       const response = await fetch(`${base}${path}`, {
         headers: { authorization: `Bearer ${secret}` },
@@ -486,7 +498,10 @@ export class OwnerAttentionService {
     }
   }
 
-  private async directoryTowns(deadline: number): Promise<AttentionItem[]> {
+  private async directoryTowns(
+    deadline: number,
+    selected?: string
+  ): Promise<AttentionItem[]> {
     const everyQueue = (error: string): AttentionItem[] =>
       DIRECTORY_QUEUES.map((queue) => ({
         source: queue.source,
@@ -505,29 +520,42 @@ export class OwnerAttentionService {
     }
 
     let towns: { id: string; name: string }[];
-    try {
-      const list = rows(
-        await this.ask<unknown>(this.social, CommunityCommands.LIST_LOCALITY, {
-          appScope: undefined,
-          localityType: 'city',
-        })
-      );
-      towns = list
-        .filter(
-          (town) => typeof town['id'] === 'string' && UUID.test(town['id'])
-        )
-        .slice(0, MAX_TOWNS)
-        .map((town) => ({
-          id: town['id'] as string,
-          name: typeof town['name'] === 'string' ? town['name'] : 'Town',
-        }));
-    } catch (error) {
-      return everyQueue(
-        error instanceof SourceError
-          ? `Towns: ${error.message}`
-          : 'Towns unavailable'
-      );
-    }
+    if (selected) {
+      if (!UUID.test(selected)) return everyQueue('Invalid town');
+      try {
+        directoryReadSecret(selected);
+      } catch {
+        return everyQueue('Town outside the active directory');
+      }
+      towns = [{ id: selected, name: 'Selected town' }];
+    } else
+      try {
+        const list = rows(
+          await this.ask<unknown>(
+            this.social,
+            CommunityCommands.LIST_LOCALITY,
+            {
+              appScope: undefined,
+              localityType: 'city',
+            }
+          )
+        );
+        towns = list
+          .filter(
+            (town) => typeof town['id'] === 'string' && UUID.test(town['id'])
+          )
+          .slice(0, MAX_TOWNS)
+          .map((town) => ({
+            id: town['id'] as string,
+            name: typeof town['name'] === 'string' ? town['name'] : 'Town',
+          }));
+      } catch (error) {
+        return everyQueue(
+          error instanceof SourceError
+            ? `Towns: ${error.message}`
+            : 'Towns unavailable'
+        );
+      }
 
     const tasks = towns.flatMap((town) =>
       DIRECTORY_QUEUES.map((queue) => ({ town, queue }))

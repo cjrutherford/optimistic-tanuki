@@ -46,7 +46,9 @@ export function ageOf(oldest: string | null, now = Date.now()): string {
         </button>
       </div>
 
-      @if (state() === 'error') {
+      @if (report()?.chooseTown) {
+      <p class="muted">Select a town to check its Directory review queues.</p>
+      } @if (state() === 'error') {
       <p class="inbox-error" role="alert">
         Unavailable. The attention list could not be loaded.
         <button type="button" class="retry" (click)="retry.emit()">
@@ -56,7 +58,13 @@ export function ageOf(oldest: string | null, now = Date.now()): string {
       } @else if (!report()) {
       <p class="muted" aria-live="polite">Loading…</p>
       } @else if (!groups().length) {
-      <p class="muted">Nothing is waiting on you right now.</p>
+      <p class="muted">
+        {{
+          report()?.chooseTown
+            ? 'No other items are waiting.'
+            : 'Nothing is waiting on you right now.'
+        }}
+      </p>
       } @else {
       <ul class="groups">
         @for (group of groups(); track group.source) {
