@@ -1,3 +1,4 @@
+import { DeletionEnvironmentError } from './account-deletion-environment.error';
 import { randomUUID } from 'node:crypto';
 import {
   ACCOUNT_DELETION_OWNERS,
@@ -126,5 +127,41 @@ it('refuses malformed owner acknowledgement instead of recording it', async () =
     .mockResolvedValue({ verified: true, remaining: undefined } as never);
   expect((await h.make().run(h.id))?.state).toBe('blocked');
   expect(h.progress['social']).toBeUndefined();
+  expect(h.finalizer.finalize).not.toHaveBeenCalled();
+});
+
+it.each([
+  [new DeletionEnvironmentError(), 'profile-environment-unverified'],
+  [new Error('untrusted remote detail'), 'profile-fence-unverified'],
+] as const)(
+  'records a bounded operator reason without remote data (%s)',
+  async (error, reason) => {
+    const h = harness();
+    h.ports.get('profile')!.mockRejectedValueOnce(error);
+    await h.make().run(h.id);
+    expect(h.authority.releaseBlocked).toHaveBeenCalledWith(
+      h.id,
+      1,
+      expect.any(String),
+      reason
+    );
+    expect(h.authority.acknowledge).not.toHaveBeenCalled();
+    expect(h.finalizer.finalize).not.toHaveBeenCalled();
+  }
+);
+it('identifies the unverified diagnostic store without persisting adapter errors', async () => {
+  const h = harness();
+  const result = {
+    verified: false,
+    results: [{ store: 'diagnostics-and-audits', code: 'PURGE_UNVERIFIED' }],
+  };
+  h.nonOrm.execute.mockResolvedValueOnce(result);
+  await h.make().run(h.id);
+  expect(h.authority.releaseBlocked).toHaveBeenCalledWith(
+    h.id,
+    1,
+    expect.any(String),
+    'non-orm-diagnostics-and-audits-unverified'
+  );
   expect(h.finalizer.finalize).not.toHaveBeenCalled();
 });

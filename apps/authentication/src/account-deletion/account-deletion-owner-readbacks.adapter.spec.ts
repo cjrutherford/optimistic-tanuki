@@ -1,5 +1,5 @@
 import { ACCOUNT_DELETION_OWNERS } from '@optimistic-tanuki/models';
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import { AccountDeletionOwnerReadbacksAdapter } from './account-deletion-owner-readbacks.adapter';
 jest.mock('uuid', () => ({ v4: () => require('node:crypto').randomUUID() }));
 const profile = randomUUID();
@@ -212,4 +212,70 @@ it('can verify frozen-scope runtime custody after Profile root disposal, without
       ([capability]) => capability.owner === 'profile'
     )
   ).toBe(true);
+});
+
+it('requires fresh matching Central evidence on both passes and still checks owner runtime custody', async () => {
+  const key = 'ACCOUNT_DELETION_LOG_INVENTORY';
+  const previous = process.env[key];
+  const f = fullFixture();
+  const adapter = f.service.forFamily('diagnostics-and-audits');
+  const now = Date.now();
+  const proof = {
+    complete: true,
+    remaining: 0,
+    readbackRemaining: 0,
+    checkedAt: now - 2000,
+    readBackAt: now - 1000,
+  };
+  const sources = {
+    containers: proof,
+    loki: proof,
+    proxy: proof,
+    legacy: proof,
+  };
+  const inventory = {
+    scope: 'central-v1',
+    inventoryComplete: true,
+    binding: createHash('sha256')
+      .update(
+        JSON.stringify([subject.operationId, subject.accountId, [profile]])
+      )
+      .digest('hex'),
+    sources,
+  };
+  try {
+    process.env[key] = JSON.stringify(inventory);
+    await adapter.purge(subject);
+    expect(await adapter.readback(subject)).toBe(0);
+    for (const invalid of [
+      { ...inventory, binding: '0'.repeat(64) },
+      { ...inventory, inventoryComplete: false },
+      { ...inventory, sources: { ...sources, proxy: undefined } },
+      { ...inventory, sources: { ...sources, unknown: proof } },
+      ...[
+        { complete: false },
+        { remaining: 1 },
+        { readbackRemaining: 1 },
+        { checkedAt: now - 3600000 },
+        { readBackAt: now + 60000 },
+        { readBackAt: proof.checkedAt },
+      ].map((change) => ({
+        ...inventory,
+        sources: { ...sources, loki: { ...proof, ...change } },
+      })),
+    ]) {
+      process.env[key] = JSON.stringify(invalid);
+      await expect(adapter.readback(subject)).rejects.toThrow(
+        'DELETION_LOG_INVENTORY_REQUIRED'
+      );
+    }
+    process.env[key] = JSON.stringify(inventory);
+    f.runtimeReadbacks.mockResolvedValueOnce([]);
+    await expect(adapter.readback(subject)).rejects.toThrow(
+      'DELETION_OWNER_RUNTIME_UNVERIFIED'
+    );
+  } finally {
+    if (previous === undefined) delete process.env[key];
+    else process.env[key] = previous;
+  }
 });

@@ -1,3 +1,4 @@
+import { verifiedLogInventory } from './account-deletion-log-inventory';
 import { Injectable } from '@nestjs/common';
 import {
   AccountDeletionOwner,
@@ -75,15 +76,7 @@ export class AccountDeletionOwnerReadbacksAdapter {
       } catch {
         throw Error('DELETION_LOG_INVENTORY_INVALID');
       }
-      const facts = inventory as Record<string, unknown> | null;
-      if (
-        !facts ||
-        facts['scope'] !== 'local-ot-ts' ||
-        facts['noForwardedCollectors'] !== true ||
-        facts['noRetainedLegacyLogs'] !== true ||
-        typeof facts['confirmedAt'] !== 'string' ||
-        !/^\d{4}-\d{2}-\d{2}$/.test(facts['confirmedAt'])
-      )
+      if (!verifiedLogInventory(inventory, subject))
         throw Error('DELETION_LOG_INVENTORY_REQUIRED');
     }
     const participants: AccountDeletionOwner[] =
