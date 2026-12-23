@@ -25,14 +25,20 @@
     </fieldset>
     <label class="select-filter">
       <span>Town</span>
-      <select
-        [value]="townChoice()"
-        (change)="setTown($any($event.target).value)"
-      >
-        <option [value]="allTowns">All towns</option>
-        <option [value]="followSwitcher">Follow the town switcher</option>
+      <select (change)="setTown($any($event.target).value)">
+        <option
+          [value]="followSwitcher"
+          [selected]="townChoice() === followSwitcher"
+        >
+          Follow the town switcher
+        </option>
+        <option [value]="allTowns" [selected]="townChoice() === allTowns">
+          All towns
+        </option>
         @for (town of towns.towns(); track town.id) {
-        <option [value]="town.id">{{ town.name }}</option>
+        <option [value]="town.id" [selected]="townChoice() === town.id">
+          {{ town.name }}
+        </option>
         }
       </select>
     </label>
