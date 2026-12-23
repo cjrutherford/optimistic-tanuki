@@ -330,6 +330,9 @@ export class DirectoryOverturePrivateCheckpoint {
 
 @Entity({ name: 'directory_overture_private_row' })
 @Index('IDX_directory_overture_private_row_region', ['regionId'])
+@Index('IDX_directory_private_row_sourceless', ['scanId', 'regionId'], {
+  where: `"listing" IS NULL OR NOT ("listing" ? 'sources')`,
+})
 export class DirectoryOverturePrivateRow {
   @PrimaryColumn({ type: 'varchar', length: 64 }) scanId!: string;
   @PrimaryColumn('bigint') sourceFileRowNumber!: string;

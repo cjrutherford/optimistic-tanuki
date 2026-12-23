@@ -475,3 +475,23 @@ test(
     });
   }
 );
+
+test(
+  'a multi-town run consumes one retry per distinct town',
+  { skip: !url },
+  async () => {
+    await withDb(async (ds) => {
+      const a = await town(ds, 'A');
+      const b = await town(ds, 'B');
+      const run = await autoRun(ds, a, 'failed_retryable', { daysAgo: 1 });
+      await ds.query(
+        'UPDATE directory_acquisition_run SET "townIds"=$1::jsonb WHERE id=$2',
+        [JSON.stringify([a, a, a, b]), run]
+      );
+      assert.deepEqual((await pick(ds)).sort(), ['A', 'B']);
+      for (let i = 0; i < 2; i++)
+        await autoRun(ds, b, 'failed_retryable', { daysAgo: 1 });
+      assert.deepEqual(await pick(ds), ['A']);
+    });
+  }
+);

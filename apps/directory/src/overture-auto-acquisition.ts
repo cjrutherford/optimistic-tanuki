@@ -236,19 +236,16 @@ const AUTO_RUN_OF_TOWN = `r.kind='overture-stage' AND r.provider='overture' AND 
  * nothing to serve until fetched again; the second keep serving until the fresh scan replaces them).
  * Towns never attempted for this provider/release come next, newest geometry first, so a brand-new town is not queued
  * behind the backlog; retries follow in the same newest-first order. `g` is the live geometry (its createdAt is when the
- * town became ready), and `RUN_OF_TOWN` is the provider's run predicate.
+ * town became ready), and `attempts` holds the provider’s runs for this release.
  */
-export const orderNewestNeverAttemptedFirst = (runOfTown: string): string =>
-  `(EXISTS (SELECT 1 FROM directory_town_scan_retirement z WHERE z."communityId"=t."communityId")
+export const NEWEST_NEVER_ATTEMPTED_FIRST = `(EXISTS (SELECT 1 FROM directory_town_scan_retirement z WHERE z."communityId"=t."communityId")
     OR EXISTS (SELECT 1 FROM directory_town_scan_target ss JOIN directory_overture_private_completion sc ON sc."scanId"=ss."scanId"
       WHERE ss."communityId"=t."communityId" AND ${notRetired(
         'ss."scanId"',
         'ss."communityId"'
       )}
         AND ${hasSourcelessRows('ss."scanId"', 'ss."communityId"')})) DESC,
-   EXISTS (SELECT 1 FROM directory_acquisition_run r WHERE ${runOfTown}) ASC, g."createdAt" DESC, t.name, t."communityId"`;
-const NEWEST_NEVER_ATTEMPTED_FIRST =
-  orderNewestNeverAttemptedFirst(AUTO_RUN_OF_TOWN);
+   EXISTS (SELECT 1 FROM attempts r WHERE r.town=t."communityId") ASC, g."createdAt" DESC, t.name, t."communityId"`;
 
 /**
  * Eligible, geometry-ready towns to acquire: never acquired (first, newest first), or whose newest live scan is older

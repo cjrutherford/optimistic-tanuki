@@ -38,33 +38,42 @@ export function refreshSelectionSql(o: {
   const days = `(${REFRESH_DAYS}::int * interval '1 day')`;
   const manual = `EXISTS (SELECT 1 FROM directory_acquisition_town_request q
        WHERE q."communityId"=t."communityId" AND q.provider=$5 AND q."consumedAt" IS NULL)`;
-  const runSince = `${o.runOfTown} AND (rf.since IS NULL OR r."createdAt" > rf.since)`;
-  return `${o.townSql}
+  const runSince = `r.town=t."communityId" AND (rf.since IS NULL OR r."createdAt" > rf.since)`;
+  // Evaluate retirement and provenance once per run/town, even when several
+  // scheduling rules use the same attempt. Preserve JSON containment semantics
+  // for repeated IDs so one failed run only consumes one retry.
+  return `WITH attempts AS MATERIALIZED (
+       SELECT r.status, r."blockedReason", r."createdAt", r."finishedAt", r."heartbeatAt", t."communityId" AS town
+       FROM directory_acquisition_run r
+       CROSS JOIN LATERAL (SELECT DISTINCT value FROM jsonb_array_elements_text(
+         CASE WHEN jsonb_typeof(r."townIds")='array' THEN r."townIds" ELSE jsonb_build_array(r."townIds") END
+       )) ids
+       JOIN directory_town t ON t."communityId"::text=ids.value
+       WHERE ${o.runOfTown}
+     ) ${o.townSql}
      LEFT JOIN LATERAL (SELECT s."scanId", COALESCE(s."completedAt", s."targetedAt") AS at, s."geometryVersion" AS gv
           FROM directory_town_scan_target s
           JOIN directory_overture_private_completion c ON c."scanId"=s."scanId"
          WHERE s."communityId"=t."communityId" AND ${o.liveScan}
          ORDER BY COALESCE(s."completedAt", s."targetedAt") DESC, s."scanId" LIMIT 1) ls ON true
-     LEFT JOIN LATERAL (SELECT max(r."finishedAt") AS at FROM directory_acquisition_run r
-         WHERE ${o.runOfTown} AND ${OK_RUN}) ok ON true
+     LEFT JOIN LATERAL (SELECT max(r."finishedAt") AS at FROM attempts r
+         WHERE r.town=t."communityId" AND ${OK_RUN}) ok ON true
      LEFT JOIN LATERAL (SELECT CASE
           WHEN ls."scanId" IS NULL THEN NULL
-          WHEN ls.gv IS NOT NULL AND ls.gv < t."geometryVersion" AND NOT EXISTS (SELECT 1 FROM directory_acquisition_run r
-                WHERE ${
-                  o.runOfTown
-                } AND ${OK_RUN} AND r."createdAt" > g."createdAt") THEN g."createdAt"
+          WHEN ls.gv IS NOT NULL AND ls.gv < t."geometryVersion" AND NOT EXISTS (SELECT 1 FROM attempts r
+                WHERE r.town=t."communityId" AND ${OK_RUN} AND r."createdAt" > g."createdAt") THEN g."createdAt"
           WHEN GREATEST(ls.at, ok.at) < clock_timestamp() - ${days} THEN GREATEST(ls.at, ok.at) + ${days}
         END AS since) rf ON true
      WHERE t.eligible IS TRUE AND t."geometryStatus"='ready'
        ${o.extraWhere ? `AND ${o.extraWhere}` : ''}
        AND (ls."scanId" IS NULL OR rf.since IS NOT NULL OR ${manual})
-       AND NOT EXISTS (SELECT 1 FROM directory_acquisition_run r WHERE ${runSince} AND (
+       AND NOT EXISTS (SELECT 1 FROM attempts r WHERE ${runSince} AND (
              r.status IN ('queued','cancel_requested')
              OR (r.status='running' AND r."heartbeatAt" > clock_timestamp() - interval '10 minutes')))
-       AND (${manual} OR NOT EXISTS (SELECT 1 FROM directory_acquisition_run r WHERE ${runSince} AND (
+       AND (${manual} OR NOT EXISTS (SELECT 1 FROM attempts r WHERE ${runSince} AND (
              r.status IN ('succeeded','succeeded_empty','failed_permanent','partial','cancelled')
              OR (r.status='blocked' AND r."blockedReason" IN ('invalid_geometry','policy_blocked')))))
-       AND (${manual} OR NOT EXISTS (SELECT 1 FROM (SELECT count(*) AS n, max(r."finishedAt") AS last FROM directory_acquisition_run r
+       AND (${manual} OR NOT EXISTS (SELECT 1 FROM (SELECT count(*) AS n, max(r."finishedAt") AS last FROM attempts r
              WHERE ${runSince} AND r.status='failed_retryable') f
            WHERE f.n > 0 AND (f.n >= $3 OR f.last > clock_timestamp() - make_interval(secs => ($2::numeric / 1000) * power(2, f.n - 1)))))
      ORDER BY ${manual} DESC, (ls."scanId" IS NOT NULL) ASC, ${o.baseOrder}

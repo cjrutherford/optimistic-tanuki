@@ -35,7 +35,7 @@ import {
   emptyOutcome,
   hasSourcelessRows,
   notRetired,
-  orderNewestNeverAttemptedFirst,
+  NEWEST_NEVER_ATTEMPTED_FIRST,
   runSuperseded,
   tally,
   toTown,
@@ -160,7 +160,7 @@ export async function selectAtpTowns(
       liveScan: ATP_LIVE_SCAN,
       runOfTown: ATP_RUN_OF_TOWN,
       extraWhere: `($6::uuid[] IS NULL OR t."communityId"=ANY($6))`,
-      baseOrder: orderNewestNeverAttemptedFirst(ATP_RUN_OF_TOWN),
+      baseOrder: NEWEST_NEVER_ATTEMPTED_FIRST,
     }),
     [
       release,

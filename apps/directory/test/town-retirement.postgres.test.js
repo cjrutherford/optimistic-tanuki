@@ -191,20 +191,20 @@ test(
 );
 
 test(
-  'a retired Overture scan makes the town due for AllThePlaces only after it is acquired again',
+  'AllThePlaces stays due before, during and after Overture retirement',
   { skip: !url },
   async () => {
     await withDb(async (ds) => {
       const pilot = await town(ds, 'Pilot');
       await scan(ds, 'c'.repeat(64), [pilot], [[pilot, false]]);
-      // Overture has not yet replaced the sourceless scan, so AllThePlaces waits.
-      assert.deepEqual(await dueNames(ds, atp.selectAtpTowns), []);
+      // Neither a sourceless Overture scan nor its retirement settles AllThePlaces.
+      assert.deepEqual(await dueNames(ds, atp.selectAtpTowns), ['Pilot']);
       await retireSourcelessTownRows(ds, {
         communityId: pilot,
         actor: 'operator:test',
         reason: 'no provenance',
       });
-      assert.deepEqual(await dueNames(ds, atp.selectAtpTowns), []);
+      assert.deepEqual(await dueNames(ds, atp.selectAtpTowns), ['Pilot']);
       assert.deepEqual(await dueNames(ds, auto.selectTowns), ['Pilot']);
       // Fresh scan with provenance: acquired, nothing due for Overture, due for AllThePlaces.
       await scan(ds, 'd'.repeat(64), [pilot], [[pilot, true]]);

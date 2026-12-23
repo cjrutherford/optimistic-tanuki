@@ -1,5 +1,7 @@
 # OT/TS local release handoff
 
+**December 23 · NO-GO.** The [production follow-up](findings/RC-1-2026-12-23.md) verifies the c314c08 rollout and public appearance controls. Directory timeouts and account lifecycle qualification remain open.
+
 **December 22 follow-up · NO-GO.** The [three-product review](findings/RC-1-2026-12-22.md) found 80 populated towns, a repeated acquisition defect, six mobile overflow observations and a production account lifecycle blocker. Repairs passed targeted isolated checks. Live verification, full parity, operations and owner approval remain open.
 
 Scope: Optimistic Tanuki (`client-interface`), Towne Square (`local-hub`) and
