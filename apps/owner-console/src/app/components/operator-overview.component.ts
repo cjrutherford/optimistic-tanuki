@@ -306,7 +306,7 @@ export class OperatorOverviewComponent implements OnInit {
     configs: () => this.appConfigService.getConfigurations(),
     communities: () => this.communityService.getCommunities(),
     cities: () => this.communityService.getCities(),
-    products: () => this.storeService.getProducts(),
+    products: () => this.storeService.getConfiguredProducts(),
     orders: () => this.storeService.getOrders(),
     appointments: () => this.storeService.getAppointments(),
   };
@@ -386,7 +386,9 @@ export class OperatorOverviewComponent implements OnInit {
         status,
         detail:
           status === 'error'
-            ? 'This source could not be loaded. The value is unknown, not zero.'
+            ? metric.key === 'commerce'
+              ? 'Commerce data is unavailable. Select a catalog in business site settings or retry.'
+              : 'This source could not be loaded. The value is unknown, not zero.'
             : metric.detail,
       };
     });

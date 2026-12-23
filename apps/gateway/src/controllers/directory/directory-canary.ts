@@ -27,3 +27,17 @@ export function directoryReadSecret(town?: string) {
     throw new NotFoundException();
   return process.env.DIRECTORY_CANARY_SECRET;
 }
+
+/** Private credential for permission-guarded operator routes only.
+ * Directory independently enforces method and roster restrictions. */
+export function directoryOwnerSecret(link = false) {
+  if (process.env.DIRECTORY_LOCAL_EVALUATION === 'true') {
+    if (process.env.DIRECTORY_CANARY_TOWNS) return undefined;
+    return link
+      ? process.env.DIRECTORY_BUSINESS_LINK_SECRET
+      : process.env.DIRECTORY_LOCAL_EVALUATION_SECRET;
+  }
+  return process.env.DIRECTORY_CANARY_TOWNS
+    ? process.env.DIRECTORY_OWNER_READ_SECRET
+    : undefined;
+}

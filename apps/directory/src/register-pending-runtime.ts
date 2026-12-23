@@ -364,6 +364,21 @@ export function pendingRuntimeConfig(env: NodeJS.ProcessEnv) {
     towns && canarySecret
       ? { ids: new Set(towns.values()), secret: canarySecret }
       : undefined;
+  const ownerRead = env.DIRECTORY_OWNER_READ_SECRET || undefined;
+  if (
+    ownerRead &&
+    (!canary ||
+      Buffer.byteLength(ownerRead) < 32 ||
+      [
+        secret,
+        reviewSecret,
+        pendingSecret,
+        decisionSecret,
+        containmentSecret,
+        canary.secret,
+      ].includes(ownerRead))
+  )
+    throw Error('Invalid directory owner read credential');
   const linkSecret = env.DIRECTORY_BUSINESS_LINK_SECRET || undefined;
   if (
     linkSecret !== undefined &&
@@ -394,6 +409,7 @@ export function pendingRuntimeConfig(env: NodeJS.ProcessEnv) {
     decisionSecret,
     containmentSecret,
     localSecret,
+    ownerRead,
     linkSecret,
   ]);
   return {
@@ -410,6 +426,7 @@ export function pendingRuntimeConfig(env: NodeJS.ProcessEnv) {
     decisionSecret,
     containmentSecret,
     localSecret,
+    ownerRead,
     linkSecret,
   };
 }
@@ -2019,17 +2036,32 @@ export function pendingServer(
   localSecret?: string,
   linkSecret?: string,
   lifecycle?: (req: IncomingMessage, res: ServerResponse) => Promise<boolean>,
-  canary?: { ids: Set<string>; secret: string }
+  canary?: { ids: Set<string>; secret: string },
+  ownerRead?: string
 ): Server {
   let active = 0;
   return createServer(async (req, res) => {
-    if (await handleRightsRoute(req, res, checks, localSecret)) return;
-    if (await handleExportRoute(req, res, checks, localSecret)) return;
+    // Production owner access is separate from browsing and local evaluation.
+    // Only GET handlers receive the credential. Never enable artifact downloads.
+    const scopedRead = req.method === 'GET' && canary ? ownerRead : undefined;
+    const adminRead = localSecret || scopedRead;
+    if (await handleRightsRoute(req, res, checks, adminRead)) return;
+    if (
+      await handleExportRoute(
+        req,
+        res,
+        checks,
+        /^\/internal\/exports(?:\?|$)/.test(req.url || '')
+          ? adminRead
+          : localSecret
+      )
+    )
+      return;
     if (await handlePublicExportRoute(req, res, checks, localSecret)) return;
-    if (await handleOpsRoute(req, res, checks, localSecret)) return;
-    if (await handleDirectoryAdminRoute(req, res, checks, localSecret)) return;
-    if (await handleTaxonomyRoute(req, res, checks, localSecret)) return;
-    if (await handleAcquisitionRoute(req, res, checks, localSecret)) return;
+    if (await handleOpsRoute(req, res, checks, adminRead)) return;
+    if (await handleDirectoryAdminRoute(req, res, checks, adminRead)) return;
+    if (await handleTaxonomyRoute(req, res, checks, adminRead)) return;
+    if (await handleAcquisitionRoute(req, res, checks, adminRead)) return;
     if (
       lifecycle &&
       req.url?.startsWith('/internal/account-') &&
@@ -2041,6 +2073,13 @@ export function pendingServer(
       return;
     }
     const localUrl = req.url ? new URL(req.url, 'http://localhost') : null;
+    const readTown = localUrl?.pathname.match(
+      /^\/internal\/local-evaluation\/towns\/([^/]+)\//
+    )?.[1];
+    const townRead =
+      scopedRead && readTown && canary?.ids.has(readTown)
+        ? scopedRead
+        : undefined;
     const ownerLinkMatch =
       req.method === 'GET' &&
       localUrl?.pathname.match(
@@ -2098,7 +2137,7 @@ export function pendingServer(
         /^\/internal\/local-evaluation\/towns\/([0-9a-f-]{36})\/business-link-requests$/
       );
     if (townLinkQueueMatch) {
-      const expected = Buffer.from(linkSecret || ''),
+      const expected = Buffer.from(linkSecret || townRead || ''),
         provided = Buffer.from(
           req.headers.authorization?.startsWith('Bearer ')
             ? req.headers.authorization.slice(7)
@@ -2154,7 +2193,7 @@ export function pendingServer(
         /^\/internal\/local-evaluation\/towns\/([0-9a-f-]{36})\/business-links\/([0-9a-f-]{36})\/requests$/
       );
     if (linkQueueMatch) {
-      const expected = Buffer.from(linkSecret || ''),
+      const expected = Buffer.from(linkSecret || townRead || ''),
         provided = Buffer.from(
           req.headers.authorization?.startsWith('Bearer ')
             ? req.headers.authorization.slice(7)
@@ -2329,7 +2368,7 @@ export function pendingServer(
         /^\/internal\/local-evaluation\/towns\/([0-9a-f-]{36})\/address-review-candidates$/
       );
     if (addressReviewListMatch) {
-      const expected = Buffer.from(localSecret || ''),
+      const expected = Buffer.from(localSecret || townRead || ''),
         provided = Buffer.from(
           req.headers.authorization?.startsWith('Bearer ')
             ? req.headers.authorization.slice(7)
@@ -2640,7 +2679,7 @@ export function pendingServer(
         /^\/internal\/local-evaluation\/towns\/([0-9a-f-]{36})\/business-identity-review$/
       );
     if (identityReviewListMatch) {
-      const expected = Buffer.from(localSecret || ''),
+      const expected = Buffer.from(localSecret || townRead || ''),
         provided = Buffer.from(
           req.headers.authorization?.startsWith('Bearer ')
             ? req.headers.authorization.slice(7)
@@ -3098,7 +3137,7 @@ export function pendingServer(
     if (duplicateRoute) {
       const reads = ['list', 'detail', 'samples', 'sample'];
       const isRead = reads.includes(duplicateRoute.kind);
-      const expected = Buffer.from(localSecret || ''),
+      const expected = Buffer.from(localSecret || townRead || ''),
         provided = Buffer.from(
           req.headers.authorization?.startsWith('Bearer ')
             ? req.headers.authorization.slice(7)
@@ -3831,7 +3870,8 @@ export async function runPendingRuntime(): Promise<void> {
         (
           await import('./account-lifecycle-runtime')
         ).createDirectoryLifecycleHandler(db, config.lifecycle),
-      config.canary
+      config.canary,
+      config.ownerRead
     );
     await new Promise<void>((resolve, reject) => {
       server!.once('error', reject);

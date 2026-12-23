@@ -1,6 +1,7 @@
 import { Injectable } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
-import { Observable, map } from 'rxjs';
+import { Observable, map, switchMap, throwError } from 'rxjs';
+import { BusinessSiteAdminService } from './business-site-admin.service';
 import { OptomisitcTanukiAPIService } from '@optimistic-tanuki/store-data-access';
 import {
   CreateProductDto,
@@ -94,7 +95,8 @@ export interface Subscription {
 export class StoreService {
   constructor(
     private http: HttpClient,
-    private store: OptomisitcTanukiAPIService
+    private store: OptomisitcTanukiAPIService,
+    private businessSiteAdminService: BusinessSiteAdminService
   ) {}
 
   // Product management
@@ -102,6 +104,20 @@ export class StoreService {
     return this.store.storeControllerFindAllProducts<Product[]>({
       catalogId: catalogId ?? undefined,
     });
+  }
+
+  getConfiguredProducts(): Observable<Product[]> {
+    return this.businessSiteAdminService.getSiteConfig().pipe(
+      switchMap((response) => {
+        const catalogId = response.config?.serviceCatalog?.catalogId;
+        return catalogId
+          ? this.getProducts(catalogId)
+          : throwError(
+              () =>
+                new Error('Select a store catalog in business site settings.')
+            );
+      })
+    );
   }
 
   getWorkspaceProducts(workspaceSlug: string): Observable<Product[]> {

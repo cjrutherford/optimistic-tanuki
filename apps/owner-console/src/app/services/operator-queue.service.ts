@@ -76,7 +76,7 @@ export class OperatorQueueService {
       forumReports: this.settle(this.forumService.getReports()),
       configs: this.settle(this.appConfigService.getConfigurations()),
       siteConfig: this.settle(this.businessSiteAdminService.getSiteConfig()),
-      products: this.settle(this.storeService.getProducts()),
+      products: this.settle(this.storeService.getConfiguredProducts()),
     }).pipe(
       map((data) => {
         const items: Array<OperatorQueueItem | null> = [
@@ -179,7 +179,7 @@ export class OperatorQueueService {
               this.unavailable(
                 'experience-business-site-products',
                 'Experience',
-                'Store products',
+                'Store products (select a catalog in business site settings or retry)',
                 '/dashboard/store/business-site'
               )
             );

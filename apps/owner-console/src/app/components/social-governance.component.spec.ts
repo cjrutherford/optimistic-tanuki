@@ -310,6 +310,19 @@ describe('SocialGovernanceComponent', () => {
     expect(el.querySelector('ot-owner-page-header')).not.toBeNull();
   });
 
+  it('distinguishes missing app access from an empty queue or outage', () => {
+    socialGovernanceService.getLocalHubOperatorReports.mockReturnValue(
+      throwError(() => ({ status: 403 }))
+    );
+    const component = TestBed.createComponent(
+      SocialGovernanceComponent
+    ).componentInstance;
+    component.loadLocalHubOperatorReports();
+    expect(component.error).toContain('cannot review Towne Square app reports');
+    expect(component.reportsLoaded).toBe(false);
+    expect(component.loadFailed).toBe(true);
+  });
+
   it('shows error and retry instead of zero reports when loading fails', () => {
     socialGovernanceService.getReports.mockReturnValue(
       throwError(() => new Error('down'))

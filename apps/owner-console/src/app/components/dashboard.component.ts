@@ -2,6 +2,8 @@ import { AttentionService } from '../services/attention.service';
 import {
   Component,
   HostListener,
+  effect,
+  untracked,
   OnDestroy,
   OnInit,
   computed,
@@ -101,11 +103,15 @@ export class DashboardComponent implements OnInit, OnDestroy {
 
   theme$ = this.themeService.theme;
 
+  private readonly refreshAttention = effect(() => {
+    const townId = this.town.selected()?.id ?? null;
+    untracked(() => this.attention.load(townId));
+  });
   ngOnInit(): void {
     this.url.set(this.router.url);
     this.town.syncFromUrl(this.router.url);
     this.town.load();
-    this.attention.load();
+
     this.setupViewport();
     this.access
       .load()

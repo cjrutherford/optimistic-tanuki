@@ -27,6 +27,7 @@ interface QueueStub {
   states: ReturnType<typeof signal<Record<ModerationSource, SourceState>>>;
   items: ReturnType<typeof signal<ModerationItem[]>>;
   settled: ReturnType<typeof signal<boolean>>;
+  cancelReads: jest.Mock;
   load: jest.Mock;
   retry: jest.Mock;
   act: jest.Mock;
@@ -98,6 +99,7 @@ describe('ModerationQueuePageComponent', () => {
         }),
       ]),
       settled: signal(true),
+      cancelReads: jest.fn(),
       load: jest.fn(),
       retry: jest.fn(),
       act: jest.fn(() => of({})),
@@ -127,9 +129,15 @@ describe('ModerationQueuePageComponent', () => {
     fixture.detectChanges();
   });
 
-  it('loads once with all towns and open reports', () => {
+  it('follows the switcher by default and cancels reads on exit', () => {
+    expect(component.townChoice()).toBe(FOLLOW_SWITCHER);
+    fixture.destroy();
+    expect(queue.cancelReads).toHaveBeenCalled();
+  });
+  it('loads open reports with no town selected', () => {
     expect(queue.load).toHaveBeenCalledWith({
       townId: null,
+      awaitingTown: true,
       includeClosed: false,
     });
   });

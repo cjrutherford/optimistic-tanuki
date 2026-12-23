@@ -18,7 +18,7 @@ describe('StoreOverviewComponent', () => {
     getSubscriptions: jest.fn(),
     getAppointments: jest.fn(),
     getOrders: jest.fn(),
-    getProducts: jest.fn(),
+    getConfiguredProducts: jest.fn(),
     cancelSubscription: jest.fn(),
     updateOrder: jest.fn(),
     approveAppointment: jest.fn(),
@@ -142,7 +142,7 @@ describe('StoreOverviewComponent', () => {
         },
       ])
     );
-    storeService.getProducts.mockReturnValue(
+    storeService.getConfiguredProducts.mockReturnValue(
       of([
         {
           id: 'prod-1',
@@ -364,7 +364,7 @@ describe('StoreOverviewComponent', () => {
   });
 
   it('shows the page header and an error with Retry when the load fails', () => {
-    storeService.getProducts.mockReturnValue(
+    storeService.getConfiguredProducts.mockReturnValue(
       throwError(() => new Error('boom'))
     );
     const fixture = TestBed.createComponent(StoreOverviewComponent);
@@ -375,7 +375,7 @@ describe('StoreOverviewComponent', () => {
     expect(fixture.componentInstance.loadError).toBeTruthy();
     expect(el.querySelector('ot-owner-state[kind="error"]')).toBeTruthy();
 
-    storeService.getProducts.mockReturnValue(of([]));
+    storeService.getConfiguredProducts.mockReturnValue(of([]));
     (
       el.querySelector(
         'ot-owner-state[kind="error"] .owner-state__button'

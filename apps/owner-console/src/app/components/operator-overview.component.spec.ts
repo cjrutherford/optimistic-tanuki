@@ -57,7 +57,7 @@ describe('OperatorOverviewComponent', () => {
         {
           provide: StoreService,
           useValue: {
-            getProducts: jest.fn().mockReturnValue(
+            getConfiguredProducts: jest.fn().mockReturnValue(
               of([
                 {
                   id: 'product-1',
@@ -222,13 +222,13 @@ describe('OperatorOverviewComponent', () => {
     };
     const store = TestBed.inject(StoreService) as unknown as {
       getOrders: jest.Mock;
-      getProducts: jest.Mock;
+      getConfiguredProducts: jest.Mock;
     };
     store.getOrders.mockReturnValueOnce(throwError(() => new Error('down')));
     const fixture = TestBed.createComponent(OperatorOverviewComponent);
     fixture.detectChanges();
     const usersBefore = users.getProfiles.mock.calls.length;
-    const productsBefore = store.getProducts.mock.calls.length;
+    const productsBefore = store.getConfiguredProducts.mock.calls.length;
     const ordersBefore = store.getOrders.mock.calls.length;
 
     tileFor(fixture.nativeElement, 'Commerce Surfaces')
@@ -240,7 +240,7 @@ describe('OperatorOverviewComponent', () => {
     expect(recovered.textContent).not.toContain('Unavailable');
     expect(recovered.textContent).toContain('1 orders');
     expect(store.getOrders.mock.calls.length).toBe(ordersBefore + 1);
-    expect(store.getProducts.mock.calls.length).toBe(productsBefore);
+    expect(store.getConfiguredProducts.mock.calls.length).toBe(productsBefore);
     expect(users.getProfiles.mock.calls.length).toBe(usersBefore);
   });
 

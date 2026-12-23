@@ -180,6 +180,32 @@ describe('OwnerAttentionService', () => {
     expect(fetchSpy).not.toHaveBeenCalled();
   });
 
+  it('only checks the selected canary town and separates review and listing credentials', async () => {
+    process.env.DIRECTORY_CANARY_TOWNS = 'tifton-ga=' + TOWN;
+    process.env.DIRECTORY_INTERNAL_URL = 'http://directory:3120';
+    process.env.DIRECTORY_OWNER_READ_SECRET = 'o'.repeat(40);
+    process.env.DIRECTORY_CANARY_SECRET = 'c'.repeat(40);
+    fetchSpy.mockImplementation(async () => new Response('{}'));
+    const service = build({});
+    expect((await service.collect({})).chooseTown).toBe(true);
+    expect(
+      fetchSpy.mock.calls.every(([url]) => !String(url).includes('/towns/'))
+    ).toBe(true);
+    fetchSpy.mockClear();
+    await service.collect({ townId: TOWN });
+    const calls = fetchSpy.mock.calls.filter(([url]) =>
+      String(url).includes('/towns/')
+    );
+    expect(calls).toHaveLength(6);
+    for (const [url, init] of calls) {
+      expect(String(url)).toContain(TOWN);
+      const key = String(url).includes('/listing-') ? 'c' : 'o';
+      expect(init?.headers).toEqual({
+        authorization: 'Bearer ' + key.repeat(40),
+      });
+    }
+  });
+
   it('reads a town queue and skips towns with nothing waiting', async () => {
     process.env['DIRECTORY_LOCAL_EVALUATION'] = 'true';
     process.env['DIRECTORY_INTERNAL_URL'] = 'http://directory:3120';

@@ -144,10 +144,10 @@ export class SocialGovernanceComponent implements OnInit {
           scrollToFocused(this.focusId);
         },
         error: (err) => {
-          this.error = describeHttpError(
-            err,
-            'Failed to load moderation reports'
-          );
+          this.error =
+            err?.status === 403
+              ? 'Access denied. Select a community you manage or choose an authorized app report queue.'
+              : describeHttpError(err, 'Failed to load moderation reports');
           this.loadFailed = true;
           this.reportsLoaded = false;
         },
@@ -196,8 +196,11 @@ export class SocialGovernanceComponent implements OnInit {
           };
         }
       },
-      error: () => {
-        this.error = `Failed to load ${productName} app reports`;
+      error: (err) => {
+        this.error =
+          err?.status === 403
+            ? `Your account cannot review ${productName} app reports. Choose a queue you have permission to review.`
+            : `Failed to load ${productName} app reports`;
         this.loadFailed = true;
         this.reportsLoaded = false;
       },

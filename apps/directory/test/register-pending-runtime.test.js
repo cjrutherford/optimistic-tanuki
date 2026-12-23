@@ -85,6 +85,27 @@ test('requires independently supplied complete identity and explicit fence', () 
     DIRECTORY_EXTERNAL_FENCE_ASSERTION: 'fenced',
     DIRECTORY_REGISTER_RUNTIME_IDENTITY: JSON.stringify(id),
   };
+  const canaryEnv = {
+    ...env,
+    DIRECTORY_CANARY_TOWNS: 'test-town=' + town,
+    DIRECTORY_CANARY_SECRET: 'b'.repeat(32),
+    DIRECTORY_OWNER_READ_SECRET: 'c'.repeat(32),
+  };
+  assert.equal(
+    pendingRuntimeConfig(canaryEnv).ownerRead,
+    canaryEnv.DIRECTORY_OWNER_READ_SECRET
+  );
+  for (const patch of [
+    { DIRECTORY_CANARY_TOWNS: '' },
+    { DIRECTORY_OWNER_READ_SECRET: 'short' },
+    { DIRECTORY_OWNER_READ_SECRET: canaryEnv.DIRECTORY_CANARY_SECRET },
+    { DIRECTORY_OWNER_READ_SECRET: env.DIRECTORY_REGISTER_READ_SECRET },
+  ]) {
+    assert.throws(
+      () => pendingRuntimeConfig({ ...canaryEnv, ...patch }),
+      /owner read credential/
+    );
+  }
   assert.deepEqual(pendingRuntimeConfig(env).identity, id);
   assert.equal(
     pendingRuntimeConfig({ ...env, DIRECTORY_BOUNDARY_REVIEW_SECRET: '' })
@@ -1889,10 +1910,12 @@ test('cursors and references minted for one town and query never replay elsewher
 });
 
 test('canary credential can only browse and correct approved towns', async () => {
+  const ownerRead = 'owner-read'.repeat(5);
   const secret = 'canary'.repeat(8);
   const server = pendingServer(
     {
       localListings: async () => ({ listings: [], hasMore: false }),
+      addressReviewList: async () => ({ candidates: [] }),
     },
     undefined,
     undefined,
@@ -1901,7 +1924,8 @@ test('canary credential can only browse and correct approved towns', async () =>
     undefined,
     undefined,
     undefined,
-    { ids: new Set([town]), secret }
+    { ids: new Set([town]), secret },
+    ownerRead
   );
   await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
   try {
@@ -1926,6 +1950,26 @@ test('canary credential can only browse and correct approved towns', async () =>
       assert.equal(await get(id.owner + '/' + suffix), 404);
     }
     assert.notEqual(await get(town + '/address-review-candidates'), 200);
+    assert.equal(
+      await get(town + '/address-review-candidates', ownerRead),
+      200
+    );
+    assert.notEqual(
+      await get(id.owner + '/address-review-candidates', ownerRead),
+      200
+    );
+    assert.notEqual(await get(town + '/listings', ownerRead), 200);
+    for (const [method, path] of [
+      ['POST', '/internal/local-evaluation/towns/' + town + '/business-links'],
+      ['GET', '/internal/public-export/' + town + '?format=csv'],
+      ['GET', '/internal/exports/' + town + '/artifact'],
+    ]) {
+      const reply = await fetch(
+        'http://127.0.0.1:' + server.address().port + path,
+        { method, headers: { authorization: 'Bearer ' + ownerRead } }
+      );
+      assert.ok([401, 404, 503].includes(reply.status));
+    }
     const base = 'http://127.0.0.1:' + server.address().port;
     for (const path of [
       '/internal/public-export/' + town + '?format=csv',

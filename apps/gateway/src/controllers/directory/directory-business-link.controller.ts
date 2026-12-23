@@ -1,3 +1,4 @@
+import { directoryOwnerSecret } from './directory-canary';
 import {
   BadRequestException,
   Body,
@@ -237,7 +238,10 @@ export class DirectoryBusinessLinkController {
     const reviewerId = req.user?.profileId;
     if (!reviewerId || !uuid.test(reviewerId))
       throw new ForbiddenException('Verified reviewer required');
-    const { base, secret } = this.config();
+    const base = process.env.DIRECTORY_INTERNAL_URL?.replace(/\/$/, ''),
+      secret = directoryOwnerSecret(true);
+    if (!base || !secret || Buffer.byteLength(secret) < 32)
+      throw new ServiceUnavailableException('Business link unavailable');
     try {
       const response = await fetch(
         `${base}/internal/local-evaluation/towns/${town}/business-links/${listing}/requests`,
@@ -407,13 +411,8 @@ export class DirectoryBusinessLinkQueueController {
     if (!reviewerId || !uuid.test(reviewerId))
       throw new ForbiddenException('Verified reviewer required');
     const base = process.env.DIRECTORY_INTERNAL_URL,
-      secret = process.env.DIRECTORY_BUSINESS_LINK_SECRET;
-    if (
-      process.env.DIRECTORY_LOCAL_EVALUATION !== 'true' ||
-      !base ||
-      !secret ||
-      Buffer.byteLength(secret) < 32
-    )
+      secret = directoryOwnerSecret(true);
+    if (!base || !secret || Buffer.byteLength(secret) < 32)
       throw new ServiceUnavailableException('Business link unavailable');
     try {
       const response = await fetch(

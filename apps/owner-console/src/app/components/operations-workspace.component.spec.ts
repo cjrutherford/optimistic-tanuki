@@ -67,7 +67,7 @@ describe('OperationsWorkspaceComponent', () => {
         {
           provide: StoreService,
           useValue: {
-            getProducts: jest.fn().mockReturnValue(
+            getConfiguredProducts: jest.fn().mockReturnValue(
               of([
                 {
                   id: 'product-1',

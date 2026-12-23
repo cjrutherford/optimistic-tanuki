@@ -113,6 +113,7 @@ export class CivicOperationsController {
    * digest summarises them, and a week's trend of runs and model calls.
    */
   @Get('operations/pipeline-dashboard')
+  @RequestTimeout(45_000)
   @RequirePermissions('town.configure')
   @ApiOperation({ summary: "Daylight's pipeline dashboard" })
   @ApiResponse({ status: 200, type: PipelineDashboardReply })
@@ -126,7 +127,7 @@ export class CivicOperationsController {
               {}
             )
             // The health report walks every town's sources; give it time.
-            .pipe(timeout(30_000))
+            .pipe(timeout(40_000))
         ),
       };
     } catch {
@@ -294,6 +295,7 @@ export class CivicOperationsController {
    * which town is easiest to flood. `local-hub/density` is the POC's path.
    */
   @Get(['density', 'operations/density'])
+  @RequestTimeout(45_000)
   @RequirePermissions('density.read')
   @ApiOperation({ summary: 'Per-town contributor density' })
   @ApiResponse({ status: 200, type: DensityReply })
@@ -301,7 +303,8 @@ export class CivicOperationsController {
     return {
       data: await this.civic.call<{ rows: TownDensity[] }>(
         CommunityCommands.Density,
-        {}
+        {},
+        40_000
       ),
     };
   }

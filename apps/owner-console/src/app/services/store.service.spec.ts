@@ -60,6 +60,20 @@ describe('StoreService', () => {
   });
 
   describe('products', () => {
+    it('only loads products for the configured catalog', () => {
+      service.getConfiguredProducts().subscribe();
+      httpMock
+        .expectOne('/api/business/site-config')
+        .flush({ config: { serviceCatalog: { catalogId: 'north' } } });
+      httpMock.expectOne('/api/store/products?catalogId=north').flush([]);
+    });
+    it('does not issue an unscoped request without a catalog', () => {
+      const error = jest.fn();
+      service.getConfiguredProducts().subscribe({ error });
+      httpMock.expectOne('/api/business/site-config').flush({ config: {} });
+      expect(error).toHaveBeenCalled();
+      httpMock.expectNone('/api/store/products');
+    });
     it('lists products', () => {
       let result: unknown;
       service.getProducts().subscribe((r) => (result = r));
