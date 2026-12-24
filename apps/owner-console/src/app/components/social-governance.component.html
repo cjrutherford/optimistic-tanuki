@@ -27,19 +27,49 @@
   ></ot-owner-state>
   <div class="error" *ngIf="error && !loadFailed">{{ error }}</div>
 
+  <ot-owner-state
+    *ngIf="restricted"
+    kind="restricted"
+    message="Select a community you manage or open an authorized app queue below."
+  ></ot-owner-state>
   <section class="panel operator-review">
     <div class="panel-heading">
-      <h2>Towne Square app reports</h2>
+      <h2>App reports</h2>
       <p>
-        Review reports about Towne Square listings and sellers. This queue is
-        app-scoped and does not require a community workspace.
+        App queues require a review grant for each product. Community ownership
+        is separate.
       </p>
-      <button class="btn" (click)="loadLocalHubOperatorReports()">
+      <ot-owner-state
+        *ngIf="
+          appAccess['local-hub'] === null ||
+          appAccess['client-interface'] === null
+        "
+        kind="error"
+        message="App review access could not be checked."
+        (retry)="checkApps()"
+      ></ot-owner-state>
+      <ot-owner-state
+        *ngIf="
+          appAccess['local-hub'] === false &&
+          appAccess['client-interface'] === false
+        "
+        kind="restricted"
+        message="Ask an administrator for report review access to the relevant product."
+      ></ot-owner-state>
+      <otui-button
+        *ngIf="appAccess['local-hub']"
+        variant="secondary"
+        (action)="loadLocalHubOperatorReports()"
+      >
         Show Towne Square reports
-      </button>
-      <button class="btn" (click)="loadClientInterfaceOperatorReports()">
+      </otui-button>
+      <otui-button
+        *ngIf="appAccess['client-interface']"
+        variant="secondary"
+        (action)="loadClientInterfaceOperatorReports()"
+      >
         Show Optimistic Tanuki reports
-      </button>
+      </otui-button>
     </div>
   </section>
 
@@ -54,7 +84,7 @@
     [items]="queueItems"
     heading="Community Moderation Queue"
     description="Shared queue items that still require moderation review or follow-through."
-    emptyStateCopy="No moderation work is waiting."
+    emptyStateCopy="No work is waiting in accessible community and forum queues."
   ></app-operator-queue-panel>
 
   <section class="panel" *ngIf="handoffContext">

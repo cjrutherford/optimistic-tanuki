@@ -10,6 +10,7 @@ import {
 } from '@optimistic-tanuki/ui-models';
 
 export type SessionUser = {
+  forumReviewerOnly?: boolean;
   userId: string;
   profileId?: string;
   email?: string;

@@ -308,6 +308,19 @@ describe('ModerationQueueService', () => {
   });
 
   describe('partial failure', () => {
+    it('clears restricted community items without losing forum reports', () => {
+      service.load({ townId: 't1', includeClosed: false });
+      http.expectOne(TAKEDOWN_NOTICES_URL).flush([]);
+      expect(bySource('social')).toHaveLength(1);
+      socialStub.getReports.mockReturnValue(
+        throwError(() => ({ status: 403 }))
+      );
+      service.retry('social');
+      expect(service.states().social.status).toBe('restricted');
+      expect(bySource('social')).toEqual([]);
+      expect(bySource('forum')).toHaveLength(1);
+      expect(service.settled()).toBe(true);
+    });
     it('keeps the other sources and marks the failed one unavailable', () => {
       socialStub.getReports.mockReturnValue(throwError(() => new Error('x')));
       service.load({ townId: null, includeClosed: false });

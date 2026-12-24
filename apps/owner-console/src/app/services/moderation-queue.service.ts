@@ -15,6 +15,7 @@ import {
 import { DirectoryAdminService } from './directory-admin.service';
 import { ForumModerationReport, ForumService } from './forum.service';
 import {
+  CommunityAccessRequired,
   ModerationReport,
   SocialGovernanceService,
 } from './social-governance.service';
@@ -72,7 +73,7 @@ export interface ModerationItem {
 }
 
 export interface SourceState {
-  status: 'idle' | 'loading' | 'ready' | 'unavailable';
+  status: 'idle' | 'loading' | 'ready' | 'unavailable' | 'restricted';
   error?: string;
   /** Lists were cut off at the service's page size, so more may exist. */
   capped: boolean;
@@ -328,7 +329,11 @@ export class ModerationQueueService {
   readonly settled = computed(() =>
     MODERATION_SOURCES.every((source) => {
       const status = this.states()[source].status;
-      return status === 'ready' || status === 'unavailable';
+      return (
+        status === 'restricted' ||
+        status === 'ready' ||
+        status === 'unavailable'
+      );
     })
   );
 
@@ -387,6 +392,19 @@ export class ModerationQueueService {
         },
         error: (error: unknown) => {
           if (run !== this.generation[source]) return;
+          if (
+            source === 'social' &&
+            (error instanceof CommunityAccessRequired ||
+              (error as { status?: number })?.status === 403)
+          ) {
+            this.bySource.update((all) => ({ ...all, social: [] }));
+            this.setState(source, {
+              status: 'restricted',
+              capped: false,
+              failedTowns: [],
+            });
+            return;
+          }
           // Keep what was loaded before; show the source as unavailable, not empty.
           this.setState(source, {
             status: 'unavailable',

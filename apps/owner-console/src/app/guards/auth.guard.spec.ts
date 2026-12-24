@@ -12,6 +12,7 @@ import { authGuard } from './auth.guard';
 
 describe('authGuard', () => {
   const authService = {
+    getSessionUser: jest.fn(),
     isAuthenticated: jest.fn(),
   };
 
@@ -34,6 +35,13 @@ describe('authGuard', () => {
     return TestBed.inject(Router).serializeUrl(result as UrlTree);
   }
 
+  it('redirects a forum reviewer away from all owner dashboard links', () => {
+    authService.isAuthenticated.mockReturnValue(true);
+    authService.getSessionUser.mockReturnValueOnce({ forumReviewerOnly: true });
+    expect(serialize(canActivate('/dashboard/operations'))).toBe(
+      '/forum-review'
+    );
+  });
   it('allows an authenticated owner to continue without redirecting', () => {
     authService.isAuthenticated.mockReturnValue(true);
 

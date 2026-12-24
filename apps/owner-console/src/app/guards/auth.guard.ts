@@ -8,6 +8,11 @@ export const authGuard: CanActivateFn = (_route, state) => {
   const router = inject(Router);
 
   if (authService.isAuthenticated()) {
+    if (
+      authService.getSessionUser?.()?.forumReviewerOnly &&
+      _route.routeConfig?.path !== 'forum-review'
+    )
+      return router.createUrlTree(['/forum-review']);
     return true;
   }
 

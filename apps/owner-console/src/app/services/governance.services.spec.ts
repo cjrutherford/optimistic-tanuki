@@ -120,13 +120,30 @@ describe('governance services', () => {
           '/api/privacy/operator/reports/r1?reviewScope=client-interface'
         )
         .flush({});
-      service.getReports(null).subscribe((rows) => expect(rows).toEqual([]));
+      service
+        .getReports(null)
+        .subscribe({ error: (e) => expect(e.message).toContain('community') });
       service
         .updateReport('r1', { status: 'dismissed' }, null)
         .subscribe({ error: (e) => expect(e.message).toContain('community') });
     });
+    it('excludes inaccessible scopes without fetching reports', () => {
+      const denied = jest.fn();
+      service.getReports().subscribe({ error: denied });
+      httpMock
+        .expectOne('/api/privacy/admin/reports/access?communityId=town')
+        .flush({ allowed: false });
+      expect(denied).toHaveBeenCalled();
+      service.canReviewApp('local-hub').subscribe((v) => expect(v).toBe(false));
+      httpMock
+        .expectOne('/api/privacy/operator/reports/access?reviewScope=local-hub')
+        .flush({ allowed: false });
+    });
     it('lists privacy moderation reports', () => {
       service.getReports().subscribe();
+      httpMock
+        .expectOne('/api/privacy/admin/reports/access?communityId=town')
+        .flush({ allowed: true });
       const req = httpMock.expectOne(
         '/api/privacy/admin/reports?communityId=town'
       );

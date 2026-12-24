@@ -1,6 +1,6 @@
 import { Component, computed, input, output } from '@angular/core';
 
-export type OwnerStateKind = 'loading' | 'empty' | 'error';
+export type OwnerStateKind = 'loading' | 'empty' | 'error' | 'restricted';
 
 /**
  * One component for the three non-data states of a page or panel.
@@ -37,6 +37,8 @@ export class OwnerStateComponent {
         return 'Loading';
       case 'empty':
         return 'Nothing here';
+      case 'restricted':
+        return 'Access required';
       case 'error':
         return 'Unavailable';
     }

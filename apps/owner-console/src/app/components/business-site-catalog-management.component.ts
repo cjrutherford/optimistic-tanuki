@@ -1,3 +1,4 @@
+import { Subscription } from 'rxjs';
 import { CommonModule } from '@angular/common';
 import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
@@ -583,26 +584,7 @@ export class BusinessSiteCatalogManagementComponent implements OnInit {
         );
 
         const catalogId = this.businessSiteConfig().serviceCatalog.catalogId;
-        this.storeService.getProducts(catalogId).subscribe({
-          next: (products) => {
-            this.serviceProducts.set(
-              products.filter(
-                (product) => product.type === 'service' && product.active
-              ) as BusinessStoreProduct[]
-            );
-            this.loadedOnce.set(true);
-            this.loading.set(false);
-          },
-          error: (error) => {
-            this.loadError.set(
-              error?.error?.message ||
-                error?.message ||
-                'Failed to load store service products.'
-            );
-            this.loading.set(false);
-          },
-        });
-
+        this.loadCatalogProducts(catalogId);
         if (this.workspaceSlug) {
           this.storeService.getMyCatalogs(this.workspaceSlug).subscribe({
             next: (catalogs) => this.storeCatalogs.set(catalogs),
@@ -651,6 +633,37 @@ export class BusinessSiteCatalogManagementComponent implements OnInit {
     }));
   }
 
+  private productRead?: Subscription;
+  private loadCatalogProducts(catalogId?: string | null) {
+    this.productRead?.unsubscribe();
+    this.serviceProducts.set([]);
+    if (!catalogId) {
+      this.loadedOnce.set(true);
+      this.loading.set(false);
+      return;
+    }
+    this.loading.set(true);
+    this.productRead = this.storeService.getProducts(catalogId).subscribe({
+      next: (products) => {
+        this.serviceProducts.set(
+          products.filter(
+            (product) => product.type === 'service' && product.active
+          ) as BusinessStoreProduct[]
+        );
+        this.loadedOnce.set(true);
+        this.loading.set(false);
+      },
+      error: (error) => {
+        this.loadError.set(
+          error?.error?.message ||
+            error?.message ||
+            'Failed to load store service products.'
+        );
+        this.loading.set(false);
+      },
+    });
+  }
+
   setStoreCatalog(catalogId: string): void {
     if (!this.canManageCatalog()) {
       return;
@@ -663,6 +676,7 @@ export class BusinessSiteCatalogManagementComponent implements OnInit {
         catalogId: catalogId || null,
       },
     }));
+    this.loadCatalogProducts(catalogId);
   }
 
   isPublishReady(product: BusinessStoreProduct): boolean {

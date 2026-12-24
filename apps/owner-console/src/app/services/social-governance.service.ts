@@ -1,7 +1,15 @@
 import { Injectable } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { TownContextService } from './town-context.service';
-import { Observable, of, throwError } from 'rxjs';
+import { Observable, throwError, switchMap, map } from 'rxjs';
+
+export class CommunityAccessRequired extends Error {
+  constructor() {
+    super(
+      'Select a community you manage with report review access. Forum reports are available separately.'
+    );
+  }
+}
 
 export interface ModerationReport {
   id: string;
@@ -35,14 +43,36 @@ export class SocialGovernanceService {
     return this.towns.selectedId();
   }
 
+  canReviewApp(
+    reviewScope: 'local-hub' | 'client-interface'
+  ): Observable<boolean> {
+    return this.checkAccess('/api/privacy/operator/reports/access', {
+      reviewScope,
+    });
+  }
+
+  private checkAccess(url: string, params: Record<string, string>) {
+    return this.http.get<{ allowed: boolean }>(url, { params }).pipe(
+      map((result) => {
+        if (typeof result?.allowed !== 'boolean')
+          throw new Error('Invalid report access response');
+        return result.allowed;
+      })
+    );
+  }
+
   getReports(
     communityId = this.selectedCommunity
   ): Observable<ModerationReport[]> {
-    return communityId
-      ? this.http.get<ModerationReport[]>(this.API_URL, {
-          params: { communityId },
-        })
-      : of([]);
+    if (!communityId) return throwError(() => new CommunityAccessRequired());
+    const params = { communityId };
+    return this.checkAccess(this.API_URL + '/access', params).pipe(
+      switchMap((allowed) =>
+        allowed
+          ? this.http.get<ModerationReport[]>(this.API_URL, { params })
+          : throwError(() => new CommunityAccessRequired())
+      )
+    );
   }
 
   getLocalHubOperatorReports(): Observable<ModerationReport[]> {

@@ -1,4 +1,11 @@
 import {
+  ArgumentsHost,
+  Catch,
+  ExceptionFilter,
+  ForbiddenException,
+  Header,
+  UseFilters,
+  applyDecorators,
   BadRequestException,
   NotFoundException,
   Controller,
@@ -47,6 +54,42 @@ import { SocialGateway } from '../../../app/social-gateway/social.gateway';
 import { IdentityThrottlerGuard } from '../../learning/identity-throttler.guard';
 import { gatewayWriteLimit } from '../../../app/throttler-config';
 import { Throttle } from '@nestjs/throttler';
+
+// Only the capability endpoints translate a denied guard into a boolean.
+// Report reads and writes always enforce their own guards.
+@Catch(ForbiddenException)
+class ReportAccessDenied implements ExceptionFilter {
+  catch(_error: ForbiddenException, host: ArgumentsHost) {
+    host
+      .switchToHttp()
+      .getResponse()
+      .status(200)
+      .set('Cache-Control', 'private, no-store')
+      .json({ allowed: false });
+  }
+}
+
+function OperatorReportAccess() {
+  return applyDecorators(
+    UseGuards(AuthGuard, PermissionsGuard),
+    OperatorReview(),
+    RequirePermissions('content.report.review')
+  );
+}
+function CommunityReportAccess() {
+  return applyDecorators(
+    WorkspaceContext({
+      kind: 'community',
+      source: 'query',
+      path: 'communityId',
+      ownerConsoleOwned: true,
+      sourceService: 'social',
+      strict: true,
+    }),
+    UseGuards(AuthGuard, WorkspaceContextGuard, PermissionsGuard),
+    RequirePermissions('community.manage')
+  );
+}
 
 export interface BlockUserDto {
   blockedId: string;
@@ -489,17 +532,16 @@ export class PrivacyController {
     );
   }
 
+  @Get('admin/reports/access')
+  @CommunityReportAccess()
+  @UseFilters(ReportAccessDenied)
+  @Header('Cache-Control', 'private, no-store')
+  checkCommunityReportAccess() {
+    return { allowed: true };
+  }
+
   @Get('admin/reports')
-  @WorkspaceContext({
-    kind: 'community',
-    source: 'query',
-    path: 'communityId',
-    ownerConsoleOwned: true,
-    sourceService: 'social',
-    strict: true,
-  })
-  @UseGuards(AuthGuard, WorkspaceContextGuard, PermissionsGuard)
-  @RequirePermissions('community.manage')
+  @CommunityReportAccess()
   @ApiOperation({ summary: 'Get all content reports for moderation review' })
   async getAllReports(
     @Req() request: any,
@@ -519,10 +561,16 @@ export class PrivacyController {
     );
   }
 
+  @Get('operator/reports/access')
+  @OperatorReportAccess()
+  @UseFilters(ReportAccessDenied)
+  @Header('Cache-Control', 'private, no-store')
+  checkOperatorReportAccess() {
+    return { allowed: true };
+  }
+
   @Get('operator/reports')
-  @UseGuards(AuthGuard, PermissionsGuard)
-  @OperatorReview()
-  @RequirePermissions('content.report.review')
+  @OperatorReportAccess()
   @ApiOperation({
     summary: 'List workspace-free reports for the authorized app',
   })

@@ -67,11 +67,30 @@ describe('StoreService', () => {
         .flush({ config: { serviceCatalog: { catalogId: 'north' } } });
       httpMock.expectOne('/api/store/products?catalogId=north').flush([]);
     });
+    it('keeps manual offers independent of optional store setup', () => {
+      const next = jest.fn();
+      service.getConfiguredProducts().subscribe(next);
+      httpMock
+        .expectOne('/api/business/site-config')
+        .flush({ config: { serviceCatalog: { source: 'manual' } } });
+      expect(next).toHaveBeenCalledWith([]);
+    });
     it('does not issue an unscoped request without a catalog', () => {
       const error = jest.fn();
       service.getConfiguredProducts().subscribe({ error });
-      httpMock.expectOne('/api/business/site-config').flush({ config: {} });
+      httpMock
+        .expectOne('/api/business/site-config')
+        .flush({ config: { serviceCatalog: { source: 'store' } } });
       expect(error).toHaveBeenCalled();
+      httpMock.expectNone('/api/store/products');
+    });
+    it('does not fetch public products for an unconfigured private site', () => {
+      const next = jest.fn();
+      service.getConfiguredProducts().subscribe(next);
+      httpMock
+        .expectOne('/api/business/site-config')
+        .flush({ config: null, configId: null });
+      expect(next).toHaveBeenCalledWith([]);
       httpMock.expectNone('/api/store/products');
     });
     it('lists products', () => {

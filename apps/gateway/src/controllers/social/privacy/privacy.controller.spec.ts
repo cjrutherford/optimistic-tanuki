@@ -16,6 +16,25 @@ import {
 import { WORKSPACE_CONTEXT_KEY } from '../../../decorators/workspace-context.decorator';
 
 describe('PrivacyController report workspace scope', () => {
+  it('checks report access under the same permissions and workspace rules as reads', () => {
+    const proto = PrivacyController.prototype;
+    for (const [check, read] of [
+      [proto.checkCommunityReportAccess, proto.getAllReports],
+      [proto.checkOperatorReportAccess, proto.getOperatorReports],
+    ]) {
+      for (const key of [
+        PERMISSIONS_KEY,
+        WORKSPACE_CONTEXT_KEY,
+        'operator-review-scope',
+        '__guards__',
+      ]) {
+        expect(Reflect.getMetadata(key, check)).toEqual(
+          Reflect.getMetadata(key, read)
+        );
+      }
+      expect(Reflect.getMetadata('__exceptionFilters__', read)).toBeUndefined();
+    }
+  });
   it('uses the selected community as the moderator decision permission target', () => {
     expect(
       Reflect.getMetadata(

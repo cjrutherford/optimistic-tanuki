@@ -59,6 +59,11 @@
     Select a town for community reports. Choose All towns to load every town’s
     Directory reports.
   </p>
+  } @if(states().social.status==='restricted'){
+  <ot-owner-state
+    kind="restricted"
+    message="Community reports are excluded. Select a community you manage with report review access."
+  ></ot-owner-state>
   } @if (unavailable().length) {
   <ul class="source-notices" aria-label="Sources that could not be loaded">
     @for (notice of unavailable(); track notice.source) {

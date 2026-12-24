@@ -43,8 +43,10 @@
       <span class="stat-label">Catalog readiness</span>
       <strong>{{ catalogReadinessLabel }}</strong>
       <p>
+        @if(catalogSource==='manual' && !serviceProducts.length){ A store
+        catalog is optional for manual offers. } @else{
         {{ publishReadyServiceProducts.length }} of
-        {{ serviceProducts.length }} service products are publish ready.
+        {{ serviceProducts.length }} service products are publish ready. }
       </p>
     </article>
 

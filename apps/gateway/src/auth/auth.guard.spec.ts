@@ -5,7 +5,7 @@ import {
 } from '@nestjs/common';
 
 import { AuthCommands, RoleCommands } from '@optimistic-tanuki/constants';
-import { AuthGuard } from './auth.guard';
+import { AuthGuard, ConsoleReviewRoute } from './auth.guard';
 import { Reflector } from '@nestjs/core';
 import { of, throwError } from 'rxjs';
 import { JwtService } from '@nestjs/jwt';
@@ -411,6 +411,56 @@ describe('AuthGuard', () => {
         { cmd: RoleCommands.GetUserRoles },
         { profileId: mockUserDetails.profileId, appScope: 'owner-console' }
       );
+    });
+
+    it('requires the restricted role, explicit permission and a marked console handler', async () => {
+      class Routes {
+        @ConsoleReviewRoute() review() {}
+        other() {}
+      }
+      const assignment = {
+        appScope: { name: 'owner-console' },
+        role: {
+          name: 'owner_console_forum_reviewer',
+          permissions: [{ name: 'forum.moderate' }],
+        },
+      };
+      clientProxy.send = jest.fn(() => of({ isValid: true }));
+      permissionsClient.send = jest.fn(() => of([assignment]));
+      (jwtService.verifyAsync as jest.Mock).mockResolvedValue({
+        ...mockUserDetails,
+        appId: 'owner-console',
+      });
+      const request: any = {
+        headers: {
+          authorization: 'Bearer valid-token',
+          'x-ot-appscope': 'owner-console',
+        },
+      };
+      const context = (handler: () => void) =>
+        ({
+          switchToHttp: () => ({ getRequest: () => request }),
+          getHandler: () => handler,
+          getClass: () => Routes,
+        } as unknown as ExecutionContext);
+      await expect(
+        authGuard.canActivate(context(Routes.prototype.other))
+      ).rejects.toThrow(ForbiddenException);
+      await expect(
+        authGuard.canActivate(context(Routes.prototype.review))
+      ).resolves.toBe(true);
+      expect(request.user.forumReviewerOnly).toBe(true);
+      for (const scope of [undefined, 'client-interface', 'global']) {
+        request.headers['x-ot-appscope'] = scope;
+        await expect(
+          authGuard.canActivate(context(Routes.prototype.review))
+        ).rejects.toThrow(ForbiddenException);
+      }
+      request.headers['x-ot-appscope'] = 'owner-console';
+      assignment.role.permissions = [];
+      await expect(
+        authGuard.canActivate(context(Routes.prototype.review))
+      ).rejects.toThrow(ForbiddenException);
     });
 
     it('allows the owner-console role in the owner-console scope', async () => {

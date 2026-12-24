@@ -45,6 +45,14 @@ export const appRoutes: Route[] = [
   },
   { path: 'oauth/callback', component: OAuthCallbackComponent },
   {
+    path: 'forum-review',
+    canActivate: [authGuard],
+    loadComponent: () =>
+      import('./components/forum-review.component').then(
+        (m) => m.ForumReviewComponent
+      ),
+  },
+  {
     path: 'dashboard',
     loadComponent: () =>
       import('./components/dashboard.component').then(

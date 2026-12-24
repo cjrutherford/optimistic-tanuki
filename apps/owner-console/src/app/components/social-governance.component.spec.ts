@@ -14,6 +14,7 @@ import { OperatorQueueService } from '../services/operator-queue.service';
 
 describe('SocialGovernanceComponent', () => {
   const socialGovernanceService = {
+    canReviewApp: jest.fn(() => of(true)),
     getReports: jest.fn(),
     getLocalHubOperatorReports: jest.fn(),
     getClientInterfaceOperatorReports: jest.fn(),

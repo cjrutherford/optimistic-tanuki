@@ -77,7 +77,7 @@ describe('BusinessSiteCatalogManagementComponent', () => {
         configId: 'cfg-1',
         config: {
           features: { store: { enabled: false } },
-          serviceCatalog: { source: 'manual' },
+          serviceCatalog: { source: 'manual', catalogId: 'catalog-north' },
           services: [],
         },
       })
@@ -404,6 +404,16 @@ describe('BusinessSiteCatalogManagementComponent', () => {
     expect(el.querySelector('h1')?.textContent).toContain('Catalog');
     expect(el.textContent).toContain('Catalog mode');
     expect(el.querySelector('ot-owner-state')).toBeNull();
+  });
+
+  it('waits for an explicit selection before loading products for a new site', () => {
+    businessSiteAdminService.getSiteConfig.mockReturnValue(
+      of({ config: null, configId: null })
+    );
+    const component = createComponent().componentInstance;
+    expect(storeService.getProducts).not.toHaveBeenCalled();
+    component.setStoreCatalog('catalog-north');
+    expect(storeService.getProducts).toHaveBeenCalledWith('catalog-north');
   });
 
   it('shows an error with Retry, not an empty catalog, when settings fail to load', () => {

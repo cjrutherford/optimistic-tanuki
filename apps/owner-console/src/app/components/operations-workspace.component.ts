@@ -265,7 +265,7 @@ export class OperationsWorkspaceComponent implements OnInit {
           result.commerce.businessSiteConfig && result.commerce.products
             ? catalogSource === 'store'
               ? `Store-backed business offers are enabled. ${serviceProducts.length} service product(s) are available in the current catalog.`
-              : 'Manual business-site offers are active. Store service products are available, but not currently selected as the public source.'
+              : 'Manual business-site offers are active. A store catalog is optional for manual offers.'
             : 'Catalog data is unavailable. Select a catalog in business site settings or retry.',
         route: '/dashboard/store/business-site',
       };

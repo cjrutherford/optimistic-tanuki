@@ -48,7 +48,7 @@ import {
 } from '@optimistic-tanuki/auth-feature-account-bootstrap';
 
 import { Throttle } from '@nestjs/throttler';
-import { AuthGuard } from '../../auth/auth.guard';
+import { AuthGuard, ConsoleReviewRoute } from '../../auth/auth.guard';
 import { User, UserDetails } from '../../decorators/user.decorator';
 import type {
   AppRegistry,
@@ -513,6 +513,7 @@ export class AuthenticationController {
     }
   }
 
+  @ConsoleReviewRoute()
   @Get('session')
   @Throttle(SESSION_THROTTLE)
   @UseGuards(AuthGuard)
@@ -524,6 +525,7 @@ export class AuthenticationController {
         name: user.name,
         profileId: user.profileId,
         sessionExpiresAt: user.sessionExpiresAt,
+        ...(user.forumReviewerOnly ? { forumReviewerOnly: true } : {}),
       },
     };
   }

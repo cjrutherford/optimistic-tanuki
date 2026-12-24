@@ -12,6 +12,7 @@ import type { ColDef } from '@optimistic-tanuki/ag-grid-ui';
 import {
   OwnerConfirmService,
   OwnerDataTableComponent,
+  OwnerStateComponent,
   OwnerFilterBarComponent,
   OwnerPageHeaderComponent,
 } from '@optimistic-tanuki/owner-page-ui';
@@ -58,6 +59,7 @@ export function ageLabel(iso: string | null, now = Date.now()): string {
   imports: [
     OwnerPageHeaderComponent,
     OwnerFilterBarComponent,
+    OwnerStateComponent,
     OwnerDataTableComponent,
   ],
   templateUrl: './moderation-queue-page.component.html',
@@ -115,9 +117,14 @@ export class ModerationQueuePageComponent implements OnInit {
       (source) => SOURCE_LABELS[source]
     )
   );
-  readonly everySourceDown = computed(() => this.unavailable().length === 4);
+  readonly everySourceDown = computed(
+    () =>
+      this.unavailable().length +
+        Number(this.states().social.status === 'restricted') ===
+      4
+  );
   readonly emptyMessage = computed(() =>
-    this.unavailable().length
+    this.unavailable().length || this.states().social.status === 'restricted'
       ? 'No reports from the sources that loaded.'
       : this.status() === 'open'
       ? 'No open reports. Switch to All to see handled ones.'
