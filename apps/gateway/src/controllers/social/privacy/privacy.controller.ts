@@ -31,7 +31,7 @@ import {
   ReviewScope,
 } from '../../../decorators/appscope.decorator';
 import { firstValueFrom } from 'rxjs';
-import { ApiTags, ApiOperation, ApiResponse } from '@nestjs/swagger';
+import { ApiTags, ApiOperation, ApiResponse, ApiQuery } from '@nestjs/swagger';
 import {
   CommentCommands,
   CommunityCommands,
@@ -536,6 +536,15 @@ export class PrivacyController {
   @CommunityReportAccess()
   @UseFilters(ReportAccessDenied)
   @Header('Cache-Control', 'private, no-store')
+  @ApiQuery({ name: 'communityId', type: String, required: true })
+  @ApiResponse({
+    status: 200,
+    schema: {
+      type: 'object',
+      required: ['allowed'],
+      properties: { allowed: { type: 'boolean' } },
+    },
+  })
   checkCommunityReportAccess() {
     return { allowed: true };
   }
@@ -565,6 +574,19 @@ export class PrivacyController {
   @OperatorReportAccess()
   @UseFilters(ReportAccessDenied)
   @Header('Cache-Control', 'private, no-store')
+  @ApiQuery({
+    name: 'reviewScope',
+    enum: ['local-hub', 'client-interface'],
+    required: true,
+  })
+  @ApiResponse({
+    status: 200,
+    schema: {
+      type: 'object',
+      required: ['allowed'],
+      properties: { allowed: { type: 'boolean' } },
+    },
+  })
   checkOperatorReportAccess() {
     return { allowed: true };
   }

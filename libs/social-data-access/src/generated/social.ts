@@ -884,6 +884,30 @@ export type SearchControllerGetSearchHistoryParams = {
   limit?: number;
 };
 
+export type PrivacyControllerCheckCommunityReportAccessParams = {
+  communityId: string;
+};
+
+export type PrivacyControllerCheckCommunityReportAccess200 = {
+  allowed: boolean;
+};
+
+export type PrivacyControllerCheckOperatorReportAccessParams = {
+  reviewScope: PrivacyControllerCheckOperatorReportAccessReviewScope;
+};
+
+export type PrivacyControllerCheckOperatorReportAccessReviewScope =
+  (typeof PrivacyControllerCheckOperatorReportAccessReviewScope)[keyof typeof PrivacyControllerCheckOperatorReportAccessReviewScope];
+
+export const PrivacyControllerCheckOperatorReportAccessReviewScope = {
+  'local-hub': 'local-hub',
+  'client-interface': 'client-interface',
+} as const;
+
+export type PrivacyControllerCheckOperatorReportAccess200 = {
+  allowed: boolean;
+};
+
 export type ActivityControllerGetActivityParams = {
   type?: string;
   limit?: number;
@@ -6245,6 +6269,58 @@ export class OptomisitcTanukiAPIService {
     });
   }
 
+  privacyControllerCheckCommunityReportAccess<
+    TData = PrivacyControllerCheckCommunityReportAccess200
+  >(
+    params: PrivacyControllerCheckCommunityReportAccessParams,
+    options?: HttpClientBodyOptions
+  ): Observable<TData>;
+  privacyControllerCheckCommunityReportAccess<
+    TData = PrivacyControllerCheckCommunityReportAccess200
+  >(
+    params: PrivacyControllerCheckCommunityReportAccessParams,
+    options?: HttpClientEventOptions
+  ): Observable<HttpEvent<TData>>;
+  privacyControllerCheckCommunityReportAccess<
+    TData = PrivacyControllerCheckCommunityReportAccess200
+  >(
+    params: PrivacyControllerCheckCommunityReportAccessParams,
+    options?: HttpClientResponseOptions
+  ): Observable<AngularHttpResponse<TData>>;
+  privacyControllerCheckCommunityReportAccess<
+    TData = PrivacyControllerCheckCommunityReportAccess200
+  >(
+    params: PrivacyControllerCheckCommunityReportAccessParams,
+    options?: HttpClientObserveOptions
+  ): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
+    const filteredParams = filterParams(
+      { ...params, ...options?.params },
+      new Set<string>([])
+    );
+
+    if (options?.observe === 'events') {
+      return this.http.get<TData>(`/api/privacy/admin/reports/access`, {
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'events',
+        params: filteredParams,
+      });
+    }
+
+    if (options?.observe === 'response') {
+      return this.http.get<TData>(`/api/privacy/admin/reports/access`, {
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'response',
+        params: filteredParams,
+      });
+    }
+
+    return this.http.get<TData>(`/api/privacy/admin/reports/access`, {
+      ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+      observe: 'body',
+      params: filteredParams,
+    });
+  }
+
   /**
    * @summary Get all content reports for moderation review
    */
@@ -6277,6 +6353,58 @@ export class OptomisitcTanukiAPIService {
     return this.http.get<TData>(`/api/privacy/admin/reports`, {
       ...(options as Omit<NonNullable<typeof options>, 'observe'>),
       observe: 'body',
+    });
+  }
+
+  privacyControllerCheckOperatorReportAccess<
+    TData = PrivacyControllerCheckOperatorReportAccess200
+  >(
+    params: PrivacyControllerCheckOperatorReportAccessParams,
+    options?: HttpClientBodyOptions
+  ): Observable<TData>;
+  privacyControllerCheckOperatorReportAccess<
+    TData = PrivacyControllerCheckOperatorReportAccess200
+  >(
+    params: PrivacyControllerCheckOperatorReportAccessParams,
+    options?: HttpClientEventOptions
+  ): Observable<HttpEvent<TData>>;
+  privacyControllerCheckOperatorReportAccess<
+    TData = PrivacyControllerCheckOperatorReportAccess200
+  >(
+    params: PrivacyControllerCheckOperatorReportAccessParams,
+    options?: HttpClientResponseOptions
+  ): Observable<AngularHttpResponse<TData>>;
+  privacyControllerCheckOperatorReportAccess<
+    TData = PrivacyControllerCheckOperatorReportAccess200
+  >(
+    params: PrivacyControllerCheckOperatorReportAccessParams,
+    options?: HttpClientObserveOptions
+  ): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
+    const filteredParams = filterParams(
+      { ...params, ...options?.params },
+      new Set<string>([])
+    );
+
+    if (options?.observe === 'events') {
+      return this.http.get<TData>(`/api/privacy/operator/reports/access`, {
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'events',
+        params: filteredParams,
+      });
+    }
+
+    if (options?.observe === 'response') {
+      return this.http.get<TData>(`/api/privacy/operator/reports/access`, {
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'response',
+        params: filteredParams,
+      });
+    }
+
+    return this.http.get<TData>(`/api/privacy/operator/reports/access`, {
+      ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+      observe: 'body',
+      params: filteredParams,
     });
   }
 
