@@ -439,6 +439,51 @@ describe('LoginAccountBootstrapService', () => {
     expect(result).toEqual({ code: 0, data: { token: 'jwt' } });
   });
 
+  it('signs in a scoped forum reviewer without assigning owner privileges', async () => {
+    const auth = {
+      send: jest
+        .fn()
+        .mockReturnValueOnce(of('user-1'))
+        .mockReturnValueOnce(of({ code: 0 })),
+    };
+    const profiles = {
+      send: jest.fn(() =>
+        of([{ userId: 'user-1', id: 'global-profile', appScope: 'global' }])
+      ),
+    };
+    const roles = {
+      send: jest
+        .fn()
+        .mockReturnValueOnce(
+          of([
+            {
+              appScope: { name: 'owner-console' },
+              role: {
+                name: 'owner_console_forum_reviewer',
+                permissions: [{ name: 'forum.moderate' }],
+              },
+            },
+          ])
+        )
+        .mockReturnValueOnce(of([])),
+    };
+    const init = { processNow: jest.fn() };
+    const service = new LoginAccountBootstrapService(
+      auth as any,
+      profiles as any,
+      roles as any,
+      init as any
+    );
+    await service.login(
+      { email: 'review@example.test', password: 'secret' },
+      'owner-console'
+    );
+    expect(init.processNow).not.toHaveBeenCalled();
+    expect(auth.send).toHaveBeenLastCalledWith(
+      { cmd: AuthCommands.Login },
+      expect.objectContaining({ profileId: 'global-profile' })
+    );
+  });
   it('maps owner-console login to the global app scope', async () => {
     const authClient = {
       send: jest

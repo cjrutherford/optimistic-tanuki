@@ -1,6 +1,6 @@
 import { Injectable } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
-import { Observable, map, switchMap, throwError } from 'rxjs';
+import { Observable, of, map, switchMap, throwError } from 'rxjs';
 import { BusinessSiteAdminService } from './business-site-admin.service';
 import { OptomisitcTanukiAPIService } from '@optimistic-tanuki/store-data-access';
 import {
@@ -109,9 +109,13 @@ export class StoreService {
   getConfiguredProducts(): Observable<Product[]> {
     return this.businessSiteAdminService.getSiteConfig().pipe(
       switchMap((response) => {
-        const catalogId = response.config?.serviceCatalog?.catalogId;
+        const catalog = response.config?.serviceCatalog;
+        const catalogId = catalog?.catalogId;
         return catalogId
           ? this.getProducts(catalogId)
+          : (response.config === null && response.configId === null) ||
+            (response.config && (catalog?.source ?? 'manual') === 'manual')
+          ? of([])
           : throwError(
               () =>
                 new Error('Select a store catalog in business site settings.')

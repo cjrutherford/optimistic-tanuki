@@ -8,6 +8,7 @@ import { BusinessSiteAdminService } from './business-site-admin.service';
 import { ContactLeadsService } from './contact-leads.service';
 import { ForumModerationReport, ForumService } from './forum.service';
 import {
+  CommunityAccessRequired,
   ModerationReport,
   SocialGovernanceService,
 } from './social-governance.service';
@@ -22,7 +23,9 @@ export type OperatorQueueDomain =
 
 export type OperatorQueueSeverity = 'high' | 'medium' | 'low';
 
-type SourceResult<T> = { ok: true; data: T } | { ok: false };
+type SourceResult<T> =
+  | { ok: true; data: T }
+  | { ok: false; restricted: boolean };
 
 export interface OperatorQueueItem {
   id: string;
@@ -122,10 +125,11 @@ export class OperatorQueueService {
           this.createModerationItem(
             social,
             forum,
-            !data.socialReports.ok || !data.forumReports.ok
+            (!data.socialReports.ok && !data.socialReports.restricted) ||
+              !data.forumReports.ok
           )
         );
-        if (!data.socialReports.ok) {
+        if (!data.socialReports.ok && !data.socialReports.restricted) {
           items.push(
             this.unavailable(
               'community-social-reports',
@@ -203,7 +207,12 @@ export class OperatorQueueService {
   private settle<T>(source: Observable<T>): Observable<SourceResult<T>> {
     return source.pipe(
       map((data): SourceResult<T> => ({ ok: true, data })),
-      catchError(() => of<SourceResult<T>>({ ok: false }))
+      catchError((error) =>
+        of<SourceResult<T>>({
+          ok: false,
+          restricted: error instanceof CommunityAccessRequired,
+        })
+      )
     );
   }
 
@@ -340,10 +349,12 @@ export class OperatorQueueService {
       title: 'Moderation reports pending review',
       detail: `${total} moderation report${total === 1 ? '' : 's'} are ${
         partial ? 'known to be ' : ''
-      }waiting across social and forum governance${
+      }waiting in accessible moderation queues${
         partial ? '; another source could not be read' : ''
       }.`,
-      route: '/dashboard/social-governance',
+      route: pendingSocial.length
+        ? '/dashboard/social-governance'
+        : '/dashboard/forum-governance',
       status: 'pending',
       sourceTimestamp: this.getEarliestTimestamp([
         ...pendingSocial.map((report) => report.createdAt),

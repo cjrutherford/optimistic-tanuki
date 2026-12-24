@@ -286,7 +286,18 @@ export class LoginAccountBootstrapService {
         allowedRoleNames.has(assignment.role?.name || '')
       );
 
-      if (!hasOwnerConsoleAccess) {
+      const restricted =
+        Array.isArray(ownerConsoleRoles) &&
+        ownerConsoleRoles.some(
+          (assignment) =>
+            assignment?.appScope?.name === 'owner-console' &&
+            assignment?.role?.name === 'owner_console_forum_reviewer' &&
+            !assignment.targetId &&
+            assignment.role.permissions?.some(
+              (p: { name: string }) => p.name === 'forum.moderate'
+            )
+        );
+      if (!hasOwnerConsoleAccess && !restricted) {
         // A 403, not a bare Error: the gateway passes HttpExceptions through,
         // so the console can tell "not an owner" from a failed sign-in.
         throw new ForbiddenException({
@@ -299,7 +310,7 @@ export class LoginAccountBootstrapService {
       const hasOwnerConsoleRole = (
         (ownerConsoleRoles ?? []) as Array<{ role?: { name?: string } }>
       ).some((assignment) => assignment.role?.name === 'owner_console_owner');
-      if (!hasOwnerConsoleRole) {
+      if (hasOwnerConsoleAccess && !hasOwnerConsoleRole) {
         await this.roleInit.processNow(
           new RoleInitBuilder()
             .setScopeName('owner-console')

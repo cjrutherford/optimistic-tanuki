@@ -406,6 +406,18 @@ describe('ForumController', () => {
     );
   });
 
+  it('rejects dismissal by a limited reviewer before forwarding', async () => {
+    await expect(
+      (forumController as any).updateForumReportStatus(
+        'r',
+        { status: 'dismissed' },
+        { forumReviewerOnly: true },
+        'owner-console'
+      )
+    ).rejects.toMatchObject({ status: 403 });
+    expect(forumClient.send).not.toHaveBeenCalled();
+  });
+
   it('rejects unsupported moderation values before forwarding them', async () => {
     await expect(
       (forumController as any).updateForumReportStatus(

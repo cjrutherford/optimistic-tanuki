@@ -283,6 +283,11 @@
       "appScope": "owner-console"
     },
     {
+      "name": "owner_console_forum_reviewer",
+      "description": "Review forum reports in the restricted Owner Console",
+      "appScope": "owner-console"
+    },
+    {
       "name": "owner_console_owner",
       "description": "Owner with full admin rights in owner console",
       "appScope": "owner-console"
@@ -4366,6 +4371,11 @@
       "role": "social_user",
       "permission": "social.comment.create",
       "permissionAppScope": "social"
+    },
+    {
+      "role": "owner_console_forum_reviewer",
+      "permission": "forum.moderate",
+      "permissionAppScope": "owner-console"
     },
     {
       "role": "owner_console_owner",

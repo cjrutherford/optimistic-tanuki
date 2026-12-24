@@ -1,4 +1,5 @@
-import { Subscription } from 'rxjs';
+import { Subscription, catchError, of } from 'rxjs';
+import { ButtonComponent } from '@optimistic-tanuki/common-ui';
 import { CommonModule } from '@angular/common';
 import { Component, OnInit, inject } from '@angular/core';
 import { FormsModule } from '@angular/forms';
@@ -9,6 +10,7 @@ import {
   OwnerStateComponent,
 } from '@optimistic-tanuki/owner-page-ui';
 import {
+  CommunityAccessRequired,
   ModerationReport,
   SocialGovernanceService,
 } from '../services/social-governance.service';
@@ -25,6 +27,7 @@ import { describeHttpError } from '../services/describe-http-error';
   standalone: true,
   imports: [
     CommonModule,
+    ButtonComponent,
     FormsModule,
     OperatorQueuePanelComponent,
     OwnerPageHeaderComponent,
@@ -77,9 +80,23 @@ export class SocialGovernanceComponent implements OnInit {
 
   ngOnInit(): void {
     this.focusId = this.route.snapshot.queryParamMap.get('focus');
+    this.checkApps();
     this.loadHandoffContext();
     this.loadReports();
     this.loadQueue();
+  }
+
+  restricted = false;
+  appAccess: Partial<Record<'local-hub' | 'client-interface', boolean | null>> =
+    {};
+  checkApps() {
+    for (const scope of ['local-hub', 'client-interface'] as const) {
+      this.appAccess[scope] = undefined;
+      this.socialGovernanceService
+        .canReviewApp(scope)
+        .pipe(catchError(() => of(null)))
+        .subscribe((allowed) => (this.appAccess[scope] = allowed));
+    }
   }
 
   loadHandoffContext(): void {
@@ -116,6 +133,7 @@ export class SocialGovernanceComponent implements OnInit {
   private resetReports() {
     this.reportLoad?.unsubscribe();
     this.reports = [];
+    this.restricted = false;
     this.reportsLoaded = false;
     this.reportDrafts = {};
   }
@@ -144,6 +162,10 @@ export class SocialGovernanceComponent implements OnInit {
           scrollToFocused(this.focusId);
         },
         error: (err) => {
+          if (err instanceof CommunityAccessRequired) {
+            this.restricted = true;
+            return;
+          }
           this.error =
             err?.status === 403
               ? 'Access denied. Select a community you manage or choose an authorized app report queue.'

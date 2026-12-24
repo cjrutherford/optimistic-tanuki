@@ -8,7 +8,10 @@ import {
   OperatorQueueItem,
   OperatorQueueService,
 } from './operator-queue.service';
-import { SocialGovernanceService } from './social-governance.service';
+import {
+  SocialGovernanceService,
+  CommunityAccessRequired,
+} from './social-governance.service';
 import { StoreService } from './store.service';
 
 interface Fetchers {
@@ -100,6 +103,20 @@ describe('OperatorQueueService', () => {
     expect(kinds).toContain('source-unavailable');
   });
 
+  it('routes forum work directly when community review is restricted', () => {
+    f.getSocial.mockReturnValue(
+      throwError(() => new CommunityAccessRequired())
+    );
+    f.getForum.mockReturnValue(
+      of([{ status: 'pending', createdAt: '2026-01-01' }])
+    );
+    expect(queue()).toEqual([
+      expect.objectContaining({
+        route: '/dashboard/forum-governance',
+        status: 'pending',
+      }),
+    ]);
+  });
   it('reports social and forum failures separately and flags a partial count', () => {
     f.getSocial.mockReturnValue(throwError(() => new Error('x')));
     f.getForum.mockReturnValue(

@@ -33,6 +33,7 @@ export declare type UserDetails = {
   userId: string;
   profileId: string;
   appId?: string;
+  forumReviewerOnly?: boolean;
   emailVerified?: boolean;
   sessionExpiresAt?: string;
 };

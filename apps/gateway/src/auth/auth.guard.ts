@@ -2,6 +2,7 @@ import { verifySessionToken, sessionCookieOptions } from './session-policy';
 import { isRollingSessionApp } from '@optimistic-tanuki/models';
 import {
   CanActivate,
+  SetMetadata,
   ForbiddenException,
   ExecutionContext,
   Inject,
@@ -23,6 +24,9 @@ import { IS_PUBLIC_KEY } from '../decorators/public.decorator';
 import type { AppRegistry } from '@optimistic-tanuki/app-registry-backend';
 import { GATEWAY_APP_REGISTRY } from '../controllers/registry/registry.tokens';
 
+const REVIEW_ROUTE = Symbol('console forum review');
+export const ConsoleReviewRoute = () => SetMetadata(REVIEW_ROUTE, true);
+
 @Injectable()
 export class AuthGuard implements CanActivate {
   constructor(
@@ -37,9 +41,17 @@ export class AuthGuard implements CanActivate {
 
   private async assertPrivilegedScopeAccess(
     appScope: unknown,
-    profileId: string | undefined
+    profileId: string | undefined,
+    context: ExecutionContext,
+    user: UserDetails
   ): Promise<void> {
-    const scope = Array.isArray(appScope) ? appScope[0] : appScope;
+    const requestedScope = Array.isArray(appScope) ? appScope[0] : appScope;
+    // A console session must still pass its console role gate when a caller
+    // omits or changes the client-supplied scope header.
+    const scope =
+      user.appId === 'owner-console' && requestedScope !== 'global'
+        ? 'owner-console'
+        : requestedScope;
     if (scope !== 'owner-console' && scope !== 'global') {
       return;
     }
@@ -51,7 +63,11 @@ export class AuthGuard implements CanActivate {
     }
 
     const roleScope = scope === 'owner-console' ? 'owner-console' : 'global';
-    let roles: Array<{ role?: { name?: string } }>;
+    let roles: Array<{
+      appScope?: { name: string };
+      targetId?: string;
+      role?: { name?: string; permissions?: Array<{ name: string }> };
+    }>;
 
     try {
       roles = (await firstValueFrom(
@@ -77,6 +93,22 @@ export class AuthGuard implements CanActivate {
         allowedRoleNames.has(assignment.role?.name || '')
       )
     ) {
+      if (
+        appScope === 'owner-console' &&
+        user.appId === 'owner-console' &&
+        this.reflector.get<boolean>(REVIEW_ROUTE, context.getHandler()) ===
+          true &&
+        roles?.some(
+          (a) =>
+            a.appScope?.name === 'owner-console' &&
+            a.role?.name === 'owner_console_forum_reviewer' &&
+            !a.targetId &&
+            a.role.permissions?.some((p) => p.name === 'forum.moderate')
+        )
+      ) {
+        user.forumReviewerOnly = true;
+        return;
+      }
       throw new ForbiddenException(
         'This account is not authorized for Owner Console access.'
       );
@@ -281,7 +313,9 @@ export class AuthGuard implements CanActivate {
 
     await this.assertPrivilegedScopeAccess(
       request.headers['x-ot-appscope'],
-      request.user.profileId
+      request.user.profileId,
+      context,
+      request.user
     );
 
     if (

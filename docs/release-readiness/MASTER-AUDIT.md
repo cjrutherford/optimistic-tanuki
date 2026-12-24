@@ -1,5 +1,9 @@
 # Optimistic Tanuki, Towne Square and Forge of Will Public Release Readiness Audit
 
+**December 24 follow-up · VERIFY.** [Scoped operator access and private commerce](findings/RC-1-2026-12-24.md#follow-up-after-the-owner-paused-availability-testing) are provisioned. The owner paused availability testing. The remaining live check is the deployed Owner Console with separate owner and reviewer sessions, including denial of owner operations to the reviewer.
+
+**December 24 UTC · NO-GO.** The [#348 rollout and live operator review](findings/RC-1-2026-12-24.md) verified Daylight and the moderation selector. All checks during rollout and recovery passed. The pre-switch outage affected the proxy path while local endpoints stayed up. Social review access, independent moderator coverage and commerce setup remain open.
+
 **December 23 · NO-GO.** The [#347 rollout](findings/RC-1-2026-12-23.md#december-23-rollout-of-347) verified all 258 Directory reads and restored the owner queues. Public availability probes recorded 19 failures during rollout and 19 in recovery. The Daylight dashboard, catalog configuration, social review access and a separate moderator journey remain open. The owner’s release conditions remain unmet. Log verification is deferred to April 2027, deletion remains fenced, controlled support awaits recruitment and independent recovery is paused.
 
 **December 22 follow-up · NO-GO.** The [three-product review](findings/RC-1-2026-12-22.md) found 80 populated towns, a repeated acquisition defect, six mobile overflow observations and a production account lifecycle blocker. Repairs passed targeted isolated checks. Live verification, full parity, operations and owner approval remain open.

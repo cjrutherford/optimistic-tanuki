@@ -5,7 +5,7 @@ import {
   INestApplication,
 } from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
-import { of } from 'rxjs';
+import { of, throwError } from 'rxjs';
 
 import {
   AppointmentCommands,
@@ -415,6 +415,15 @@ describe('TrainerController', () => {
     });
   });
 
+  it('distinguishes a failed owner settings read from an unconfigured site', async () => {
+    const controller = new TrainerController(
+      { send: () => throwError(() => new Error('offline')) } as any,
+      {} as any
+    );
+    await expect(
+      controller.getSiteConfig(undefined, { user: { profileId: 'owner' } })
+    ).rejects.toMatchObject({ status: 503 });
+  });
   it('forwards an undefined profileId for anonymous/forged site-config requests without a slug', async () => {
     const storeClient = {
       send: jest.fn((command: any, payload: any) => {

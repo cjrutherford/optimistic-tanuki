@@ -8,6 +8,7 @@ import {
   HttpException,
   Inject,
   InternalServerErrorException,
+  ServiceUnavailableException,
   NotFoundException,
   Optional,
   Param,
@@ -826,6 +827,10 @@ export class TrainerController {
 
       return result;
     } catch {
+      if (req?.user?.profileId && !slug?.trim())
+        throw new ServiceUnavailableException(
+          'Business site settings could not be loaded'
+        );
       return { configId: null, config: null };
     }
   }

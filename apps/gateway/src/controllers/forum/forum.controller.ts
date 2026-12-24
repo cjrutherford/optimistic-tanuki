@@ -35,7 +35,7 @@ import {
 } from '@optimistic-tanuki/models';
 import { firstValueFrom } from 'rxjs';
 import { ApiTags, ApiOperation, ApiResponse } from '@nestjs/swagger';
-import { AuthGuard } from '../../auth/auth.guard';
+import { AuthGuard, ConsoleReviewRoute } from '../../auth/auth.guard';
 import { User, UserDetails } from '../../decorators/user.decorator';
 import { AppScope } from '../../decorators/appscope.decorator';
 import { PermissionsGuard } from '../../guards/permissions.guard';
@@ -580,6 +580,7 @@ export class ForumController {
   @UseGuards(AuthGuard, PermissionsGuard)
   @ApiTags('forum-moderation')
   @ApiOperation({ summary: 'Get all forum moderation reports' })
+  @ConsoleReviewRoute()
   @Get('admin/reports')
   @RequirePermissions('forum.moderate')
   async getForumReports(@AppScope() appScope: string) {
@@ -592,6 +593,7 @@ export class ForumController {
   @UseGuards(AuthGuard, PermissionsGuard)
   @ApiTags('forum-moderation')
   @ApiOperation({ summary: 'Update a forum moderation report status' })
+  @ConsoleReviewRoute()
   @Put('admin/reports/:id')
   @RequirePermissions('forum.moderate')
   async updateForumReportStatus(
@@ -600,6 +602,13 @@ export class ForumController {
     @User() user: UserDetails,
     @AppScope() appScope: string
   ) {
+    if (
+      user.forumReviewerOnly &&
+      (appScope !== 'owner-console' || dto.status !== 'reviewed')
+    )
+      throw new ForbiddenException(
+        'Forum reviewers can only mark reports reviewed.'
+      );
     if (!REPORT_STATUSES.has(dto.status)) {
       throw new BadRequestException('Unsupported report status.');
     }
