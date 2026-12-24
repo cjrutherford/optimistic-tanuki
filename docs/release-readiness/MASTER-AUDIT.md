@@ -1,6 +1,6 @@
 # Optimistic Tanuki, Towne Square and Forge of Will Public Release Readiness Audit
 
-**December 23 · NO-GO.** [Current release evidence](findings/RC-1-2026-12-23.md#release-review-after-the-authentication-rollout) covers the Authentication rollout, 257 populated towns out of 258 and local fixes awaiting production verification. The owner deferred log verification to April 2027. The original deletion remains fenced. Controlled support is deferred pending recruitment. Independent recovery remains paused. The owner has conditionally approved release after the rollout availability test and Owner Console journeys. These checks remain open.
+**December 23 · NO-GO.** The [#347 rollout](findings/RC-1-2026-12-23.md#december-23-rollout-of-347) verified all 258 Directory reads and restored the owner queues. Public availability probes recorded 19 failures during rollout and 19 in recovery. The Daylight dashboard, catalog configuration, social review access and a separate moderator journey remain open. The owner’s release conditions remain unmet. Log verification is deferred to April 2027, deletion remains fenced, controlled support awaits recruitment and independent recovery is paused.
 
 **December 22 follow-up · NO-GO.** The [three-product review](findings/RC-1-2026-12-22.md) found 80 populated towns, a repeated acquisition defect, six mobile overflow observations and a production account lifecycle blocker. Repairs passed targeted isolated checks. Live verification, full parity, operations and owner approval remain open.
 

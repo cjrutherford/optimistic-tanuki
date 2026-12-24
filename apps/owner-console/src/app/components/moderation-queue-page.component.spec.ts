@@ -131,6 +131,15 @@ describe('ModerationQueuePageComponent', () => {
 
   it('follows the switcher by default and cancels reads on exit', () => {
     expect(component.townChoice()).toBe(FOLLOW_SWITCHER);
+    const select = fixture.nativeElement.querySelector(
+      '.select-filter select'
+    ) as HTMLSelectElement;
+    expect(select.value).toBe(FOLLOW_SWITCHER);
+    select.value = ALL_TOWNS;
+    select.dispatchEvent(new Event('change'));
+    fixture.detectChanges();
+    expect(component.townChoice()).toBe(ALL_TOWNS);
+    expect(select.value).toBe(ALL_TOWNS);
     fixture.destroy();
     expect(queue.cancelReads).toHaveBeenCalled();
   });

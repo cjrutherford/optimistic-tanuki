@@ -1,4 +1,5 @@
 import {
+  FetchLedgerSchema,
   LlmGenerationSchema,
   type LocalityConfig,
   PipelineRunSchema,
@@ -89,6 +90,60 @@ describe('pipeline health and alerts (P5.2)', () => {
     await ds.getRepository(DaylightAlertSchema).clear();
     await ds.getRepository(PipelineRunSchema).clear();
     await ds.getRepository(LlmGenerationSchema).clear();
+  });
+
+  it('uses the latest attempt per source and skips disabled or unrelated sources', async () => {
+    const at = '2026-10-04T06:00:00.000Z';
+    const sources = ['failed', 'disabled', 'healthy', 'stale'].map(
+      (sourceKey) => ({
+        sourceKey,
+        adapter: 'civicplus',
+        enabled: sourceKey !== 'disabled',
+      })
+    ) as LocalityConfig['sources'];
+    const rows = ds.getRepository(FetchLedgerSchema);
+    await rows.insert([
+      ...['failed', 'disabled', 'unrelated'].map((sourceId) => ({
+        sourceId,
+        url: 'a',
+        lastAttemptAt: at,
+        consecutiveFailures: 3,
+      })),
+      {
+        sourceId: 'healthy',
+        url: 'a',
+        lastAttemptAt: at,
+        lastSuccessAt: at,
+        consecutiveFailures: 0,
+      },
+      {
+        sourceId: 'healthy',
+        url: 'b',
+        lastAttemptAt: '2026-10-01T06:00:00.000Z',
+        consecutiveFailures: 2,
+      },
+      {
+        sourceId: 'stale',
+        url: 'a',
+        lastAttemptAt: at,
+        lastSuccessAt: '2026-09-01T06:00:00.000Z',
+        consecutiveFailures: 0,
+      },
+    ]);
+    const report = await pipelineReport(
+      ds,
+      [
+        { ...town('adel-ga', 'Adel'), cadence: ['daily'], sources },
+        { ...town('tifton-ga', 'Tifton'), cadence: ['daily'], sources: [] },
+      ],
+      new Date(at)
+    );
+    expect(report.towns[0].problems).toMatchObject([
+      { sourceId: 'failed', status: 'failing', consecutiveFailures: 3 },
+      { sourceId: 'stale', status: 'stale', stalenessDays: 33 },
+    ]);
+    expect(report.towns[1].problems).toEqual([]);
+    await rows.clear();
   });
 
   it('says so when there is no locality registry', async () => {

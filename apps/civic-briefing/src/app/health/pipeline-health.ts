@@ -1,6 +1,7 @@
 import { Logger } from '@nestjs/common';
 import {
-  localityHealth,
+  FetchLedgerSchema,
+  healthFromLedger,
   type LocalityConfig,
   type LocalityRegistry,
   PipelineRunSchema,
@@ -47,6 +48,31 @@ export async function pipelineReport(
     checkedAt: now.toISOString(),
     towns: [],
   };
+  // The dashboard needs source freshness only. Avoid rebuilding the entire
+  // locality report (documents, quarantine, stories and agendas) for each town.
+  const sourceIds = [
+    ...new Set(
+      towns.flatMap((town) => town.sources.map((source) => source.sourceKey))
+    ),
+  ];
+  const ledger = sourceIds.length
+    ? await ds
+        .getRepository(FetchLedgerSchema)
+        .createQueryBuilder('ledger')
+        .select([
+          'ledger.sourceId',
+          'ledger.lastAttemptAt',
+          'ledger.lastSuccessAt',
+          'ledger.consecutiveFailures',
+        ])
+        .where('ledger.sourceId = ANY(:sourceIds)', { sourceIds })
+        .distinctOn(['ledger.sourceId'])
+        .orderBy('ledger.sourceId')
+        .addOrderBy('ledger.lastAttemptAt', 'DESC', 'NULLS LAST')
+        .addOrderBy('ledger.id', 'DESC')
+        .getMany()
+    : [];
+  const latest = new Map(ledger.map((row) => [row.sourceId, row]));
   const store = new SourcingStore(ds);
   const requests = ds.getRepository<SourceRequestRow>(SourceRequestSchema);
   for (const town of towns) {
@@ -59,8 +85,21 @@ export async function pipelineReport(
       order: { startedAt: 'DESC', id: 'DESC' },
       take: 1,
     });
-    const health = await localityHealth(ds, town);
-    const problems: PipelineSourceProblem[] = health.sources
+    const problems: PipelineSourceProblem[] = town.sources
+      .map((source) => {
+        const row = latest.get(source.sourceKey);
+        return healthFromLedger({
+          sourceId: source.sourceKey,
+          adapter: source.adapter,
+          enabled: source.enabled !== false,
+          cadence: town.cadence[0] ?? 'daily',
+          timezone: town.timezone,
+          now: report.checkedAt,
+          lastAttemptAt: row?.lastAttemptAt,
+          lastSuccessAt: row?.lastSuccessAt,
+          consecutiveFailures: row?.consecutiveFailures,
+        });
+      })
       .filter(
         (source) =>
           source.enabled &&
