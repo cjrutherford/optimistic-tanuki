@@ -649,6 +649,9 @@ async function createAndUpdateAccount(
 
   const updatedName = `${accountName} Updated`;
   await row.getByRole('button', { name: 'Edit' }).click();
+  // Wait for ngModel to populate the edit form before replacing the selection.
+  const nameInput = page.locator('[name="name"]');
+  await expect(nameInput).toHaveValue(accountName);
 
   await expectResponseOk(
     page,
@@ -656,7 +659,8 @@ async function createAndUpdateAccount(
       /\/api\/finance\/account\/.+/.test(response.url()) &&
       response.request().method() === 'PUT',
     async () => {
-      await page.locator('[name="name"]').fill(updatedName);
+      await nameInput.fill(updatedName);
+      await expect(nameInput).toHaveValue(updatedName);
       await page.getByRole('button', { name: 'Update account' }).click();
     }
   );
