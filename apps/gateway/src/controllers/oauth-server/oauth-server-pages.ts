@@ -20,14 +20,14 @@ const escapeHtml = (value: string): string =>
 const LAYOUT = `
 *{box-sizing:border-box}
 body{margin:0;min-height:100vh;display:grid;place-items:center;background:var(--background);color:var(--foreground);font-family:var(--font-body,system-ui,sans-serif);line-height:1.6;-webkit-font-smoothing:antialiased}
-main{width:min(26rem,100% - 2rem);margin:2rem 0;padding:var(--personality-card-padding,2rem);background:var(--surface);border:var(--personality-border-width,1px) var(--personality-border-style,solid) var(--border);border-radius:var(--personality-card-radius,var(--border-radius-xl));box-shadow:var(--personality-card-shadow,var(--shadow-lg))}
+main{min-width:0;overflow-wrap:anywhere;width:min(26rem,100% - 2rem);margin:2rem 0;padding:var(--personality-card-padding,2rem);background:var(--surface);border:var(--personality-border-width,1px) var(--personality-border-style,solid) var(--border);border-radius:var(--personality-card-radius,var(--border-radius-xl));box-shadow:var(--personality-card-shadow,var(--shadow-lg))}
 .brand{display:flex;align-items:center;gap:var(--spacing-sm);margin:0 0 var(--spacing-lg);font-family:var(--font-heading,var(--font-body));font-weight:var(--personality-font-weight,600);font-size:1.1rem}
 .brand svg,.brand img{width:2.25rem;height:2.25rem;flex:none}
 .brand img{border-radius:22%}
 h1{font-family:var(--font-heading,var(--font-body));font-size:1.6rem;line-height:1.25;margin:0 0 var(--spacing-xs)}
 p{margin:var(--spacing-xs) 0 var(--spacing-md);color:var(--foreground-secondary)}
 label{display:block;margin:var(--spacing-md) 0 var(--spacing-xs);font-weight:700;font-size:.95rem;text-transform:var(--personality-label-text-transform,none);letter-spacing:var(--personality-label-letter-spacing,normal)}
-input,select{width:100%;padding:var(--spacing-sm) var(--spacing-md);font:inherit;color:var(--foreground);background:var(--background);border:max(1px,var(--personality-input-border-width,1px)) solid color-mix(in srgb,var(--foreground) 50%,var(--background));border-radius:var(--personality-input-radius,var(--border-radius-md))}
+input,select{min-width:0;max-width:100%;width:100%;padding:var(--spacing-sm) var(--spacing-md);font:inherit;color:var(--foreground);background:var(--background);border:max(1px,var(--personality-input-border-width,1px)) solid color-mix(in srgb,var(--foreground) 50%,var(--background));border-radius:var(--personality-input-radius,var(--border-radius-md))}
 input:focus-visible,select:focus-visible,button:focus-visible,a:focus-visible{outline:2px solid var(--primary);outline-offset:2px}
 button{margin-top:var(--spacing-lg);width:100%;padding:var(--spacing-sm) var(--spacing-md);font:inherit;font-weight:var(--personality-button-font-weight,700);text-transform:var(--personality-button-text-transform,none);color:var(--primary-foreground);background:var(--primary);border:var(--personality-border-width,1px) solid var(--primary);border-radius:var(--personality-button-radius,var(--border-radius-full));cursor:pointer;transition:var(--personality-transition,none)}
 button:hover{filter:brightness(1.08)}
