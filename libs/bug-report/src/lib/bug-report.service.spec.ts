@@ -56,6 +56,19 @@ describe('BugReportService', () => {
     });
   });
 
+  it('sends the report when the browser cannot render the page colors', async () => {
+    jest
+      .spyOn(TestBed.inject(ScreenshotService), 'capture')
+      .mockRejectedValueOnce(new Error('Unsupported CSS color'));
+    const done = svc.report('login broken');
+    http.expectOne('/api/bug-reports/nonce').flush({ nonce: 'a'.repeat(64) });
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    const post = http.expectOne('/api/bug-reports');
+    expect(post.request.body.screenshotDataUrl).toBe('data:image/jpeg;base64,');
+    post.flush({ id: '1', emailSent: true, issueUrl: null });
+    await expect(done).resolves.toMatchObject({ emailSent: true });
+  });
+
   it('rejects empty description', async () => {
     await expect(svc.report('   ')).rejects.toThrow(/description/i);
   });

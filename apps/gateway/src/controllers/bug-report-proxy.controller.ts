@@ -4,6 +4,8 @@ import {
   Controller,
   Get,
   Headers,
+  HttpException,
+  HttpStatus,
   Ip,
   Post,
 } from '@nestjs/common';
@@ -59,6 +61,12 @@ export class BugReportProxyController {
         body: body === undefined ? undefined : JSON.stringify(body),
       });
       const data = await res.json().catch(() => ({}));
+      if (res.status === HttpStatus.TOO_MANY_REQUESTS) {
+        throw new HttpException(
+          'Please wait a minute before retrying your report.',
+          HttpStatus.TOO_MANY_REQUESTS
+        );
+      }
       if (!res.ok) {
         throw new BadGatewayException(
           (data as { message?: string })?.message || 'Bug-report service error'
@@ -66,7 +74,7 @@ export class BugReportProxyController {
       }
       return data;
     } catch (err) {
-      if (err instanceof BadGatewayException) throw err;
+      if (err instanceof HttpException) throw err;
       throw new BadGatewayException(
         `Bug-report service unavailable: ${
           err instanceof Error ? err.message : String(err)

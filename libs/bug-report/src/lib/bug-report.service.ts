@@ -33,7 +33,10 @@ export class BugReportService {
     const nonce = await firstValueFrom(
       this.http.get<BugReportNonceResponse>(`${baseUrl}/api/bug-reports/nonce`)
     );
-    const screenshotDataUrl = await this.screenshots.capture();
+    // A failed renderer must not discard the report. The API accepts an empty JPEG payload.
+    const screenshotDataUrl = await this.screenshots
+      .capture()
+      .catch(() => 'data:image/jpeg;base64,');
     const payload = {
       nonce: nonce.nonce,
       description: clean,

@@ -4,10 +4,11 @@ describe('ScreenshotService', () => {
   it('returns dataUrl within limit, lowering quality when oversized', async () => {
     let calls = 0;
     const renderer = async () => {
-      calls++;
-      const size = calls === 1 ? 3_000_000 : 100;
       return {
-        toDataURL: () => `data:image/jpeg;base64,${'A'.repeat(size)}`,
+        toDataURL: () =>
+          `data:image/jpeg;base64,${'A'.repeat(
+            ++calls === 1 ? 3_000_000 : 100
+          )}`,
         width: 10,
         height: 10,
       };

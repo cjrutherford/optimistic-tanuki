@@ -42,6 +42,9 @@ describe('BugReportService', () => {
     expect(res.emailSent).toBe(true);
     expect(res.issueUrl).toContain('issues/7');
 
+    expect(email.sendEmail.mock.calls[0][0].subject).not.toContain(
+      'user@example.com'
+    );
     const html = email.sendEmail.mock.calls[0][0].html as string;
     expect(html).not.toContain('user@example.com');
     expect(html).not.toContain('secret123');
@@ -49,6 +52,15 @@ describe('BugReportService', () => {
 
     const body = github.createIssue.mock.calls[0][0].body as string;
     expect(body).not.toContain('user@example.com');
+    const next = await nonces.issue('5.5.5.5');
+    await svc.submit(
+      { ...dto(next.nonce), screenshotDataUrl: 'data:image/jpeg;base64,' },
+      '5.5.5.5'
+    );
+    expect(email.sendEmail.mock.calls[1][0].html).toContain(
+      'Screenshot unavailable'
+    );
+    expect(email.sendEmail.mock.calls[1][0].html).not.toContain('<img');
   });
 
   it('rejects origin not on allowlist (nonce still consumed)', async () => {

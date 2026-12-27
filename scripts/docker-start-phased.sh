@@ -80,7 +80,7 @@ ESSENTIAL_API_SERVICES=(
 FEATURE_SERVICES=(
     finance statocyst sanctuary-sync payments store assets project-planning chat-collector prompt-proxy
     telos-docs-service blogging forum wellness classifieds learning-runner
-    learning-runner-relay learning-service
+    learning-runner-relay learning-service bug-report
 )
 HEAVY_SERVICES=(
     ai-orchestration lead-tracker video-transcoder-worker videos
