@@ -1,5 +1,7 @@
 # Optimistic Tanuki, Towne Square and Forge of Will Public Release Readiness Audit
 
+**December 27 · 1.0.1 candidate.** The [E2E skip review](../audits/2026-12-27-release-e2e.md) records the additional required privacy, account, recovery, messaging and safety checks. Verify the merged commit before tagging.
+
 **December 24 follow-up · VERIFY.** [Scoped operator access and private commerce](findings/RC-1-2026-12-24.md#follow-up-after-the-owner-paused-availability-testing) are provisioned. The owner paused availability testing. The remaining live check is the deployed Owner Console with separate owner and reviewer sessions, including denial of owner operations to the reviewer.
 
 **December 24 UTC · NO-GO.** The [#348 rollout and live operator review](findings/RC-1-2026-12-24.md) verified Daylight and the moderation selector. All checks during rollout and recovery passed. The pre-switch outage affected the proxy path while local endpoints stayed up. Social review access, independent moderator coverage and commerce setup remain open.

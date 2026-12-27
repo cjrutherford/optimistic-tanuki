@@ -1,8 +1,9 @@
 /** Private D27 process harness. Boots production modules; never installs successful
  * fake owner handlers or connects to the shared development databases. */
 import 'reflect-metadata';
+import { createServer } from 'node:http';
 import { createRequire } from 'node:module';
-import { readFileSync, realpathSync, statSync } from 'node:fs';
+import { mkdirSync, readFileSync, realpathSync, statSync } from 'node:fs';
 import { resolve, relative, sep } from 'node:path';
 import { DataSource, DataSourceOptions } from 'typeorm';
 import { ConfigService } from '@nestjs/config';
@@ -153,6 +154,10 @@ export function d27RegisteredDatabase(fixture: D27WorkerConfig) {
   };
   const config = new ConfigService(synthetic);
   const req = createRequire(resolve('apps', fixture.owner, 'package.json'));
+  // Directory exposes HTTP handlers backed by SQL, not a Nest module.
+  if (fixture.owner === 'directory') {
+    return { config, options: { type: 'postgres' } as DataSourceOptions, req };
+  }
   // Use the service's registered entity metadata, with synthetic configuration.
   // Replacing this config module prevents reading private operational YAML.
   let registeredConfig = false;
@@ -226,6 +231,19 @@ async function main() {
   process.env['SERVICE_AUTHENTICATION_PORT'] = String(
     fixture.endpoints['authentication'].port
   );
+  const directory = fixture.endpoints['directory'];
+  process.env[
+    'DIRECTORY_ACCOUNT_LIFECYCLE_URL'
+  ] = `http://${directory.host}:${directory.port}`;
+  process.env['DIRECTORY_ACCOUNT_LIFECYCLE_SECRET'] = createHash('sha256')
+    .update('fixture-directory:' + fixture.proofKey)
+    .digest('hex');
+  if (fixture.owner === 'project-planning') {
+    const photos = resolve(fixture.privateRoot, 'nexus-photos');
+    mkdirSync(photos, { recursive: true, mode: 0o700 });
+    process.env['PROJECT_PLANNING_CUSTODY_PATH'] = photos;
+    process.env['NEXUS_PHOTO_STORAGE_PATH'] = photos;
+  }
   bootPhase = 'metadata';
   const { config, options, req } = d27RegisteredDatabase(fixture);
   const db = new DataSource({
@@ -243,6 +261,39 @@ async function main() {
   } as DataSourceOptions);
   bootPhase = 'database';
   await db.initialize();
+  if (fixture.owner === 'directory') {
+    const { createDirectoryLifecycleHandler } = await import(
+      '../../../directory/src/account-lifecycle-runtime'
+    );
+    const handler = createDirectoryLifecycleHandler(db, {
+      secret: process.env['DIRECTORY_ACCOUNT_LIFECYCLE_SECRET'],
+      authenticationHost: fixture.endpoints['authentication'].host,
+      authenticationPort: fixture.endpoints['authentication'].port,
+      profileHost: fixture.endpoints['profile'].host,
+      profilePort: fixture.endpoints['profile'].port,
+    });
+    const server = createServer(async (request, response) => {
+      if (!(await handler(request, response))) response.writeHead(404).end();
+    });
+    process.on('message', (message: { type?: string }) => {
+      if (message.type === 'close')
+        server.close(async () => {
+          await db.destroy();
+          process.send?.({ type: 'closed', owner: fixture.owner }, () =>
+            process.exit(0)
+          );
+        });
+    });
+    server.listen(fixture.listen.port, fixture.listen.host, () =>
+      process.send?.({
+        type: 'ready',
+        owner: fixture.owner,
+        port: fixture.listen.port,
+        pid: process.pid,
+      })
+    );
+    return;
+  }
   const appModule = req('./src/app/app.module').AppModule;
   let module = Test.createTestingModule({ imports: [appModule] })
     .overrideProvider(ConfigService)
@@ -250,7 +301,7 @@ async function main() {
     .overrideProvider(
       (fixture.owner === 'chat-collector'
         ? 'CHAT_COLLECTOR'
-        : fixture.owner.toUpperCase()) + '_CONNECTION'
+        : fixture.owner.toUpperCase().replace(/-/g, '_')) + '_CONNECTION'
     )
     .useValue(db);
   const clients = [];
@@ -327,6 +378,20 @@ async function main() {
         return;
       }
       if (closing) return;
+      if (fixture.owner === 'assets' && message.type === 'cleanup-pending') {
+        try {
+          const service = compiled.get(req('./src/app/app.service').AppService);
+          const result = await service.cleanupPendingAssets();
+          process.send?.({
+            type: 'result',
+            requestId: message.requestId,
+            result,
+          });
+        } catch {
+          process.send?.({ type: 'failed', requestId: message.requestId });
+        }
+        return;
+      }
       if (
         process.env['R2_RETENTION_CONTROLS'] === '1' &&
         ['retention-sweep', 'retention-status', 'history-prune'].includes(

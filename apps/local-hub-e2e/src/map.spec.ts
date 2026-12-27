@@ -6,8 +6,19 @@ import {
 } from './helpers/local-hub-api';
 
 type CommunityWithCoordinates = LocalHubCommunity & {
+  lat?: unknown;
+  lng?: unknown;
   coordinates?: { lat: number; lng: number };
 };
+
+// Seeded locality responses expose flat coordinates. Older community
+// responses nest them. Preserve missing values as non-renderable.
+function locationOf(c: CommunityWithCoordinates) {
+  return {
+    lat: Number(c.lat ?? c.coordinates?.lat),
+    lng: Number(c.lng ?? c.coordinates?.lng),
+  };
+}
 
 function isRenderableCoordinate(
   coordinates: { lat: number; lng: number } | undefined
@@ -41,20 +52,20 @@ function findNearbyCluster(
   const cities = communities.filter(
     (community) =>
       community.localityType === 'city' &&
-      isRenderableCoordinate(community.coordinates)
+      isRenderableCoordinate(locationOf(community))
   );
 
   for (const city of cities) {
     const nearby = cities.filter(
       (candidate) =>
         candidate.id !== city.id &&
-        haversineMiles(city.coordinates!, candidate.coordinates!) <= 250
+        haversineMiles(locationOf(city), locationOf(candidate)) <= 250
     );
 
     if (nearby.length > 0) {
       return {
-        latitude: city.coordinates!.lat,
-        longitude: city.coordinates!.lng,
+        latitude: locationOf(city).lat,
+        longitude: locationOf(city).lng,
       };
     }
   }
@@ -69,7 +80,7 @@ function findRenderableCommunity(
     (community) =>
       community.localityType !== 'city' &&
       Boolean(community.id && community.slug) &&
-      isRenderableCoordinate(community.coordinates)
+      isRenderableCoordinate(locationOf(community))
   );
 }
 
@@ -122,6 +133,7 @@ test.describe('Map rendering', () => {
     await page.context().setGeolocation(cluster);
     await expectPageLoads(page, '/cities');
     await expect(page.locator('.leaflet-container')).toBeVisible();
+    await page.getByRole('button', { name: 'Use my location' }).click();
 
     await expect(page.locator('.map-marker--user')).toHaveCount(1);
     expect(
@@ -135,19 +147,16 @@ test.describe('Map rendering', () => {
     page,
     request,
   }) => {
-    const communities = (await getCommunities(request)) as Array<
-      CommunityWithCoordinates & { lat?: unknown; lng?: unknown }
-    >;
+    const communities = (await getCommunities(
+      request
+    )) as CommunityWithCoordinates[];
     // Pick a city that can actually be focused: the first city may be a
     // coordinate-less review fixture.
     const city = communities.find(
       (community) =>
         community.localityType === 'city' &&
         Boolean(community.slug) &&
-        isRenderableCoordinate({
-          lat: Number(community.lat ?? community.coordinates?.lat),
-          lng: Number(community.lng ?? community.coordinates?.lng),
-        })
+        isRenderableCoordinate(locationOf(community))
     );
     test.skip(!city?.slug, 'No seeded city with coordinates is available');
 

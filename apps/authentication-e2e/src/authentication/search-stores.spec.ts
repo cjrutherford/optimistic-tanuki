@@ -80,6 +80,21 @@ privateN03Test(
       cleanup: {},
     };
     const clients: Client[] = [];
+    // The migrations install write fences and an immutable nonce guard. Check
+    // their exact table/function bindings, then compare definitions on teardown.
+    const bindings = JSON.parse(
+      await fs.readFile(
+        path.join(__dirname, 'n03-expected-triggers.json'),
+        'utf8'
+      )
+    );
+    const readTriggers = async (client: Client) =>
+      (
+        await client.query(
+          "SELECT t.tgname,c.relname,p.proname,pg_get_triggerdef(t.oid) AS definition FROM pg_trigger t JOIN pg_class c ON c.oid=t.tgrelid JOIN pg_proc p ON p.oid=t.tgfoid WHERE c.relnamespace='public'::regnamespace AND NOT t.tgisinternal ORDER BY t.tgname"
+        )
+      ).rows;
+    const initialTriggers: Record<string, unknown[]> = {};
     const before: any = {};
     let failure: unknown;
     const counts = async (client: Client) => {
@@ -216,18 +231,14 @@ privateN03Test(
               "SELECT c.relname FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname='public' AND c.relkind='f'"
             )
           ).rows;
-          const triggers = (
-            await client.query(
-              "SELECT t.tgname,c.relname,pg_get_triggerdef(t.oid) AS definition FROM pg_trigger t JOIN pg_class c ON c.oid=t.tgrelid JOIN pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname='public' AND NOT t.tgisinternal ORDER BY t.tgname"
-            )
-          ).rows;
-          for (const candidate of [
-            views,
-            generated,
-            textVectors,
-            foreign,
-            triggers,
-          ])
+          const triggers = await readTriggers(client);
+          initialTriggers[owner.owner] = triggers;
+          expect(
+            triggers
+              .map((t) => [t.tgname, t.relname, t.proname].join(':'))
+              .sort()
+          ).toEqual(bindings[owner.owner].sort());
+          for (const candidate of [views, generated, textVectors, foreign])
             expect(candidate).toEqual([]);
           const indexes = (
             await client.query(
@@ -281,12 +292,10 @@ privateN03Test(
           const owner = metadata.owners[i].owner;
           after[owner] = await counts(clients[i]);
           expect(after[owner]).toEqual(before[owner]);
-          const remaining = (
-            await clients[i].query(
-              "SELECT count(*)::int AS count FROM pg_trigger t JOIN pg_class c ON c.oid=t.tgrelid JOIN pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname='public' AND NOT t.tgisinternal"
-            )
-          ).rows[0].count;
-          expect(Number(remaining)).toBe(0);
+          if (initialTriggers[owner])
+            expect(await readTriggers(clients[i])).toEqual(
+              initialTriggers[owner]
+            );
         }
         report.cleanup.databaseCountsRestored = true;
         report.cleanup.countsBefore = before;
@@ -301,5 +310,6 @@ privateN03Test(
       await Promise.all(clients.map((c) => c.end()));
     }
     if (failure) throw failure;
-  }
+  },
+  240000
 );

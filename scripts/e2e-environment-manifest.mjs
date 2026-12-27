@@ -343,6 +343,9 @@ const UI_ENVIRONMENTS = [
       'chat-collector',
       'forum',
       'telos-docs-service',
+      'project-planning',
+      'assets',
+      'clamav',
       'bug-report',
       'oauth-provider',
       'gateway',
@@ -522,6 +525,7 @@ const UI_ENVIRONMENTS = [
       'permissions-seed',
       'social',
       // Creating a community provisions its workspace.
+      'chat-collector',
       'workspace',
       'assets',
       'clamav',

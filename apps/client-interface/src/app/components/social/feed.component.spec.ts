@@ -287,6 +287,29 @@ describe('FeedComponent', () => {
     tick(5001);
   }));
 
+  it('keeps the live copy when the next page overlaps the current feed', () => {
+    const live = {
+      id: 'live',
+      content: 'new',
+      profileId: 'author',
+      visibility: 'public',
+      comments: [],
+      votes: [],
+      attachments: [],
+    } as any;
+    const older = { ...live, id: 'older' };
+    socialFeedData.loadPublicFeed.mockReturnValueOnce(
+      of(Array.from({ length: 20 }, (_, i) => ({ ...live, id: String(i) })))
+    );
+    component.loadPublicFeed();
+    component.posts.set([live]);
+    socialFeedData.loadPublicFeed.mockReturnValueOnce(
+      of([{ ...live, content: 'stale' }, older, older])
+    );
+    component.loadMorePosts();
+    expect(component.posts()).toEqual([live, older]);
+  });
+
   it('keeps a delivered public post when an older public HTTP snapshot resolves later', () => {
     const staleResponse = new Subject<any[]>();
     const queryStarted = jest.fn();

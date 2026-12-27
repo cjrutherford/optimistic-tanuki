@@ -463,7 +463,9 @@ privateN01Test(
           )
         ).rows[0].lastErrorCode
       ).toBe('EXPORT_JOB_CANCELLED');
-      await worker.call('job-finish', { claim });
+      await expect(worker.call('job-finish', { claim })).rejects.toThrow(
+        'EXPORT_JOB_LEASE_LOST'
+      );
       expect(
         (
           await authDb.query(
@@ -482,7 +484,9 @@ privateN01Test(
       ).rejects.toBeDefined();
       await kill(worker);
       worker = await spawnWorker();
-      await worker.call('job-finish', { claim });
+      await expect(worker.call('job-finish', { claim })).rejects.toThrow(
+        'EXPORT_JOB_LEASE_LOST'
+      );
       expect(
         (
           await authDb.query(

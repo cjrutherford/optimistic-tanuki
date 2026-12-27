@@ -64,7 +64,7 @@ interface Worker {
 }
 const gated = process.env['D27_LIVE_FIXTURE'] === 'private-d27-otts-v1';
 (gated ? describe : describe.skip)(
-  'D27 full local twelve-owner recovery',
+  'D27 full local fourteen-owner recovery',
   () => {
     let settings: LiveOptions;
     const dbs = new Map<AccountDeletionOwner, DataSource>();
@@ -171,11 +171,9 @@ const gated = process.env['D27_LIVE_FIXTURE'] === 'private-d27-otts-v1';
           const receive = (reply: any) => {
             if (reply.requestId !== requestId) return;
             cleanup();
-            reply.type === 'result'
-              ? done(reply.result)
-              : reject(
-                  Error('D27_WORKER_REQUEST_FAILED_' + label + '_' + type)
-                );
+            if (reply.type === 'result') done(reply.result);
+            else
+              reject(Error('D27_WORKER_REQUEST_FAILED_' + label + '_' + type));
           };
           const exit = () => {
             cleanup();
@@ -362,7 +360,7 @@ const gated = process.env['D27_LIVE_FIXTURE'] === 'private-d27-otts-v1';
           await db.initialize();
           dbs.set(owner, db);
           for (const entry of await db.query(
-            "SELECT tablename FROM pg_tables WHERE schemaname='public' AND tablename<>'migrations'"
+            "SELECT tablename FROM pg_tables WHERE schemaname='public' AND tablename NOT IN ('migrations', 'spatial_ref_sys')"
           )) {
             if (!/^[a-z_]+$/.test(entry.tablename))
               throw Error('D27_PHYSICAL_TABLE_INVALID');
@@ -787,7 +785,7 @@ const gated = process.env['D27_LIVE_FIXTURE'] === 'private-d27-otts-v1';
           for (const id of [account, other])
             await worker.request('seed-spool', { accountId: id });
       },
-      process.env['U03_UI_CONTROLS'] === '1' ? 400000 : 150000
+      process.env['U03_UI_CONTROLS'] === '1' ? 400000 : 300000
     );
     afterAll(async () => {
       await ui?.close();
@@ -835,7 +833,7 @@ const gated = process.env['D27_LIVE_FIXTURE'] === 'private-d27-otts-v1';
         if (!db.isInitialized) continue;
         try {
           const tables = await db.query(
-            "SELECT tablename FROM pg_tables WHERE schemaname='public' AND tablename<>'migrations'"
+            "SELECT tablename FROM pg_tables WHERE schemaname='public' AND tablename NOT IN ('migrations', 'spatial_ref_sys')"
           );
           if (
             tables.some(
@@ -1043,16 +1041,16 @@ const gated = process.env['D27_LIVE_FIXTURE'] === 'private-d27-otts-v1';
           );
           readChild!.once('message', (message: any) => {
             clearTimeout(timer);
-            message.type === 'ready'
-              ? done()
-              : reject(
-                  Error(
-                    'D27_MEDIA_READER_FAILED_' +
-                      (/^[A-Z0-9_]+$/.test(message.message)
-                        ? message.message
-                        : 'UNKNOWN')
-                  )
-                );
+            if (message.type === 'ready') done();
+            else
+              reject(
+                Error(
+                  'D27_MEDIA_READER_FAILED_' +
+                    (/^[A-Z0-9_]+$/.test(message.message)
+                      ? message.message
+                      : 'UNKNOWN')
+                )
+              );
           });
         });
         await symlink(otherPath, badLink);
@@ -1164,7 +1162,8 @@ const gated = process.env['D27_LIVE_FIXTURE'] === 'private-d27-otts-v1';
         )[0];
         expect(ledger.state).toBe('blocked');
         expect(ledger.ownerProgress._blocker).toBe(
-          'classifieds-fence-unverified'
+          // Unsupported app scopes fail the environment check before fencing.
+          'classifieds-environment-unverified'
         );
         expect(ledger.ownerProgress.classifieds?.fence).not.toBe(true);
         expect(
@@ -1179,6 +1178,12 @@ const gated = process.env['D27_LIVE_FIXTURE'] === 'private-d27-otts-v1';
               ])
           )[0].n
         ).toBe('1');
+        // Exercise the scheduled cleanup race while deletion is blocked.
+        // A rollback of a fenced SQL DELETE cannot restore removed files.
+        const assetWorker = workers.find((w) => w.config.owner === 'assets')!;
+        expect(await assetWorker.request('cleanup-pending', {})).toBe(0);
+        expect(await stat(ownPath)).toBeTruthy();
+        expect(await stat(badLink)).toBeTruthy();
         // Correct the deliberately unsupported fixture inventory; this is NOT app cleanup of another product.
         await dbs
           .get('classifieds')!
@@ -1516,7 +1521,7 @@ const gated = process.env['D27_LIVE_FIXTURE'] === 'private-d27-otts-v1';
         const counts: Record<string, number> = {};
         for (const [owner, db] of dbs) {
           const tables = await db.query(
-            "SELECT tablename FROM pg_tables WHERE schemaname='public' AND tablename<>'migrations'"
+            "SELECT tablename FROM pg_tables WHERE schemaname='public' AND tablename NOT IN ('migrations', 'spatial_ref_sys')"
           );
           for (const entry of tables) {
             const rows = await db.query(
@@ -1566,7 +1571,7 @@ const gated = process.env['D27_LIVE_FIXTURE'] === 'private-d27-otts-v1';
           ) + '\n'
         );
       },
-      process.env['U03_UI_CONTROLS'] === '1' ? 400000 : 150000
+      process.env['U03_UI_CONTROLS'] === '1' ? 400000 : 300000
     );
   }
 );

@@ -1,3 +1,4 @@
+import { ACCOUNT_DELETION_OWNERS } from '@optimistic-tanuki/models';
 import { fork, ChildProcess } from 'node:child_process';
 import { createIsolatedAccountDeletionAuthority } from './account-deletion-authority.fixture';
 import { once } from 'node:events';
@@ -578,20 +579,7 @@ const gated = process.env['D00_PRIVATE_FIXTURE'] === 'd00-private-fixture';
           operationId,
           JSON.stringify(
             Object.fromEntries(
-              [
-                'authentication',
-                'profile',
-                'assets',
-                'videos',
-                'permissions',
-                'social',
-                'forum',
-                'workspace',
-                'app-configurator',
-                'chat-collector',
-                'classifieds',
-                'payments',
-              ].map((owner) => [owner, { fence: true }])
+              ACCOUNT_DELETION_OWNERS.map((owner) => [owner, { fence: true }])
             )
           ),
         ]

@@ -25,6 +25,10 @@ COMPOSE_FILE="e2e/docker-compose.e2e-stack.yaml"
 FALLBACK_TAG="${E2E_FALLBACK_TAG:-$E2E_IMAGE_TAG}"
 
 compose() {
+  if [[ ${E2E_FORGE_LIFECYCLE:-} == true ]]; then
+    docker compose -f "$COMPOSE_FILE" -f e2e/docker-compose.release-lifecycle.yaml --profile forgeofwill --profile local-hub "$@"
+    return
+  fi
   if [ -n "$PROFILE" ]; then
     docker compose -f "$COMPOSE_FILE" --profile "$PROFILE" "$@"
   else

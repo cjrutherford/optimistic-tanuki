@@ -1050,12 +1050,12 @@ test.describe('RR09-I04 OT feed own-post editing', () => {
             fixtureProfileIds.get(fixtureId) === alternateProfile?.id
               ? alternateApi
               : api;
-          if (!cleanupApi) throw new Error('Missing fixture profile session');
-          const cleanupResponse = await cleanupApi.delete(
+          expect(cleanupApi, 'Missing fixture profile session').toBeDefined();
+          const cleanupResponse = await cleanupApi!.delete(
             `${origin}/api/social/post/${fixtureId}`
           );
           expect([200, 204]).toContain(cleanupResponse.status());
-          const readback = await cleanupApi.get(
+          const readback = await cleanupApi!.get(
             `${origin}/api/social/post/${fixtureId}`
           );
           expect(readback.status()).toBe(200);

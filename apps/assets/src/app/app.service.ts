@@ -39,6 +39,13 @@ import { constants as fsConstants } from 'node:fs';
 import { randomUUID } from 'node:crypto';
 import { AssetMediaReadFenceService } from './asset-media-read-fence.service';
 
+// Account deletion marks rows pending before every owner has fenced.
+// Only its coordinator may purge those files after verifying custody.
+const outsideAccountDeletion = `NOT EXISTS (
+  SELECT 1 FROM account_deletion_write_fence f
+  WHERE f.key = ot_deletion_fence_key(asset."profileId"::text, 'profile')
+)`;
+
 @Injectable()
 export class AppService implements OnModuleInit, OnModuleDestroy {
   private cleanupTimer?: NodeJS.Timeout;
@@ -289,7 +296,10 @@ export class AppService implements OnModuleInit, OnModuleDestroy {
               .setLock('pessimistic_write')
               .setOnLocked('skip_locked')
               .where(
-                "(asset.lifecycleState = 'pending-delete' AND (asset.lifecycleRetryAfter IS NULL OR asset.lifecycleRetryAfter <= :now)) OR (asset.lifecycleState = 'pending-upload' AND asset.lifecycleLeaseUntil < :now)",
+                `${outsideAccountDeletion} AND (
+                  (asset.lifecycleState = 'pending-delete' AND (asset.lifecycleRetryAfter IS NULL OR asset.lifecycleRetryAfter <= :now))
+                  OR (asset.lifecycleState = 'pending-upload' AND asset.lifecycleLeaseUntil < :now)
+                )`,
                 { now: new Date() }
               )
               .orderBy('asset.lifecycleRetryAfter', 'ASC', 'NULLS FIRST')
@@ -339,10 +349,14 @@ export class AppService implements OnModuleInit, OnModuleDestroy {
   private async finishPendingDelete(id: string): Promise<boolean> {
     return this.assetRepo.manager.transaction(async (manager) => {
       const repo = manager.getRepository(AssetEntity);
-      const asset = await repo.findOne({
-        where: { id, lifecycleState: 'pending-delete' },
-        lock: { mode: 'pessimistic_write' },
-      });
+      const asset = await repo
+        .createQueryBuilder('asset')
+        .setLock('pessimistic_write')
+        .where(
+          `asset.id = :id AND asset.lifecycleState = 'pending-delete' AND ${outsideAccountDeletion}`,
+          { id }
+        )
+        .getOne();
       if (!asset) return false;
       await this.removeStoredFileIdempotently(asset);
       await repo.delete({ id: asset.id, lifecycleState: 'pending-delete' });

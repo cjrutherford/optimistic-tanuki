@@ -75,6 +75,19 @@ for (const [appId, baseURL] of [
       });
     await page.goto(baseURL + '/login/', { waitUntil: 'domcontentloaded' });
     await expect.poll(() => identity(page)).toBe(a.userId);
+    // Let guards and the initial session restore settle before switching
+    // accounts. A pending startup restore can cancel a simultaneous login.
+    await page.evaluate(async () => {
+      const root = (window as any).ng.getComponent(
+        document.querySelector('app-root')
+      );
+      await root.authState.restoreSession();
+      await Promise.all(
+        ((window as any).getAllAngularTestabilities?.() ?? []).map(
+          (app: any) => new Promise<void>((resolve) => app.whenStable(resolve))
+        )
+      );
+    });
     current = b;
     await page.evaluate(async () => {
       await (window as any).ng

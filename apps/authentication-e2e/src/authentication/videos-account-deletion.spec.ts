@@ -1,3 +1,4 @@
+import { ACCOUNT_DELETION_OWNERS } from '@optimistic-tanuki/models';
 import { randomBytes, randomUUID } from 'node:crypto';
 import { createIsolatedAccountDeletionAuthority } from './account-deletion-authority.fixture';
 import { createServer } from 'node:net';
@@ -372,19 +373,9 @@ const gated = process.env['D00_PRIVATE_FIXTURE'] === 'd00-private-fixture';
       );
       // Fixture-only premise: other owner fence acknowledgements are supplied by D00, not discovered here.
       otherOwnerFences = Object.fromEntries(
-        [
-          'authentication',
-          'profile',
-          'assets',
-          'permissions',
-          'social',
-          'forum',
-          'workspace',
-          'app-configurator',
-          'chat-collector',
-          'classifieds',
-          'payments',
-        ].map((o) => [o, { fence: true }])
+        ACCOUNT_DELETION_OWNERS.filter((owner) => owner !== 'videos').map(
+          (o) => [o, { fence: true }]
+        )
       );
       await authDb.query(
         'UPDATE account_deletion_operations SET "ownerProgress"=$2::jsonb WHERE id=$1',

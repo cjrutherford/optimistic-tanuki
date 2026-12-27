@@ -1,0 +1,85 @@
+# Add to the disposable Forge stack after the mailbox tests. Inherit the
+# protocol settings without using the operator's volumes or local app builds.
+services:
+  authentication:
+    environment:
+      VAULT_STORAGE_KEK: e2e-test-vault-kek-do-not-use-in-production
+      VAULT_STORAGE_KEK_ID: e2e-test
+    extends:
+      { file: docker-compose.account-lifecycle.yaml, service: authentication }
+    volumes: !override []
+    command: !reset null
+  browser-boundary-relay:
+    extends:
+      {
+        file: docker-compose.account-lifecycle.yaml,
+        service: browser-boundary-relay,
+      }
+    image: ${IMAGE_REGISTRY:-ghcr.io/cjrutherford}/optimistic_tanuki_gateway:${E2E_IMAGE_TAG}
+    container_name: !reset null
+  forgeofwill:
+    networks:
+      default:
+        aliases: [forgeofwill-client-interface]
+    environment:
+      SSR_ALLOWED_HOSTS: forgeofwill.localhost,localhost,127.0.0.1
+  gateway:
+    volumes:
+      - ./app-registry.forgeofwill-e2e.json:/usr/src/app/app-registry.e2e.json:ro
+    environment:
+      APP_SCOPE_ORIGINS: '{"forgeofwill":"http://forgeofwill.localhost:8081"}'
+      CORS_ALLOWED_ORIGINS: http://forgeofwill.localhost:8081
+      CLIENT_INTERFACE_UI_BASE_URL: http://forgeofwill.localhost:8081
+      CLIENT_INTERFACE_DOMAIN: forgeofwill.localhost
+  social:
+    extends: { file: docker-compose.account-lifecycle.yaml, service: social }
+    volumes: !override []
+    command: !reset null
+  project-planning:
+    volumes:
+      - forge95_nexus_photos:/var/lib/optimistic-tanuki/nexus-photos
+  videos:
+    extends: { file: docker-compose.account-lifecycle.yaml, service: videos }
+    volumes: !override ['forge95_videos_storage:/usr/src/app/storage']
+    command: !reset null
+    container_name: !reset null
+  directory-db:
+    extends:
+      { file: docker-compose.account-lifecycle.yaml, service: directory-db }
+    container_name: !reset null
+    ports: ['127.0.0.1::5432']
+  directory-migrate:
+    extends:
+      {
+        file: docker-compose.account-lifecycle.yaml,
+        service: directory-migrate,
+      }
+    container_name: !reset null
+  directory:
+    # The fixture has no town register authority. Wait for the HTTP service,
+    # then exercise the authenticated lifecycle handlers through Forge.
+    healthcheck:
+      test:
+        [
+          'CMD',
+          'node',
+          '-e',
+          "fetch('http://127.0.0.1:3120/health/live').then(r=>process.exit(r.ok?0:1))",
+        ]
+      interval: 3s
+      timeout: 3s
+      retries: 30
+    extends: { file: docker-compose.account-lifecycle.yaml, service: directory }
+    container_name: !reset null
+  account-lifecycle-storage-init:
+    extends:
+      {
+        file: docker-compose.account-lifecycle.yaml,
+        service: account-lifecycle-storage-init,
+      }
+    container_name: !reset null
+volumes:
+  forge95_nexus_photos:
+  forge95_directory_data:
+  forge95_videos_storage:
+  directory_exports:

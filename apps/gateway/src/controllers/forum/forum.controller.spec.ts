@@ -310,6 +310,40 @@ describe('ForumController', () => {
     );
   });
 
+  it('authenticates optional identity on the post list and forwards the verified profile', async () => {
+    const authService = module.get<ClientProxy>('AUTHENTICATION_SERVICE');
+    (authService.send as jest.Mock).mockReturnValue(
+      of({ isValid: true, emailVerified: true })
+    );
+    const jwt = module.get<JwtService>(JwtService);
+    (jwt.verifyAsync as jest.Mock).mockResolvedValue({
+      userId: 'member-user',
+      profileId: 'member-profile',
+    });
+    const response = await dispatchHttpRequest(app, '/forum/posts', {
+      authorization: 'Bearer member-token',
+      'x-ot-appscope': 'client-interface',
+    });
+
+    expect(response.statusCode).toBe(200);
+    expect(authService.send).toHaveBeenCalledWith(
+      { cmd: AuthCommands.Validate },
+      {
+        token: 'member-token',
+        userId: 'member-user',
+        activity: true,
+        appId: undefined,
+      }
+    );
+    expect(forumClient.send).toHaveBeenCalledWith(
+      { cmd: ForumPostCommands.FIND_MANY },
+      {
+        where: { appScope: 'client-interface' },
+        requestingProfileId: 'member-profile',
+      }
+    );
+  });
+
   it('keeps direct reads anonymous when no credential is supplied', async () => {
     const response = await dispatchHttpRequest(
       app,

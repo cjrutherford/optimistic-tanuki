@@ -196,6 +196,7 @@ services:
       # Production MUST inject a real high-entropy value; see .env.sample.
       VAULT_STORAGE_KEK: e2e-test-vault-kek-do-not-use-in-production
       VAULT_STORAGE_KEK_ID: e2e-test
+      ASSETS_INTERNAL_MEDIA_TOKEN: isolated-e2e-media-token-for-testing-only
     depends_on:
       db:
         condition: service_healthy
@@ -689,6 +690,8 @@ services:
       dockerfile: ./apps/gateway/Dockerfile
     ports:
       - '3000:3000'
+      - '127.0.0.1:3300:3300'
+      - '127.0.0.1:3301:3301'
     volumes:
       - ./app-registry.e2e.json:/usr/src/app/app-registry.e2e.json:ro
     environment:
@@ -754,6 +757,8 @@ services:
       WORKSPACE_HOST: workspace
       WORKSPACE_PORT: 3024
       ASSET_HOST: assets
+      ASSETS_INTERNAL_MEDIA_URL: http://assets:3006
+      ASSETS_INTERNAL_MEDIA_TOKEN: isolated-e2e-media-token-for-testing-only
       ASSET_PORT: 3005
       PROJECT_PLANNING_HOST: project-planning
       PROJECT_PLANNING_PORT: 3006

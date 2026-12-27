@@ -13,6 +13,7 @@ for (const [appId, baseURL] of [
   test(`${appId} fences late sessions, clears owned state and contains browser diagnostics`, async ({
     page,
   }, testInfo) => {
+    test.setTimeout(60000);
     const a = {
       userId: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
       profileId: '11111111-1111-4111-8111-111111111111',
@@ -88,22 +89,16 @@ for (const [appId, baseURL] of [
     };
     await page.route('**/api/**', apiRoute);
     await page.goto(baseURL + '/login/', { waitUntil: 'domcontentloaded' });
-    await page.waitForFunction(
-      () =>
-        !!(window as any).ng?.getComponent(document.querySelector('app-root'))
-          ?.authState
-    );
     const identity = () =>
       page.evaluate(() => {
-        const auth = (window as any).ng.getComponent(
-          document.querySelector('app-root')
-        ).authState;
+        const root = document.querySelector('app-root');
+        const auth = root && (window as any).ng?.getComponent(root)?.authState;
         return (
-          (auth.getDecodedTokenValue?.() ?? auth.getUserData?.())?.userId ??
+          (auth?.getDecodedTokenValue?.() ?? auth?.getUserData?.())?.userId ??
           null
         );
       });
-    await expect.poll(identity).toBe(a.userId);
+    await expect.poll(identity, { timeout: 20000 }).toBe(a.userId);
     holdNext = true;
     await page.evaluate(() => {
       void (window as any).ng

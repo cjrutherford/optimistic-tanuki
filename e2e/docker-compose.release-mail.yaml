@@ -1,0 +1,18 @@
+# Layer only over the disposable E2E project after its auto-verified tests.
+services:
+  mailpit:
+    image: axllent/mailpit@sha256:1f1a10999bb1ff72519f4d2693b1e08d878dd90f3beeb6abb5ecf1889f960721
+    ports:
+      - '127.0.0.1:18025:8025'
+    environment:
+      MP_SMTP_AUTH_ACCEPT_ANY: '1'
+      MP_SMTP_AUTH_ALLOW_INSECURE: '1'
+  authentication:
+    environment:
+      AUTH_AUTO_VERIFY_EMAILS: 'false'
+      SMTP_HOST: mailpit
+      SMTP_PORT: '1025'
+      SMTP_SECURE: 'false'
+      SMTP_USER: fixture
+      SMTP_PASS: fixture
+      SMTP_FROM: test@example.test

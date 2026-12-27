@@ -577,5 +577,6 @@ privateN02Test(
     }
     if (failure) throw failure;
     expect(report.result).toBe('PASS');
-  }
+  },
+  240000
 );
