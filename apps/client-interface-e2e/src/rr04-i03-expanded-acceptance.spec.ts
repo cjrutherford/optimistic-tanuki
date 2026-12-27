@@ -575,10 +575,9 @@ test('RR04 I03 browser: owner moderation hides and restores an otherwise public 
     expect(notification).toMatchObject({
       type: 'mention',
       body: 'Someone mentioned you in a post',
-      resourceType: 'post',
-      resourceId: postId,
-      actionUrl: `/feed/post/${postId}`,
     });
+    for (const field of ['resourceType', 'resourceId', 'senderId', 'actionUrl'])
+      expect(notification).not.toHaveProperty(field);
     expect(JSON.stringify(notification)).not.toContain(marker);
   };
 
@@ -675,27 +674,19 @@ test('RR04 I03 browser: owner moderation hides and restores an otherwise public 
       name: `moderation target:${post.id}`,
     });
 
-    const notificationResponse = await ownerContext.request.post(
-      origin + '/api/notifications',
-      {
-        headers: socialHeaders,
-        data: {
-          recipientId: reporter.profileId,
-          type: 'mention',
-          title: 'You were mentioned',
-          body: 'Someone mentioned you in a post',
-          senderId: owner.profileId,
-          resourceType: 'post',
-          resourceId: post.id,
-          actionUrl: `/feed/post/${post.id}`,
-        },
-      }
-    );
-    expect(
-      notificationResponse.status(),
-      await notificationResponse.text()
-    ).toBe(201);
-    notificationId = (await notificationResponse.json()).id;
+    // Only the internal Social producer may create notifications.
+    notificationId = (
+      await socialCommand<{ id: string }>('CREATE_NOTIFICATION', {
+        recipientId: reporter.profileId,
+        type: 'mention',
+        title: 'You were mentioned',
+        body: 'Someone mentioned you in a post',
+        senderId: owner.profileId,
+        resourceType: 'post',
+        resourceId: post.id,
+        actionUrl: `/feed/post/${post.id}`,
+      })
+    ).id;
     recordFixture({
       type: 'notification',
       id: notificationId,
@@ -1017,24 +1008,19 @@ test('RR04 I03 browser: mention preview stays generic and its direct target rema
     );
     expect(follow.status(), await follow.text()).toBe(201);
     following = true;
-    const notification = await authorContext.request.post(
-      origin + '/api/notifications',
-      {
-        headers: socialHeaders,
-        data: {
-          recipientId: recipient.profileId,
-          type: 'mention',
-          title: 'You were mentioned',
-          body: 'Someone mentioned you in a post',
-          senderId: author.profileId,
-          resourceType: 'post',
-          resourceId: post.id,
-          actionUrl: `/feed/post/${post.id}`,
-        },
-      }
-    );
-    expect(notification.status(), await notification.text()).toBe(201);
-    notificationId = (await notification.json()).id;
+    // Only the internal Social producer may create notifications.
+    notificationId = (
+      await socialCommand<{ id: string }>('CREATE_NOTIFICATION', {
+        recipientId: recipient.profileId,
+        type: 'mention',
+        title: 'You were mentioned',
+        body: 'Someone mentioned you in a post',
+        senderId: author.profileId,
+        resourceType: 'post',
+        resourceId: post.id,
+        actionUrl: `/feed/post/${post.id}`,
+      })
+    ).id;
     recordFixture({
       type: 'notification',
       id: notificationId,
@@ -1066,15 +1052,18 @@ test('RR04 I03 browser: mention preview stays generic and its direct target rema
     await page.reload({ waitUntil: 'domcontentloaded' });
     await expect(notificationBody).toBeVisible();
     await expect(page.getByText(marker, { exact: false })).toHaveCount(0);
-    const detailResponsePromise = page.waitForResponse((response) => {
-      const url = new URL(response.url());
-      return url.pathname === `/api/social/post/${post.id}`;
-    });
+    // Redacted notifications carry no navigation target. A previously
+    // copied URL must still fail its own access check after unfollow.
     await notificationBody.click();
+    await expect(page).toHaveURL(/\/notifications\/?$/);
+    const detailResponsePromise = page.waitForResponse(
+      (response) =>
+        new URL(response.url()).pathname === `/api/social/post/${post.id}`
+    );
+    await page.goto(origin + `/feed/post/${post.id}`);
     const detailResponse = await detailResponsePromise;
     expect(detailResponse.status()).toBe(200);
     expect((await detailResponse.text()).trim()).toBe('');
-    await expect(page).toHaveURL(new RegExp(`/feed/post/${post.id}$`));
     await expect(page.locator('.feed-loading')).toHaveCount(0);
     await expect(page.getByText(marker, { exact: false })).toHaveCount(0);
   } finally {
@@ -1353,6 +1342,9 @@ test('RR04 I03 browser: chronological public pagination has no duplicate or cros
           })
         );
 
+    // The intersection observer can prefetch the second page as soon as
+    // the first one renders. Listen before selecting the feed.
+    const nextPageResponsePromise = feedPageResponse(20);
     const firstPageResponsePromise = feedPageResponse(0);
     await page.getByRole('button', { name: 'Public Feed' }).click();
     const firstPageResponse = await firstPageResponsePromise;
@@ -1364,9 +1356,11 @@ test('RR04 I03 browser: chronological public pagination has no duplicate or cros
       const marker = markerById.get(post.id);
       return marker ? [marker] : [];
     });
-    await expect.poll(renderedFixtureMarkers).toEqual(expectedFirstPageMarkers);
+    expect(expectedFirstPageMarkers).toEqual(orderedMarkers.slice(0, 20));
+    await expect
+      .poll(async () => (await renderedFixtureMarkers()).slice(0, 20))
+      .toEqual(expectedFirstPageMarkers);
 
-    const nextPageResponsePromise = feedPageResponse(20);
     await page.locator('.scroll-trigger').scrollIntoViewIfNeeded();
     const nextPageResponse = await nextPageResponsePromise;
     expect(nextPageResponse.status(), await nextPageResponse.text()).toBe(200);
@@ -1385,13 +1379,15 @@ test('RR04 I03 browser: chronological public pagination has no duplicate or cros
     for (const marker of markers) await expect(card(marker)).toHaveCount(0);
 
     const returnedFirstPagePromise = feedPageResponse(0);
+    const returnedNextPagePromise = feedPageResponse(20);
     await page.getByRole('button', { name: 'Public Feed' }).click();
     const returnedFirstPage = await returnedFirstPagePromise;
     expect(returnedFirstPage.status(), await returnedFirstPage.text()).toBe(
       200
     );
-    await expect.poll(renderedFixtureMarkers).toEqual(expectedFirstPageMarkers);
-    const returnedNextPagePromise = feedPageResponse(20);
+    await expect
+      .poll(async () => (await renderedFixtureMarkers()).slice(0, 20))
+      .toEqual(expectedFirstPageMarkers);
     await page.locator('.scroll-trigger').scrollIntoViewIfNeeded();
     const returnedNextPage = await returnedNextPagePromise;
     expect(returnedNextPage.status(), await returnedNextPage.text()).toBe(200);

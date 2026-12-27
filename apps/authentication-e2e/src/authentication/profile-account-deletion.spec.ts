@@ -1,3 +1,4 @@
+import { ACCOUNT_DELETION_OWNERS } from '@optimistic-tanuki/models';
 import { randomUUID, randomBytes } from 'node:crypto';
 import { createIsolatedAccountDeletionAuthority } from './account-deletion-authority.fixture';
 import { createServer } from 'node:net';
@@ -335,20 +336,7 @@ const gated = process.env['D00_PRIVATE_FIXTURE'] === 'd00-private-fixture';
     it('erases own legacy cycles and personal projection while preserving counterpart content and mixed audit history', async () => {
       // Fixture-only phase preconditions; this does not assert that other real owners have acknowledged.
       const receipts = Object.fromEntries(
-        [
-          'authentication',
-          'profile',
-          'assets',
-          'videos',
-          'permissions',
-          'social',
-          'forum',
-          'workspace',
-          'app-configurator',
-          'chat-collector',
-          'classifieds',
-          'payments',
-        ].map((o) => [o, { fence: true }])
+        ACCOUNT_DELETION_OWNERS.map((o) => [o, { fence: true }])
       );
       await authDb.query(
         'UPDATE account_deletion_operations SET "ownerProgress"=$2::jsonb WHERE id=$1',

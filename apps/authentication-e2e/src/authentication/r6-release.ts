@@ -37,7 +37,7 @@ export async function runR6Release(o: {
   const settleTheme = async (page: Page, mode: string) => {
     await uiExpect(page.locator('html')).toHaveAttribute('data-theme', mode);
     await page.evaluate(() => {
-      getComputedStyle(document.documentElement).color;
+      void getComputedStyle(document.documentElement).color;
       return Promise.all(
         document
           .getAnimations()

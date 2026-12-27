@@ -1,0 +1,94 @@
+{
+  "authentication": [
+    "ot_deletion_write_fence_account_export_jobs:account_export_jobs:ot_account_deletion_write_fence_guard",
+    "ot_deletion_write_fence_auth_action_token:auth_action_token:ot_account_deletion_write_fence_guard",
+    "ot_deletion_write_fence_guardian_permission:guardian_permission:ot_account_deletion_write_fence_guard",
+    "ot_deletion_write_fence_guardian_policy_notice:guardian_policy_notice:ot_account_deletion_write_fence_guard",
+    "ot_deletion_write_fence_key_datum:key_datum:ot_account_deletion_write_fence_guard",
+    "ot_deletion_write_fence_oauth_provider:oauth_provider:ot_account_deletion_write_fence_guard",
+    "ot_deletion_write_fence_token:token:ot_account_deletion_write_fence_guard",
+    "ot_deletion_write_fence_user_entity:user_entity:ot_account_deletion_write_fence_guard"
+  ],
+  "profile": [
+    "ot_deletion_write_fence_goal:goal:ot_account_deletion_write_fence_guard",
+    "ot_deletion_write_fence_guardian_profile_activity:guardian_profile_activity:ot_account_deletion_write_fence_guard",
+    "ot_deletion_write_fence_profile:profile:ot_account_deletion_write_fence_guard",
+    "ot_deletion_write_fence_project:project:ot_account_deletion_write_fence_guard",
+    "ot_deletion_write_fence_timeline:timeline:ot_account_deletion_write_fence_guard"
+  ],
+  "permissions": [
+    "ot_deletion_write_fence_role_assignment:role_assignment:ot_account_deletion_write_fence_guard"
+  ],
+  "social": [
+    "community_directory_nonce_immutable:community_directory_change:community_directory_nonce_immutable",
+    "ot_social_deletion_fence_activity:activity:ot_social_deletion_write_guard",
+    "ot_social_deletion_fence_attachment:attachment:ot_social_deletion_write_guard",
+    "ot_social_deletion_fence_business_page_contents:business_page_contents:ot_social_deletion_write_guard",
+    "ot_social_deletion_fence_business_theme_contents:business_theme_contents:ot_social_deletion_write_guard",
+    "ot_social_deletion_fence_comment:comment:ot_social_deletion_write_guard",
+    "ot_social_deletion_fence_community:community:ot_social_deletion_write_guard",
+    "ot_social_deletion_fence_community_election:community_election:ot_social_deletion_write_guard",
+    "ot_social_deletion_fence_community_invite:community_invite:ot_social_deletion_write_guard",
+    "ot_social_deletion_fence_community_member:community_member:ot_social_deletion_write_guard",
+    "ot_social_deletion_fence_community_membership_audit:community_membership_audit:ot_social_deletion_write_guard",
+    "ot_social_deletion_fence_community_sponsorship_contents:community_sponsorship_contents:ot_social_deletion_write_guard",
+    "ot_social_deletion_fence_content_moderation_action:content_moderation_action:ot_social_deletion_write_guard",
+    "ot_social_deletion_fence_content_report:content_report:ot_social_deletion_write_guard",
+    "ot_social_deletion_fence_election_candidate:election_candidate:ot_social_deletion_write_guard",
+    "ot_social_deletion_fence_election_vote:election_vote:ot_social_deletion_write_guard",
+    "ot_social_deletion_fence_event:event:ot_social_deletion_write_guard",
+    "ot_social_deletion_fence_follow_entity:follow_entity:ot_social_deletion_write_guard",
+    "ot_social_deletion_fence_guardian_content_audit:guardian_content_audit:ot_social_deletion_write_guard",
+    "ot_social_deletion_fence_guardian_published_asset_grant:guardian_published_asset_grant:ot_social_deletion_write_guard",
+    "ot_social_deletion_fence_link:link:ot_social_deletion_write_guard",
+    "ot_social_deletion_fence_notification:notification:ot_social_deletion_write_guard",
+    "ot_social_deletion_fence_poll:poll:ot_social_deletion_write_guard",
+    "ot_social_deletion_fence_post:post:ot_social_deletion_write_guard",
+    "ot_social_deletion_fence_post_link:post_link:ot_social_deletion_write_guard",
+    "ot_social_deletion_fence_post_share:post_share:ot_social_deletion_write_guard",
+    "ot_social_deletion_fence_profile_view:profile_view:ot_social_deletion_write_guard",
+    "ot_social_deletion_fence_reaction:reaction:ot_social_deletion_write_guard",
+    "ot_social_deletion_fence_saved_item:saved_item:ot_social_deletion_write_guard",
+    "ot_social_deletion_fence_search_history:search_history:ot_social_deletion_write_guard",
+    "ot_social_deletion_fence_social_components:social_components:ot_social_deletion_write_guard",
+    "ot_social_deletion_fence_user_block:user_block:ot_social_deletion_write_guard",
+    "ot_social_deletion_fence_user_mute:user_mute:ot_social_deletion_write_guard",
+    "ot_social_deletion_fence_user_presence:user_presence:ot_social_deletion_write_guard",
+    "ot_social_deletion_fence_vote:vote:ot_social_deletion_write_guard"
+  ],
+  "forum": [
+    "ot_forum_deletion_forum_link:forum_link:ot_forum_deletion_guard",
+    "ot_forum_deletion_forum_moderation_action:forum_moderation_action:ot_forum_deletion_guard",
+    "ot_forum_deletion_forum_post:forum_post:ot_forum_deletion_guard",
+    "ot_forum_deletion_forum_post_links_forum_link:forum_post_links_forum_link:ot_forum_deletion_guard",
+    "ot_forum_deletion_forum_report:forum_report:ot_forum_deletion_guard",
+    "ot_forum_deletion_thread:thread:ot_forum_deletion_guard",
+    "ot_forum_deletion_topic:topic:ot_forum_deletion_guard"
+  ],
+  "assets": [
+    "ot_deletion_write_fence_asset_entity:asset_entity:ot_account_deletion_write_fence_guard",
+    "ot_deletion_write_fence_guardian_asset_activity:guardian_asset_activity:ot_account_deletion_write_fence_guard"
+  ],
+  "videos": [
+    "ot_videos_deletion_write_fence_channel:channel:ot_videos_deletion_write_guard",
+    "ot_videos_deletion_write_fence_channel_feed:channel_feed:ot_videos_deletion_write_guard",
+    "ot_videos_deletion_write_fence_channel_subscription:channel_subscription:ot_videos_deletion_write_guard",
+    "ot_videos_deletion_write_fence_live_session:live_session:ot_videos_deletion_write_guard",
+    "ot_videos_deletion_write_fence_program_block:program_block:ot_videos_deletion_write_guard",
+    "ot_videos_deletion_write_fence_video:video:ot_videos_deletion_write_guard",
+    "ot_videos_deletion_write_fence_video_view:video_view:ot_videos_deletion_write_guard"
+  ],
+  "workspace": ["ot_workspace_deletion:workspaces:ot_workspace_deletion_guard"],
+  "app-configurator": [
+    "ot_app_configurator_deletion_app_configuration_entity:app_configuration_entity:ot_app_configurator_deletion_guard",
+    "ot_app_configurator_deletion_app_instances:app_instances:ot_app_configurator_deletion_guard",
+    "ot_app_configurator_deletion_app_memberships:app_memberships:ot_app_configurator_deletion_guard"
+  ],
+  "chat-collector": [
+    "ot_chat_deletion_conversation:conversation:ot_chat_deletion_guard",
+    "ot_chat_deletion_message:message:ot_chat_deletion_guard"
+  ],
+  "classifieds": [
+    "ot_deletion_write_fence_classified_ad:classified_ad:ot_account_deletion_write_fence_guard"
+  ]
+}

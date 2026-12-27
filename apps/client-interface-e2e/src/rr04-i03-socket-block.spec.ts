@@ -34,6 +34,7 @@ function recordFixture(fixture: Record<string, string | undefined>) {
 async function account(request: APIRequestContext, suffix: string) {
   const email = `rr04-i03-${Date.now()}-${suffix}@example.test`;
   const headers = {
+    Origin: origin,
     'x-ot-app-id': 'client-interface',
     'x-ot-appscope': 'client-interface',
   };
@@ -47,6 +48,7 @@ async function account(request: APIRequestContext, suffix: string) {
         email,
         password,
         confirm: password,
+        dateOfBirth: '1990-01-01',
         bio: 'Local RR04 I03 socket block fixture',
       },
     }

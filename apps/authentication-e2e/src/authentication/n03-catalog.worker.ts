@@ -4,7 +4,7 @@ import { createRequire } from 'node:module';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 
-const root = '/home/cjrutherford/workspace/optimistic-tanuki';
+const root = process.cwd();
 const outputPath = process.env.N03_METADATA_PATH || '';
 const marker = 'private-n03-otts-v1';
 const appNames = [
@@ -313,7 +313,7 @@ async function runHistoryProof() {
         description: query,
         ownerId: owner,
         ownerProfileId: profiles[0],
-        appScope: 'client-interface',
+        appScope: 'social',
         isPrivate: false,
       },
       {
@@ -322,7 +322,7 @@ async function runHistoryProof() {
         description: query,
         ownerId: counterpart,
         ownerProfileId: profiles[1],
-        appScope: 'local-hub',
+        appScope: 'social',
         isPrivate: true,
       },
     ]);

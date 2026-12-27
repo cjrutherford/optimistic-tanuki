@@ -251,6 +251,7 @@ jobs:
             scripts/tests/wait-for-e2e-readiness.test.mjs \
             scripts/tests/resolve-e2e-images.test.mjs \
             scripts/tests/ui-e2e-ci-contract.test.mjs \
+            scripts/tests/verify-release-report.test.mjs \
             scripts/tests/ci-image-plan.test.mjs \
             scripts/tests/registry-workflow-contract.test.mjs \
             scripts/tests/ci-docker-login.test.mjs \
@@ -639,7 +640,7 @@ jobs:
     # every other ref its skip silently skipped this job too. That is why the
     # e2e suites appeared to "only run after merging to main".
     if: ${{ !cancelled() && needs.plan.outputs.run_e2e == 'true' && needs.quality.result == 'success' && (needs.image_check.result == 'success' || needs.image_check.result == 'skipped') && (needs.publish_images.result == 'success' || needs.publish_images.result == 'skipped') }}
-    timeout-minutes: 30
+    timeout-minutes: 55
     strategy:
       fail-fast: false
       matrix: ${{ fromJSON(needs.plan.outputs.microservices_e2e_matrix) }}
@@ -739,6 +740,15 @@ jobs:
         if: always()
         run: docker compose --project-name "$E2E_COMPOSE_PROJECT" -f e2e/docker-compose.e2e-stack.yaml down -v
 
+      - name: Verify private background, session cache and search deletion
+        if: matrix.target == 'authentication-e2e'
+        env:
+          E2E_IMAGE_TAG: ${{ needs.plan.outputs.e2e_image_tag }}
+        run: |
+          for fixture in n01 n02 n03; do
+            bash scripts/private-rights-e2e.sh "$fixture"
+          done
+
       - name: Cleanup local Docker layers
         if: always()
         run: ./scripts/docker-image-cleanup.sh --keep-tag "${{ needs.plan.outputs.e2e_image_tag }}"
@@ -754,7 +764,7 @@ jobs:
     # See the note on microservices_e2e: without `!cancelled()` the skipped
     # publish_images job skips this one on every ref except main.
     if: ${{ !cancelled() && needs.plan.outputs.run_e2e == 'true' && needs.quality.result == 'success' && (needs.image_check.result == 'success' || needs.image_check.result == 'skipped') && (needs.publish_images.result == 'success' || needs.publish_images.result == 'skipped') }}
-    timeout-minutes: 35
+    timeout-minutes: 55
     strategy:
       fail-fast: false
       matrix: ${{ fromJSON(needs.plan.outputs.ui_e2e_matrix) }}
@@ -838,6 +848,19 @@ jobs:
           OWNER_EMAIL: owner-e2e@example.test
           OWNER_PASSWORD: OwnerE2e-Pass-123!
 
+      - name: Run release-critical journeys without retries or skips
+        if: matrix.app == 'client-interface' || matrix.app == 'local-hub' || matrix.app == 'forgeofwill'
+        env:
+          E2E_IMAGE_TAG: ${{ needs.plan.outputs.e2e_image_tag }}
+        run: node scripts/release-e2e.mjs "${{ matrix.target }}"
+
+      - name: Verify Forge export, succession and deletion
+        if: matrix.target == 'forgeofwill-e2e'
+        env:
+          E2E_IMAGE_TAG: ${{ needs.plan.outputs.e2e_image_tag }}
+          E2E_FALLBACK_TAG: ${{ needs.plan.outputs.e2e_fallback_tag }}
+        run: bash scripts/release-forge-lifecycle.sh
+
       - name: Upload Playwright artifacts
         if: always()
         uses: actions/upload-artifact@v7
@@ -866,7 +889,13 @@ jobs:
 
       - name: Stop target stack
         if: always()
-        run: docker compose --project-name "$E2E_COMPOSE_PROJECT" -f e2e/docker-compose.e2e-stack.yaml --profile "${{ matrix.profile }}" down -v
+        run: |
+          args=(-f e2e/docker-compose.e2e-stack.yaml)
+          if [[ "${{ matrix.target }}" == forgeofwill-e2e ]]; then
+            export DIRECTORY_ACCOUNT_DELETION_SECRET=$(openssl rand -hex 32)
+            args+=(-f e2e/docker-compose.release-lifecycle.yaml -f e2e/docker-compose.release-mail.yaml)
+          fi
+          docker compose --project-name "$E2E_COMPOSE_PROJECT" "${args[@]}" --profile "${{ matrix.profile }}" down -v --remove-orphans
 
       - name: Cleanup local Docker layers
         if: always()
@@ -1225,6 +1254,27 @@ jobs:
             /api/v1/namespaces/optimistic-tanuki-staging/services/http:gateway:http/proxy/api/oauth/jwks.json \
             | jq -e '.keys | type == "array"' >/dev/null
 
+  account_rights_e2e:
+    name: Account rights E2E
+    runs-on: ubuntu-24.04
+    needs: plan
+    if: needs.plan.outputs.run_e2e == 'true'
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: pnpm
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: apps/video-transcoder-worker/go.mod
+          cache: false
+      - run: pnpm install --frozen-lockfile
+      - run: docker pull postgis/postgis:17-3.5
+      - run: python3 tools/account-deletion-private-fixture.py --run --owner-tests
+
   summary:
     name: Summary
     runs-on: ubuntu-24.04
@@ -1235,6 +1285,7 @@ jobs:
       - image_check
       - publish_images
       - microservices_e2e
+      - account_rights_e2e
       - ui_e2e
       - lighthouse_performance
       - load_performance
@@ -1252,6 +1303,7 @@ jobs:
           echo "- Image check: ${{ needs.image_check.result }}" >> "$GITHUB_STEP_SUMMARY"
           echo "- Publish images: ${{ needs.publish_images.result }}" >> "$GITHUB_STEP_SUMMARY"
           echo "- Microservices e2e: ${{ needs.microservices_e2e.result }}" >> "$GITHUB_STEP_SUMMARY"
+          echo "- Account rights E2E: ${{ needs.account_rights_e2e.result }}" >> "$GITHUB_STEP_SUMMARY"
           echo "- UI e2e: ${{ needs.ui_e2e.result }}" >> "$GITHUB_STEP_SUMMARY"
           echo "- Lighthouse performance: ${{ needs.lighthouse_performance.result }}" >> "$GITHUB_STEP_SUMMARY"
           echo "- Load performance: ${{ needs.load_performance.result }}" >> "$GITHUB_STEP_SUMMARY"
@@ -1265,6 +1317,7 @@ jobs:
             "${{ needs.image_check.result }}" \
             "${{ needs.publish_images.result }}" \
             "${{ needs.microservices_e2e.result }}" \
+            "${{ needs.account_rights_e2e.result }}" \
             "${{ needs.ui_e2e.result }}" \
             "${{ needs.lighthouse_performance.result }}" \
             "${{ needs.load_performance.result }}" \

@@ -405,6 +405,7 @@ test('RR05 forum scope and writes: public durable discussion stays in its app an
       { headers, data: { title: fixture.title } }
     );
     expect.soft(authorEdit.status(), await authorEdit.text()).toBe(200);
+    await browserLogin(page, author.email);
     await page.goto('/forum/thread/' + fixture.thread.id);
     await expect(page.locator('.forum-shell')).toContainText(fixture.title);
     await page.reload();
@@ -1235,19 +1236,13 @@ test('RR05 socket authorization: a nonparticipant cannot persist or deliver a fo
       return chatSocket(aliceContext, alice.profileId);
     });
     sockets.push(restored);
-    const resent = new Promise<void>((resolve, reject) => {
-      const deadline = setTimeout(
-        () => reject(new Error('Reconnect resend not acknowledged')),
-        10000
-      );
-      bobSocket.once('message', (payload) => {
-        clearTimeout(deadline);
-        expect(JSON.stringify(payload)).toContain(legitimate);
-        resolve();
-      });
-    });
+    const duplicate = () => {
+      duplicateDeliveries++;
+    };
+    let duplicateDeliveries = 0;
+    bobSocket.on('message', duplicate);
     await timedStep('retry authorized send after reconnect', async () => {
-      restored.emit('message', {
+      const receipt = await restored.timeout(10000).emitWithAck('message', {
         id: messageId,
         conversationId: conversation.id,
         senderId: alice.profileId,
@@ -1255,7 +1250,7 @@ test('RR05 socket authorization: a nonparticipant cannot persist or deliver a fo
         content: legitimate,
         type: 'chat',
       });
-      await resent;
+      expect(receipt).toMatchObject({ success: true, messageId });
     });
     await timedStep(
       'verify one durable authorized message in history',
@@ -1270,6 +1265,8 @@ test('RR05 socket authorization: a nonparticipant cannot persist or deliver a fo
         ).toHaveLength(1);
       }
     );
+    bobSocket.off('message', duplicate);
+    expect(duplicateDeliveries).toBe(0);
 
     const forged = marker('forged socket message');
     const messages: unknown[] = [];

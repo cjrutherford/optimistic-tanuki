@@ -1284,6 +1284,20 @@ export class FeedComponent implements OnInit, OnDestroy {
     });
   }
 
+  private appendPage(posts: PostDto[]) {
+    // Live delivery can shift the boundary of an offset-based page.
+    this.posts.update((current) => {
+      const seen = new Set(current.map((post) => post.id));
+      const merged = [...current];
+      for (const post of posts) {
+        if (seen.has(post.id)) continue;
+        seen.add(post.id);
+        merged.push(post);
+      }
+      return merged;
+    });
+  }
+
   loadMorePosts() {
     if (this.loadingMore() || !this.hasMorePosts()) {
       return;
@@ -1309,7 +1323,7 @@ export class FeedComponent implements OnInit, OnDestroy {
         version
       ).subscribe({
         next: (posts) => {
-          this.posts.update((current) => [...current, ...posts]);
+          this.appendPage(posts);
           this.hasMorePosts.set(posts.length >= this.pageSize);
           this.loadReactionData(posts);
           this.loadCommunityInfo(posts);
@@ -1327,7 +1341,7 @@ export class FeedComponent implements OnInit, OnDestroy {
         version
       ).subscribe({
         next: (posts) => {
-          this.posts.update((current) => [...current, ...posts]);
+          this.appendPage(posts);
           this.hasMorePosts.set(posts.length >= this.pageSize);
           this.loadReactionData(posts);
           this.loadCommunityInfo(posts);
@@ -1351,7 +1365,7 @@ export class FeedComponent implements OnInit, OnDestroy {
         version
       ).subscribe({
         next: (posts) => {
-          this.posts.update((current) => [...current, ...posts]);
+          this.appendPage(posts);
           this.hasMorePosts.set(posts.length >= this.pageSize);
           this.loadReactionData(posts);
           this.loadCommunityInfo(posts);

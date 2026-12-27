@@ -478,6 +478,7 @@ export class ForumController {
     type: [ForumPostDto],
   })
   @Public()
+  @UseGuards(AuthGuard)
   @Get('posts')
   async getAllForumPosts(
     @AppScope() appScope: string,

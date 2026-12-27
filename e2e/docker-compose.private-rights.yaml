@@ -1,0 +1,12 @@
+services:
+  authentication:
+    ports: !override ['127.0.0.1:${PORT}:3001']
+  profile:
+    ports: !override ['127.0.0.1:${PRIVATE_PROFILE_PORT}:3002']
+  permissions:
+    ports: !override ['127.0.0.1:15012:3012']
+  redis:
+    ports: !override ['127.0.0.1:16382:6379']
+  db-setup:
+    environment:
+      ADDITIONAL_DBS: ${PRIVATE_DBS}

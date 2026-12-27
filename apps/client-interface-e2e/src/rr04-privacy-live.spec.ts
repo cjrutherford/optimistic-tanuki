@@ -60,7 +60,8 @@ async function fixture(
   author: { userId: string; profileId: string },
   community: boolean,
   appScope = 'client-interface',
-  existingCommunityId?: string
+  existingCommunityId?: string,
+  postScope = 'social'
 ) {
   const client = ClientProxyFactory.create({
     transport: Transport.TCP,
@@ -98,7 +99,7 @@ async function fixture(
           content: marker,
           userId: author.userId,
           profileId: author.profileId,
-          appScope: 'social',
+          appScope: postScope,
           ...(communityId ? { communityId } : {}),
         }
       )
@@ -1710,7 +1711,13 @@ test('RR04 I01 API: membership, alternate profiles, comments and search use the 
       account(memberContext, 'matrix-member'));
     const outsider = await test.step('initialize outsider account', () =>
       account(outsiderContext, 'matrix-outsider'));
-    const post = await fixture(owner, true);
+    const post = await fixture(
+      owner,
+      true,
+      'client-interface',
+      undefined,
+      'client-interface'
+    );
     expect(post.communityId).toBeTruthy();
     const membership = await joinFixture(post.communityId!, member);
     const url = origin + `/api/social/post/${post.id}/shared`;
