@@ -299,6 +299,7 @@ test('resolves a manifest target to its compose files, dependency closure, and t
         'project-planning',
         'assets',
         'clamav',
+        'classifieds',
         'bug-report',
         'oauth-provider',
         'gateway',

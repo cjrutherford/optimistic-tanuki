@@ -346,6 +346,8 @@ const UI_ENVIRONMENTS = [
       'project-planning',
       'assets',
       'clamav',
+      // Asset reads also check legacy classified audiences.
+      'classifieds',
       'bug-report',
       'oauth-provider',
       'gateway',
@@ -529,6 +531,8 @@ const UI_ENVIRONMENTS = [
       'workspace',
       'assets',
       'clamav',
+      // Asset reads check forum references even for classified uploads.
+      'forum',
       'classifieds',
       'payments',
       // Daylight (P4.5, D28): briefings from a seed, review from a stub.
