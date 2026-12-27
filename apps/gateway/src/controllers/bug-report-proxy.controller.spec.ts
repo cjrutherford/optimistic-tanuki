@@ -24,6 +24,17 @@ describe('BugReportProxyController', () => {
     expect(init.headers['X-Forwarded-For']).toBe('1.2.3.4');
   });
 
+  it('preserves rate limiting instead of reporting an outage', async () => {
+    (globalThis.fetch as jest.Mock).mockResolvedValue({
+      ok: false,
+      status: 429,
+      json: async () => ({}),
+    });
+    await expect(
+      new BugReportProxyController(config).nonce('1.2.3.4', {})
+    ).rejects.toMatchObject({ status: 429 });
+  });
+
   it('throws BadGateway when upstream fails', async () => {
     const fetchMock = globalThis.fetch as unknown as jest.Mock;
     fetchMock.mockRejectedValue(new Error('down'));

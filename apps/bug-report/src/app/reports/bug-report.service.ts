@@ -67,11 +67,13 @@ export class BugReportService {
       this.logger.warn('BUG_REPORT_OWNER_EMAIL missing — skipping owner email');
     }
 
-    const title = `[Bug] ${(dto.description || '').slice(0, 80) || pageUrl}`;
+    const title = `[Bug] ${description.slice(0, 80) || pageUrl}`;
     const logBlock = logs
       .map((l) => l.slice(0, 2000))
       .join('\n')
       .slice(0, 30_000);
+    const hasScreenshot =
+      dto.screenshotDataUrl.length > 'data:image/jpeg;base64,'.length;
     const body =
       `**Bug report ${id}**\n\n` +
       `**Page:** ${pageUrl}\n**When:** ${
@@ -82,7 +84,7 @@ export class BugReportService {
         : '') +
       `\n**Description:**\n${description}\n\n` +
       `**Browser logs:**\n\`\`\`\n${logBlock}\n\`\`\`\n\n` +
-      `*Screenshot attached inline in owner email (base64 JPEG).*\n`;
+      (hasScreenshot ? 'Screenshot captured.' : 'Screenshot unavailable.');
 
     let emailSent = false;
     if (ownerEmail) {
@@ -99,7 +101,14 @@ export class BugReportService {
             )}</td></tr>`
           : '') +
         `</table><h3>Description</h3><p>${this.esc(description)}</p>` +
-        `<h3>Screenshot</h3><img src="${dto.screenshotDataUrl}" alt="bug screenshot" style="max-width:100%" />` +
+        (hasScreenshot
+          ? `<h3>Screenshot</h3><img src="${this.esc(
+              dto.screenshotDataUrl
+            ).replace(
+              /"/g,
+              '&quot;'
+            )}" alt="bug screenshot" style="max-width:100%" />`
+          : '<p>Screenshot unavailable.</p>') +
         `<h3>Browser logs</h3><pre>${this.esc(logBlock)}</pre>`;
       try {
         const res = await this.email.sendEmail({

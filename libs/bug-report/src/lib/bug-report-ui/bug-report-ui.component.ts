@@ -53,8 +53,13 @@ export class BugReportUiComponent {
     if (this.sending()) return;
     this.sending.set(true);
     this.error.set(null);
+    this.result.set(null);
     try {
       const res = await this.reports.report(this.description());
+      if (!res.emailSent && !res.issueUrl) {
+        this.error.set('Report delivery failed. Please try again.');
+        return;
+      }
       this.result.set(
         `Thanks — report ${res.id.slice(0, 8)} received.${
           res.issueUrl ? ' Tracked on GitHub.' : ''

@@ -32,15 +32,13 @@ export class ScreenshotService {
   async capture(): Promise<string> {
     if (typeof document === 'undefined') return 'data:image/jpeg;base64,';
     const render = this.renderer ?? (await this.loadRenderer());
-    const qualities = [0.7, 0.5, 0.3];
+    const canvas = await render(document.body);
+    const qualities = [0.7, 0.5, 0.3, 0.2];
     for (const q of qualities) {
-      const canvas = await render(document.body as HTMLElement);
       const url = canvas.toDataURL('image/jpeg', q);
       if (url.length <= BUG_REPORT_LIMITS.screenshotDataUrlMax) return url;
     }
-    // Last resort: return smallest even if slightly over (backend validates).
-    const canvas = await render(document.body as HTMLElement);
-    return canvas.toDataURL('image/jpeg', 0.2);
+    return 'data:image/jpeg;base64,';
   }
 
   private async loadRenderer(): Promise<ScreenshotRenderer> {

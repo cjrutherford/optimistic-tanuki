@@ -5,6 +5,10 @@ import { AppModule } from './app/app.module';
 
 async function bootstrap() {
   const app = await NestFactory.create(AppModule);
+  // Only enable this on the private service behind the gateway, which replaces X-Forwarded-For.
+  if (process.env['BUG_REPORT_BEHIND_GATEWAY'] === 'true') {
+    app.getHttpAdapter().getInstance().set('trust proxy', 1);
+  }
   // 3MB JSON limit: screenshot inline base64 (~2MB max) + logs.
   app.use(json({ limit: '3mb' }));
 

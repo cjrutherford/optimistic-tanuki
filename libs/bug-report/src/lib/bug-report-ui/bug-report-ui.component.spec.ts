@@ -34,6 +34,21 @@ describe('BugReportUiComponent', () => {
     fixture.detectChanges();
   });
 
+  it('keeps the draft when neither destination received the report', async () => {
+    const comp = fixture.componentInstance;
+    const service = TestBed.inject(BugReportService);
+    jest.spyOn(service, 'report').mockResolvedValueOnce({
+      id: 'undelivered',
+      emailSent: false,
+      issueUrl: null,
+    });
+    comp.description.set('login broken');
+    await comp.submit();
+    expect(comp.description()).toBe('login broken');
+    expect(comp.error()).toContain('delivery failed');
+    expect(comp.result()).toBeFalsy();
+  });
+
   it('should create', () => {
     expect(fixture.componentInstance).toBeTruthy();
   });
