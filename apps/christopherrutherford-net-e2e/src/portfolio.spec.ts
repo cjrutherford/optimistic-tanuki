@@ -160,6 +160,14 @@ for (const width of [390, 1280]) {
       await expect(
         list.filter({ hasText: 'Something in the Static' })
       ).toHaveCount(1);
+      const notes = page.getByText('Engineering notes', { exact: true });
+      await expect(notes).toHaveCount(9);
+      await expect(page.locator('.case-study-details[open]')).toHaveCount(0);
+      const first = page.locator('.case-study-details').first();
+      await notes.first().click();
+      await expect(first.locator('p').first()).toBeVisible();
+      await notes.first().press('Enter');
+      await expect(first.locator('p').first()).toBeHidden();
       const captures = page.locator('.case-study-figure img');
       await expect(captures).toHaveCount(9);
       for (const name of [

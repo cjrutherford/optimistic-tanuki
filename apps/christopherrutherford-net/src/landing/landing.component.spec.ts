@@ -47,8 +47,8 @@ describe('LandingComponent', () => {
 
     expect(ids).toEqual([
       'home',
-      'work',
       'approach',
+      'work',
       'workshop',
       'experience',
       'about',

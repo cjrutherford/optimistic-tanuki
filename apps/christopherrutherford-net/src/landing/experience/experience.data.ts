@@ -12,8 +12,6 @@ export interface ExperienceEntry {
  * dates come from it; the summaries are short restatements without figures.
  * Update this file whenever the resume changes.
  */
-export const EXPERIENCE_INTRO =
-  'I started in systems administration and desktop support in New York, then moved into software engineering by building internal tools and database systems. Since then I have worked across backend services, Angular front ends, data pipelines, and Kubernetes delivery.';
 
 export const EXPERIENCE: ExperienceEntry[] = [
   {

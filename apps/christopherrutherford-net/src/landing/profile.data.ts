@@ -13,8 +13,7 @@ export const PROFILE = {
   workModes: 'Remote, hybrid, or on-site',
   availability:
     'Based in Georgia · Open to relocation to New York City · Remote, hybrid, or on-site',
-  availabilityNote: 'Available for full-time roles and conventional contracts',
-  b2bAvailability: 'South Georgia and remote',
+  availabilityNote: 'Full-time roles, contracts and consulting',
   links: {
     github: 'https://github.com/cjrutherford',
     linkedin: 'https://www.linkedin.com/in/thecjrutherford',

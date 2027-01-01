@@ -88,42 +88,41 @@ export const projects: Project[] = [
     name: 'Social publishing',
     family: platform,
     summary:
-      'Connecting existing publishing identities to shared sign-in and short blog links.',
+      'Readers can sign in with an existing account and share short links to posts.',
     status: 'Private project',
   },
   {
     name: 'Home media deployment',
     family: media,
     summary:
-      'Managing versions and deployment configuration for self-hosted media services.',
+      'I keep track of which versions of my media services run together at home.',
     status: 'Private project',
   },
   {
     name: 'Music relay service',
     family: media,
     summary:
-      'Managing remote listening sessions and account access for a companion client.',
+      'Lets listeners reach their music library when they’re away from home.',
     status: 'Private project',
   },
   {
     name: 'Engineering workflow tools',
     family: tools,
     summary:
-      'Designing a record of tasks, checkpoints and verification evidence.',
+      'I’m building a way to pick up a task and see what’s already been tested.',
     status: 'Private project',
   },
   {
     name: 'Creature collection game',
     family: games,
     summary:
-      'Game state, collection management and desktop installer releases.',
+      'A desktop game where players collect creatures and manage their collection.',
     status: 'Private project',
   },
   {
     name: 'Early prototype',
     family: utilities,
-    summary:
-      'Initial repository setup. Scope and release details are still private.',
+    summary: 'I’m keeping the details under wraps for now.',
     status: 'Private project',
   },
 ];

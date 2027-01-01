@@ -8,7 +8,7 @@ export interface CaseStudy {
   tagline: string;
   /** At most six items. */
   stack: string[];
-  problem: string;
+  intro: string;
   constraints: string;
   decision: string;
   rationale: string;
@@ -39,10 +39,10 @@ export const CASE_STUDIES: CaseStudy[] = [
     id: 'optimistic-tanuki',
     name: 'Optimistic Tanuki',
     category: 'Platform',
-    tagline: 'Keeping a multi-product platform consistent',
+    tagline: 'A social network and the platform behind it',
     stack: ['TypeScript', 'Angular', 'NestJS', 'Nx', 'Go', 'Kubernetes'],
-    problem:
-      'A portfolio of products needs the same identity, permissions, messaging and data layer. Copying those pieces into each application would turn every shared change into a migration across many codebases, so consistency has to be enforced by tooling rather than convention.',
+    intro:
+      'I wanted a place where people could choose what shows up in their feed. As I built more apps, I kept needing the same pieces. Now Towne Square and Forge of Will share sign-in, permissions and messaging with Optimistic Tanuki.',
     constraints:
       'Clients, services and infrastructure move at different speeds, and deployment targets include both Compose and Kubernetes. Not every application is at the same maturity.',
     decision:
@@ -69,10 +69,10 @@ export const CASE_STUDIES: CaseStudy[] = [
     id: 'homestead',
     name: 'Homestead',
     category: 'Appliance',
-    tagline: 'Private cloud non-experts can own and recover',
+    tagline: 'A home server you can manage yourself',
     stack: ['Go', 'systemd', 'SQLite', 'Docker Compose', 'Angular', 'Debian'],
-    problem:
-      'A home server for non-technical owners has to be installable, updatable and recoverable without a vendor control plane. The update path runs as root, so a compromised or mistaken update could take over the machine. Applications also need a lifecycle that survives restarts and manual intervention.',
+    intro:
+      'Running your own services shouldn’t require a second career in systems administration. I’m building Homestead so you can install apps and manage updates from a dashboard, with a command line available when things go wrong.',
     constraints:
       'The owner is not a sysadmin, there is no cloud service to fall back on, and the appliance must stay operable with ordinary Linux tools (systemd, Docker Compose, dpkg).',
     decision:
@@ -100,10 +100,10 @@ export const CASE_STUDIES: CaseStudy[] = [
     id: 'channel-loom',
     name: 'ChannelLoom',
     category: 'Media service',
-    tagline: 'Keeping live playback independent of storage',
+    tagline: 'Your own TV channels',
     stack: ['Rust', 'FFmpeg', 'HLS', 'SQLite', 'Tauri', 'Android TV'],
-    problem:
-      'Turning a personal library into always-on channels means slow, storage-heavy work (reading sources, transcoding, copying) competes with a viewer who needs the next segment now. A stalled disk, network mount or FFmpeg process must not take a channel off air. The schedule also has to be reproducible so a restart resumes at the right point.',
+    intro:
+      'Remember turning on the TV just to see what was on? I built ChannelLoom so you can do that with your own media library. Put together a schedule, browse the guide and tune in halfway through a show.',
     constraints:
       'Sources are heterogeneous and some are slow, hardware encoders behave differently from software, and the same server must run on modest hardware.',
     decision:
@@ -130,7 +130,7 @@ export const CASE_STUDIES: CaseStudy[] = [
     id: 'statocyst',
     name: 'Statocyst',
     category: 'Native client',
-    tagline: 'Playback that survives offline and restarts',
+    tagline: 'A music player for people who own their music',
     stack: [
       'TypeScript',
       'Angular',
@@ -139,8 +139,8 @@ export const CASE_STUDIES: CaseStudy[] = [
       'Kotlin/Media3',
       'Swift',
     ],
-    problem:
-      'A player for owned media cannot rely on a server to remember what is playing. The queue and play position must survive going offline, an app restart, and a phone that locks its screen. Playback also runs in separate runtimes (desktop, Android service, iOS) that each own their own audio.',
+    intro:
+      'I wanted to take my Jellyfin library with me. The tricky part was getting the player to remember what I was listening to, right down to my place in a track, even if I lost my connection or restarted the app.',
     constraints:
       'Three native runtimes with different lifecycles, and the user’s library may be local files or a self-run Jellyfin server.',
     decision:
@@ -167,10 +167,10 @@ export const CASE_STUDIES: CaseStudy[] = [
     id: 'tuner-daemon',
     name: 'TunerDaemon',
     category: 'Media service',
-    tagline: 'Recordings that survive stalls and reboots',
+    tagline: 'A program guide and recorder for IPTV',
     stack: ['Node.js', 'TypeScript', 'FFmpeg', 'SQLite', 'Angular', 'Docker'],
-    problem:
-      'Recording live television is a long-running process that fails in ordinary ways: a stream stalls, a provider rotates its token URL, a server restarts mid-episode. A failure should leave a playable file and a clear reason, not zero bytes.',
+    intro:
+      'When a stream drops halfway through a movie, I’d like to keep the half I recorded. TunerDaemon handles IPTV playlists and guide data, retries stalled streams and saves the parts it can recover after a restart.',
     constraints:
       'Streams are third-party and unreliable, FFmpeg exit codes are ambiguous, and guide data arrives asynchronously from several sources.',
     decision:
@@ -197,10 +197,10 @@ export const CASE_STUDIES: CaseStudy[] = [
     initials: 'RTS',
     tone: 'native',
     featured: true,
-    tagline: 'From map editor to playable strategy game',
+    tagline: 'A strategy game editor with a built-in playtest',
     stack: ['Rust', 'WGPU', 'Flutter', 'WebGL2'],
-    problem:
-      'A designer needs to test a custom map without leaving the editor or learning a build system.',
+    intro:
+      'I wanted to move a few units around on a map and immediately see how the changes played out. Quick-RTS lets you build a scenario and try it from the same editor.',
     decision:
       'Pair a Flutter studio with a Rust renderer. Bind the game canvas directly and exercise the transition into a custom playtest.',
     rationale:
@@ -225,10 +225,10 @@ export const CASE_STUDIES: CaseStudy[] = [
     initials: 'AI',
     tone: 'platform',
     featured: true,
-    tagline: 'Choosing a model for the work at hand',
+    tagline: 'A guide to the models available in OpenCode',
     stack: ['OpenCode', 'Benchmark data', 'GitHub Actions'],
-    problem:
-      'A free model can look attractive on price alone. Can it use the tools a coding task requires?',
+    intro:
+      'Keeping track of which models I could use for free became a project of its own. I built a guide that puts pricing, tool support and benchmark results in one place.',
     decision:
       'Track model availability, cost and agent capabilities alongside benchmark sources and change notes.',
     rationale:
@@ -252,10 +252,10 @@ export const CASE_STUDIES: CaseStudy[] = [
     initials: 'CC',
     tone: 'appliance',
     featured: true,
-    tagline: 'Testing the tools that build a civilization',
+    tagline: 'A mythological city builder and campaign editor',
     stack: ['Simulation', 'Campaign editor', 'Publishing'],
-    problem:
-      'A campaign can look complete in an editor while a missing route leaves players stranded.',
+    intro:
+      'Cradle of Cities is a mythological city builder. I’ve had as much fun making the campaign editor as the game itself. Can a player reach the next island? Are there enough workers to finish a monument? I use the editor to recreate those situations.',
     decision:
       'Use the campaign tools to recreate scenarios and test island routes, civilization rules and monument staffing.',
     rationale:
@@ -275,11 +275,10 @@ export const CASE_STUDIES: CaseStudy[] = [
     id: 'something-in-the-static',
     name: 'Something in the Static',
     category: 'Companion game',
-    tagline:
-      'A digital companion that remembers care and encounters across sessions',
+    tagline: 'A virtual pet with a strange little world of its own',
     stack: ['JavaScript', 'Canvas', 'Electron'],
-    problem:
-      'Raising a companion takes many visits. A player should be able to start caring for an egg immediately and come back to the same sanctuary.',
+    intro:
+      'You start with an egg. Tap the glass to warm it, look after what hatches and see how it changes over time. You can start a sanctuary right in your browser without creating an account.',
     decision:
       'Let players start on their own device, with optional Optimistic Tanuki sign-in for sanctuary sync. A canvas habitat shows the companion as it grows.',
     constraints: 'Players can start without an account.',

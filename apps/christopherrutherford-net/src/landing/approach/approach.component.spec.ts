@@ -15,7 +15,7 @@ describe('ApproachComponent', () => {
 
   it('renders the heading and every principle', () => {
     const el = fixture.nativeElement as HTMLElement;
-    expect(el.textContent).toContain('How I build with AI agents');
+    expect(el.textContent).toContain('How I work with AI');
     const items = el.querySelectorAll('.principle');
     expect(items).toHaveLength(PRINCIPLES.length);
     expect(PRINCIPLES.length).toBeGreaterThanOrEqual(3);

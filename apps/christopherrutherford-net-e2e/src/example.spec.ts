@@ -87,13 +87,11 @@ test.describe('Christopher Rutherford Net E2E Tests', () => {
       expect(response.headers()['content-type']).toContain('application/pdf');
     });
 
-    test('Explore engineering work lands on the work section', async ({
+    test('See what I’m building lands on the work section', async ({
       page,
     }) => {
       await page.goto('/', { waitUntil: 'domcontentloaded' });
-      await page
-        .getByRole('link', { name: 'Explore engineering work' })
-        .click();
+      await page.getByRole('link', { name: 'See what I’m building' }).click();
 
       await expect(page).toHaveURL(/#work$/);
       await expect(page.locator('#work')).toBeInViewport();

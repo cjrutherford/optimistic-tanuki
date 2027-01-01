@@ -98,13 +98,6 @@
   text-transform: uppercase;
 }
 
-.case-study-tagline {
-  margin: 0;
-  max-width: 70ch;
-  color: var(--muted-foreground, var(--foreground));
-  line-height: var(--line-height, 1.5);
-}
-
 .case-study-figure {
   margin: 0;
   overflow: hidden;
@@ -141,11 +134,6 @@
   }
 }
 
-.case-study-blocks {
-  display: grid;
-  gap: 0.8rem;
-}
-
 .case-study-block p,
 .case-study-details p,
 .case-study-status {
@@ -156,7 +144,6 @@
   color: var(--foreground);
 }
 
-.case-study-block p + p,
 .case-study-details p + p {
   margin-top: 0.5rem;
 }
@@ -168,17 +155,6 @@
   font-weight: 700;
   letter-spacing: var(--personality-label-letter-spacing, 0.12em);
   text-transform: uppercase;
-}
-
-.case-study-block .case-study-label {
-  margin: 0 0 0.2rem;
-  font-size: var(--type-small, 0.72rem);
-  line-height: var(--line-height, 1.4);
-  color: color-mix(in srgb, var(--case-accent) 45%, var(--foreground));
-}
-
-.case-study-rationale {
-  color: var(--muted-foreground, var(--foreground));
 }
 
 .case-study-details {

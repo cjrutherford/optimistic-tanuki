@@ -3,20 +3,22 @@
   headingId="hero-title"
   [eyebrow]="profile.role"
   [heading]="profile.name"
-  [description]="'I build software with AI agents and engineering discipline.'"
-  [primaryAction]="primaryAction"
-  [secondaryAction]="secondaryAction"
+  [description]="
+    'I’ve spent most of my career building software and figuring out how to keep it running.'
+  "
+  [primaryAction]="workAction"
+  [secondaryAction]="resumeAction"
 >
   <div slot="body" class="hero-body">
     <p class="hero-copy">
-      I design the architecture, give agents scoped tasks, and review the
-      results. From Linux appliances to game studios, I own the decisions about
-      what ships.
+      These days I’m building a home server you can manage yourself, a music
+      player and a couple of game editors. Working with coding agents has
+      changed how much of that I can take on independently.
     </p>
 
     <p class="hero-availability">
       <otui-badge tone="brand" emphasis="solid">Available</otui-badge>
-      <span>{{ profile.availabilityNote }} · {{ profile.location }}</span>
+      <span>{{ profile.availabilityNote }}</span>
     </p>
   </div>
 
@@ -28,17 +30,9 @@
       <p class="hero-panel-label">At a glance</p>
       <dl class="hero-panel-list">
         <div>
-          <dt>Looking for</dt>
-          <dd>
-            Full-time engineering roles, conventional contracts, and selected
-            independent engagements
-          </dd>
-        </div>
-        <div>
           <dt>Experience</dt>
           <dd>
-            Seven-plus years of software engineering, built on earlier
-            enterprise database and systems work
+            7+ years in software engineering, after working in IT and databases
           </dd>
         </div>
         <div>

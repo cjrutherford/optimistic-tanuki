@@ -2,7 +2,7 @@ import { Component } from '@angular/core';
 import { SectionHeadingComponent } from '@optimistic-tanuki/common-ui';
 
 import { PROFILE } from '../profile.data';
-import { EXPERIENCE, EXPERIENCE_INTRO } from './experience.data';
+import { EXPERIENCE } from './experience.data';
 
 @Component({
   selector: 'app-experience',
@@ -12,6 +12,5 @@ import { EXPERIENCE, EXPERIENCE_INTRO } from './experience.data';
 })
 export class ExperienceComponent {
   readonly profile = PROFILE;
-  readonly intro = EXPERIENCE_INTRO;
   readonly entries = EXPERIENCE;
 }

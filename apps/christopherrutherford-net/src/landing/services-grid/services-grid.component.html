@@ -1,59 +1,21 @@
-<section class="services" aria-label="Ways to work together">
-  <otui-section-heading eyebrow="Work together" heading="Ways to work together">
+<section class="services" aria-label="Work with me">
+  <otui-section-heading heading="Work with me">
     <p class="section-intro">
-      Available for full-time engineering roles, conventional contracts, and
-      selected independent engagements.
-    </p>
-  </otui-section-heading>
-
-  <ul class="modes">
-    @for (mode of modes; track mode.id) {
-    <li class="mode">
-      <h3>{{ mode.title }}</h3>
-      <p>{{ mode.summary }}</p>
-    </li>
-    }
-  </ul>
-
-  <div class="consulting">
-    <h3 class="consulting-heading">
-      Independent engineering and technical consulting
-    </h3>
-    <p class="section-intro">
-      Through
+      I’m open to full-time roles, contract work and consulting through
       <a [href]="profile.links.company" target="_blank" rel="noopener"
         >Hopeful Aspirations Industries</a
-      >
-      I take on scoped projects. I work from {{ profile.b2bAvailability }}.
+      >. I’m based in South Georgia, work remotely and would consider relocating
+      to New York City.
     </p>
-
-    <div class="service-grid" role="list">
-      @for (service of services; track service.id) {
-      <otui-card
-        class="service-card"
-        role="listitem"
-        tone="neutral"
-        emphasis="outline"
-      >
-        <div class="service-body">
-          <h4>{{ service.title }}</h4>
-          <p class="service-summary">{{ service.summary }}</p>
-          <ul class="service-deliverables">
-            @for (item of service.deliverables; track item) {
-            <li>{{ item }}</li>
-            }
-          </ul>
-        </div>
-      </otui-card>
-      }
-    </div>
-  </div>
-
-  <div class="engagement">
-    <p class="engagement-note">
-      Send a short note about the role, the problem, or the outcome you need,
-      and I will reply with next steps.
-    </p>
-    <a class="services-cta primary" href="#contact">Get in touch</a>
-  </div>
+  </otui-section-heading>
+  <h3>What I can help with</h3>
+  <ul>
+    <li>Building full-stack applications</li>
+    <li>Designing APIs and distributed systems</li>
+    <li>Automating cloud deployments</li>
+    <li>Modernizing existing software</li>
+    <li>Introducing coding agents into a team’s workflow</li>
+    <li>Leading engineering projects and reviewing architecture</li>
+  </ul>
+  <a class="services-cta" href="#contact">Get in touch</a>
 </section>

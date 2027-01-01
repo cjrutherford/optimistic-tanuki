@@ -37,7 +37,7 @@ describe('HeroComponent', () => {
     expect(resume?.getAttribute('target')).toBe('_blank');
     expect(resume?.getAttribute('rel')).toContain('noopener');
     const work = Array.from(compiled.querySelectorAll('a')).find((a) =>
-      a.textContent?.includes('Explore engineering work')
+      a.textContent?.includes('See what I’m building')
     );
     expect(work?.getAttribute('href')).toBe('#work');
   });
@@ -59,9 +59,7 @@ describe('HeroComponent', () => {
     expect(text).toContain(
       'Based in Georgia · Open to relocation to New York City · Remote, hybrid, or on-site'
     );
-    expect(text).toContain(
-      'Available for full-time roles and conventional contracts'
-    );
+    expect(text).toContain('Full-time roles, contracts and consulting');
     expect(text).not.toContain('Georgia and New York');
     expect(
       Array.from(compiled.querySelectorAll('.hero-proof-strip li')).map((li) =>
