@@ -39,7 +39,7 @@
 article {
   max-width: 78ch;
   margin: 2rem auto 0;
-  line-height: 1.65;
+  line-height: var(--line-height, 1.65);
   a {
     color: inherit;
     text-underline-offset: 0.2em;
@@ -51,10 +51,10 @@ article {
 .principle h3::before {
   counter-increment: step;
   content: counter(step, decimal-leading-zero) ' / ';
-  font-family: monospace;
+  font-family: var(--font-mono, monospace);
 }
 
 .intro {
   max-width: 75ch;
-  line-height: 1.65;
+  line-height: var(--line-height, 1.65);
 }

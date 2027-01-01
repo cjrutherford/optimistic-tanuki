@@ -57,7 +57,7 @@
 .directory {
   list-style: none;
   padding: 0;
-  line-height: 1.5;
+  line-height: var(--line-height, 1.5);
 }
 .directory li {
   border-top: 1px solid var(--border);
@@ -68,7 +68,7 @@
   margin: 0;
 }
 .directory small {
-  font-size: 0.85rem;
+  font-size: var(--type-small, 0.85rem);
 }
 a {
   color: inherit;

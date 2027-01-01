@@ -34,7 +34,7 @@
 ul {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 22rem), 1fr));
-  line-height: 1.6;
+  line-height: var(--line-height, 1.6);
   gap: 0.5rem 2rem;
   padding-inline-start: 1.25rem;
   margin-bottom: 1.5rem;
