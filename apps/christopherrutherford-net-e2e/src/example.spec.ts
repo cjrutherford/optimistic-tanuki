@@ -28,7 +28,7 @@ test.describe('Christopher Rutherford Net E2E Tests', () => {
       const viewport = page.locator('meta[name="viewport"]');
       expect(await viewport.count()).toBeGreaterThan(0);
       await expect(page).toHaveTitle(
-        'Christopher Rutherford — Full-Stack & Systems Engineer'
+        'Christopher Rutherford — Senior Software Engineer · Agentic Development & Systems Architecture'
       );
       await expect(page.locator('meta[name="description"]')).toHaveAttribute(
         'content',
@@ -61,7 +61,9 @@ test.describe('Christopher Rutherford Net E2E Tests', () => {
 
       const hero = page.locator('#home');
       await expect(hero.locator('h1')).toContainText('Christopher Rutherford');
-      await expect(hero).toContainText('Full-Stack & Systems Engineer');
+      await expect(hero).toContainText(
+        'Senior Software Engineer · Agentic Development & Systems Architecture'
+      );
       await expect(hero).toContainText(
         'Based in Georgia · Open to relocation to New York City · Remote, hybrid, or on-site'
       );
@@ -69,7 +71,7 @@ test.describe('Christopher Rutherford Net E2E Tests', () => {
       await expect(resume).toBeVisible();
       await expect(resume).toHaveAttribute(
         'href',
-        '/assets/christopher-rutherford-resume.pdf?v=9657123d'
+        '/assets/christopher-rutherford-resume.pdf?v=a5a9e92d'
       );
       await expect(
         hero.getByRole('link', { name: 'Contact' }).first()
@@ -79,19 +81,17 @@ test.describe('Christopher Rutherford Net E2E Tests', () => {
       );
 
       const response = await request.get(
-        '/assets/christopher-rutherford-resume.pdf?v=9657123d'
+        '/assets/christopher-rutherford-resume.pdf?v=a5a9e92d'
       );
       expect(response.status()).toBe(200);
       expect(response.headers()['content-type']).toContain('application/pdf');
     });
 
-    test('Explore engineering work lands on the work section', async ({
+    test('See what I’m building lands on the work section', async ({
       page,
     }) => {
       await page.goto('/', { waitUntil: 'domcontentloaded' });
-      await page
-        .getByRole('link', { name: 'Explore engineering work' })
-        .click();
+      await page.getByRole('link', { name: 'See what I’m building' }).click();
 
       await expect(page).toHaveURL(/#work$/);
       await expect(page.locator('#work')).toBeInViewport();
@@ -126,14 +126,14 @@ test.describe('Christopher Rutherford Net E2E Tests', () => {
   });
 
   test.describe('Case studies', () => {
-    test('renders four source-linked case studies', async ({ page }) => {
+    test('renders nine source-linked case studies', async ({ page }) => {
       await page.goto('/', { waitUntil: 'domcontentloaded' });
 
       await expect(
         page.locator('#work .case-study-card:not(.compact)')
-      ).toHaveCount(4);
+      ).toHaveCount(6);
       await expect(page.locator('#work .case-study-card.compact')).toHaveCount(
-        1
+        3
       );
       for (const repo of [
         'optimistic-tanuki',

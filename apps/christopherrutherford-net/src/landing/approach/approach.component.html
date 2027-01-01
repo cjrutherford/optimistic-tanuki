@@ -1,8 +1,11 @@
 <section class="approach" aria-label="Approach">
-  <otui-section-heading
-    eyebrow="Approach"
-    heading="How I approach engineering"
-  ></otui-section-heading>
+  <otui-section-heading heading="How I work with AI"
+    ><p class="intro">
+      I was writing software long before coding agents came along. What’s
+      changed most is how I spend my time. While one agent works on a feature, I
+      can dig into a bug or review what another agent just finished.
+    </p></otui-section-heading
+  >
 
   <ol class="principles">
     @for (principle of principles; track principle.title) {
@@ -12,4 +15,37 @@
     </li>
     }
   </ol>
+  <article>
+    <h3>When two failures shouldn’t trigger an alert</h3>
+    <p>
+      In Homestead, I wanted to know when a service went down without getting an
+      alert every time I restarted it. The
+      <a
+        href="https://github.com/cjrutherford/homestead/commit/5d372ed5180bfb635db22d0a72e423bad86f5c77"
+        >first version</a
+      >
+      waited for two failed checks in a row. Sounds simple enough.
+    </p>
+    <p>
+      What if I paused monitoring for maintenance between those checks? The
+      first failure still counted. I updated the
+      <a
+        href="https://github.com/cjrutherford/homestead/blob/main/docs/slices/S568-alert-events-and-subscriptions.md"
+        >rule</a
+      >
+      so a pause resets the count. Here’s the
+      <a
+        href="https://github.com/cjrutherford/homestead/commit/150bf4dad6cc2614e98af5858ef616b5bbeedb29"
+        >fix and the test that catches it</a
+      >.
+    </p>
+    <a href="https://github.com/cjrutherford/homestead/blob/main/AGENTS.md"
+      >Read the instructions I give agents</a
+    >
+    ·
+    <a
+      href="https://github.com/cjrutherford/optimistic-tanuki/commit/82f1c4a6f7268417559383e6c582e2ea437d858c"
+      >See the release checks for Optimistic Tanuki</a
+    >
+  </article>
 </section>

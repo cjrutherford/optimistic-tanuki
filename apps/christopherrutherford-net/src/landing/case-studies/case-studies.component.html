@@ -4,12 +4,17 @@
     heading="Selected engineering work"
   >
     <p class="section-intro">
-      Each case study links to a public repository. The claims below are limited
-      to what the source, tests and release notes support, and each card states
-      its current status.
+      <a href="#workshop">Browse all projects</a>
     </p>
   </otui-section-heading>
 
+  <nav class="recent" aria-label="Recent releases">
+    <strong>Recent releases</strong>@for (item of recent; track item.url) {<a
+      [href]="item.url"
+      >{{ item.name }} {{ item.tag
+      }}<time [attr.datetime]="item.date">{{ item.date }}</time></a
+    >}
+  </nav>
   <div class="case-study-grid" role="list">
     @for (study of featured; track study.id) {
     <ng-container
@@ -51,7 +56,6 @@
         <div class="case-study-heading">
           <p class="case-study-category">{{ study.category }}</p>
           <h3 class="case-study-title">{{ study.name }}</h3>
-          <p class="case-study-tagline">{{ study.tagline }}</p>
         </div>
       </header>
 
@@ -66,42 +70,26 @@
       </figure>
       }
 
-      <ul class="case-study-stack" [attr.aria-label]="study.name + ' stack'">
-        @for (item of study.stack; track item) {
-        <li>{{ item }}</li>
-        }
-      </ul>
-
-      <div class="case-study-blocks">
-        <div class="case-study-block" data-block="problem">
-          <p class="case-study-label">Problem</p>
-          <p>{{ study.problem }}</p>
-        </div>
-        @if (study.featured) {
-        <div class="case-study-block" data-block="decision">
-          <p class="case-study-label">Architecture and decisions</p>
-          <p>{{ study.decision }}</p>
-          <p class="case-study-rationale">
-            <strong>Why:</strong> {{ study.rationale }}
-          </p>
-        </div>
-        <details class="case-study-details">
-          <summary>Constraints and trade-offs</summary>
-          <p><strong>Constraints:</strong> {{ study.constraints }}</p>
-          <p><strong>Trade-offs:</strong> {{ study.tradeoffs }}</p>
-        </details>
-        } @else {
-        <div class="case-study-block" data-block="decision">
-          <p class="case-study-label">Decision</p>
-          <p>{{ study.decision }}</p>
-        </div>
-        }
-        <div class="case-study-block" data-block="evidence">
-          <p class="case-study-label">Evidence</p>
-          <p>{{ study.evidence }}</p>
-        </div>
+      <div class="case-study-block">
+        <p>{{ study.intro }}</p>
       </div>
+      <details class="case-study-details">
+        <summary [attr.aria-label]="'Engineering notes for ' + study.name">
+          Engineering notes
+        </summary>
+        <ul class="case-study-stack" [attr.aria-label]="study.name + ' stack'">
+          @for (item of study.stack; track item) {
+          <li>{{ item }}</li>
+          }
+        </ul>
 
+        <p>{{ study.decision }}</p>
+        @if (study.featured) {
+        <p>{{ study.rationale }}</p>
+        <p>{{ study.constraints }} {{ study.tradeoffs }}</p>
+        }
+        <p>{{ study.evidence }}</p>
+      </details>
       <p class="case-study-status">
         <span class="case-study-label">Status</span> {{ study.status }}
       </p>

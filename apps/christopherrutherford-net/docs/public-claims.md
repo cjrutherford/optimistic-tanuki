@@ -61,6 +61,52 @@ the site) or Removed.
 - Optimistic Tanuki workspace project counts: removed. The totals include e2e
   projects and libraries and do not count products.
 - Optimistic Tanuki "portfolio of products": the December 13 review limits live links to Forge of Will, Optimistic Tanuki and Towne Square. A public repository alone does not establish a deployment.
-- ChannelLoom ARM or multi-arch support and full ErsatzTV parity: not claimed.
+- ChannelLoom v0.1.4 publishes both Linux architectures. ARM execution and full ErsatzTV parity remain unverified.
 - No metrics, adoption figures, or links to playable media appear in the
   section.
+
+## December 2026 portfolio refresh
+
+The earlier release and packaging observations above are historical. The
+current release labels come from the checked-in GitHub snapshot. From the
+workspace root, run `pnpm nx run christopherrutherford-net:sync-releases`
+before publishing, review the generated changes and build the site. The
+refresh requires an authenticated GitHub CLI. It reads four named public
+repositories, writes only after all lookups succeed and leaves normal builds
+independent of GitHub. A release tag establishes publication only.
+
+- Homestead documents [agent responsibilities](https://github.com/cjrutherford/homestead/blob/main/AGENTS.md).
+  The [alert implementation](https://github.com/cjrutherford/homestead/commit/5d372ed5180bfb635db22d0a72e423bad86f5c77)
+  and [review correction](https://github.com/cjrutherford/homestead/commit/150bf4dad6cc2614e98af5858ef616b5bbeedb29)
+  show the change to the monitoring rule and its regression test. They do
+  not establish which lines an agent wrote.
+- Quick-RTS documents [canvas and playtest coverage](https://github.com/cjrutherford/quick-rts/commit/01a0d2b155701d1775fa88db05973c6ddd127515)
+  and [browser fallback](https://github.com/cjrutherford/quick-rts/commit/39676f38d283ed2034e137914cd547dac8a86aed).
+- OpenCode Model Guide documents [agent scoring](https://github.com/cjrutherford/opencode-model-guide/commit/22112d13fe457680a859b32d2430bd9666a9a569)
+  and [provider evidence](https://github.com/cjrutherford/opencode-model-guide/commit/a86b2d0ed651961ed8fdf2b7dd1b6ebea2740a3c).
+- Cradle of Cities documents [route tests](https://github.com/cjrutherford/cradle-of-cities/commit/9198733985bce14b9ef48c139db14538c656e6ef)
+  and [staffing tests](https://github.com/cjrutherford/cradle-of-cities/commit/ff612df55a5825543e2082e76c3029a1a23dcbf3).
+- The project explorer links to the public game demos for Quick-RTS, Something in the Static,
+  and Cradle of Cities. All three responded over HTTP. Gameplay was not evaluated.
+  T3 Code is labeled as a fork contribution. Private work is summarized
+  without repository names, source links or operational configuration.
+
+## Screenshot inventory · January 1, 2027
+
+All nine case-study screenshots use dated WebP filenames. When a UI changes,
+recapture the corresponding view, check it for personal data, replace the
+dated asset, update its description and record the source here. The portfolio
+E2E tests check that every capture decodes on desktop and mobile. Release
+metadata synchronization does not refresh images.
+
+| Application             | Capture source                                                                                                                                                                                |
+| ----------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Quick-RTS               | [Published Studio](https://cjrutherford.github.io/quick-rts/studio/) with a snowy map loaded                                                                                                  |
+| Cradle of Cities        | [Browser game](https://cjrutherford.github.io/cradle-of-cities/) after loading, showing the main menu                                                                                         |
+| OpenCode Model Guide    | [Published guide](https://cjrutherford.github.io/opencode-model-guide/), including its own data update date                                                                                   |
+| Statocyst               | [Desktop build](https://github.com/cjrutherford/statocyst/tree/49269c059b775c982ce568c5ebf032c8ee9a3060) running the demo library, captured by the project's Electron screenshot script       |
+| TunerDaemon             | [Angular and API build](https://github.com/cjrutherford/epg-manager/tree/b692d1e7693a9555c32b30194852e0851c8b3100) with the project's E2E fixture database. Dashboard counts are synthetic.   |
+| Optimistic Tanuki       | [Public homepage](https://optimistic-tanuki.com/) in the signed-out early access view                                                                                                         |
+| Homestead               | [Embedded dashboard build](https://github.com/cjrutherford/homestead/tree/6b783cfadc4b467e2893f672a32085cfccb88982) with a temporary E2E owner and local app catalog. No apps were installed. |
+| Something in the Static | [Published browser game](https://cjrutherford.github.io/something-in-the-static/play.html) after starting a new local sanctuary without an account                                            |
+| ChannelLoom             | [v0.1.4 Linux amd64](https://github.com/cjrutherford/channel-loom/releases/tag/v0.1.4) running locally. Studio shows five sample channels using synthetic media.                              |

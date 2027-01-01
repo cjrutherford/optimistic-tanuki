@@ -1,0 +1,144 @@
+import type { AppCatalogEntry } from '../app-catalog.data';
+import { CASE_STUDIES } from '../case-studies/case-studies.data';
+
+const platform = 'Platforms and infrastructure';
+const media = 'Media';
+const games = 'Games and creative tools';
+const tools = 'AI and developer tools';
+const utilities = 'Utilities';
+export const families = [platform, media, games, tools, utilities];
+
+interface Project {
+  name: string;
+  family: string;
+  summary: string;
+  status: string;
+  url?: string;
+  demo?: string;
+}
+const demos: Record<string, string> = {
+  'something-in-the-static':
+    'https://cjrutherford.github.io/something-in-the-static/play.html',
+  'cradle-of-cities': 'https://cjrutherford.github.io/cradle-of-cities/',
+  'quick-rts': 'https://cjrutherford.github.io/quick-rts/play/',
+};
+const groups: Record<string, string> = {
+  'optimistic-tanuki': platform,
+  homestead: platform,
+  'channel-loom': media,
+  statocyst: media,
+  'tuner-daemon': media,
+  'something-in-the-static': games,
+  'quick-rts': games,
+  'cradle-of-cities': games,
+  'opencode-model-guide': tools,
+};
+function project(
+  repo: string,
+  name: string,
+  family: string,
+  summary: string,
+  status = 'Public source'
+): Project {
+  return {
+    name,
+    family,
+    summary,
+    status,
+    url: 'https://github.com/cjrutherford/' + repo,
+    demo: demos[repo],
+  };
+}
+export const projects: Project[] = [
+  ...CASE_STUDIES.map((study) => ({
+    name: study.name,
+    family: groups[study.id],
+    summary: study.tagline + ' · ' + study.stack.join(' / '),
+    status: study.releaseHref ? 'Published release' : 'Public source',
+    url: study.repoHref,
+    demo: demos[study.id],
+  })),
+  project(
+    'statocyst-relay-plugin',
+    'Statocyst Relay Plugin',
+    media,
+    'Jellyfin plugin connecting a personal music library to Statocyst Relay.'
+  ),
+  project(
+    'personality-playground-demo',
+    'Personality Playground',
+    tools,
+    'Compare design system themes using the same feed and interface components.'
+  ),
+  project(
+    'winclean',
+    'WinClean',
+    utilities,
+    'Windows cleanup utility with special handling for QuickBooks installations.'
+  ),
+  {
+    name: 'T3 Code',
+    family: tools,
+    summary:
+      'Fixed Antigravity installation in standalone builds without Node.js.',
+    url: 'https://github.com/cjrutherford/t3code/commit/43aef1ccad04b49bcff0858124347844d8ef49fe',
+    status: 'Fork contribution',
+  },
+  {
+    name: 'Social publishing',
+    family: platform,
+    summary:
+      'Readers can sign in with an existing account and share short links to posts.',
+    status: 'Private project',
+  },
+  {
+    name: 'Home media deployment',
+    family: media,
+    summary:
+      'I keep track of which versions of my media services run together at home.',
+    status: 'Private project',
+  },
+  {
+    name: 'Music relay service',
+    family: media,
+    summary:
+      'Lets listeners reach their music library when they’re away from home.',
+    status: 'Private project',
+  },
+  {
+    name: 'Engineering workflow tools',
+    family: tools,
+    summary:
+      'I’m building a way to pick up a task and see what’s already been tested.',
+    status: 'Private project',
+  },
+  {
+    name: 'Creature collection game',
+    family: games,
+    summary:
+      'A desktop game where players collect creatures and manage their collection.',
+    status: 'Private project',
+  },
+  {
+    name: 'Early prototype',
+    family: utilities,
+    summary: 'I’m keeping the details under wraps for now.',
+    status: 'Private project',
+  },
+];
+
+// Keep the full catalog in its own disclosure until someone searches by name or topic.
+export function platformMatches(apps: AppCatalogEntry[]): Project[] {
+  return apps
+    .filter((app) => !projects.some((p) => p.name === app.name))
+    .map((app) => ({
+      name: app.name,
+      family: platform,
+      summary: app.tagline,
+      status: app.group === 'internalTools' ? 'Internal tool' : 'Platform app',
+      url: app.root
+        ? 'https://github.com/cjrutherford/optimistic-tanuki/tree/main/' +
+          app.root
+        : undefined,
+    }));
+}

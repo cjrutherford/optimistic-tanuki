@@ -47,12 +47,12 @@ describe('LandingComponent', () => {
 
     expect(ids).toEqual([
       'home',
-      'work',
       'approach',
+      'work',
+      'workshop',
       'experience',
       'about',
       'work-together',
-      'workshop',
       'contact',
     ]);
     expect(compiled.querySelector('details#systems-lab')).toBeTruthy();

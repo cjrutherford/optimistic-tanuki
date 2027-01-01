@@ -45,6 +45,8 @@ describe('TitleBarComponent', () => {
   it('offers the recruiter-oriented primary navigation', () => {
     expect(component.navItems.map(({ label }) => label)).toEqual([
       'Work',
+      'How I build',
+      'Projects',
       'Experience',
       'About',
       'Consulting',
@@ -77,7 +79,7 @@ describe('TitleBarComponent', () => {
       ?.action?.();
 
     expect(open).toHaveBeenCalledWith(
-      '/assets/christopher-rutherford-resume.pdf?v=9657123d',
+      '/assets/christopher-rutherford-resume.pdf?v=a5a9e92d',
       '_blank',
       'noopener'
     );

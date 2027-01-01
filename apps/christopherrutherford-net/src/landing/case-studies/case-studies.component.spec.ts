@@ -31,7 +31,7 @@ describe('CaseStudiesComponent', () => {
     );
   });
 
-  it('renders the four featured studies in order, then TunerDaemon', () => {
+  it('renders the six featured studies and three supporting projects', () => {
     const featured = Array.from(
       element.querySelectorAll(
         '.case-study-grid:not(.supporting) .case-study-title'
@@ -44,10 +44,16 @@ describe('CaseStudiesComponent', () => {
     expect(featured).toEqual([
       'Optimistic Tanuki',
       'Homestead',
-      'ChannelLoom',
       'Statocyst',
+      'Quick-RTS',
+      'OpenCode Model Guide',
+      'Cradle of Cities',
     ]);
-    expect(supporting).toEqual(['TunerDaemon']);
+    expect(supporting).toEqual([
+      'ChannelLoom',
+      'TunerDaemon',
+      'Something in the Static',
+    ]);
     expect(element.querySelector('.also-built-heading')?.textContent).toContain(
       'Also built'
     );
@@ -100,7 +106,9 @@ describe('CaseStudiesComponent', () => {
     expect(homestead?.releaseHref).toBeUndefined();
     expect(cardFor('Homestead').textContent).not.toContain('View release');
     expect(cardFor('Homestead').textContent).not.toContain('ships signed');
-    expect(cardFor('Homestead').textContent).toContain('not yet public');
+    expect(cardFor('Homestead').textContent).toContain(
+      'not independently verified'
+    );
   });
 
   it('gives every screenshot descriptive alternative text', () => {
@@ -108,30 +116,25 @@ describe('CaseStudiesComponent', () => {
       element.querySelectorAll<HTMLImageElement>('.case-study-figure img')
     );
 
-    expect(images.length).toBeGreaterThan(0);
+    expect(images).toHaveLength(CASE_STUDIES.length);
     for (const image of images) {
       expect(image.getAttribute('alt')?.trim()).toBeTruthy();
     }
   });
 
-  it('describes each featured study with problem, decisions, constraints, evidence and status', () => {
-    for (const card of cards().slice(0, 4)) {
-      expect(card.querySelector('[data-block="problem"]')).not.toBeNull();
-      expect(card.querySelector('[data-block="decision"]')).not.toBeNull();
-      expect(card.querySelector('[data-block="evidence"]')).not.toBeNull();
-      expect(card.querySelector('details.case-study-details')).not.toBeNull();
+  it('keeps the project story visible and technical notes closed until requested', () => {
+    for (const study of CASE_STUDIES) {
+      const card = cardFor(study.name);
+      expect(card.querySelector('.case-study-block')?.textContent).toContain(
+        study.intro
+      );
+      const notes = card.querySelector('details');
+      expect(notes?.open).toBe(false);
+      expect(notes?.textContent).toContain(study.decision);
+      expect(notes?.textContent).toContain(study.evidence);
+      if (study.featured) expect(notes?.textContent).toContain(study.tradeoffs);
       expect(card.querySelector('.case-study-status')).not.toBeNull();
     }
-  });
-
-  it('keeps the supporting card compact but complete', () => {
-    const card = cardFor('TunerDaemon');
-    expect(card.classList).toContain('compact');
-    expect(card.querySelector('[data-block="problem"]')).not.toBeNull();
-    expect(card.querySelector('[data-block="decision"]')).not.toBeNull();
-    expect(card.querySelector('[data-block="evidence"]')).not.toBeNull();
-    expect(card.querySelector('.case-study-status')).not.toBeNull();
-    expect(card.querySelector('details')).toBeNull();
   });
 
   it('never claims project counts, production readiness or segmented MP4', () => {

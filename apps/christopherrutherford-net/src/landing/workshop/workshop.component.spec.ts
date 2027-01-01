@@ -39,7 +39,7 @@ describe('WorkshopComponent', () => {
   it('wraps the systems lab and catalog in closed details with summaries', () => {
     fixture.detectChanges();
 
-    expect(el.textContent).toContain('More from the workshop');
+    expect(el.textContent).toContain('Project explorer');
     expect(details('systems-lab').open).toBe(false);
     expect(details('platform').open).toBe(false);
     expect(

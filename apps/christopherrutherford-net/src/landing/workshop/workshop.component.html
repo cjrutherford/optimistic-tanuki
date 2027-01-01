@@ -1,11 +1,49 @@
-<section class="workshop" aria-label="More from the workshop">
-  <otui-section-heading eyebrow="Workshop" heading="More from the workshop">
+<section class="workshop" aria-label="Project explorer">
+  <otui-section-heading eyebrow="Portfolio" heading="Project explorer">
     <p class="section-intro">
-      Supporting material for anyone who wants to look further into how the
-      platform is organized.
+      Search projects, platform apps and contributions, or
+      <a href="#platform">explore the platform application catalog</a>.
     </p>
   </otui-section-heading>
-
+  <div class="filters">
+    <lib-text-input
+      label="Search projects"
+      inputId="project-search"
+      placeholder="Try Rust, Jellyfin or Flutter"
+      (valueChange)="query.set($event)"
+    />
+    <lib-select
+      id="project-family"
+      label="Category"
+      [options]="options"
+      [ngModel]="family()"
+      (ngModelChange)="family.set($event)"
+    />
+  </div>
+  <p aria-live="polite">
+    {{ results().length }}
+    {{ results().length === 1 ? 'matching project' : 'matching projects' }}
+  </p>
+  <ul class="directory">
+    @for(project of results();track project.url ?? project.name){
+    <li>
+      <div>
+        <small>{{ project.family }} · {{ project.status }}</small>
+        <h3>
+          @if(project.url){<a [href]="project.url">{{ project.name }}</a
+          >}@else{ {{ project.name }} }
+        </h3>
+      </div>
+      <p>{{ project.summary }}</p>
+      @if(project.demo){<a [href]="project.demo">Play {{ project.name }}</a
+      >}
+    </li>
+    }
+  </ul>
+  @if (!results().length) {<otui-state-message
+    headline="No matching projects"
+    body="Try a different search or choose All categories."
+  />}
   <details id="systems-lab" class="workshop-details">
     <summary>Systems Lab: how the platform fits together</summary>
     <app-systems-lab></app-systems-lab>

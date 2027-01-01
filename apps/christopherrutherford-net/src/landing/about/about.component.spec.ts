@@ -23,12 +23,8 @@ describe('AboutComponent', () => {
     const compiled = fixture.nativeElement as HTMLElement;
 
     expect(compiled.textContent).toContain('About me');
-    expect(compiled.textContent).toContain(
-      'how complicated systems fit together'
-    );
-    expect(compiled.textContent).toContain(
-      'more control over their digital lives'
-    );
+    expect(compiled.textContent).toContain('desktop support');
+    expect(compiled.textContent).toContain('run my own services');
     expect(compiled.textContent).not.toContain('Capabilities');
   });
 

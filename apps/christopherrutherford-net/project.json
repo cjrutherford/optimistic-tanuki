@@ -6,6 +6,10 @@
   "sourceRoot": "apps/christopherrutherford-net/src",
   "tags": ["type:app"],
   "targets": {
+    "sync-releases": {
+      "command": "node apps/christopherrutherford-net/sync-releases.mjs",
+      "cache": false
+    },
     "build": {
       "executor": "@angular-devkit/build-angular:application",
       "outputs": ["{options.outputPath}"],

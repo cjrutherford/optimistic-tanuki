@@ -30,6 +30,8 @@ export class TitleBarComponent {
   menuOpen = signal(false);
   navItems: NavItem[] = [
     { label: 'Work', action: () => this.navigateTo('#work') },
+    { label: 'How I build', action: () => this.navigateTo('#approach') },
+    { label: 'Projects', action: () => this.navigateTo('#workshop') },
     { label: 'Experience', action: () => this.navigateTo('#experience') },
     { label: 'About', action: () => this.navigateTo('#about') },
     { label: 'Consulting', action: () => this.navigateTo('#work-together') },

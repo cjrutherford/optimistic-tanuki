@@ -17,14 +17,14 @@ import { PROFILE } from '../profile.data';
 export class HeroComponent {
   readonly profile = PROFILE;
 
-  readonly primaryAction: DiscoveryAction = {
+  readonly resumeAction: DiscoveryAction = {
     label: 'Download résumé (PDF)',
     href: PROFILE.links.resume,
     external: true,
   };
 
-  readonly secondaryAction: DiscoveryAction = {
-    label: 'Explore engineering work',
+  readonly workAction: DiscoveryAction = {
+    label: 'See what I’m building',
     href: '#work',
   };
 

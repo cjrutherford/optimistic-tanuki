@@ -31,13 +31,13 @@ describe('HeroComponent', () => {
       a.textContent?.includes('Download résumé')
     );
     expect(resume?.getAttribute('href')).toBe(
-      '/assets/christopher-rutherford-resume.pdf?v=9657123d'
+      '/assets/christopher-rutherford-resume.pdf?v=a5a9e92d'
     );
     expect(resume?.textContent?.trim()).toBe('Download résumé (PDF)');
     expect(resume?.getAttribute('target')).toBe('_blank');
     expect(resume?.getAttribute('rel')).toContain('noopener');
     const work = Array.from(compiled.querySelectorAll('a')).find((a) =>
-      a.textContent?.includes('Explore engineering work')
+      a.textContent?.includes('See what I’m building')
     );
     expect(work?.getAttribute('href')).toBe('#work');
   });
@@ -53,13 +53,13 @@ describe('HeroComponent', () => {
     const compiled = fixture.nativeElement as HTMLElement;
     const text = compiled.textContent ?? '';
 
-    expect(text).toContain('Full-Stack & Systems Engineer');
+    expect(text).toContain(
+      'Senior Software Engineer · Agentic Development & Systems Architecture'
+    );
     expect(text).toContain(
       'Based in Georgia · Open to relocation to New York City · Remote, hybrid, or on-site'
     );
-    expect(text).toContain(
-      'Available for full-time roles and conventional contracts'
-    );
+    expect(text).toContain('Full-time roles, contracts and consulting');
     expect(text).not.toContain('Georgia and New York');
     expect(
       Array.from(compiled.querySelectorAll('.hero-proof-strip li')).map((li) =>

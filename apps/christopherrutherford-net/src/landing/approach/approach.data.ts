@@ -9,23 +9,18 @@ export interface Principle {
  */
 export const PRINCIPLES: Principle[] = [
   {
-    title: 'Understand the whole system',
+    title: 'Before I write code',
     detail:
-      'Interface, services, persistence, deployment, and operations all affect each other. Years of systems administration before software engineering taught me to follow a problem through every layer.',
+      'I work out what someone should be able to do and where the change belongs. If two apps share an API, I want to know what could break in the other one.',
   },
   {
-    title: 'Simplify before adding',
+    title: 'Splitting up the work',
     detail:
-      'The first fix is usually removing a moving part or clarifying a boundary, not adding another tool on top.',
+      'I pick a model based on the job and what it costs. If two tasks can run in parallel, I give each agent its own files to work on and a way to check the result.',
   },
   {
-    title: 'Design for failure and recovery',
+    title: 'Checking the result',
     detail:
-      'Jobs that survive a restart, partial results that can be resumed, and updates that can be rolled back are designed in, not patched on later.',
-  },
-  {
-    title: 'Prove it',
-    detail:
-      'Tests, CI, tagged releases, and written decisions back the claims. Where something has not been verified, I say so.',
+      'Agents sometimes solve a much bigger problem than I asked them to. I read the changes, cut what we don’t need and try the feature myself. If I find a bug, I want a test that catches it next time.',
   },
 ];

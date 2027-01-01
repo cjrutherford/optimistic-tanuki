@@ -144,3 +144,78 @@ for (const width of [375, 1280]) {
     }
   );
 }
+
+for (const width of [390, 1280]) {
+  test(
+    'project search, category and release evidence at ' + width,
+    async ({ page }) => {
+      await page.setViewportSize({ width, height: 844 });
+      await page.goto('/#workshop');
+      const list = page.locator('#workshop .directory li');
+      await expect(list).toHaveCount(19);
+      await expect(page.locator('body')).not.toContainText(
+        /Chronicle Forge|Inheritance of Stars/i
+      );
+      await expect(page.locator('a[href*="chronicle-forge"]')).toHaveCount(0);
+      await expect(
+        list.filter({ hasText: 'Something in the Static' })
+      ).toHaveCount(1);
+      const notes = page.getByText('Engineering notes', { exact: true });
+      await expect(notes).toHaveCount(9);
+      await expect(page.locator('.case-study-details[open]')).toHaveCount(0);
+      const first = page.locator('.case-study-details').first();
+      await notes.first().click();
+      await expect(first.locator('p').first()).toBeVisible();
+      await notes.first().press('Enter');
+      await expect(first.locator('p').first()).toBeHidden();
+      const captures = page.locator('.case-study-figure img');
+      await expect(captures).toHaveCount(9);
+      for (const name of [
+        'Optimistic Tanuki',
+        'Homestead',
+        'Something in the Static',
+      ]) {
+        await expect(
+          page
+            .locator('.case-study-card')
+            .filter({ has: page.getByRole('heading', { name, exact: true }) })
+            .locator('figure img')
+        ).toHaveCount(1);
+      }
+      expect(
+        await captures.evaluateAll((images) =>
+          Promise.all(
+            images.map(async (image) => {
+              const img = image as HTMLImageElement;
+              img.loading = 'eager';
+              await img.decode();
+              return img.naturalWidth >= 1280;
+            })
+          )
+        )
+      ).toEqual(Array(9).fill(true));
+      const search = page.getByLabel('Search projects', { exact: true });
+      await search.fill('Forge of Will');
+      await expect(list).toContainText(['Forge of Will']);
+      await search.fill('flUTTer');
+      await expect(list).toHaveCount(1);
+      await expect(list).toContainText(['Quick-RTS']);
+      await page
+        .getByLabel('Category', { exact: true })
+        .selectOption({ label: 'Media' });
+      await expect(page.getByText('No matching projects')).toBeVisible();
+      await search.fill('');
+      await expect(list.filter({ hasText: 'Jellyfin' }).first()).toBeVisible();
+      await expect(page.locator('.recent a')).toHaveCount(4);
+      await expect(
+        page
+          .locator('.directory li')
+          .filter({ hasText: 'Private project' })
+          .locator('a')
+      ).toHaveCount(0);
+      expect(
+        await page.evaluate(() => document.documentElement.scrollWidth)
+      ).toBeLessThanOrEqual(width);
+    }
+  );
+}
