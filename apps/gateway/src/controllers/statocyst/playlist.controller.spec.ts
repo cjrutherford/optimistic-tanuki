@@ -31,3 +31,18 @@ it('requires an OAuth actor, ignores supplied identities and reports stale revis
   ).rejects.toMatchObject({ status: 409 });
   expect(service.send.mock.calls[1][1].actor).toEqual(actor);
 });
+
+it('scopes optional music channels to the bearer actor', async () => {
+  const actor = { userId: 'a', email: 'a@example.test' };
+  const auth = { send: jest.fn().mockReturnValue(of(actor)) };
+  const service = { send: jest.fn().mockReturnValue(of({ history: [] })) };
+  const controller = new PlaylistController(auth as any, service as any);
+  await expect(controller.syncMusic('', {})).rejects.toMatchObject({
+    status: 401,
+  });
+  await controller.syncMusic('Bearer valid', { history: [] });
+  expect(service.send.mock.calls[0][1]).toEqual({
+    actor,
+    changes: { history: [] },
+  });
+});

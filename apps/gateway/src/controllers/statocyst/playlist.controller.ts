@@ -17,6 +17,7 @@ import {
   StatocystCommands,
 } from '@optimistic-tanuki/constants';
 import type {
+  MusicState,
   PlaylistSnapshot,
   StatocystActor,
 } from '@optimistic-tanuki/statocyst-contracts';
@@ -48,7 +49,22 @@ export class PlaylistController {
     return this.exchange(authorization, snapshot);
   }
 
-  private async exchange(authorization: string, snapshot?: PlaylistSnapshot) {
+  @Put('sync')
+  @Header('Cache-Control', 'no-store')
+  async syncMusic(
+    @Headers('authorization') authorization: string,
+    @Body() changes: MusicState
+  ) {
+    const actor = await this.actor(authorization);
+    return firstValueFrom(
+      this.statocyst.send(
+        { cmd: StatocystCommands.MUSIC_SYNC },
+        { actor, changes }
+      )
+    ).catch(mapStatocystError);
+  }
+
+  private async actor(authorization: string) {
     const token = /^Bearer (\S+)$/i.exec(authorization ?? '')?.[1];
     if (!token) throw new UnauthorizedException();
     const actor = await firstValueFrom(
@@ -58,6 +74,11 @@ export class PlaylistController {
       )
     );
     if (!actor?.userId) throw new UnauthorizedException();
+    return actor;
+  }
+
+  private async exchange(authorization: string, snapshot?: PlaylistSnapshot) {
+    const actor = await this.actor(authorization);
     const result = await firstValueFrom(
       this.statocyst.send(
         { cmd: StatocystCommands.PLAYLISTS },

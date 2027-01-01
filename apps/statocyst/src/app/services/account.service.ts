@@ -2,10 +2,12 @@ import { Inject, Injectable } from '@nestjs/common';
 import { getRepositoryToken } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import {
+  MusicState,
   PlaylistSnapshot,
   StatocystActor,
 } from '@optimistic-tanuki/statocyst-contracts';
 import { StatocystAccount } from '../../entities';
+import { mergeMusic } from './music-sync';
 import { badRequest, isUniqueViolation } from '../statocyst-errors';
 
 @Injectable()
@@ -14,6 +16,24 @@ export class AccountService {
     @Inject(getRepositoryToken(StatocystAccount))
     private readonly accounts: Repository<StatocystAccount>
   ) {}
+
+  async syncMusic(
+    actor: StatocystActor,
+    changes: MusicState
+  ): Promise<MusicState> {
+    const { id } = await this.ensure(actor);
+    return this.accounts.manager.transaction(async (manager) => {
+      const repo = manager.getRepository(StatocystAccount);
+      const row = await repo.findOneOrFail({
+        where: { id },
+        select: { musicState: true },
+        lock: { mode: 'pessimistic_write' },
+      });
+      const { state, response, dirty } = mergeMusic(row.musicState, changes);
+      if (dirty) await repo.update({ id }, { musicState: state });
+      return response;
+    });
+  }
 
   async playlists(actor: StatocystActor, snapshot?: PlaylistSnapshot) {
     const { id } = await this.ensure(actor);

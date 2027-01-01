@@ -113,3 +113,10 @@ it('limits sanctuary origins to their own account and common OAuth endpoints', (
     run('OPTIONS', '/api/oauth/sanctuary', 'https://wrong.example').res.ended
   ).toBe(false);
 });
+
+it('allows music sync preflight for the web player', () => {
+  expect(
+    run('OPTIONS', '/api/oauth/playlists/sync', 'https://play.statocyst.app')
+      .headers['Access-Control-Allow-Methods']
+  ).toContain('PUT');
+});
