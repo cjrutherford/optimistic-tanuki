@@ -5,7 +5,7 @@ import {
 } from '@optimistic-tanuki/constants';
 
 const PUBLIC_OAUTH_PATH =
-  /^\/api\/oauth\/(playlists|token|revoke|jwks\.json|device\/code)\/?$/;
+  /^\/api\/oauth\/(playlists(?:\/sync)?|token|revoke|jwks\.json|device\/code)\/?$/;
 
 /** Set on requests this middleware has already given CORS treatment. */
 export const STATOCYST_CORS_HANDLED = Symbol.for('ot.statocyst.cors.handled');
@@ -42,7 +42,7 @@ export const statocystOAuthCors =
     response.setHeader('Access-Control-Allow-Origin', origin);
     response.vary('Origin');
     if (request.method.toUpperCase() === 'OPTIONS') {
-      const sync = /\/(playlists|sanctuary)\/?$/.test(request.path);
+      const sync = /\/(playlists(?:\/sync)?|sanctuary)\/?$/.test(request.path);
       response.setHeader(
         'Access-Control-Allow-Methods',
         sync ? 'GET,PUT,OPTIONS' : 'GET,POST,OPTIONS'

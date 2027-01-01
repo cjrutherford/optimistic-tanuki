@@ -260,3 +260,17 @@ export interface PlaylistSnapshot {
   revision: number;
   playlists: StatocystPlaylist[];
 }
+
+export type MusicChannel =
+  | 'favorites'
+  | 'stations'
+  | 'history'
+  | 'resume'
+  | 'recommendations'
+  | 'radio';
+export interface MusicChange {
+  ref: string;
+  at: number;
+  value: number;
+}
+export type MusicState = Partial<Record<MusicChannel, MusicChange[]>>;

@@ -30,6 +30,9 @@ export class StatocystAccount {
   @Column({ type: 'jsonb', default: () => "'[]'", select: false })
   playlists: unknown[];
 
+  @Column({ type: 'jsonb', default: () => "'{}'", select: false })
+  musicState: import('@optimistic-tanuki/statocyst-contracts').MusicState;
+
   @Column({ type: 'integer', default: 0, select: false })
   playlistRevision: number;
 
