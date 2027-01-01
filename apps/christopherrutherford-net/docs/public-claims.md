@@ -86,23 +86,26 @@ independent of GitHub. A release tag establishes publication only.
   and [provider evidence](https://github.com/cjrutherford/opencode-model-guide/commit/a86b2d0ed651961ed8fdf2b7dd1b6ebea2740a3c).
 - Cradle of Cities documents [route tests](https://github.com/cjrutherford/cradle-of-cities/commit/9198733985bce14b9ef48c139db14538c656e6ef)
   and [staffing tests](https://github.com/cjrutherford/cradle-of-cities/commit/ff612df55a5825543e2082e76c3029a1a23dcbf3).
-- The project explorer links to the public game demos for Quick-RTS
-  and Cradle of Cities. Both responded over HTTP. Gameplay was not evaluated.
+- The project explorer links to the public game demos for Quick-RTS, Something in the Static,
+  and Cradle of Cities. All three responded over HTTP. Gameplay was not evaluated.
   T3 Code is labeled as a fork contribution. Private work is summarized
   without repository names, source links or operational configuration.
 
 ## Screenshot inventory · January 1, 2027
 
-All five case-study screenshots use dated WebP filenames. When a UI changes,
+All eight case-study screenshots use dated WebP filenames. When a UI changes,
 recapture the corresponding view, check it for personal data, replace the
 dated asset, update its description and record the source here. The portfolio
 E2E tests check that every capture decodes on desktop and mobile. Release
 metadata synchronization does not refresh images.
 
-| Application          | Capture source                                                                                                                                                                              |
-| -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Quick-RTS            | [Published Studio](https://cjrutherford.github.io/quick-rts/studio/) with a snowy map loaded                                                                                                |
-| Cradle of Cities     | [Browser game](https://cjrutherford.github.io/cradle-of-cities/) after loading, showing the main menu                                                                                       |
-| OpenCode Model Guide | [Published guide](https://cjrutherford.github.io/opencode-model-guide/), including its own data update date                                                                                 |
-| Statocyst            | [Desktop build](https://github.com/cjrutherford/statocyst/tree/49269c059b775c982ce568c5ebf032c8ee9a3060) running the demo library, captured by the project's Electron screenshot script     |
-| TunerDaemon          | [Angular and API build](https://github.com/cjrutherford/epg-manager/tree/b692d1e7693a9555c32b30194852e0851c8b3100) with the project's E2E fixture database. Dashboard counts are synthetic. |
+| Application             | Capture source                                                                                                                                                                                |
+| ----------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Quick-RTS               | [Published Studio](https://cjrutherford.github.io/quick-rts/studio/) with a snowy map loaded                                                                                                  |
+| Cradle of Cities        | [Browser game](https://cjrutherford.github.io/cradle-of-cities/) after loading, showing the main menu                                                                                         |
+| OpenCode Model Guide    | [Published guide](https://cjrutherford.github.io/opencode-model-guide/), including its own data update date                                                                                   |
+| Statocyst               | [Desktop build](https://github.com/cjrutherford/statocyst/tree/49269c059b775c982ce568c5ebf032c8ee9a3060) running the demo library, captured by the project's Electron screenshot script       |
+| TunerDaemon             | [Angular and API build](https://github.com/cjrutherford/epg-manager/tree/b692d1e7693a9555c32b30194852e0851c8b3100) with the project's E2E fixture database. Dashboard counts are synthetic.   |
+| Optimistic Tanuki       | [Public homepage](https://optimistic-tanuki.com/) in the signed-out early access view                                                                                                         |
+| Homestead               | [Embedded dashboard build](https://github.com/cjrutherford/homestead/tree/6b783cfadc4b467e2893f672a32085cfccb88982) with a temporary E2E owner and local app catalog. No apps were installed. |
+| Something in the Static | [Published browser game](https://cjrutherford.github.io/something-in-the-static/play.html) after starting a new local sanctuary without an account                                            |

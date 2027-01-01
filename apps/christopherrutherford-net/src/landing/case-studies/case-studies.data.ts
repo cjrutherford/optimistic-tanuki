@@ -60,6 +60,9 @@ export const CASE_STUDIES: CaseStudy[] = [
       'https://github.com/cjrutherford/optimistic-tanuki/blob/main/docs/architecture/nx-boundaries.md',
     featured: true,
     initials: 'OT',
+    imageSrc: 'assets/images/case-studies/optimistic-tanuki-20270101.webp',
+    imageAlt:
+      'Optimistic Tanuki early access homepage with a diagram of a personal network',
     tone: 'platform',
   },
   {
@@ -88,6 +91,9 @@ export const CASE_STUDIES: CaseStudy[] = [
     featured: true,
     logoSrc: 'assets/images/case-studies/homestead.webp',
     initials: 'H',
+    imageSrc: 'assets/images/case-studies/homestead-20270101.webp',
+    imageAlt:
+      'Homestead catalog showing self-hosted apps including Actual Budget, Audiobookshelf and BookStack',
     tone: 'appliance',
   },
   {
@@ -261,5 +267,35 @@ export const CASE_STUDIES: CaseStudy[] = [
     repoHref: 'https://github.com/cjrutherford/cradle-of-cities',
     imageSrc: 'assets/images/case-studies/cradle-20270101.webp',
     imageAlt: 'Cradle of Cities main menu with campaign and city options',
+  },
+  {
+    id: 'something-in-the-static',
+    name: 'Something in the Static',
+    category: 'Companion game',
+    tagline:
+      'A digital companion that remembers care and encounters across sessions',
+    stack: ['JavaScript', 'Canvas', 'Electron'],
+    problem:
+      'Raising a companion takes many visits. A player should be able to start caring for an egg immediately and come back to the same sanctuary.',
+    decision:
+      'Let players start on their own device, with optional Optimistic Tanuki sign-in for sanctuary sync. A canvas habitat shows the companion as it grows.',
+    constraints: 'Players can start without an account.',
+    rationale:
+      'Local play lets a player try the game before choosing whether to sync.',
+    tradeoffs:
+      'A local sanctuary stays on its original device unless the player sets up sync.',
+    evidence:
+      'The browser game offers a local start and a sign-in path. The repository documents sanctuary sync and recovery.',
+    status: 'Public source and browser game',
+    repoHref: 'https://github.com/cjrutherford/something-in-the-static',
+    architectureHref:
+      'https://github.com/cjrutherford/something-in-the-static/blob/main/docs/sanctuary-sync.md',
+    featured: false,
+    initials: 'SS',
+    tone: 'native',
+    imageSrc:
+      'assets/images/case-studies/something-in-the-static-20270101.webp',
+    imageAlt:
+      'A purple crystal egg in the moonlit sanctuary with care, training and exploration controls',
   },
 ];

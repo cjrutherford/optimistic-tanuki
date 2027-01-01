@@ -161,7 +161,19 @@ for (const width of [390, 1280]) {
         list.filter({ hasText: 'Something in the Static' })
       ).toHaveCount(1);
       const captures = page.locator('.case-study-figure img');
-      await expect(captures).toHaveCount(5);
+      await expect(captures).toHaveCount(8);
+      for (const name of [
+        'Optimistic Tanuki',
+        'Homestead',
+        'Something in the Static',
+      ]) {
+        await expect(
+          page
+            .locator('.case-study-card')
+            .filter({ has: page.getByRole('heading', { name, exact: true }) })
+            .locator('figure img')
+        ).toHaveCount(1);
+      }
       expect(
         await captures.evaluateAll((images) =>
           Promise.all(
@@ -173,7 +185,7 @@ for (const width of [390, 1280]) {
             })
           )
         )
-      ).toEqual([true, true, true, true, true]);
+      ).toEqual(Array(8).fill(true));
       const search = page.getByLabel('Search projects', { exact: true });
       await search.fill('Forge of Will');
       await expect(list).toContainText(['Forge of Will']);

@@ -31,7 +31,7 @@ describe('CaseStudiesComponent', () => {
     );
   });
 
-  it('renders the six featured studies and two supporting projects', () => {
+  it('renders the six featured studies and three supporting projects', () => {
     const featured = Array.from(
       element.querySelectorAll(
         '.case-study-grid:not(.supporting) .case-study-title'
@@ -49,7 +49,11 @@ describe('CaseStudiesComponent', () => {
       'OpenCode Model Guide',
       'Cradle of Cities',
     ]);
-    expect(supporting).toEqual(['ChannelLoom', 'TunerDaemon']);
+    expect(supporting).toEqual([
+      'ChannelLoom',
+      'TunerDaemon',
+      'Something in the Static',
+    ]);
     expect(element.querySelector('.also-built-heading')?.textContent).toContain(
       'Also built'
     );

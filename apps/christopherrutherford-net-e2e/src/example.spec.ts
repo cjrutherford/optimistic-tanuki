@@ -128,14 +128,14 @@ test.describe('Christopher Rutherford Net E2E Tests', () => {
   });
 
   test.describe('Case studies', () => {
-    test('renders eight source-linked case studies', async ({ page }) => {
+    test('renders nine source-linked case studies', async ({ page }) => {
       await page.goto('/', { waitUntil: 'domcontentloaded' });
 
       await expect(
         page.locator('#work .case-study-card:not(.compact)')
       ).toHaveCount(6);
       await expect(page.locator('#work .case-study-card.compact')).toHaveCount(
-        2
+        3
       );
       for (const repo of [
         'optimistic-tanuki',

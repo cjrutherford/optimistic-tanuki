@@ -17,6 +17,8 @@ interface Project {
   demo?: string;
 }
 const demos: Record<string, string> = {
+  'something-in-the-static':
+    'https://cjrutherford.github.io/something-in-the-static/play.html',
   'cradle-of-cities': 'https://cjrutherford.github.io/cradle-of-cities/',
   'quick-rts': 'https://cjrutherford.github.io/quick-rts/play/',
 };
@@ -26,6 +28,7 @@ const groups: Record<string, string> = {
   'channel-loom': media,
   statocyst: media,
   'tuner-daemon': media,
+  'something-in-the-static': games,
   'quick-rts': games,
   'cradle-of-cities': games,
   'opencode-model-guide': tools,
@@ -55,12 +58,6 @@ export const projects: Project[] = [
     url: study.repoHref,
     demo: demos[study.id],
   })),
-  project(
-    'something-in-the-static',
-    'Something in the Static',
-    games,
-    'A digital companion game that remembers care and encounters across sessions.'
-  ),
   project(
     'statocyst-relay-plugin',
     'Statocyst Relay Plugin',
