@@ -38,7 +38,9 @@ export class AppController {
   ) {}
 
   @MessagePattern({ cmd: StatocystCommands.MUSIC_SYNC })
-  syncMusic(@Payload() payload: { actor: StatocystActor; changes: MusicState }) {
+  syncMusic(
+    @Payload() payload: { actor: StatocystActor; changes: MusicState }
+  ) {
     return this.accounts.syncMusic(payload.actor, payload.changes);
   }
 
