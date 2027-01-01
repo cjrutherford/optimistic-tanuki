@@ -7,7 +7,7 @@ import {
 } from '../entities';
 import { InitStatocyst1796578922125 } from '../migrations/1796578922125-InitStatocyst';
 import { AccountPlaylists1797090677634 } from '../migrations/1797090677634-AccountPlaylists';
-import { MusicState1798750000000 } from '../migrations/1798750000000-MusicState';
+import { MusicState1798825765432 } from '../migrations/1798825765432-MusicState';
 import { AccountService } from './services/account.service';
 import { mergeMusic } from './services/music-sync';
 
@@ -34,7 +34,7 @@ const url = process.env['STATOCYST_MUSIC_TEST_DATABASE_URL'];
       migrations: [
         InitStatocyst1796578922125,
         AccountPlaylists1797090677634,
-        MusicState1798750000000,
+        MusicState1798825765432,
       ],
       migrationsRun: true,
     }).initialize();
