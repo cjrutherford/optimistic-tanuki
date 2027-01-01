@@ -6,8 +6,8 @@
  */
 export const PROFILE = {
   name: 'Christopher Rutherford',
-  role: 'Full-Stack & Systems Engineer',
-  headline: 'Full-stack and systems engineer',
+  role: 'Senior Software Engineer · Agentic Development & Systems Architecture',
+  headline: 'Senior software engineer specializing in agentic development',
   location: 'Based in Georgia',
   relocation: 'Open to relocation to New York City',
   workModes: 'Remote, hybrid, or on-site',
@@ -19,7 +19,7 @@ export const PROFILE = {
     github: 'https://github.com/cjrutherford',
     linkedin: 'https://www.linkedin.com/in/thecjrutherford',
     /** Approved resume PDF. Renders as a link only when set. */
-    resume: '/assets/christopher-rutherford-resume.pdf?v=9657123d',
+    resume: '/assets/christopher-rutherford-resume.pdf?v=a5a9e92d',
     /** Public contact address. */
     email: 'chris@christopherrutherford.net',
     /** Independent engineering company. */

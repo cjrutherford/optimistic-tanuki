@@ -9,23 +9,23 @@ export interface Principle {
  */
 export const PRINCIPLES: Principle[] = [
   {
-    title: 'Understand the whole system',
+    title: 'Define the change',
     detail:
-      'Interface, services, persistence, deployment, and operations all affect each other. Years of systems administration before software engineering taught me to follow a problem through every layer.',
+      'I start with the person using the product. I write down what they should be able to do, which interfaces must stay stable and what would count as a failure.',
   },
   {
-    title: 'Simplify before adding',
+    title: 'Assign bounded work',
     detail:
-      'The first fix is usually removing a moving part or clarifying a boundary, not adding another tool on top.',
+      'I choose a model based on capability and cost. Each coding agent gets a specific task, the files it owns, a test to satisfy and a point to stop.',
   },
   {
-    title: 'Design for failure and recovery',
+    title: 'Review the result',
     detail:
-      'Jobs that survive a restart, partial results that can be resumed, and updates that can be rolled back are designed in, not patched on later.',
+      'I inspect the diff across service and UI boundaries, challenge assumptions and send regressions back with a reproducible example.',
   },
   {
-    title: 'Prove it',
+    title: 'Decide what ships',
     detail:
-      'Tests, CI, tagged releases, and written decisions back the claims. Where something has not been verified, I say so.',
+      'I check the release against the original task. I record the environments tested and call out anything that still needs a device or a human playtest.',
   },
 ];

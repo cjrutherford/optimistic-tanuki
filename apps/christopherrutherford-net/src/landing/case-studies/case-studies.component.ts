@@ -1,3 +1,4 @@
+import { RELEASES } from '../releases';
 import { CommonModule } from '@angular/common';
 import { Component } from '@angular/core';
 import {
@@ -14,6 +15,11 @@ import { CASE_STUDIES } from './case-studies.data';
   styleUrl: './case-studies.component.scss',
 })
 export class CaseStudiesComponent {
+  readonly recent = CASE_STUDIES.flatMap((study) =>
+    Object.values(RELEASES)
+      .filter((r) => r.url === study.releaseHref)
+      .map((release) => ({ ...release, name: study.name }))
+  ).sort((a, b) => b.date.localeCompare(a.date));
   readonly featured = CASE_STUDIES.filter((study) => study.featured);
   readonly supporting = CASE_STUDIES.filter((study) => !study.featured);
 }

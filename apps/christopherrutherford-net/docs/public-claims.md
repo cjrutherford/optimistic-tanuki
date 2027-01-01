@@ -64,3 +64,32 @@ the site) or Removed.
 - ChannelLoom ARM or multi-arch support and full ErsatzTV parity: not claimed.
 - No metrics, adoption figures, or links to playable media appear in the
   section.
+
+## December 2026 portfolio refresh
+
+The earlier release and packaging observations above are historical. The
+current release labels come from the checked-in GitHub snapshot. From the
+workspace root, run `pnpm nx run christopherrutherford-net:sync-releases`
+before publishing, review the generated changes and build the site. The
+refresh requires an authenticated GitHub CLI. It reads four named public
+repositories, writes only after all lookups succeed and leaves normal builds
+independent of GitHub. A release tag establishes publication only.
+
+- Homestead documents [agent responsibilities](https://github.com/cjrutherford/homestead/blob/main/AGENTS.md).
+  The [alert implementation](https://github.com/cjrutherford/homestead/commit/5d372ed5180bfb635db22d0a72e423bad86f5c77)
+  and [review correction](https://github.com/cjrutherford/homestead/commit/150bf4dad6cc2614e98af5858ef616b5bbeedb29)
+  show the change to the monitoring rule and its regression test. They do
+  not establish which lines an agent wrote.
+- Quick-RTS documents [canvas and playtest coverage](https://github.com/cjrutherford/quick-rts/commit/01a0d2b155701d1775fa88db05973c6ddd127515)
+  and [browser fallback](https://github.com/cjrutherford/quick-rts/commit/39676f38d283ed2034e137914cd547dac8a86aed).
+  The editor image comes from docs/reports/slices-review/01-editor-whole-map.png.
+- OpenCode Model Guide documents [agent scoring](https://github.com/cjrutherford/opencode-model-guide/commit/22112d13fe457680a859b32d2430bd9666a9a569)
+  and [provider evidence](https://github.com/cjrutherford/opencode-model-guide/commit/a86b2d0ed651961ed8fdf2b7dd1b6ebea2740a3c).
+  Its assets/screenshot.png is illustrative and rankings can change.
+- Cradle of Cities documents [route tests](https://github.com/cjrutherford/cradle-of-cities/commit/9198733985bce14b9ef48c139db14538c656e6ef)
+  and [staffing tests](https://github.com/cjrutherford/cradle-of-cities/commit/ff612df55a5825543e2082e76c3029a1a23dcbf3).
+  The district image is artwork from app/web/district.webp.
+- The project explorer links to the public game demos for Chronicle Forge
+  and Cradle of Cities. Both responded over HTTP. Gameplay was not evaluated.
+  T3 Code is labeled as a fork contribution. Private work is summarized
+  without repository names, source links or operational configuration.

@@ -144,3 +144,37 @@ for (const width of [375, 1280]) {
     }
   );
 }
+
+for (const width of [390, 1280]) {
+  test(
+    'project search, category and release evidence at ' + width,
+    async ({ page }) => {
+      await page.setViewportSize({ width, height: 844 });
+      await page.goto('/#workshop');
+      const list = page.locator('#workshop .directory li');
+      await expect(list).toHaveCount(20);
+      const search = page.getByLabel('Search projects', { exact: true });
+      await search.fill('Forge of Will');
+      await expect(list).toContainText(['Forge of Will']);
+      await search.fill('flUTTer');
+      await expect(list).toHaveCount(1);
+      await expect(list).toContainText(['Quick-RTS']);
+      await page
+        .getByLabel('Category', { exact: true })
+        .selectOption({ label: 'Media' });
+      await expect(page.getByText('No matching projects')).toBeVisible();
+      await search.fill('');
+      await expect(list.filter({ hasText: 'Jellyfin' }).first()).toBeVisible();
+      await expect(page.locator('.recent a')).toHaveCount(4);
+      await expect(
+        page
+          .locator('.directory li')
+          .filter({ hasText: 'Private project' })
+          .locator('a')
+      ).toHaveCount(0);
+      expect(
+        await page.evaluate(() => document.documentElement.scrollWidth)
+      ).toBeLessThanOrEqual(width);
+    }
+  );
+}

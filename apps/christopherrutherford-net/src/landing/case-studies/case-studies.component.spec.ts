@@ -31,7 +31,7 @@ describe('CaseStudiesComponent', () => {
     );
   });
 
-  it('renders the four featured studies in order, then TunerDaemon', () => {
+  it('renders the six featured studies and two supporting projects', () => {
     const featured = Array.from(
       element.querySelectorAll(
         '.case-study-grid:not(.supporting) .case-study-title'
@@ -44,10 +44,12 @@ describe('CaseStudiesComponent', () => {
     expect(featured).toEqual([
       'Optimistic Tanuki',
       'Homestead',
-      'ChannelLoom',
       'Statocyst',
+      'Quick-RTS',
+      'OpenCode Model Guide',
+      'Cradle of Cities',
     ]);
-    expect(supporting).toEqual(['TunerDaemon']);
+    expect(supporting).toEqual(['ChannelLoom', 'TunerDaemon']);
     expect(element.querySelector('.also-built-heading')?.textContent).toContain(
       'Also built'
     );
@@ -100,7 +102,9 @@ describe('CaseStudiesComponent', () => {
     expect(homestead?.releaseHref).toBeUndefined();
     expect(cardFor('Homestead').textContent).not.toContain('View release');
     expect(cardFor('Homestead').textContent).not.toContain('ships signed');
-    expect(cardFor('Homestead').textContent).toContain('not yet public');
+    expect(cardFor('Homestead').textContent).toContain(
+      'not independently verified'
+    );
   });
 
   it('gives every screenshot descriptive alternative text', () => {
@@ -115,7 +119,7 @@ describe('CaseStudiesComponent', () => {
   });
 
   it('describes each featured study with problem, decisions, constraints, evidence and status', () => {
-    for (const card of cards().slice(0, 4)) {
+    for (const card of cards().slice(0, 6)) {
       expect(card.querySelector('[data-block="problem"]')).not.toBeNull();
       expect(card.querySelector('[data-block="decision"]')).not.toBeNull();
       expect(card.querySelector('[data-block="evidence"]')).not.toBeNull();

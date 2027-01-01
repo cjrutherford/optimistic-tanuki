@@ -36,3 +36,20 @@
     grid-template-columns: minmax(0, 1fr);
   }
 }
+article {
+  max-width: 78ch;
+  margin: 2rem auto 0;
+  line-height: 1.65;
+  a {
+    color: inherit;
+    text-underline-offset: 0.2em;
+  }
+}
+.principles {
+  counter-reset: step;
+}
+.principle h3::before {
+  counter-increment: step;
+  content: counter(step, decimal-leading-zero) ' / ';
+  font-family: monospace;
+}

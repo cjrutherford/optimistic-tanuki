@@ -4,12 +4,18 @@
     heading="Selected engineering work"
   >
     <p class="section-intro">
-      Each case study links to a public repository. The claims below are limited
-      to what the source, tests and release notes support, and each card states
-      its current status.
+      Explore the decisions behind my platforms, native apps and game tools.
+      <a href="#workshop">Browse all projects</a>
     </p>
   </otui-section-heading>
 
+  <nav class="recent" aria-label="Recent releases">
+    <strong>Recent releases</strong>@for (item of recent; track item.url) {<a
+      [href]="item.url"
+      >{{ item.name }} {{ item.tag
+      }}<time [attr.datetime]="item.date">{{ item.date }}</time></a
+    >}
+  </nav>
   <div class="case-study-grid" role="list">
     @for (study of featured; track study.id) {
     <ng-container

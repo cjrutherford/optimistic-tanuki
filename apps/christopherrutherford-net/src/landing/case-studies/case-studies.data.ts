@@ -1,3 +1,4 @@
+import { RELEASES } from '../releases';
 export type CaseStudyTone = 'platform' | 'native' | 'media' | 'appliance';
 
 export interface CaseStudy {
@@ -80,7 +81,7 @@ export const CASE_STUDIES: CaseStudy[] = [
     evidence:
       'Go unit tests cover release-signature verification and the Debian updater (exact package, version and architecture checks; fixed dpkg commands), and Python tests cover the package builder. ADRs 025 and 063 and the release-verification notes document the design and deferred work.',
     status:
-      'Pre-release (v0.0.3 draft, not yet public) · amd64 and arm64 .deb builds exist but are not yet signed or install-tested on an appliance',
+      'Public source · appliance installation and package signing not independently verified',
     repoHref: 'https://github.com/cjrutherford/homestead',
     architectureHref:
       'https://github.com/cjrutherford/homestead/blob/main/docs/ARCHITECTURE.md',
@@ -107,14 +108,12 @@ export const CASE_STUDIES: CaseStudy[] = [
       'More moving parts and disk use, VAAPI is the only hardware path, and the released server targets linux-amd64 only.',
     evidence:
       'CI runs rustfmt, clippy with warnings denied, the Rust workspace tests, Docker, Android TV and desktop builds, and releases are tag-built from the same workflow. The scheduler and engine design are recorded in ADRs 0003 and 0004; Playwright E2E is run manually, not in CI.',
-    status:
-      'Released v0.1.2 · linux-amd64 server, Tauri .deb and debug-signed Android TV APK · ARM unvalidated; Plex and remote-HTTP sources not started',
+    status: `Published release ${RELEASES['channel-loom'].tag} · ${RELEASES['channel-loom'].date}`,
     repoHref: 'https://github.com/cjrutherford/channel-loom',
-    releaseHref:
-      'https://github.com/cjrutherford/channel-loom/releases/tag/v0.1.2',
+    releaseHref: RELEASES['channel-loom'].url,
     architectureHref:
       'https://github.com/cjrutherford/channel-loom/blob/main/docs/adr/0004-engine.md',
-    featured: true,
+    featured: false,
     initials: 'CL',
     tone: 'media',
   },
@@ -143,11 +142,9 @@ export const CASE_STUDIES: CaseStudy[] = [
       'No cross-device sync, and Chromium audio on desktop rather than a native backend, so gapless playback is deferred.',
     evidence:
       'Unit specs cover the queue and playback service, and a local Electron end-to-end test checks real playback, seek, skip, queue edits and restoring the same track and position after a restart. Android Auto and screen-off runtime evidence is recorded in the repository’s evidence folder.',
-    status:
-      'Released v2.3.0 · desktop verified on Ubuntu (Xwayland), Electron e2e run locally, not in CI · Android runtime-recorded · iOS/CarPlay, macOS and Windows builds not device-tested',
+    status: `Published release ${RELEASES['statocyst'].tag} · ${RELEASES['statocyst'].date}`,
     repoHref: 'https://github.com/cjrutherford/statocyst',
-    releaseHref:
-      'https://github.com/cjrutherford/statocyst/releases/tag/v2.3.0',
+    releaseHref: RELEASES['statocyst'].url,
     architectureHref:
       'https://github.com/cjrutherford/statocyst/blob/main/statocyst-architecture-pack/README.md',
     featured: true,
@@ -175,15 +172,92 @@ export const CASE_STUDIES: CaseStudy[] = [
       'Recovery produces partial recordings with a gap rather than seamless ones, and finalization costs an extra concat pass.',
     evidence:
       'Unit tests cover retry classification and backoff, DVR lifecycle policy, recording storage, atomic writes, job queue and series rules; Playwright suites include reliability and stream-stability tests, and the release workflow reruns unit and e2e before publishing a pinned image.',
-    status:
-      'Released v0.6.1 · GHCR image via release workflow, debug-signed Android mobile/TV APKs · recovery behaviour per source and tests, not field-measured',
+    status: `Published release ${RELEASES['epg-manager'].tag} · ${RELEASES['epg-manager'].date}`,
     repoHref: 'https://github.com/cjrutherford/epg-manager',
-    releaseHref:
-      'https://github.com/cjrutherford/epg-manager/releases/tag/v0.6.1',
+    releaseHref: RELEASES['epg-manager'].url,
     featured: false,
     initials: 'TD',
     imageSrc: 'assets/images/case-studies/tuner-daemon-guide.webp',
     imageAlt: 'TunerDaemon live guide and player interface',
     tone: 'media',
+  },
+  {
+    id: 'quick-rts',
+    name: 'Quick-RTS',
+    category: 'Game tooling',
+    initials: 'RTS',
+    tone: 'native',
+    featured: true,
+    tagline: 'From map editor to playable strategy game',
+    stack: ['Rust', 'WGPU', 'Flutter', 'WebGL2'],
+    problem:
+      'A designer needs to test a custom map without leaving the editor or learning a build system.',
+    decision:
+      'Pair a Flutter studio with a Rust renderer. Bind the game canvas directly and exercise the transition into a custom playtest.',
+    rationale:
+      'The designer can evaluate a change in the running game while the editor owns the controls.',
+    constraints:
+      'Browser graphics support varies, and CI machines can lack a hardware GPU.',
+    tradeoffs:
+      'A software adapter makes graphics tests repeatable but cannot establish frame rates on a player’s device.',
+    evidence:
+      'Canvas and playtest tests run against a software WebGPU adapter in CI. The web build also has a WebGL2 fallback.',
+    status: `Published release ${RELEASES['quick-rts'].tag} · ${RELEASES['quick-rts'].date}`,
+    repoHref: 'https://github.com/cjrutherford/quick-rts',
+    releaseHref: RELEASES['quick-rts'].url,
+    imageSrc: 'assets/images/case-studies/editor.png',
+    imageAlt: 'Quick-RTS editor with the full strategy map in view',
+  },
+  {
+    id: 'opencode-model-guide',
+    name: 'OpenCode Model Guide',
+    category: 'Developer tooling',
+    initials: 'AI',
+    tone: 'platform',
+    featured: true,
+    tagline: 'Choosing a model for the work at hand',
+    stack: ['OpenCode', 'Benchmark data', 'GitHub Actions'],
+    problem:
+      'A free model can look attractive on price alone. Can it use the tools a coding task requires?',
+    decision:
+      'Track model availability, cost and agent capabilities alongside benchmark sources and change notes.',
+    rationale:
+      'I can inspect the evidence behind a recommendation before assigning a task.',
+    constraints:
+      'A model can appear through several providers with different identifiers.',
+    tradeoffs:
+      'A score helps narrow the field. It cannot predict whether a particular change will pass review.',
+    evidence:
+      'The scoring history documents adjustments to agent capability coverage and how benchmark evidence is shown across providers.',
+    status: 'Public guide · model availability changes over time',
+    repoHref: 'https://github.com/cjrutherford/opencode-model-guide',
+    imageSrc: 'assets/images/case-studies/models.png',
+    imageAlt: 'OpenCode Model Guide showing model rankings and comparison data',
+  },
+  {
+    id: 'cradle-of-cities',
+    name: 'Cradle of Cities',
+    category: 'Simulation',
+    initials: 'CC',
+    tone: 'appliance',
+    featured: true,
+    tagline: 'Testing the tools that build a civilization',
+    stack: ['Simulation', 'Campaign editor', 'Publishing'],
+    problem:
+      'A campaign can look complete in an editor while a missing route leaves players stranded.',
+    decision:
+      'Use the campaign tools to recreate scenarios and test island routes, civilization rules and monument staffing.',
+    rationale:
+      'Rebuilding content through the studio exercises the path a creator takes.',
+    constraints:
+      'Campaigns combine geography, resources and workers across multiple episodes.',
+    tradeoffs:
+      'Route checks catch broken connections. Balance and pacing still need playtesting.',
+    evidence:
+      'Campaign recreation tests cover staffing and island routes across the illustrated campaigns.',
+    status: 'Public source and browser demo',
+    repoHref: 'https://github.com/cjrutherford/cradle-of-cities',
+    imageSrc: 'assets/images/case-studies/district.webp',
+    imageAlt: 'District artwork from Cradle of Cities',
   },
 ];

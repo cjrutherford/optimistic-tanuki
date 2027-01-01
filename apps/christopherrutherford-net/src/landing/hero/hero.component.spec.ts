@@ -31,7 +31,7 @@ describe('HeroComponent', () => {
       a.textContent?.includes('Download résumé')
     );
     expect(resume?.getAttribute('href')).toBe(
-      '/assets/christopher-rutherford-resume.pdf?v=9657123d'
+      '/assets/christopher-rutherford-resume.pdf?v=a5a9e92d'
     );
     expect(resume?.textContent?.trim()).toBe('Download résumé (PDF)');
     expect(resume?.getAttribute('target')).toBe('_blank');
@@ -53,7 +53,9 @@ describe('HeroComponent', () => {
     const compiled = fixture.nativeElement as HTMLElement;
     const text = compiled.textContent ?? '';
 
-    expect(text).toContain('Full-Stack & Systems Engineer');
+    expect(text).toContain(
+      'Senior Software Engineer · Agentic Development & Systems Architecture'
+    );
     expect(text).toContain(
       'Based in Georgia · Open to relocation to New York City · Remote, hybrid, or on-site'
     );

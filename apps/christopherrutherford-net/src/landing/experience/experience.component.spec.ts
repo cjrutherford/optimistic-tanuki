@@ -31,7 +31,7 @@ describe('ExperienceComponent', () => {
   it('links the full resume PDF', () => {
     const link = el.querySelector<HTMLAnchorElement>('a.resume-link');
     expect(link?.getAttribute('href')).toBe(
-      '/assets/christopher-rutherford-resume.pdf?v=9657123d'
+      '/assets/christopher-rutherford-resume.pdf?v=a5a9e92d'
     );
     expect(link?.textContent).toContain('Download full résumé (PDF)');
   });

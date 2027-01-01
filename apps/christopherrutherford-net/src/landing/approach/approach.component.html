@@ -1,7 +1,7 @@
 <section class="approach" aria-label="Approach">
   <otui-section-heading
     eyebrow="Approach"
-    heading="How I approach engineering"
+    heading="How I build with AI agents"
   ></otui-section-heading>
 
   <ol class="principles">
@@ -12,4 +12,43 @@
     </li>
     }
   </ol>
+  <article>
+    <h3>In review · When two failures shouldn’t trigger an alert</h3>
+    <p>
+      Homestead monitors self-hosted apps. I wanted people to hear about a real
+      outage without getting an alert every time a service restarted during
+      maintenance.
+    </p>
+    <p>
+      The
+      <a
+        href="https://github.com/cjrutherford/homestead/blob/main/docs/slices/S568-alert-events-and-subscriptions.md"
+        >task specification</a
+      >
+      defines the two-check rule and who can subscribe. The
+      <a
+        href="https://github.com/cjrutherford/homestead/commit/5d372ed5180bfb635db22d0a72e423bad86f5c77"
+        >first implementation</a
+      >
+      left an edge case. If monitoring paused between two failures, the first
+      failure still counted.
+    </p>
+    <p>
+      Review changed the acceptance test. A pause must reset the count, so the
+      first failure after maintenance starts a new sequence. The
+      <a
+        href="https://github.com/cjrutherford/homestead/commit/150bf4dad6cc2614e98af5858ef616b5bbeedb29"
+        >fix and regression test</a
+      >
+      went in together with the revised specification.
+    </p>
+    <a href="https://github.com/cjrutherford/homestead/blob/main/AGENTS.md"
+      >Read my agent instructions</a
+    >
+    ·
+    <a
+      href="https://github.com/cjrutherford/optimistic-tanuki/commit/82f1c4a6f7268417559383e6c582e2ea437d858c"
+      >Review platform release checks</a
+    >
+  </article>
 </section>

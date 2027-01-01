@@ -18,7 +18,7 @@ export const SERVICE_ENTRIES: ServiceOffer[] = [
     deliverables: [
       'Angular or React interface',
       'Node, NestJS, or Go service and data model',
-      'Docker and CI delivery',
+      'Agent task definitions, code review and automated release checks',
     ],
   },
   {

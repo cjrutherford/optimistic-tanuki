@@ -49,10 +49,10 @@ describe('LandingComponent', () => {
       'home',
       'work',
       'approach',
+      'workshop',
       'experience',
       'about',
       'work-together',
-      'workshop',
       'contact',
     ]);
     expect(compiled.querySelector('details#systems-lab')).toBeTruthy();

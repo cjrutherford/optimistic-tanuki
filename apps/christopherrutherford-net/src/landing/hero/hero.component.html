@@ -3,17 +3,15 @@
   headingId="hero-title"
   [eyebrow]="profile.role"
   [heading]="profile.name"
-  [description]="
-    'Building reliable software, from the interface to the infrastructure.'
-  "
+  [description]="'I build software with AI agents and engineering discipline.'"
   [primaryAction]="primaryAction"
   [secondaryAction]="secondaryAction"
 >
   <div slot="body" class="hero-body">
     <p class="hero-copy">
-      I develop distributed applications, native products, and the Linux systems
-      that support them. My work focuses on simplifying complexity, improving
-      reliability, and turning useful ideas into working software.
+      I design the architecture, give agents scoped tasks, and review the
+      results. From Linux appliances to game studios, I own the decisions about
+      what ships.
     </p>
 
     <p class="hero-availability">
@@ -22,6 +20,7 @@
     </p>
   </div>
 
+  <a slot="actions" class="hero-contact" href="#approach">How I build</a>
   <a slot="actions" class="hero-contact" href="#contact">Contact</a>
 
   <otui-card slot="visual" class="hero-panel">
@@ -63,7 +62,6 @@
           >LinkedIn</a
         >
         <a [href]="'mailto:' + profile.links.email">Email</a>
-        <a href="#contact">Contact</a>
       </div>
     </div>
   </otui-card>
