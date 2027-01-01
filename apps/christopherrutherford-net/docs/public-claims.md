@@ -61,7 +61,7 @@ the site) or Removed.
 - Optimistic Tanuki workspace project counts: removed. The totals include e2e
   projects and libraries and do not count products.
 - Optimistic Tanuki "portfolio of products": the December 13 review limits live links to Forge of Will, Optimistic Tanuki and Towne Square. A public repository alone does not establish a deployment.
-- ChannelLoom ARM or multi-arch support and full ErsatzTV parity: not claimed.
+- ChannelLoom v0.1.4 publishes both Linux architectures. ARM execution and full ErsatzTV parity remain unverified.
 - No metrics, adoption figures, or links to playable media appear in the
   section.
 
@@ -93,7 +93,7 @@ independent of GitHub. A release tag establishes publication only.
 
 ## Screenshot inventory · January 1, 2027
 
-All eight case-study screenshots use dated WebP filenames. When a UI changes,
+All nine case-study screenshots use dated WebP filenames. When a UI changes,
 recapture the corresponding view, check it for personal data, replace the
 dated asset, update its description and record the source here. The portfolio
 E2E tests check that every capture decodes on desktop and mobile. Release
@@ -109,3 +109,4 @@ metadata synchronization does not refresh images.
 | Optimistic Tanuki       | [Public homepage](https://optimistic-tanuki.com/) in the signed-out early access view                                                                                                         |
 | Homestead               | [Embedded dashboard build](https://github.com/cjrutherford/homestead/tree/6b783cfadc4b467e2893f672a32085cfccb88982) with a temporary E2E owner and local app catalog. No apps were installed. |
 | Something in the Static | [Published browser game](https://cjrutherford.github.io/something-in-the-static/play.html) after starting a new local sanctuary without an account                                            |
+| ChannelLoom             | [v0.1.4 Linux amd64](https://github.com/cjrutherford/channel-loom/releases/tag/v0.1.4) running locally. Studio shows five sample channels using synthetic media.                              |

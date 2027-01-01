@@ -116,7 +116,7 @@ describe('CaseStudiesComponent', () => {
       element.querySelectorAll<HTMLImageElement>('.case-study-figure img')
     );
 
-    expect(images.length).toBeGreaterThan(0);
+    expect(images).toHaveLength(CASE_STUDIES.length);
     for (const image of images) {
       expect(image.getAttribute('alt')?.trim()).toBeTruthy();
     }

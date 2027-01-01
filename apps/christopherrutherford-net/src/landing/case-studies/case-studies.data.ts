@@ -111,7 +111,7 @@ export const CASE_STUDIES: CaseStudy[] = [
     rationale:
       'Isolating each item in its own process and bounding background I/O keeps a failure or slow source from stalling the live edge, and a slate fallback covers gaps.',
     tradeoffs:
-      'More moving parts and disk use, VAAPI is the only hardware path, and the released server targets linux-amd64 only.',
+      'More moving parts and disk use, VAAPI is the only hardware path, and the release provides Linux server builds for amd64 and arm64.',
     evidence:
       'CI runs rustfmt, clippy with warnings denied, the Rust workspace tests, Docker, Android TV and desktop builds, and releases are tag-built from the same workflow. The scheduler and engine design are recorded in ADRs 0003 and 0004; Playwright E2E is run manually, not in CI.',
     status: `Published release ${RELEASES['channel-loom'].tag} · ${RELEASES['channel-loom'].date}`,
@@ -121,6 +121,9 @@ export const CASE_STUDIES: CaseStudy[] = [
       'https://github.com/cjrutherford/channel-loom/blob/main/docs/adr/0004-engine.md',
     featured: false,
     initials: 'CL',
+    imageSrc: 'assets/images/case-studies/channel-loom-20270101.webp',
+    imageAlt:
+      'ChannelLoom Studio showing five sample channels and their current and upcoming programs',
     tone: 'media',
   },
   {
