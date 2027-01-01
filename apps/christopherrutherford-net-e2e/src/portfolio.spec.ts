@@ -152,7 +152,28 @@ for (const width of [390, 1280]) {
       await page.setViewportSize({ width, height: 844 });
       await page.goto('/#workshop');
       const list = page.locator('#workshop .directory li');
-      await expect(list).toHaveCount(20);
+      await expect(list).toHaveCount(19);
+      await expect(page.locator('body')).not.toContainText(
+        /Chronicle Forge|Inheritance of Stars/i
+      );
+      await expect(page.locator('a[href*="chronicle-forge"]')).toHaveCount(0);
+      await expect(
+        list.filter({ hasText: 'Something in the Static' })
+      ).toHaveCount(1);
+      const captures = page.locator('.case-study-figure img');
+      await expect(captures).toHaveCount(5);
+      expect(
+        await captures.evaluateAll((images) =>
+          Promise.all(
+            images.map(async (image) => {
+              const img = image as HTMLImageElement;
+              img.loading = 'eager';
+              await img.decode();
+              return img.naturalWidth >= 1280;
+            })
+          )
+        )
+      ).toEqual([true, true, true, true, true]);
       const search = page.getByLabel('Search projects', { exact: true });
       await search.fill('Forge of Will');
       await expect(list).toContainText(['Forge of Will']);

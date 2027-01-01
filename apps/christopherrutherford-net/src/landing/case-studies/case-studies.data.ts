@@ -150,7 +150,7 @@ export const CASE_STUDIES: CaseStudy[] = [
     featured: true,
     logoSrc: 'assets/images/case-studies/statocyst.webp',
     initials: 'S',
-    imageSrc: 'assets/images/case-studies/statocyst-now-playing.webp',
+    imageSrc: 'assets/images/case-studies/statocyst-player-20270101.webp',
     imageAlt: 'Statocyst desktop player showing the now-playing view',
     tone: 'native',
   },
@@ -177,8 +177,8 @@ export const CASE_STUDIES: CaseStudy[] = [
     releaseHref: RELEASES['epg-manager'].url,
     featured: false,
     initials: 'TD',
-    imageSrc: 'assets/images/case-studies/tuner-daemon-guide.webp',
-    imageAlt: 'TunerDaemon live guide and player interface',
+    imageSrc: 'assets/images/case-studies/tuner-daemon-20270101.webp',
+    imageAlt: 'TunerDaemon dashboard showing guide matches for sample channels',
     tone: 'media',
   },
   {
@@ -205,8 +205,9 @@ export const CASE_STUDIES: CaseStudy[] = [
     status: `Published release ${RELEASES['quick-rts'].tag} · ${RELEASES['quick-rts'].date}`,
     repoHref: 'https://github.com/cjrutherford/quick-rts',
     releaseHref: RELEASES['quick-rts'].url,
-    imageSrc: 'assets/images/case-studies/editor.png',
-    imageAlt: 'Quick-RTS editor with the full strategy map in view',
+    imageSrc: 'assets/images/case-studies/quick-rts-20270101.webp',
+    imageAlt:
+      'Quick-RTS Studio showing units on a snowy map and the properties inspector',
   },
   {
     id: 'opencode-model-guide',
@@ -231,8 +232,9 @@ export const CASE_STUDIES: CaseStudy[] = [
       'The scoring history documents adjustments to agent capability coverage and how benchmark evidence is shown across providers.',
     status: 'Public guide · model availability changes over time',
     repoHref: 'https://github.com/cjrutherford/opencode-model-guide',
-    imageSrc: 'assets/images/case-studies/models.png',
-    imageAlt: 'OpenCode Model Guide showing model rankings and comparison data',
+    imageSrc: 'assets/images/case-studies/model-guide-20270101.webp',
+    imageAlt:
+      'OpenCode Model Guide showing free models and the last update date',
   },
   {
     id: 'cradle-of-cities',
@@ -257,7 +259,7 @@ export const CASE_STUDIES: CaseStudy[] = [
       'Campaign recreation tests cover staffing and island routes across the illustrated campaigns.',
     status: 'Public source and browser demo',
     repoHref: 'https://github.com/cjrutherford/cradle-of-cities',
-    imageSrc: 'assets/images/case-studies/district.webp',
-    imageAlt: 'District artwork from Cradle of Cities',
+    imageSrc: 'assets/images/case-studies/cradle-20270101.webp',
+    imageAlt: 'Cradle of Cities main menu with campaign and city options',
   },
 ];

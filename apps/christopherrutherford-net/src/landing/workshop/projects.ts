@@ -18,7 +18,7 @@ interface Project {
 }
 const demos: Record<string, string> = {
   'cradle-of-cities': 'https://cjrutherford.github.io/cradle-of-cities/',
-  'chronicle-forge': 'https://cjrutherford.github.io/chronicle-forge/',
+  'quick-rts': 'https://cjrutherford.github.io/quick-rts/play/',
 };
 const groups: Record<string, string> = {
   'optimistic-tanuki': platform,
@@ -55,12 +55,6 @@ export const projects: Project[] = [
     url: study.repoHref,
     demo: demos[study.id],
   })),
-  project(
-    'chronicle-forge',
-    'Chronicle Forge',
-    games,
-    'Tactical RPG studio and runtime with a playable campaign, The Inheritance of Stars.'
-  ),
   project(
     'something-in-the-static',
     'Something in the Static',
